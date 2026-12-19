@@ -1,0 +1,270 @@
+import * as T from './three.js'
+import {V,rand} from './scene.js'
+import {bats} from './bats.js'
+
+const clamp=T.MathUtils.clamp,ground=new V(0,1,0),roof=new V(0,-1,0)
+const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const tmp=new V(),forward=new V(),side=new V(),basis=new T.Matrix4(),facing=new T.Quaternion()
+const surface=s=>s==='wall'||s==='ceiling'
+const airborne=s=>s==='jump'||s==='dive'||s==='swarm'
+const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time}
+
+export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,colliders,sound,fx,damage,warning}){
+ const gaze=new V(),line=new T.Ray(),hit=new V()
+ const obstacles=colliders.map(c=>new T.Box3(new V(c.x-c.w,0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
+ const pillars=colliders.filter(c=>c.h>6)
+ const zero=new V()
+ function visible(a,b){
+  line.origin.copy(a);line.direction.subVectors(b,a)
+  const len=line.direction.length()
+  line.direction.normalize()
+  return !obstacles.some(box=>line.intersectBox(box,hit)&&a.distanceTo(hit)<len-.025)
+ }
+ function turn(e,normal,dt){
+  // Local +Y always points away from the surface. Projecting the target
+  // into its tangent plane keeps the feet planted, including upside down.
+  forward.subVectors(hero,e.g.position).projectOnPlane(normal)
+  if(forward.lengthSq()<.001)forward.set(0,0,1)
+  forward.normalize()
+  side.crossVectors(normal,forward).normalize()
+  facing.setFromRotationMatrix(basis.makeBasis(side,normal,forward))
+  e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
+ }
+ function reset(e){
+  e.flock??=bats(scene,mobile)
+  e.flock.cloud.visible=false;e.shadow.visible=true
+  e.g.quaternion.identity()
+  Object.assign(e,{normal:ground,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
+   to:null,goal:null,cooldown:0,watch:0,stalled:0,chain:0,crouch:0,air:0,pace:0,flinch:false,round:0,
+   spawn:[1.55,3.3,5.2,8.2,11.4,14.6,17.7,21][e.id],wait:0})
+  change(e,'idle');turn(e,ground,1);e.pose(e.anim,0,0,0)
+ }
+ function flank(e){
+  // Seek a pillar that hides the approach, on this hunter's preferred
+  // side of the player. Other hunters reserve their own ambush spots.
+  let best=-Infinity,goal
+  for(const c of pillars){
+   const d=flat(c,hero)
+   if(d<2.5||d>14)continue
+   const v=new V(c.x-hero.x,0,c.z-hero.z).normalize()
+   const loc=new V(c.x,.98,c.z).addScaledVector(v,1.59)
+   if(!open(loc.x,loc.z,.34)||visible(hero,loc))continue
+   const claimed=enemies.some(f=>f!==e&&f.hp>0&&f.state==='stalk'&&flat(f.goal,loc)<1.9)
+   const score=-.68*flat(loc,e.g.position)-.5*Math.abs(d-6)+e.side*v.x*2.2
+    -gaze.dot(v)*1.2-(claimed?9:0)+rand(0,1.3)
+   if(score>best){goal=loc;best=score}
+  }
+  if(!goal){change(e,'rush',3);return}
+  e.goal=goal;e.hidden=false;e.stalled=0
+  change(e,'stalk',rand(3.1,5.5))
+ }
+ function perch(e,type){
+  const p=e.g.position,s=e.side
+  if(type==='ceiling'){
+   let x=Math.abs(hero.x)>4.9?6.72*Math.sign(hero.x):1.86*s
+   const dir=p.z>hero.z?1:-1
+   let z=clamp(hero.z+dir*rand(3,6),-12,12)
+   const busy=()=>enemies.some(f=>f!==e&&f.hp>0&&f.to?.y===11.45&&f.to.x===x&&Math.abs(f.to.z-z)<3.5)
+   if(busy())x=Math.abs(x)>4?Math.sign(x)*1.86:-x
+   if(busy())z=clamp(z+dir*4.5,-12,12)
+   return {point:new V(x,11.45,z),normal:roof,type}
+  }
+  const flank=Math.abs(hero.x)>5&&Math.sign(hero.x)===s
+  const wall=flank||e.id===1&&e.round===1||e.round>1&&Math.random()<.48
+  const x=wall?s*9.74:s*(Math.abs(hero.x)>5?4.7:3.3)
+  const ahead=hero.z+(hero.z>0?-5:5)
+  const min=wall?-10:-12.5,max=wall?10:12.5
+  let z=clamp(Math.round((ahead-(wall?0:2.5))/5)*5+(wall?0:2.5),min,max)
+  const busy=v=>enemies.some(f=>f!==e&&f.hp>0&&f.to&&Math.abs(f.to.x-x)<.5&&Math.abs(f.to.z-v)<1)
+  if(busy(z))z=[z-5,z+5,z-10,z+10].find(v=>v>=min&&v<=max&&!busy(v))??z
+  return {point:new V(x,rand(3.65,5.25),z),normal:new V(wall||Math.abs(x)<4?-s:s,0,0),type}
+ }
+ // Sample the same arc used by the animation. Bend a leap around a
+ // pillar when possible, and change perches if the dive is obstructed.
+ function corridor(from,to,arc){
+  const count=Math.max(12,Math.ceil(from.distanceTo(to)*4))
+  const across=new V(to.z-from.z,0,from.x-to.x).normalize()
+  for(const amount of [0,1.4,-1.4,2.9,-2.9,4.4,-4.4]){
+   let clear=true
+   for(let i=1;i<count;i++){
+    const u=i/count,w=4*u*(1-u)
+    tmp.lerpVectors(from,to,u).addScaledVector(across,w*amount)
+    tmp.y+=arc*w
+    if(Math.abs(tmp.x)>9.8||Math.abs(tmp.z)>14.65||
+     pillars.some(c=>Math.abs(tmp.x-c.x)<.69&&Math.abs(tmp.z-c.z)<.69&&tmp.y<12)){
+     clear=false;break
+    }
+   }
+   if(clear)return across.multiplyScalar(amount)
+  }
+ }
+ function travel(e,target,mode){
+  e.from=e.g.position.clone();e.to=target.point;e.destination=target.type
+  e.depart=e.normal;e.arrive=target.normal
+  e.launch=e.g.quaternion.clone()
+  const length=e.from.distanceTo(e.to)
+  e.arc=mode==='swarm'?1.24:mode==='dive'?.5:target.type==='ceiling'?.72:1.55
+  e.bend=mode==='swarm'?zero:corridor(e.from,e.to,e.arc)
+  if(!e.bend){
+   if(mode==='dive'){travel(e,perch(e,'ceiling'),'swarm');return}
+   mode='swarm';e.bend=zero
+  }
+  if(mode==='dive')e.locked=hero.clone()
+  if(mode==='swarm'){
+   e.source=e.torso.getWorldPosition(new V())
+   e.sink=e.to.clone().addScaledVector(e.arrive,.82)
+   e.cooldown=rand(7,10);sound('wings');fx.smoke(e.source,2.65,0x271824,.89)
+  }else if(mode==='jump')sound('climb')
+  e.shadow.visible=false
+  change(e,mode,mode==='swarm'?clamp(.95+length*.054,1.25,1.95):clamp(length/13,.51,1.12))
+ }
+ function vanish(e){
+  e.round++;e.chain=0;e.flinch=false
+  travel(e,perch(e,'wall'),'swarm')
+ }
+ function landing(e){
+  // Lock in the aim before the wind-up. A sidestep can evade the dive.
+  const p=e.g.position
+  const angle=Math.atan2(p.x-hero.x,p.z-hero.z)
+  for(const offset of [0,.65,-.65,1.4,-1.4,2.4,-2.4,Math.PI]){
+   const x=hero.x+Math.sin(angle+offset)*.98,z=hero.z+Math.cos(angle+offset)*.98
+   if(open(x,z,.33))return new V(x,0,z)
+  }
+  return new V(hero.x,0,hero.z)
+ }
+ function pressure(e){
+  return enemies.filter(f=>f!==e&&f.hp>0&&['warn','dive','strike'].includes(f.state)).length
+ }
+ function warn(e){
+  e.goal=landing(e)
+  change(e,'warn',mobile?1.04:.79)
+  sound('shriek')
+ }
+ function arrive(e){
+  e.normal=e.arrive;e.g.visible=true;e.g.scale.setScalar(1);e.flock.cloud.visible=false
+  e.g.position.copy(e.to);turn(e,e.normal,1)
+  if(e.state==='swarm')fx.smoke(e.sink,1.65,0x332330,.79)
+  if(surface(e.destination)){
+   change(e,e.destination,rand(1.18,2.14));sound('climb')
+   e.crawl=e.g.position.clone()
+   if(e.state==='wall')e.crawl.y+=e.crawl.y<4.5?1.03:-1.21
+   else e.crawl.z+=Math.sign(hero.z-e.crawl.z)*2.43
+  }else{
+   e.shadow.visible=true
+   if(e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(1.05)))damage(e,22)
+   e.wait=1.45;change(e,'recover',.82)
+  }
+ }
+ function flight(e,t){
+  const u=clamp(1-e.clock/e.duration,0,1),p=e.g.position
+  if(e.state==='swarm'){
+   e.flock.fly(t,u,e.source,e.sink,e.arc)
+   const scale=Math.max(0,1-Math.min(u,1-u)*5)
+   e.g.visible=scale>.02;e.g.scale.setScalar(scale)
+   if(u>.5){
+    p.copy(e.to).addScaledVector(e.arrive,.82*(1-scale));turn(e,e.arrive,1)
+   }else p.lerpVectors(e.source,e.from,scale)
+  }else{
+   p.lerpVectors(e.from,e.to,u).addScaledVector(e.bend,4*u*(1-u));p.y+=4*e.arc*u*(1-u)
+   turn(e,e.arrive,1)
+   if(e.state==='dive'){
+    // Lead head-first through the descent, then bring the feet under the body.
+    forward.subVectors(e.locked,p);forward.y=Math.min(0,forward.y-.6)
+    if(Math.hypot(forward.x,forward.z)<.01)forward.z=.02
+    forward.normalize();side.crossVectors(ground,forward).normalize()
+    tmp.crossVectors(forward,side)
+    facing.setFromRotationMatrix(basis.makeBasis(side,tmp,forward))
+    e.g.quaternion.slerp(facing,clamp((1-u)*4,0,1))
+    e.g.quaternion.slerp(e.launch,clamp(1-u*4,0,1))
+   }else e.g.quaternion.slerp(e.launch,1-u*u*(3-2*u))
+  }
+  if(e.clock<=0)arrive(e)
+ }
+ function step(e,dt,t,alarmed,alertTime){
+  const p=e.g.position,d=flat(p,hero)
+  e.clock-=dt;e.wait-=dt;e.cooldown-=dt
+  e.stun=Math.max(0,e.stun-dt)
+  cam.getWorldDirection(gaze)
+  const center=e.torso.getWorldPosition(tmp)
+  const view=gaze.dot(forward.subVectors(center,hero).normalize())
+  const seen=view>.63&&visible(hero,center),focused=seen&&view>.975
+  e.watch=focused?e.watch+dt:Math.max(0,e.watch-dt*2)
+  if(!e.active&&(t>e.spawn||t>.85&&d<6||alarmed&&t>alertTime+.34+e.id*1.41))e.active=true
+  let moving=0,low=0,attack=0,warned=0
+  if(e.state==='idle'&&e.active&&!e.stun){
+   if(e.id===0||e.id===4||e.id===7)vanish(e)
+   else if(e.id===1||e.id===5){e.round++;travel(e,perch(e,'wall'),'jump')}
+   else flank(e)
+  }
+  if(airborne(e.state)){
+   flight(e,t)
+   if(e.state==='dive'){attack=.64;warning(e)}
+  }else{
+   turn(e,e.normal,dt)
+   if(surface(e.state)){
+    low=1
+    const travelTime=1-e.clock/e.duration
+    p.lerpVectors(e.to,e.crawl,clamp(travelTime*1.38,0,1));moving=travelTime<.72?.65:0
+    if(e.clock<=0&&!e.stun){
+     if(e.state==='wall'&&!e.chain&&(e.id%2===0||d>8||seen&&Math.random()<.52)){
+      e.chain++;travel(e,perch(e,'ceiling'),'jump')
+     }else if(e.state==='ceiling'&&d>9&&e.chain<2){
+      // A moving player can draw a hunter back off its beam onto a side wall.
+      e.side=Math.sign(hero.x)||e.side;e.chain=2
+      travel(e,perch(e,'wall'),'jump')
+     }else if(pressure(e)<1)warn(e)
+    }
+   }else if(e.state==='warn'){
+    low=1;warned=1;warning(e)
+    if(e.clock<=0&&!e.stun)travel(e,{point:e.goal,normal:ground,type:'ground'},'dive')
+   }else if(e.state==='recover'){
+    low=Math.max(0,e.clock/e.duration)
+    if(e.clock<=0){
+     if(e.cooldown<=0&&d<4){e.side*=-1;vanish(e)}
+     else if(d>4&&e.id%2)flank(e)
+     else change(e,'rush',rand(2,4))
+    }
+   }else if(e.state==='strike'){
+    attack=Math.sin(Math.PI*clamp(1-e.clock/e.duration,0,1))
+    if(e.clock<.21&&!e.struck){
+     e.struck=true
+     if(d<1.85&&!e.stun&&visible(hero,center))damage(e,17)
+    }
+    if(e.clock<=0){e.wait=1.16;change(e,'recover',.69)}
+   }else if(e.state==='stalk'||e.state==='rush'){
+    const stalk=e.state==='stalk'
+    low=stalk?.75:.25
+    if(d<2.3&&pressure(e)>=2&&!stalk){
+     e.side*=-1;flank(e)
+    }else if(d<1.49&&e.wait<=0&&!e.stun&&pressure(e)<2&&visible(hero,center)){
+     e.struck=false;change(e,'strike',.53)
+    }else if(!e.stun){
+     if(stalk&&flat(e.goal,p)<.55&&!e.hidden){e.hidden=true;e.clock=rand(.68,1.44)}
+     if(e.cooldown<=0&&(e.flinch||e.watch>.73&&d>2||e.stalled>.7||!stalk&&e.clock<0)){
+      vanish(e)
+     }else if(stalk&&(e.clock<0||e.hidden&&!seen&&e.clock<.53||d<3)){
+      change(e,'rush',rand(2.45,4.4));sound('growl')
+     }else if((d>1.2||stalk)&&!(stalk&&e.hidden)){
+      const speed=e.speed*(stalk?(seen?.91:1.58):(d<5?2.14:1.73))
+      const x=p.x,z=p.z
+      navigate(p,stalk?e.goal:hero,speed*dt,e)
+      for(const f of enemies){
+       if(f===e||f.hp<=0||f.g.position.y>.5||f.state==='swarm')continue
+       const a=f.g.position,b=flat(p,a)
+       if(b<.83&&b>.001)moveBy(p,(p.x-a.x)*dt*3,(p.z-a.z)*dt*3,.28)
+      }
+      moving=clamp(Math.hypot(x-p.x,z-p.z)/(dt*2.5+.00001),0,1)
+      e.stalled=moving<.14?e.stalled+dt:0
+     }
+    }
+   }
+  }
+  const blend=1-Math.exp(-dt*11)
+  e.crouch+=(low-e.crouch)*blend;e.pace+=(moving-e.pace)*blend
+  e.air+=((e.state==='jump'||e.state==='dive'?1:0)-e.air)*blend
+  e.anim+=dt*(2.2+e.pace*8.8+e.air*2)
+  const look=Math.asin(clamp(forward.subVectors(hero,p).normalize().dot(e.normal),-.8,.8))
+  e.pose(e.anim,e.pace,attack,e.stun*5,e.crouch,e.air,warned,e.state==='dive'?0:look*.73)
+ }
+ return {reset,step}
+}

@@ -254,6 +254,11 @@ export function cathedral(scene){
  glow(fx,x,y+high,z,0xff8f23,1.15,1.1,.39);pool(fx,x,z,2.55,2.55,0xff8422,.32,y+.017)
  }
  for(let s of [-1,1])block(stone,-10.35,1.93,14.24*s,.7,2.76,1.54)
+ // Longitudinal timbers under the damaged roof support the hanging hunters.
+ for(const x of [-6.72,-1.86,1.86,6.72]){
+  block(wood,x,11.64,0,.39,.38,29.9)
+  for(let z=-12.5;z<15;z+=5)block(iron,x,11.636,z,.415,.408,.16)
+ }
  // The shattered roof lets the sun reach the nave.
  for(let s of [-1,1])for(let i=0;i<20;i++){
  let w=rand(3.4,9.2),z=-14.25+1.5*i

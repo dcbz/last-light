@@ -54,6 +54,15 @@ function sound(type){
  if(type==='reload'){[.19,.31,1.12,1.34,1.44].forEach(t=>{hiss(6500,140,.2,.38,t);tone(420,60,.1,.13,t)})}
  if(type==='burn'){hiss(6000,410,1.8,.68,0);tone(650,120,1.3,.13,0,'triangle')}
  if(type==='pain'||type==='growl'){tone(115,39,.63,.16,0,'sawtooth');hiss(950,150,.9,.5,0)}
+ if(type==='wings'){
+  for(let i=0;i<13;i++)hiss(900+Math.random()*2900,100,.19,.19+Math.random()*.13,.081*i+Math.random()*.032)
+  tone(190,48,1.12,.13,0,'triangle');tone(3360,1480,.23,.032,.23)
+ }
+ if(type==='climb'){hiss(4800,390,.28,.23);tone(130,41,.18,.14,0,'triangle')}
+ if(type==='shriek'){
+  tone(385,1180,.56,.085,0,'sawtooth');tone(763,1670,.41,.045,.057,'triangle')
+  hiss(2700,310,.78,.32,.04);tone(148,44,.72,.16,.19)
+ }
  if(type==='step')hiss(470,80,.19,.29,0)
 }
 function volume(){if(master)master.gain.value=muted?0:pref.vol*.007;$('#audio use').setAttribute('href',muted||!pref.vol?'#mute':'#sound')}

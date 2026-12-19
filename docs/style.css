@@ -152,3 +152,6 @@ body{touch-action:auto}
 #marker.impact:after{transform:rotate(-45deg)}
 #world canvas{filter:none}
 #shade{background:radial-gradient(ellipse,transparent 47%,#06080c12 75%,#05050679)}
+
+#warning{position:absolute;top:50%;left:50%;width:clamp(128px,31vh,335px);aspect-ratio:1;opacity:0;filter:drop-shadow(0 0 5px #ff3600);pointer-events:none}
+#warning:before{content:"";position:absolute;left:50%;top:0;transform:translateX(-50%);width:38px;height:13px;clip-path:polygon(0 100%,50% 0,100% 100%,50% 57%);background:#ffb476}

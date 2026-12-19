@@ -4,7 +4,15 @@
 
 A single-player WebGL 2 cathedral assault. Plan your entry, position up to three UV traps and clear eight vampires. The west wall has 45 breakable shutter panels and 18 sections of cracked stone. Each breach creates a persistent band of lethal sunlight.
 
-![Offscreen game render of a close-range encounter in the nave](docs/preview.webp)
+[![A vampire diving from the rafters](docs/preview.webp)](https://dcbz.github.io/last-light/hunt.mp4)
+
+## Hunting the vampires
+
+[Watch a bat swarm reform and attack from the ceiling](https://dcbz.github.io/last-light/hunt.mp4) in an eight-second game render with scripted aim, no HUD and no audio.
+
+Vampires take separate routes behind pillars and close the distance faster when you look away. Keep track of any that scatter into bats. The flock is immune to gunfire until it reforms on the masonry or rafters. You can shoot a vampire while it crawls upside down or leaps between surfaces.
+
+Flaring eyes, a shriek and an orange direction marker warn of a dive. The attacker commits to your position at the start of the warning. Sidestep, fire during the descent or stand by an armed UV trap and let it land there.
 
 ## Shooting
 
@@ -38,7 +46,7 @@ GitHub Pages serves the `docs/` directory on `main`. Push changes there to updat
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, pursuit from each starting position, defeat and a complete crossbow-only run. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, bat swarms, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, defeat and a complete crossbow-only run. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 ## Art and software
 

@@ -138,11 +138,72 @@ if(mobile){
  console.log('Mobile wall geometry restored after restart')
 }
 g.start([0,13],0,[[0,5],[7,-10]]);assert.equal(g.params().trapCount,1);g.deploy();assert.equal(g.params().trapCount,0);g.monsters[0].g.position.set(0,0,5);run(.3);assert(g.stats().trap>=1);console.log('Trap',g.stats())
+// Isolate one hunter for state transitions, shot registration and dodging.
+function solo(id=0){
+ g.start([0,13],0,[])
+ for(const f of g.monsters)if(f.id!==id){f.hp=0;f.g.visible=false}
+ return g.monsters[id]
+}
+function until(e,state,max=12){
+ for(let n=0;n<60*max&&e.state!==state&&g.params().playing;n++)run(1/60)
+ assert.equal(e.state,state)
+}
+function pointAt(bone){
+ const p=bone.getWorldPosition(g.hero.clone())
+ g.aim(p.x,p.y,p.z)
+ return g.aimHit()
+}
+{
+ let e=solo()
+ until(e,'swarm');run(.43)
+ assert(e.flock.cloud.visible&&!e.g.visible)
+ const vertices=e.flock.cloud.geometry.attributes.position.array
+ assert(vertices.every(Number.isFinite))
+ const initial=vertices.slice();run(.1)
+ assert(vertices.some((n,i)=>Math.abs(n-initial[i])>.1))
+ assert.notEqual(pointAt(e.torso).target,e)
+ until(e,'wall');run(.4)
+ assert(e.g.visible&&!e.flock.cloud.visible&&e.g.position.y>3)
+ assert(Math.abs(e.normal.x)>.99)
+ assert.equal(pointAt(e.head).zone,'head')
+ assert.equal(pointAt(e.torso).target,e)
+ const y=e.g.position.y;run(.29);assert(Math.abs(e.g.position.y-y)>.1)
+ // Exclude airborne targets from the floor sensor.
+ const trap=g.traps[0];trap.g.position.copy(e.g.position).setY(0)
+ trap.active=trap.g.visible=true;run(.06)
+ assert(trap.active&&e.hp===100)
+ until(e,'jump');run(.22);assert.equal(pointAt(e.torso).target,e)
+ until(e,'ceiling');run(.42)
+ assert(e.normal.y<-.99&&e.g.position.y>11)
+ assert.equal(pointAt(e.head).zone,'head')
+ assert.equal(pointAt(e.torso).target,e)
+ until(e,'warn');run(.13)
+ assert.equal(elements['#warning'].style.opacity,'1')
+ const locked=e.goal.clone()
+ g.hero.x=locked.x<0?3:-3
+ until(e,'dive');until(e,'recover')
+ assert(e.g.position.distanceTo(locked)<.001)
+ assert.equal(g.params().hp,100)
+ e=solo();until(e,'warn');until(e,'recover');assert.equal(g.params().hp,78)
+ e=solo();until(e,'wall');run(.35)
+ assert.equal(pointAt(e.head).zone,'head');g.fire();run(.1)
+ assert.equal(g.stats().heads,1);assert.equal(g.stats().kills,1)
+ e=solo();until(e,'warn')
+ trap.g.position.copy(e.goal);trap.active=trap.g.visible=true
+ run(2.4);assert.equal(g.stats().trap,1);assert.equal(g.params().hp,100)
+ e=solo(2);e.active=true;until(e,'stalk')
+ assert(e.goal&&Math.abs(e.goal.x)>2)
+ const origin=e.g.position.clone();run(.43);assert(e.g.position.distanceTo(origin)>.16)
+ e=solo();until(e,'swarm');run(.6)
+ g.start([0,13],0,[])
+ for(const f of g.monsters)assert(f.g.visible&&f.state==='idle'&&!f.flock.cloud.visible&&f.g.scale.x===1)
+ console.log('Stalking, bat flight, wall crawl, ceiling, aerial hit zones, dodge, dive damage, UV interception and restart passed')
+}
 for(let ent of [[0,13],[-8,8],[8,8]]){g.start(ent,0,[]);result=null;run(75);console.log('Enemy pursuit from',ent,'ended at',result?.time,'health',g.params().hp);assert(result);assert.equal(g.params().hp,0)}
 g.start([0,13],1,[]);result=null
 for(let attempt=0;attempt<360&&!result;attempt++){
  let live=g.monsters.filter(e=>e.hp>0).sort((a,b)=>a.g.position.distanceTo(g.hero)-b.g.position.distanceTo(g.hero))
- for(let e of live){let p=e.g.position;g.aim(p.x,1.36,p.z);if(g.aimHit().target===e){g.fire();break}}
+ for(let e of live){if(pointAt(e.torso).target===e||pointAt(e.head).target===e){g.fire();break}}
  run(.15)
 }
 assert.equal(result?.kills,8);console.log('Crossbow-only victory',result)

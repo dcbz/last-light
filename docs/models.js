@@ -222,7 +222,7 @@ export function weapon(parent,bow){
  }
  return {g,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint}
 }
-const skin=std(0x907d75),eye=lit(0xff410e),silk=std(0x42141b,.04,.68),coat=std(0x22232a,.04,.71),boots=std(0x241d1b,.16,.55)
+const skin=std(0x948986),eye=lit(0xff410e),silk=std(0x30131a,.04,.68),coat=std(0x22232a,.04,.71),boots=std(0x241d1b,.16,.55)
 const flesh=std(0xe8e6ec,.01,.64)
 flesh.map=tex('feral.webp')
 eye.color.multiplyScalar(2.6)
@@ -302,10 +302,26 @@ function cowl(head,rig,variant){
  cape.computeVertexNormals();mesh(rig,cape,damask)
 }
 export function vampire(scene,variant){
- const g=group(scene),torso=group(g,0,.94,0),rig=group(torso),legs=[],arms=[],fabric=variant%3===0?silk:coat
- pool(g,0,0,2.1,1.55,0,.96)
- garment(rig,fabric,[.58,.52,.45,.32,.17,.035,-.13],[.118,.23,.301,.267,.213,.174,.21],[.115,.16,.16,.189,.159,.125,.147],.009)
- garment(rig,fabric,[.061,-.026,-.16,-.38,-.57,-.72],[.189,.201,.229,.278,.325,.383],[.146,.165,.184,.24,.265,.316],.019,true)
+ const g=group(scene),torso=group(g,0,.94,0),rig=group(torso),legs=[],arms=[],eyes=[],zones=[]
+ const elder=variant%3===1,fabric=elder?silk:coat
+ const shadow=pool(g,0,0,2.1,1.55,0,.96)
+ const zone=(bone,x,y,z,r,part='body')=>zones.push({bone,center:new T.Vector3(x,y,z),r,part})
+ // A pleated, split mantle trails independently behind the shoulders.
+ const train=group(torso,0,.48,-.12)
+ const lining=new T.PlaneGeometry(1,1,60,17),attr=lining.attributes.position
+ for(let i=0;i<attr.count;i++){
+  const j=i%61,u=j/30-1,v=Math.floor(i/61)/17
+  const tip=.82+.13*Math.sin(j*1.87)+.07*Math.sin(j*7.4)+.09*Math.cos(j*.62)
+  const fold=.064*Math.sin(24*u+v*3)+.019*Math.sin(39*u-v)
+  attr.setXYZ(i,u*(.34+.41*v**.8),-v*(elder?1.39:1.16)*(1+(tip-1)*v**4)-.046*u*u,
+   -.12-.49*v*v+(.24-.14*v)*u*u+fold*(.4+v))
+ }
+ lining.computeVertexNormals()
+ mesh(train,lining,variant%2?damask:shroud)
+ const trim=mesh(train,lining,silk,0,0,.012);trim.scale.set(.973,.97,1)
+ silk.side=T.DoubleSide
+ garment(rig,fabric,[.58,.52,.45,.32,.17,.035,-.13],[.121,.289,.332,.285,.21,.174,.21],[.115,.16,.16,.189,.159,.125,.147],.009)
+ garment(rig,fabric,[.061,-.026,-.16,-.26,-.36,-.455],[.189,.201,.229,.278,.325,.383],[.146,.165,.184,.24,.265,.316],.019,true)
  garment(rig,boots,[.097,.07,.013,-.014],[.19,.19,.197,.21],[.161,.164,.155,.16],.002)
  box(rig,brass,0,.04,.164,.085,.058,.014);box(rig,boots,0,.04,.174,.064,.038,.012)
  cyl(rig,skin,0,.588,.06,.094,.085,.176)
@@ -332,30 +348,60 @@ export function vampire(scene,variant){
  box(rig,brass,0,.282,.222,.013,.089,.016);box(rig,brass,0,.3,.221,.054,.014,.017)
  const head=group(torso,0,.728,.158)
  mesh(head,faceGeometry,flesh)
- if(variant%3!==0)cowl(head,rig,variant)
+ if(elder)cowl(head,rig,variant)
+ else {
+  // High, swept collar and layered ridges leave the face exposed.
+  for(let s of [-1,1]){
+   for(let j=0;j<5;j++){
+    const u=j/4
+    line(rig,shroud,[s*(.13+.033*j),.435,.083-.045*j],
+     [s*(.234+.177*u),.777-.158*u,-.214-.092*u],.084,.002,8)
+    line(rig,damask,[s*(.12+.043*j),.47-.02*j,.115-.024*j],
+     [s*(.248+.182*u),.724-.156*u,-.203-.105*u],.033,.002,7)
+   }
+  }
+ }
+ zone(head,0,.015,.006,.211,'head')
+ zone(torso,0,.393,.008,.285);zone(torso,0,.11,0,.225)
+ zone(g,0,.855,0,.209)
+ const fangs=std(0xba9e85,.01,.56)
  for(let s of [-1,1]){
   const ear=cyl(head,skin,s*.137,.016,.009,.006,.027,.136,8)
-  ear.rotation.z=-s*.42;ear.scale.z=.53
-  oval(head,eye,s*.062,.029,.116,.014,.008,.009)
-  glow(head,s*.062,.029,.137,0xff360d,.114,.056,.48)
+  ear.rotation.z=-s*.67;ear.scale.z=.53
+  oval(head,eye,s*.062,.029,.116,.007,.006,.007).rotation.z=s*.25
+  line(head,fangs,[s*.03,-.098,.142],[s*.029,-.13,.145],.0058,.0005,8)
+  eyes.push(glow(head,s*.062,.029,.137,0xff2d09,.138,.068,.51))
   const a=group(g,.122*s,.95,0),k=group(a,0,-.45,0)
   line(a,coat,[0,0,0],[0,-.46,.02],.116,.076)
   line(k,boots,[0,0,0],[0,-.39,-.03],.095,.052)
   for(let y of [-.06,-.28,-.34])cyl(k,boots,0,y,-.023,.098+.1*y,.098+.1*y,.027)
   oval(k,boots,0,-.405,.052,.079,.067,.161);legs.push({a,k,s})
-  const b=group(torso,.254*s,.445,.024),el=group(b,0,-.36,0)
-  oval(b,fabric,0,-.052,0,.1,.142,.118)
-  line(b,fabric,[0,0,0],[.018*s,-.369,0],.103,.073)
-  for(let i=0;i<4;i++)cyl(b,fabric,s*.01,-.214-i*.044,0,.091-i*.003,.086-i*.003,.043).rotation.x=.24*Math.sin(i)
-  line(el,coat,[0,0,0],[0,-.293,.025],.083,.051)
-  line(el,boots,[0,-.196,.019],[0,-.314,.024],.072,.055)
-  for(let y of [-.222,-.284])cyl(el,brass,0,y,.024,.074+(y+.2)*.14,.074+(y+.2)*.14,.008)
-  oval(el,skin,0,-.359,.044,.056,.088,.041)
-  for(let i=-2;i<=2;i++){
-   const x=i*.024,d=.488-Math.abs(i)*.019
-   line(el,skin,[x,-.389,.044],[x*1.42,-d,.07],.014,.009,6)
-   line(el,ink,[x*1.42,-d,.07],[x*1.49,-d-.058,.124],.011,.001,6)
+  zone(a,0,-.21,0,.155,'limb');zone(k,0,-.21,-.02,.139,'limb')
+  const b=group(torso,.275*s,.445,.003),el=group(b,0,-.391,0)
+  garment(b,fabric,[.065,.029,-.051,-.124,-.23,-.32,-.405],
+    [.044,.103,.126,.115,.097,.077,.068],[.065,.107,.127,.112,.089,.074,.071],.007)
+  for(let j=0;j<3;j++){
+   const frill=garment(b,j===1?damask:shroud,[.045,.007,-.077,-.129],
+    [.069,.129,.148,.16],[.073,.124,.137,.145],.009)
+   frill.position.y=.021-j*.062;frill.rotation.z=s*(.41-.13*j);frill.scale.setScalar(1-j*.092)
   }
+  garment(el,skin,[.029,-.049,-.124,-.25,-.37,-.419],
+   [.06,.087,.084,.052,.041,.056],[.066,.08,.079,.062,.04,.042],.003)
+  for(let j=0;j<4;j++){
+   const r=.087-.008*j
+   cyl(el,boots,0,-.166-j*.05,0,r,r-.003,.06).rotation.z=-s*.18
+   cyl(el,j===2?brass:shroud,0,-.179-j*.05,0,r+.003,r,.013).rotation.z=-s*.18
+  }
+  oval(el,skin,0,-.437,.007,.066,.092,.036)
+  for(let i=-2;i<=2;i++){
+   const x=i*.028*s,y=-.594+Math.abs(i)*.019+(i===-2?.055:0)
+   const joint=[x*1.69,y,.039+Math.abs(i)*.009],nail=[x*1.92,y-.055,.092]
+   line(el,skin,[x*.59,-.399,-.004],[x,-.496,.011],.013,.017,7)
+   line(el,skin,[x,-.496,.011],joint,.017,.013,7)
+   line(el,skin,joint,nail,.014,.011,7)
+   line(el,ink,nail,[x*1.6,y-.095,.17],.013,.0004,7)
+  }
+  zone(b,0,-.17,0,.149,'limb');zone(el,0,-.19,0,.12,'limb')
   arms.push({b,el,s})
  }
  // Batch geometry only inside each articulated bone. The wrist, elbow
@@ -365,15 +411,33 @@ export function vampire(scene,variant){
  compact(rig)
  const burn=glow(torso,0,.24,.14,0xff7e0a,2,2.8,.97);burn.visible=false
  g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true})
- return {g,burn,pose(t,walk,attack,stun){
- const swing=Math.sin(t)
- torso.rotation.x=.125+attack*.28-stun*.29;torso.position.y=.932+Math.abs(swing)*walk*.046+Math.sin(t*.41)*.014
- torso.rotation.z=swing*.044;torso.rotation.y=.085*swing*walk
- head.rotation.x=-.082+attack*.044+Math.cos(t*.44)*.035;head.rotation.z=Math.sin(t*.58+variant)*.12
- head.rotation.y=-torso.rotation.y+Math.cos(t*.76)*.075
- for(let {a,k,s} of legs){a.rotation.x=-.13+s*swing*walk*.59;k.rotation.x=.22+walk*Math.max(0,s*Math.cos(t))*.68}
- for(let {b,el,s} of arms){b.rotation.x=-.41+s*swing*walk*.55-attack*1.09-stun*(.2+s*.42)
- b.rotation.z=s*(.21+.12*Math.cos(t)+stun*.24);el.rotation.x=-.43-.18*Math.sin(t+s)-walk*.42-stun*.35
- el.rotation.z=-s*(.19+.16*attack)}
+ return {g,burn,zones,torso,head,shadow,pose(t,walk,attack,stun,crouch=0,air=0,warn=0,look=0){
+  const swing=Math.sin(t),stride=swing*walk,breath=Math.sin(t*.51+variant)
+  const low=Math.max(crouch,warn*.74),lean=.155+.68*low+.19*walk+.23*attack+.35*air-stun*.31
+  const hip=.94-.32*low-.072*walk+.044*Math.abs(stride)+breath*.015-.105*air
+  torso.position.y=hip
+  torso.rotation.set(lean,-.19*stride+.088*breath+.23*attack,.078*breath-.13*stride)
+  head.rotation.x=-lean*.84+.04*Math.cos(t*.49)-look
+  head.rotation.z=Math.sin(t*.58+variant)*.104+.17*stun
+  head.rotation.y=-torso.rotation.y+.16*Math.cos(t*.76)*(1-walk)
+  train.rotation.set(.09*breath+.29*walk+.48*air-.43*low,.135*Math.sin(t*.81),-.12*stride)
+  train.scale.y=1-.37*low-.19*air
+  for(const eye of eyes){
+   eye.material.opacity=.35+.08*breath+.61*warn
+   eye.scale.set(.145+.34*warn,.068+.103*warn,1)
+  }
+  for(let {a,k,s} of legs){
+   a.position.y=hip
+   a.rotation.x=-.16-.71*low+s*(stride*.62+.135+.21*low)-.51*air+s*.48*air
+   a.rotation.z=s*(.145+.38*low+.15*air)
+   k.rotation.x=.32+1.03*low+walk*Math.max(0,s*Math.cos(t))*.73+.86*air
+  }
+  for(let {b,el,s} of arms){
+   b.rotation.x=.16-lean*.5+s*(.27+.58*stride)-attack*1.56-stun*(.2+s*.42)-.43*low-.47*air
+   b.rotation.z=s*(.39+.115*Math.cos(t+s)+stun*.24+.42*low+.69*air+.55*warn-.49*attack)
+   b.rotation.y=s*(-.21+.22*stride)
+   el.rotation.x=-.83-.25*Math.sin(t+s)-walk*.23+.36*low+.43*attack-.21*stun
+   el.rotation.z=-s*(.185+.12*attack+.25*low)
+  }
  }}
 }
