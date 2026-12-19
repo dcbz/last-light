@@ -4,7 +4,7 @@
 
 A single-player WebGL 2 assault on St. Vesper Cathedral. Choose two weapons, pick a trap type, and decide which part of the ritual to tackle first. Eight vampires guard the grounds. Only the Cantor has to die.
 
-[Watch a Ravager attack, the Cantor cast and a close-range stake](https://dcbz.github.io/last-light/finisher.mp4) in this eight-second in-engine preview. Enemy placements and aim are scripted. The preview has no HUD or audio.
+[Watch both claw attacks, a ceiling dive, the Cantor’s curse and a close-range stake](https://dcbz.github.io/last-light/finisher.mp4) in this 12-second in-engine preview. Enemy placements and aim are scripted. The preview has no HUD or audio.
 
 ## The mission
 
@@ -28,7 +28,7 @@ A single-player WebGL 2 assault on St. Vesper Cathedral. Choose two weapons, pic
 
 ## Hunting the vampires
 
-Watch the shoulders. Ravagers stand tall at rest and drop into a low sprint before a fast swing. Stalkers draw one arm back before raking across your view, then switch hands on their next strike. The crowned Cantor lifts both arms when he calls down a curse. A raised claw gives you a brief chance to back out of reach before the hit.
+Watch the shoulders. A raised claw signals a downward rake. If the vampire dips one shoulder and draws its other hand back low, expect a rising hook. Back out of reach during the wind-up. The crowned Cantor lifts both arms when he calls down a curse.
 
 Guards patrol the aisles, investigate rifle and shotgun fire, and track sprinting footsteps. Break sight and move quietly to leave them searching the wrong corner. A hunter can sidestep your aim while its partner closes in. Keep track of any that scatter into bats. The flock evades gunfire until it reforms on the masonry or rafters. You can shoot a vampire while it crawls upside down or leaps between surfaces.
 
@@ -76,7 +76,7 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw and claw motion, foot planting, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, patrols, noise investigation, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, planted feet and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, patrols, noise investigation, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
 

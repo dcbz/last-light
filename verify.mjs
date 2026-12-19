@@ -52,7 +52,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','claw']){
  const before=sources;bank(kind);assert(sources>before)
 }
 console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
@@ -243,6 +243,49 @@ function solo(id=0){
  assert.equal(atlas.size,4)
  console.log('Four faces, jaw, snarl, claws, foot planting, directional flinch and collapse passed')
 }
+// A planted foot must stay put while the hip travels. Sample both claw
+// arcs at the damage beat and verify their range in a close encounter.
+for(const hz of [30,60,120]){
+ const e=solo(1),dt=1/hz
+ e.g.rotation.set(0,0,0);e.g.position.set(0,0,0);e.resetMotion();e.state='rush'
+ let contacts=0
+ for(let i=0;i<hz*2;i++){
+  e.g.position.z+=dt*3.1
+  e.pose(i*dt,1,0,0,.19,0,0,0,dt)
+  if(i<hz*.5)continue
+  for(const l of e.legs)if(l.planted){
+   const pos=l.foot.getWorldPosition(new V())
+   assert(pos.distanceTo(l.plant)<.012)
+   contacts++
+  }
+ }
+ assert(contacts>hz*.8)
+ for(let strike=0;strike<2;strike++){
+  const wrist=e.arms[strike].wrist
+  e.state='strike';e.duration=.48;e.reachLimit=strike?.66:.98
+  let start,impact,end
+  const sample=u=>{
+   e.clock=(1-u)*e.duration
+   e.pose(u,0,Math.sin(Math.PI*u),0,0,0,0,0,dt)
+   return wrist.getWorldPosition(new V()).sub(e.g.position)
+  }
+  for(let i=0;i<=Math.ceil(hz*e.duration);i++) {
+   const u=Math.min(1,i*dt/e.duration)
+   if(!start&&u>=.39)start=sample(.39)
+   if(!impact&&u>=.61)impact=sample(.61)
+   if(!end&&u>=.8)end=sample(.8)
+   sample(u)
+  }
+  assert((strike?1:-1)*start.x>.38&&(strike?1:-1)*end.x<-.2)
+  assert(strike?start.y<1.19:start.y>1.56)
+  assert(Math.abs(impact.x)<.13&&impact.y>1.43&&impact.y<1.76)
+  assert(Math.abs(impact.z-e.reachLimit)<.06)
+  e.state='recover'
+  for(let i=0;i<hz*.5;i++)e.pose(1,0,0,0,.12,0,0,0,dt)
+  assert(e.torso.position.y>.88)
+ }
+}
+console.log('Planted soles, mirrored claw arcs, close reach and recovery at 30, 60 and 120 Hz passed')
 function until(e,state,max=12){
  for(let n=0;n<60*max&&e.state!==state&&g.params().playing;n++)run(1/60)
  assert.equal(e.state,state)
@@ -284,6 +327,7 @@ function pointAt(bone){
  assert(e.g.position.distanceTo(locked)<.001)
  assert.equal(g.params().hp,100)
  e=solo();until(e,'warn');until(e,'recover');assert.equal(g.params().hp,78)
+ run(.14);assert(e.arms.some(a=>a.wrist.getWorldPosition(new V()).y<.32))
  // Move through an exit during a wind-up. The hunter must find a safe
  // landing instead of locking up or following us through the wall.
  e=solo();until(e,'warn');g.hero.set(13.72,1.65,4.6)
@@ -372,6 +416,7 @@ function pointAt(bone){
  run(.15);assert(g.blade.g.visible);run(.21);assert.equal(g.stats().stake,0)
  assert(!g.blade.touching()&&g.blade.shaft.position.distanceTo(g.blade.heart)>.1)
  run(.12);assert.equal(g.stats().stake,1);assert(g.blade.g.parent===g.scene)
+ assert(e.arms[0].flex[0].morphTargetInfluences[0]>.6)
  run(.08)
  const heart=g.blade.heart.clone(),inside=g.blade.shaft.position.clone()
  const end=new V(0,0,.145).applyQuaternion(g.blade.shaft.quaternion).add(inside)

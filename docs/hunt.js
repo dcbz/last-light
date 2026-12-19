@@ -2,6 +2,7 @@ import {inside,sector} from './layout.js'
 import * as T from './three.js'
 import {V,rand} from './scene.js'
 import {bats} from './bats.js'
+import {contact} from './choreography.js'
 
 const clamp=T.MathUtils.clamp,ground=new V(0,1,0),roof=new V(0,-1,0)
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -39,7 +40,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
  }
  function reset(e){
-  e.rising=0;e.resetMotion()
+  e.rising=0;e.landed=false;e.reachLimit=1.25;e.resetMotion()
   e.flock??=bats(scene,mobile)
   e.flock.cloud.visible=false;e.shadow.visible=true
   e.g.quaternion.identity()
@@ -203,7 +204,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   }else{
    e.shadow.visible=true
    if(e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(1.05)))damage(e,e.kind==='Elder'?26:22)
-   e.wait=1.45;change(e,'recover',.82)
+   e.landed=true;e.wait=1.45;change(e,'recover',.82)
+   if(flat(e.g.position,hero)<7)sound('land')
   }
  }
  function flight(e,t){
@@ -356,7 +358,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
      e.g.quaternion.slerp(facing,1-Math.exp(-dt*8));moving=.58
     }
    }
-   low=.38
+   low=.085
   }else if(e.state==='findLanding'){
    low=1;findLanding(e)
   }else if(airborne(e.state)){
@@ -365,7 +367,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   }else{
    turn(e,e.normal,dt)
    if(e.state==='search'){
-    low=.68
+    low=.32
     if(tracking||e.guard>0){change(e,'rush',3);sound('growl')}
     else if(e.clock<=0){e.active=false;e.awaken=0;e.hidden=false;change(e,'idle')}
     else if(flat(e.memory,p)>.67&&!e.stun){
@@ -396,7 +398,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
      else travel(e,{point:e.goal,normal:ground,type:'ground'},'dive')
     }
    }else if(e.state==='recover'){
-    low=Math.max(0,e.clock/e.duration)
+    low=(e.landed?.89:.14)*T.MathUtils.smoothstep(e.clock/e.duration,0,.91)
     if(e.clock<=0){
      if(e.cooldown<=0&&d<4){e.side*=-1;vanish(e)}
      else if(d>4&&e.id%2)flank(e)
@@ -404,11 +406,12 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
     }
    }else if(e.state==='strike'){
     attack=Math.sin(Math.PI*clamp(1-e.clock/e.duration,0,1))
-    if(e.clock<e.duration*.39&&!e.struck){
+    if(e.clock<=e.duration*(1-contact)&&!e.struck){
      e.struck=true
+     if(d<3&&!e.stun)sound('claw')
      if(d<1.85&&!e.stun&&visible(hero,center))damage(e,e.kind==='Ravager'?20:17)
     }
-    if(e.clock<=0){e.wait=e.kind==='Ravager'?.94:1.16;change(e,'recover',.69)}
+    if(e.clock<=0){e.landed=false;e.wait=e.kind==='Ravager'?.94:1.16;change(e,'recover',.69)}
    }else if(e.state==='stalk'||e.state==='rush'){
     const press=e.guard>0||reloading&&d<8&&sight||escape
     const partner=!press&&enemies.some(f=>f!==e&&f.hp>0&&f.active&&
@@ -457,6 +460,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.air+=((e.state==='jump'||e.state==='dive'||e.state==='drop'?1:0)-e.air)*blend
   e.anim+=dt*(2.2+e.pace*8.8+e.air*2)
   const look=Math.asin(clamp(forward.subVectors(hero,p).addScaledVector(e.normal,-(1.78-.56*e.crouch)).normalize().dot(e.normal),-.8,.8))
+  e.reachLimit=clamp(flat(p,hero)-.48,.34,1.25)
   e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='dive'?0:look*.73,dt)
   if(e.rising>0){
    e.rising=Math.max(0,e.rising-dt)

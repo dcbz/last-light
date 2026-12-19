@@ -56,6 +56,7 @@ export function execution(scene){
   if(direction.lengthSq()<.001)cam.getWorldDirection(direction).setY(0).negate()
   direction.normalize()
   right.crossVectors(up,direction)
+  v.savePose()
   const p=v.g.position
   v.g.rotation.set(0,Math.atan2(direction.x,direction.z),0)
   distance=1.16
@@ -83,6 +84,7 @@ export function execution(scene){
    b.rotation.z=s*(.74-.21*lift+.49*shock+.43*slump)
    el.rotation.x=-.61+.34*shock
   }
+  if(t<.18)e.blendFromPose(ease(t,0,.18))
   body.updateWorldMatrix(true,false)
   heart.set(.062,.365,.203).applyMatrix4(body.matrixWorld)
   const punch=motion?.046*Math.sin(Math.PI*ease(t,contact,.57)):0
@@ -117,6 +119,11 @@ export function execution(scene){
    arm.copy(eye).addScaledVector(right,s*.41).addScaledVector(up,-.43)
    sleeve.position.copy(fist.position).addScaledVector(right,s*.043)
    scratch.subVectors(arm,sleeve.position)
+   if(s<0){
+    const grip=ease(t,.13,.345)*(1-ease(t,.55,.82))
+    target.copy(sleeve.position).addScaledVector(scratch,.32).sub(e.g.position)
+    e.resist(target,grip,ease(t,.25,.41)*(1-ease(t,.50,.65)))
+   }
    sleeve.scale.y=scratch.length()
    sleeve.quaternion.setFromUnitVectors(up,scratch.normalize())
   }
