@@ -1,0 +1,280 @@
+import * as T from './three.js'
+import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight} from './scene.js'
+import {weapon,vampire} from './models.js'
+const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const touch=matchMedia('(pointer:coarse)').matches
+const compass=['N','NE','E','SE','S','SW','W','NW']
+export function createGame({pref,sound,onPause,finish}){
+ const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.autoClear=false
+ let canvas=renderer.domElement;$('#world').append(canvas)
+ let scene=new T.Scene(),cam=new T.PerspectiveCamera(71,1,.04,65)
+ scene.background=new T.Color(0x392723);scene.fog=new T.FogExp2(0x483739,.039)
+ cam.rotation.order='YXZ'
+ const {colliders,shutters,animate}=cathedral(scene)
+ const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=[weapon(rig,false),weapon(rig,true)]
+ rig.add(new T.HemisphereLight(0xffedde,0x9b9aaa,1.7))
+ let rim=new T.DirectionalLight(0xffcd88,3.2);rim.position.set(-4,6,-4);rig.add(rim)
+ let front=new T.DirectionalLight(0xcbd7f3,1.65);front.position.set(3,1,4);rig.add(front)
+ const blast=new T.PointLight(0xffae55,0,6),highlight=new T.PointLight(0xff932a,0,4)
+ scene.add(blast);rig.add(highlight);highlight.position.set(.16,-.15,-1)
+ const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
+ const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
+ let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads,recoil,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,drag,joy,hadLock=false,alarmed=false,cleared,gameOver,zoom=0
+ let hurtAngle=0,muzzle=0,flowDirty=true,alertTime=0
+ const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
+ const gridW=40,gridH=60,dirs=[-1,1,-40,40,-39,39,-41,41]
+ let walkable=new Uint8Array(2400),field=new Int16Array(2400),queue=new Int16Array(2400),cell=-1
+ const idx=(x,z)=>clamp(Math.floor((x+10)*2),0,39)+gridW*clamp(Math.floor((z+15)*2),0,59)
+ const cx=i=>i%gridW*.5-9.75,cz=i=>Math.floor(i/gridW)*.5-14.75
+ function open(x,z,r=.31){
+ if(Math.abs(x)>9.49-r||Math.abs(z)>14.68-r)return false
+ for(let c of colliders)if(Math.abs(x-c.x)<c.w+r&&Math.abs(z-c.z)<c.d+r)return false
+ return true}
+ for(let i=0;i<2400;i++)walkable[i]=+open(cx(i),cz(i),.32)
+ function flow(){
+ let start=idx(hero.x,hero.z);if(!flowDirty&&start===cell)return;flowDirty=false;cell=start;field.fill(9999)
+ field[start]=0;let n=0,tail=1;queue[0]=start
+ while(n<tail){let i=queue[n++];for(let j=0;j<4;j++){let k=i+dirs[j];if(walkable[k]&&field[k]===9999){field[k]=field[i]+1;queue[tail++]=k}}}
+ }
+ function moveBy(p,x,z,r){if(open(p.x+x,p.z,r))p.x+=x;if(open(p.x,p.z+z,r))p.z+=z}
+ function resize(){
+ let w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,Number(pref.quality)));renderer.setSize(w,h,false)
+ cam.aspect=view.aspect=w/h;cam.updateProjectionMatrix();view.updateProjectionMatrix()
+ }
+ addEventListener('resize',resize);resize()
+ for(let i=0;i<8;i++)monsters.push({...vampire(scene,i),id:i})
+ for(let i=0;i<3;i++){
+ let g=group(scene);cyl(g,barrelMat,0,.044,0,.195,.234,.082);cyl(g,uvMat,0,.091,0,.16,.16,.02);cyl(g,barrelMat,0,.106,0,.12,.12,.02)
+ for(let j=0;j<4;j++)box(g,uvMat,Math.cos(j*PI/2)*.079,.121,Math.sin(j*PI/2)*.079,.021,.012,.021)
+ let a=mesh(g,new T.RingGeometry(.59,.607,56),uvMat,0,.024,0);a.rotation.x=-PI/2;pool(g,0,0,2,2,0x38baff,.77);glow(g,0,.15,0,0x5bcfff,1.05,.65)
+ traps.push({g,active:false})
+ }
+ const puff=new T.IcosahedronGeometry(1),colors=[0xffaf3a,0x8a1209,0x7deaff,0xff6c14,0x3a2921].map(lit)
+ for(let i=0;i<210;i++){let o=mesh(scene,puff,colors[0]);o.visible=false;particles.push({o,v:new V(),life:0})}
+ const trails=[]
+ for(let i=0;i<5;i++){let m=new T.LineBasicMaterial({color:0xffcf88,transparent:true,opacity:.6,depthWrite:false,blending:T.AdditiveBlending});let geo=new T.BufferGeometry().setFromPoints([new V(),new V()]);let o=new T.Line(geo,m);o.frustumCulled=false;o.visible=false;scene.add(o);trails.push({o,ttl:0})}
+ let pIdx=0
+ function burst(p,kind,n=16,strength=1){
+ for(let i=0;i<n;i++){let a=particles[pIdx++%particles.length];a.o.visible=true;a.o.position.copy(p);a.o.material=colors[kind===3&&i%2?0:kind];a.life=a.max=rand(.17,.74)
+ a.size=rand(.014,.055);a.v.set(rand(-1,1),rand(.1,2.4),rand(-1,1)).multiplyScalar(strength);a.gravity=kind===3?-1.8:7}
+ }
+ function trapAt(x,z){
+ const a=traps.find(t=>!t.active);if(!a||!open(x,z,.15))return false
+ a.g.position.set(x,0,z);a.g.visible=a.active=true;trapCount--;return true
+ }
+ function deploy(){
+ if(!trapCount)return say('No UV traps left')
+ let x=hero.x-Math.sin(yaw)*1.5,z=hero.z-Math.cos(yaw)*1.5
+ if(traps.some(t=>t.active&&dist(t.g.position,{x,z})<1)||!trapAt(x,z))return say('Find clear ground')
+ sound('reload');say('UV trap armed')
+ }
+ function say(msg,d=1.45){$('#notice').textContent=msg;messageTime=d}
+ function resetInput(){for(let k in keys)keys[k]=false;move.x=move.z=0;held=aiming=false;drag=joy=null;$('#stick div').style.transform='none'}
+ function lock(){
+ if(touch||document.pointerLockElement===canvas||!canvas.requestPointerLock)return
+ try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
+ }
+ function resume(){resetInput();playing=true;last=performance.now();resize();lock();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop)}
+ function stop(){playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
+ function pause(){if(!playing)return;stop();onPause()}
+ function start(entry,load,placed){
+ stop()
+ stats={kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]*.029;pitch=.018;hp=100
+ alarmed=cleared=gameOver=false;flowDirty=true;ammo=[30,1];reserve=[150,17];weaponId=load;trapCount=3
+ zoom=ads=recoil=bob=fireWait=reload=swapTime=hitTime=damageTime=messageTime=walkTime=muzzle=alertTime=0
+ for(let a of shutters)a.part.visible=true
+ for(let a of breaches){a.g.traverse(o=>{if(o.isMesh||o.isSprite){if(o.isMesh&&o.geometry.type!=='PlaneGeometry')o.geometry.dispose();o.material.dispose()}});a.g.removeFromParent()}
+ breaches.length=0
+ for(let a of traps)a.g.visible=a.active=false
+ for(let t of trails)t.o.visible=false;for(let a of particles){a.life=0;a.o.visible=false}
+ for(let [x,z] of placed)trapAt(x,z)
+ let positions=[[0,2.1],[-6.6,-.3],[6.6,-2.8],[-2,-5.4],[2.6,-9.6],[-7.5,-11.4],[7.5,-10.8],[0,-10.5]]
+ for(let [i,e] of monsters.entries()){
+ let [x,z]=positions[i];e.g.position.set(x,0,z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
+ Object.assign(e,{hp:100,active:false,attack:0,wait:0,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
+ }
+ $('#notice').textContent='';$('#marker').textContent='';$('#hurt').style.opacity=0
+ cam.rotation.set(pitch,yaw,0,'YXZ');updateHud();resume()
+ }
+ function change(n){if(n===weaponId||gameOver)return;weaponId=n;reload=0;swapTime=.36;fireWait=.32;held=false;aiming=false;sound('ui')}
+ function reloadNow(){
+ let id=weaponId;if(reload>0||ammo[id]===(id?1:30)||!reserve[id]||gameOver)return
+ reload=reloadLength=id?1.06:1.65;sound('reload')
+ }
+ function kill(e,how){
+ if(e.hp<=0&&e.death>0)return
+ e.hp=0;e.death=.68;e.burn.visible=how==='sun'||how==='trap'
+ stats.kills++;if(how==='sun'||how==='trap')stats[how]++
+ let p=e.g.position.clone();p.y=1.24;burst(p,how==='trap'?2:how==='sun'?3:1,42,1.6);sound(e.burn.visible?'burn':'hit')
+ say(({sun:'Sunlight',trap:'UV trap',head:'Headshot',bow:'Silver bolt',shot:'Vampire slain'})[how]+'  ·  '+stats.kills+' / 8',1.1)
+ if(stats.kills===8){cleared=true;gameOver=1.15}
+ }
+ function breach(a){
+ if(!a.part.visible)return
+ a.part.visible=false;let g=group(poolFX)
+ sunlight(g,a.y,a.z,1);breaches.push({g,y:a.y,z:a.z});stats.holes++
+ burst(new V(-9.73,a.y,a.z),4,28,2.5);burst(new V(-9.65,a.y,a.z),0,24,2)
+ sound('burn');say('Sunlight breached the wall')
+ }
+ function aimHit(){
+ cam.getWorldDirection(aimDir);ray.set(hero,aimDir)
+ let best=60,target=null,part=null
+ function test(x,y,z,w,h,d,e){
+ hitBox.min.set(x-w,y-h,z-d);hitBox.max.set(x+w,y+h,z+d)
+ if(ray.intersectBox(hitBox,pt)){let l=hero.distanceTo(pt);if(l<best){best=l;target=e;part=null}}
+ }
+ for(let c of colliders)test(c.x,c.h*.5,c.z,c.w,c.h*.5,c.d,null)
+ for(let e of monsters)if(e.hp>0){let p=e.g.position;test(p.x,.86,p.z,.34,.84,.31,e);test(p.x,1.72,p.z,.22,.21,.24,e)}
+ for(let a of shutters)if(a.part.visible)testPanel(a)
+ function testPanel(a){let old=best;test(a.stone?-9.87:-9.93,a.y,a.z,a.stone?.226:.095,a.stone?.41:.457,a.stone?.602:.496,null);if(best<old)part=a}
+ for(let [k,d] of [['x',10],['z',14.95],['y',13.5]]){
+ let t=((aimDir[k]>0?d:k==='y'?0:-d)-hero[k])/aimDir[k]
+ if(t>0&&t<best){best=t;target=part=null}
+ }
+ return {target,part,point:ray.at(best,new V())}
+ }
+ function fire(){
+ if(fireWait>0||reload>0||gameOver||!playing)return
+ if(!ammo[weaponId]){if(reserve[weaponId])reloadNow();else say('Empty  ·  switch weapons');return}
+ ammo[weaponId]--;let bow=weaponId===1;fireWait=bow?.61:.11;recoil=bow?.62:1;muzzle=bow?0:.061
+ sound(bow?'bow':'shot');if(!bow&&!alarmed){alarmed=true;alertTime=stats.time}
+ let {target:e,part,point}=aimHit()
+ let trace=trails.find(t=>!t.o.visible)
+ if(trace){
+ let a=new V(.14*(1-ads),-.19+.115*ads,-1).applyQuaternion(cam.quaternion).add(hero)
+ let attr=trace.o.geometry.attributes.position;attr.setXYZ(0,a.x,a.y,a.z);attr.setXYZ(1,point.x,point.y,point.z);attr.needsUpdate=true
+ trace.o.visible=true;trace.ttl=bow?.135:.082;trace.o.material.color.setHex(bow?0xffebc5:0xffb14a)
+ }
+ if(e){
+ let head=point.y>1.53;e.active=true;e.hp-=bow||head?110:36;e.stun=.19
+ burst(point,1,12,1.6);sound('hit');hitTime=.16;$('#marker').textContent='×';$('#marker').style.color=e.hp<=0?'#ff4b25':'white'
+ if(e.hp<=0)kill(e,head?'head':bow?'bow':'shot')
+ }else if(part)breach(part)
+ else burst(point,0,9,1.9)
+ if(bow)held=false
+ if(!ammo[weaponId]&&reserve[weaponId])reloadNow()
+ }
+ function tickEnemy(e,dt){
+ let p=e.g.position
+ if(e.hp<=0){
+ if(e.death>0){e.death-=dt;e.g.scale.y=Math.max(.001,e.death/.68);e.g.rotation.x-=dt*1.5;if(e.burn.visible){pt.copy(p);pt.y=rand(.3,1.4);burst(pt,3,3)}if(e.death<=0)e.g.visible=false}
+ return}
+ let d=dist(p,hero),id=e.id
+ if(!e.active&&((stats.time>2&&d<8)||(alarmed&&stats.time>alertTime+id*1.8)||stats.time>8+id*4.5)){
+ e.active=true;if(id%2===0)sound('growl')
+ }
+ for(let t of traps){if(t.active&&dist(t.g.position,p)<1.32){
+ t.active=t.g.visible=false;burst(t.g.position,2,42,2.5)
+ for(let f of monsters)if(f.hp>0&&dist(f.g.position,t.g.position)<3.25)kill(f,'trap')
+ return
+ }}
+ let burning=breaches.some(a=>Math.abs(a.z-p.z)<.84&&a.y-(p.x+10)*.044<2.43)
+ e.burn.visible=burning
+ if(burning){e.burning+=dt;e.stun=.15;pt.copy(p);pt.y=rand(.4,1.66);burst(pt,3,4);if(e.burning>.26){kill(e,'sun');return}}
+ e.wait-=dt;e.stun=Math.max(0,e.stun-dt);e.attack=Math.max(0,e.attack-dt)
+ let walk=e.active&&d>1.29&&!e.stun
+ let dx=hero.x-p.x,dz=hero.z-p.z
+ if(walk){
+ let steps=Math.ceil(d/.3),direct=true
+ for(let j=1;j<steps;j++)if(!open(p.x+dx*j/steps,p.z+dz*j/steps,.295)){direct=false;break}
+ if(!direct){
+ let at=idx(p.x,p.z),best=Infinity,to=at
+ for(let offset of dirs){
+ let k=at+offset;if(!walkable[k])continue
+ let cost=field[k]+Math.hypot(cx(k)-hero.x,cz(k)-hero.z)*.09
+ if(Math.abs(offset)>40||Math.abs(offset)===39){if(!open((p.x+cx(k))/2,(p.z+cz(k))/2,.3))continue;cost+=.34}
+ if(cost<best){best=cost;to=k}}
+ dx=cx(to)-p.x;dz=cz(to)-p.z
+ }
+ let sp=e.speed*(d<5?1.42:1)*dt/Math.max(.01,Math.hypot(dx,dz));moveBy(p,dx*sp,dz*sp,.28)
+ for(let f of monsters){if(f===e||f.hp<=0)continue;let a=f.g.position,b=dist(p,a);if(b<.72&&b>.001)moveBy(p,(p.x-a.x)*dt*3,(p.z-a.z)*dt*3,.28)}
+ }
+ if(e.active)e.g.rotation.y=Math.atan2(dx,dz)
+ if(d<1.48&&e.active&&e.wait<=0&&!e.stun&&!gameOver){e.attack=.43;e.wait=1.53}
+ if(e.attack>0&&e.attack<=.21&&!e.struck){e.struck=true;if(d<1.77&&!e.stun&&!gameOver){hurtAngle=Math.atan2(p.x-hero.x,hero.z-p.z);hp=Math.max(0,hp-17);sound('pain');damageTime=.58;if(!hp)gameOver=.78}}
+ if(e.attack===0)e.struck=false
+ e.anim+=dt*(walk?8.8:1.8);e.pose(e.anim,walk?1:0,Math.sin(e.attack/.43*PI),e.stun*5)
+ }
+ function updateHud(){
+ $('#hp').textContent=hp;$('.meter div').style.width=hp+'%';$('#remaining').textContent=8-stats.kills
+ $('#traps').textContent='F  /  UV TRAPS  × '+trapCount;$('#gun').textContent=weaponId?'02  /  CROSSBOW':'01  /  ASSAULT RIFLE';$('#rounds').textContent=String(ammo[weaponId]).padStart(2,'0');$('#reserve').textContent='/ '+reserve[weaponId]
+ let angle=(-yaw*180/PI%360+360)%360
+ $('#compass').textContent=compass[Math.round(angle/45)%8]+'  '+String(Math.floor(angle)).padStart(3,'0')+'°'
+ $('#direction').style.transform='translate(-50%,-50%) rotate('+(hurtAngle+yaw)+'rad)';$('#direction').style.opacity=damageTime*2;$('#reticle').style.opacity=1-ads;$('#hurt').style.opacity=Math.max(damageTime*1.5,hp<26?.3:0)
+ let hint=''
+ if(reload>0)hint=weaponId?'Loading bolt':'Reloading'
+ else if(!ammo[weaponId])hint='Empty · switch weapons'
+ else if(stats.time<6)hint=touch?'Drag right to look  ·  Left stick to move':document.pointerLockElement?'WASD  Move    ·    1 / 2  Weapons    ·    F  Trap':'Click to aim  ·  Drag to look  ·  WASD to move'
+ else if(!stats.holes&&stats.time<13)hint='Shoot the cracked stone or shutters on the west wall'
+ else if(ammo[weaponId]<7&&!weaponId)hint='R   Reload'
+ if($('#tip').textContent!==hint)$('#tip').textContent=hint
+ }
+ function loop(now){
+ if(!playing)return
+ let dt=clamp((now-last)*.001,0,.05);last=now;stats.time+=dt
+ fireWait-=dt;swapTime=Math.max(0,swapTime-dt);muzzle=Math.max(0,muzzle-dt);damageTime=Math.max(0,damageTime-dt)
+ if((hitTime-=dt)<=0)$('#marker').textContent=''
+ if((messageTime-=dt)<=0)$('#notice').textContent=''
+ if(reload>0&&(reload-=dt)<=0){let n=Math.min(reserve[weaponId],(weaponId?1:30)-ammo[weaponId]);ammo[weaponId]+=n;reserve[weaponId]-=n;reload=0}
+ let x=+!!keys.KeyD-!!keys.KeyA+move.x,z=+!!keys.KeyS-!!keys.KeyW+move.z
+ let sprint=(keys.ShiftLeft||keys.ShiftRight)&&!aiming,vel=(sprint?6.5:aiming?2.35:4.2)*dt/Math.max(1,Math.hypot(x,z)),moving=Math.hypot(x,z)>.1
+ if(!gameOver){
+ yaw+=dt*1.7*(+!!keys.ArrowLeft-!!keys.ArrowRight);pitch=clamp(pitch+dt*1.3*(+!!keys.ArrowUp-!!keys.ArrowDown),-1.38,1.38)
+ moveBy(hero,(x*Math.cos(yaw)+z*Math.sin(yaw))*vel,(z*Math.cos(yaw)-x*Math.sin(yaw))*vel,.34)
+ if(moving){bob+=dt*(sprint?13:9);if((walkTime-=dt)<=0){sound('step');walkTime=sprint?.29:.43}}
+ hero.y=1.65+(moving&&pref.motion?.027*Math.sin(bob):0)
+ }else{
+ gameOver-=dt;if(!cleared)hero.y=Math.max(.34,hero.y-2.5*dt)
+ if(gameOver<=0){stop();finish(stats);return}
+ }
+ ads+=((aiming&&reload<=0?1:0)-ads)*Math.min(1,dt*15)
+ cam.fov=71-ads*24;cam.updateProjectionMatrix()
+ cam.rotation.set(pitch+(pref.motion?recoil*.011:0),yaw,0,'YXZ')
+ if(held)fire()
+ flow();for(let e of monsters)tickEnemy(e,dt)
+ for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);a.o.scale.setScalar(Math.max(.001,a.size*a.life/a.max));if(a.life<=0||a.o.position.y<0){a.o.visible=false;a.life=0}}
+ let r=reload>0?Math.sin(reload/reloadLength*PI):0,sway=(1-ads)*(moving&&pref.motion?.013:.002)
+ for(let [i,{g,flash}] of arsenal.entries()){
+ g.visible=i===weaponId;flash.visible=muzzle>0&&!i;flash.rotation.z=now
+ g.position.set(.165*(1-ads)+Math.sin(bob*.5)*sway,-.269+.127*ads+Math.sin(bob)*sway-r*.13-swapTime*.82,-.205+ads*.062+recoil*.051)
+ g.rotation.set(recoil*.053+r*.24,-r*.39,-r*.78+(1-ads)*.018)
+ }
+ recoil=Math.max(0,recoil-dt*9);blast.position.copy(hero);blast.intensity=muzzle*94;highlight.intensity=muzzle*22
+ for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
+ animate(stats.time);updateHud()
+ renderer.clear();renderer.render(scene,cam);renderer.clearDepth();renderer.render(rig,view)
+ frame=requestAnimationFrame(loop)
+ }
+ function look(dx,dy){let v=pref.sense*.000051*(touch?1.82:1)*(1-ads*.47);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.38,1.38)}
+ addEventListener('keydown',e=>{
+ if(!playing||e.repeat)return;keys[e.code]=true
+ if(e.code==='KeyR')reloadNow();if(e.code==='KeyF')deploy();if(e.code==='Digit1')change(0);if(e.code==='Digit2')change(1)
+ if(e.code==='Space'){held=true;fire();e.preventDefault()}
+ })
+ addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')held=false})
+ addEventListener('wheel',e=>{if(playing&&swapTime<=0)change(1-weaponId)})
+ addEventListener('blur',pause)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+ document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)hadLock=true;else if(hadLock&&playing)pause()})
+ canvas.oncontextmenu=e=>e.preventDefault()
+ canvas.onpointerdown=e=>{
+ if(!playing)return
+ if(e.pointerType==='touch'){drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return}
+ if(!document.pointerLockElement)lock()
+ if(e.button===0){held=true;fire()}if(e.button===2)aiming=true
+ }
+ addEventListener('mousemove',e=>{if(playing&&!touch&&(document.pointerLockElement===canvas||e.buttons||!canvas.requestPointerLock))look(e.movementX,e.movementY)})
+ canvas.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}
+ let stick=$('#stick')
+ function steer(e){let b=stick.getBoundingClientRect(),x=e.clientX-b.x-b.width/2,z=e.clientY-b.y-b.height/2,l=Math.max(34,Math.hypot(x,z));move.x=x/l;move.z=z/l;$('#stick div').style.transform='translate('+move.x*28+'px,'+move.z*28+'px)'}
+ stick.onpointerdown=e=>{joy=e.pointerId;stick.setPointerCapture(joy);steer(e)};stick.onpointermove=e=>{if(e.pointerId===joy)steer(e)}
+ function release(e){
+ if(e.pointerId===joy){joy=null;move.x=move.z=0;$('#stick div').style.transform='none'}
+ if(drag?.id===e.pointerId)drag=null
+ if(e.pointerType!=='touch'||e.target.id==='fire'){if(e.button===0||e.pointerType==='touch')held=false;if(e.button===2)aiming=false}
+ }
+ addEventListener('pointerup',release);addEventListener('pointercancel',release)
+ $('#fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);held=true;fire()};$('#swap').onclick=()=>change(1-weaponId);$('#trap').onclick=deploy;$('#reload').onclick=reloadNow;$('#aim').onclick=()=>aiming=!aiming
+ return {start,pause,resume,stop,resize}
+}
