@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import {V,PI} from './scene.js'
-import {sampleStrike,contact as damageBeat} from './choreography.js'
+import {sampleRun,sampleStrike,contact as damageBeat} from './choreography.js'
 const {sin,cos,abs,min,max}=Math
 const {clamp,smoothstep:ease,lerp:mix}=T.MathUtils
 const down=new V(0,-1,0)
@@ -22,7 +22,9 @@ function reach(thigh,shin,target,pole,l1,l2){
 
 export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id,type){
  const feral=type===1,elder=type===3,widow=type===2
- const cadence=feral?2.04:elder?1.87:1.94
+ const cadence=feral?2.13:elder?1.96:2.06
+ const runLimb=[new Float32Array(6),new Float32Array(6)]
+ let shield=0,carve=0,surge=0
  const track=new Float32Array(8),aimHand=new T.Quaternion(),palm=new T.Euler(0,0,0,'YXZ')
  const previousForward=new V(),footPosition=new V()
  let turnLag=0,scan=0,alert=0,beat=0,breathing=0,gait=0,grip=0
@@ -71,7 +73,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   hand=id%2?1:-1;lastState=''
   for(const leg of legs)leg.planted=false
   previousForward.set(0,0,1).applyQuaternion(g.quaternion)
-  turnLag=scan=alert=beat=gait=grip=0;breathing=id*1.78;track.fill(0)
+  shield=carve=surge=0;turnLag=scan=alert=beat=gait=grip=0;breathing=id*1.78;track.fill(0)
  }
  function react(point,part,power){
   if(point){
@@ -109,6 +111,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   const change=state!==lastState,falling=state==='down'
   const blend=1-Math.exp(-dt*14)
   let strideLength=1.24
+  e.footfall=0
   if(dt){
    velocity.subVectors(g.position,old).applyQuaternion(inv.copy(g.quaternion).invert())
    const travel=velocity.setY(0).length()
@@ -116,9 +119,14 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    if(step>.0001)heading.lerp(velocity.normalize(),1-Math.exp(-dt*22)).normalize()
    // A walking pace has a shorter stride. A sideways dodge leads with
    // the outside foot rather than crossing both knees through each other.
-   gait=mix(gait,ease(step/dt,1.25,3.45),blend)
+   gait=mix(gait,ease(step/dt,1.26,3.25),blend)
+   surge=mix(surge,clamp(step/(dt*3.8)-velocityBlend,-1,1),blend)
+   shield=mix(shield,ease(e.fear||0,0,.31),1-Math.exp(-dt*22))
+   carve=mix(carve,heading.x*velocityBlend,1-Math.exp(-dt*10))
    strideLength=onWall?1.06:mix(1.24,cadence,gait)*(1-.29*abs(heading.x))
+   const before=phase
    phase=(phase+step/strideLength)%1
+   if(!onWall&&travel>dt*1.75&&Math.floor(before*2)!==Math.floor(phase*2))e.footfall=phase<.5?-1:1
    previousForward.applyQuaternion(inv)
    const turn=clamp(Math.atan2(-previousForward.x,previousForward.z),-.22,.22)
    turnLag=mix(turnLag,onWall||airborne?0:clamp(turn/dt,-4,4),1-Math.exp(-dt*9))
@@ -137,9 +145,17 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    clothLag=mix(clothLag,clamp(velocityBlend+air*.85,0,1),1-Math.exp(-dt*5))
    latency=mix(latency,look,1-Math.exp(-dt*11))
    lastState=state
-  }else{weight=low;climb=0;velocityBlend=0;finishing=slash=landing=impact=0}
+  }else{shield=carve=surge=gait=0;weight=low;climb=0;velocityBlend=0;finishing=slash=landing=impact=0}
   old.copy(g.position)
   const stride=phase*2*PI,walk=clamp(max(pace*.75,velocityBlend),0,1)
+  const run=gait*walk*(1-climb)*(1-air)*(1-shield)*(1-.77*abs(carve))
+  const drive=run*(1-ease(weight,.53,.89))
+  const evade=-(e.glareSide||-1)*shield
+  const front=cos(stride-.31),support=sin(stride+.19)
+  const impactWave=cos(2*stride-1.46)
+  e.push=1-.073*drive*sin(2*stride+.31)
+  sampleRun(runLimb[0],phase)
+  sampleRun(runLimb[1],(phase+.5)%1)
   const flight=airborne&&e.duration?clamp(1-e.clock/e.duration,0,1):0
   const plunge=state==='dive'?ease(flight,.03,.38)*(1-ease(flight,.73,1)):0
   const vault=state==='jump'?sin(PI*flight):0
@@ -167,27 +183,29 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   const crouch=clamp(depth*(onWall||airborne||falling||!dt||state==='idle'||state==='recover'?1:stridePose),0,1)
   const rest=(1-walk)*(1-climb)*(1-air)*(1-coil)*(1-crouch)
   const lateral=heading.x*walk
-  const sway=-sin(stride)*.032*walk+.011*breath+.016*rest+.044*lateral+.031*hand*slash
-  const hip=mix(standingHip,.58,crouch)-.079*walk+.047*walk*sin(stride)**2+.005*breath-.082*air-.052*coil-.079*climb-.064*spring-.088*brace
+  // Shift over the planted leg. Compress after contact and rise in
+  // flight. The shoulders and head absorb part of the vertical travel.
+  const sway=-support*(.033*walk+.018*drive)+.011*breath+.016*rest+.044*lateral+.031*hand*slash
+  const hip=mix(standingHip,.58,crouch)-.082*walk+.044*walk*sin(stride)**2+drive*(.012-.041*impactWave+.022*cos(2*stride))+.005*breath-.082*air-.052*coil-.079*climb-.064*spring-.088*brace-.064*shield
   const chanting=elder?grip:0
-  const pitch=.027+.076*feral-.037*elder+.57*crouch+(.109+.135*feral)*walk*stridePose+.29*air+.57*climb+.13*spring-.27*shock+track[6]-.105*chanting+.29*brace+.12*plunge
-  torso.position.set(sway+side*recoil*.048,hip,.01+track[5]*extension-.095*recoil+.01*breath-.12*spring)
-  torso.rotation.set(pitch,-.178*cos(stride)*walk+.032*breath+.082*rest+hand*slash-side*recoil*.21-.057*turnLag+.2*glance+.14*hand*brace,
-   -.064*sin(stride)*walk+hand*slash*.14+side*recoil*.15+.018*breath-.028*rest-.17*lateral-.042*turnLag-.13*hand*brace,'YXZ')
-  head.position.set(.007*breath,.752+.007*breath,.052+.02*walk+.056*attack+.014*feral)
-  head.rotation.set(-pitch*.89-.74*latency-.24*roar+.038*sin(t*.64)-.23*chanting-recoil*(headHit?.68:.18),
-   -.83*torso.rotation.y+.034*sin(breathing*.56)*(1-walk)+side*recoil*.35+glance+.036*turnLag,
-   -.59*torso.rotation.z+(widow?.14:.055)*sin(breathing*.79)+side*recoil*.24)
+  const pitch=.027+.076*feral-.037*elder+.57*crouch+(.109+.135*feral)*walk*stridePose+.29*air+.57*climb+.13*spring-.27*shock+track[6]-.105*chanting+.29*brace+.12*plunge+drive*(.076+.057*cos(stride*2-1.94))+.16*surge-.24*shield
+  torso.position.set(sway+side*recoil*.048,hip,.01+track[5]*extension-.095*recoil+.01*breath-.12*spring-.085*shield+.028*drive*sin(stride*2-.35))
+  torso.rotation.set(pitch,-.165*front*walk-.113*drive*cos(stride+.12)+.34*evade+.23*carve+.032*breath+.082*rest+hand*slash-side*recoil*.21-.057*turnLag+.2*glance+.14*hand*brace,
+   -.052*sin(stride)*walk-.063*drive*sin(stride+.57)+hand*slash*.14+side*recoil*.15+.018*breath-.028*rest-.14*lateral-.1*evade-.042*turnLag-.13*hand*brace,'YXZ')
+  head.position.set(.007*breath,.752+.007*breath+.02*drive*impactWave,.052+.02*walk+.022*drive+.056*attack+.014*feral)
+  head.rotation.set(-pitch*.89-.74*latency-.24*roar+.038*sin(t*.64)-.23*chanting+.33*shield-recoil*(headHit?.68:.18),
+   -.86*torso.rotation.y+.45*shield+.034*sin(breathing*.56)*(1-walk)+side*recoil*.35+glance+.036*turnLag,
+   -.77*torso.rotation.z+.26*shield+(widow?.14:.055)*sin(breathing*.79)+side*recoil*.24)
   const jaw=clamp(.052+.051*breath+roar*.83+chanting*.63+attack*.91+shock*.42,0,1)
   face.mask.morphTargetInfluences[0]=jaw
   face.mask.morphTargetInfluences[1]=clamp(.08+.074*breath+.93*attack+.92*roar+.35*shock+.38*chanting,0,1)
   if(face.locks)face.locks.morphTargetInfluences[0]=clamp(.115+.065*breath+.53*clothLag+.34*abs(slash)+.45*shock+.24*attack,0,1)
   for(const eye of face.eyesFX){
-   eye.material.opacity=clamp(.23+.07*breath+.53*roar+.27*attack+.49*chanting,0,1)
+   eye.material.opacity=clamp(.23+.07*breath+.53*roar+.27*attack+.49*chanting-.35*shield,0,1)
    eye.scale.set(.048+.13*roar+.025*attack,.026+.05*roar,1)
   }
   const {cloth,mantle}=train
-  cloth.rotation.set(-pitch*.96+.235*clothLag,.08*sin(breathing*.76)-.32*torso.rotation.y-.126*turnLag,.115*sin(stride-.8)*walk+.06*breath)
+  cloth.rotation.set(-pitch*.96+.235*clothLag,.08*sin(breathing*.76)-.32*torso.rotation.y-.126*turnLag-.19*carve+.079*drive*cos(stride-.71),.115*sin(stride-.8)*walk+.06*breath)
   cloth.scale.y=(feral?.69:1)*(1-.46*crouch-.2*air)
   const gust=.165+.65*clothLag+.115*sin(t*.37+id)
   mantle.morphTargetInfluences[0]=gust*(.5+.5*sin(t*.8))
@@ -199,13 +217,16 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   for(const leg of legs){
    const {a,k,foot,s,thigh,shin}=leg
    const u=(phase+(s>0?.5:0))%1
-   const stance=onWall?.5:.53-.14*gait
+   const keys=runLimb[s>0?1:0]
+   const stance=onWall?.5:.53-.18*gait
    const lift=clamp((u-stance)/(1-stance),0,1)
    const swing=sin(PI*lift),roll=sin(2*PI*lift)
-   const step=(stance*.5-u+ease(lift,0,1))*strideLength
+   const swingTime=lift-.029*drive*sin(2*PI*lift)
+   const step=(stance*.5-u+ease(swingTime,0,1))*strideLength
    const amount=ease(walk,0,.46)
-   a.position.set(.099*s+torso.position.x,hip,torso.position.z-cos(stride)*s*walk*.047)
-   target.set(s*(.111+.079*crouch+.193*climb+.063*abs(lateral)),.094+amount*swing*(.101+.16*gait+.047*roll),
+   const liftHeight=mix(swing*(.101+.16*gait+.047*roll),max(0,keys[1]),drive)
+   a.position.set(.099*s+torso.position.x,hip+.018*drive*s*support,torso.position.z-cos(stride)*s*walk*.048)
+   target.set(s*(.111+.079*crouch+.193*climb+.063*abs(lateral)),.094+amount*liftHeight,
     s*(.088+.13*crouch)*(1-amount)-.17*climb)
    target.addScaledVector(heading,step*amount)
    if(!onWall){
@@ -229,7 +250,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    pole.set(s*(.145+crouch*.72),0,1)
    reach(a,k,target,pole,thigh,shin)
    q.copy(a.quaternion).multiply(k.quaternion).invert()
-   foot.rotation.set((.33*swing+.38*roll)*amount+.53*air*(1-brace),s*.125+.22*lateral,0)
+   foot.rotation.set(mix(.33*swing+.38*roll,keys[2],drive)*amount+.53*air*(1-brace),s*.125+.22*lateral,0)
    foot.quaternion.premultiply(q)
   }
   for(const arm of arms){
@@ -245,8 +266,27 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
     s*(.205+.026*breath+.26*depth+.68*air+.42*warn+shock*.23+1.16*chanting+.06*elder+.28*coil+.12*alert))
    el.rotation.set(-.31-.11*rest*(1-s)-.64*walk-.086*sin(breathing*.55+s)+.29*cycle*walk-.55*warn-.128*widow-.65*chanting-.19*alert,s*.07,-s*(.127+.22*attack))
    wrist.rotation.set(.14+.22*cycle*walk-.49*attack+.41*climb,-s*(.94-.74*attack-.62*chanting-.81*climb+.09*sin(breathing*.66+s)),s*.057)
+   const pump=drive*(1-coil)*(1-chanting)
+   if(pump>.001){
+    const keys=runLimb[s>0?1:0],forward=front*s
+    b.position.z+=pump*.033*forward
+    b.position.y+=pump*(.022*forward+.017*s*support)
+    b.rotation.x=mix(b.rotation.x,keys[3]-pitch+.069*s+.057*breath,pump)
+    b.rotation.y=mix(b.rotation.y,-s*(.19+.16*forward),pump)
+    b.rotation.z=mix(b.rotation.z,s*(.29-.104*forward+.056*sin(stride+.42)),pump)
+    el.rotation.x=mix(el.rotation.x,keys[4]+.086*s-.046*breath,pump)
+    el.rotation.z=mix(el.rotation.z,-s*(.15+.085*forward),pump)
+    wrist.rotation.x+=keys[5]*pump
+    wrist.rotation.y+=s*.29*pump
+   }
    let pin=0
-   if(lead&&striking){
+   if(shield>.01&&s===e.glareSide&&!striking){
+    // Throw the forearm between the eyes and the west windows.
+    target.copy(head.position).add(delta.set(-s*.021,-.014,.222))
+    target.applyQuaternion(torso.quaternion).add(torso.position)
+    pole.set(s,-.46,.03)
+    palm.set(-.14,s*.28,-s*1.98,'XYZ');pin=shield
+   }else if(lead&&striking){
     pin=ease(time,0,.245)*(1-ease(time,.92,1.5))
     target.set(s*track[1],track[2]-.065*recoil,track[3]*extension-.18*recoil)
     pole.set(s,-.43,-.26)
@@ -268,7 +308,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
     palm.set(-.46,-s*.31,s*.19,'YXZ');pin=climb
    }
    if(pin>0)placeHand(arm,pin)
-   const curl=clamp(.44+.12*sin(.64*t+s)+.23*walk-.359*attack-.32*climb-.22*brace-.12*plunge-.23*chanting+.19*shock,0,1)
+   const curl=clamp(.44+.12*sin(.64*t+s)+.23*walk-.359*attack-.32*climb-.22*brace-.12*plunge-.27*shield-.16*drive-.23*chanting+.19*shock,0,1)
    for(const o of flex)o.morphTargetInfluences[0]=curl
   }
  }

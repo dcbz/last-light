@@ -2,6 +2,7 @@ import {ritual} from './ritual.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
 import {inside,spawns,sector,names,lightPath,inLight} from './layout.js'
+import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
 import {handling,effects} from './handling.js'
 import {film} from './film.js'
@@ -52,7 +53,17 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
  const gridW=70,gridH=84,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
  const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int16Array(total)
- let cell=-1
+ const sun=daylight(breaches),shade=new Uint8Array(total)
+ let cell=-1,revision=0
+ function updateShade(path){
+  sun.add(path)
+  // Only west-aisle cells can change. Never bar the player's path.
+  for(let z=path.z-1.5;z<=path.z+1.5;z+=.5)for(let x=path.start;x<path.end+.75;x+=.5){
+   const i=idx(x,z)
+   if(sun.unsafe(cx(i),cz(i),.39))shade[i]=0
+  }
+  revision++;cell=-1
+ }
  const idx=(x,z)=>clamp(Math.floor((x+11)*2),0,gridW-1)+gridW*clamp(Math.floor((z+26)*2),0,gridH-1)
  const cx=i=>i%gridW*.5-10.75,cz=i=>Math.floor(i/gridW)*.5-25.75
  const groundCover=colliders.filter(c=>!c.base)
@@ -62,36 +73,55 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   return true
  }
  for(let i=0;i<total;i++)walkable[i]=+open(cx(i),cz(i),.32)
- function flow(goal){
- let start=idx(goal.x,goal.z)
+ function flow(goal,start=idx(goal.x,goal.z)){
  if(start===cell)return
  cell=start;field.fill(9999)
  field[start]=0;let n=0,tail=1;queue[0]=start
- while(n<tail){let i=queue[n++];for(let j=0;j<4;j++){let k=i+dirs[j];if(walkable[k]&&field[k]===9999){field[k]=field[i]+1;queue[tail++]=k}}}
+ while(n<tail){let i=queue[n++];for(let j=0;j<4;j++){let k=i+dirs[j];if(shade[k]&&field[k]===9999){field[k]=field[i]+1;queue[tail++]=k}}}
  }
  function moveBy(p,x,z,r){if(open(p.x+x,p.z,r))p.x+=x;if(open(p.x,p.z+z,r))p.z+=z}
+ function moveHunter(p,x,z,r){
+  if(!breaches.length)return moveBy(p,x,z,r)
+  if(open(p.x+x,p.z,r)&&sun.retreat(p.x,p.z,p.x+x,p.z))p.x+=x
+  if(open(p.x,p.z+z,r)&&sun.retreat(p.x,p.z,p.x,p.z+z))p.z+=z
+ }
+ function darkGoal(start,p){
+  if(shade[start])return start
+  let best=Infinity,to=-1
+  for(let i=0;i<total;i++)if(shade[i]){
+   const cost=(cx(i)-cx(start))**2+(cz(i)-cz(start))**2+.04*((cx(i)-p.x)**2+(cz(i)-p.z)**2)
+   if(cost<best){best=cost;to=i}
+  }
+  return to
+ }
  function navigate(p,goal,distance,e){
   let dx=goal.x-p.x,dz=goal.z-p.z
-  const steps=Math.ceil(Math.hypot(dx,dz)/.29)
-  for(let j=1;j<steps;j++){
-   if(open(p.x+dx*j/steps,p.z+dz*j/steps,.295))continue
-   // Each stalker caches a route to its chosen cover until the target moves.
+  const steps=Math.ceil(Math.hypot(dx,dz)/.25)
+  for(let j=1;j<=steps;j++){
+   const x=p.x+dx*j/steps,z=p.z+dz*j/steps
+   if((j===steps||open(x,z,.295))&&!sun.unsafe(x,z,.37))continue
+   // Each route stays valid until the goal moves or a new beam opens.
    const start=idx(goal.x,goal.z)
-   if(e.routeCell!==start){
-    flow(goal);e.route=field.slice();e.routeCell=start
+   if(e.routeCell!==start||e.revision!==revision){
+    const to=darkGoal(start,p)
+    if(to<0)return
+    flow(goal,to);e.route??=new Int16Array(total);e.route.set(field);e.routeCell=start;e.revision=revision
    }
    let at=idx(p.x,p.z),best=Infinity,to=at
+   if(e.route[at]===0)return
    for(let offset of dirs){
     let k=at+offset
-    if(!walkable[k]||!open((p.x+cx(k))*.5,(p.z+cz(k))*.5,.29))continue
+    if(!shade[k]||e.route[k]===9999||!open((p.x+cx(k))*.5,(p.z+cz(k))*.5,.29))continue
+    if(sun.unsafe((p.x+cx(k))*.5,(p.z+cz(k))*.5,.29))continue
     let cost=e.route[k]+Math.hypot(cx(k)-goal.x,cz(k)-goal.z)*.09
     if(Math.abs(offset)===gridW-1||Math.abs(offset)===gridW+1)cost+=.34
     if(cost<best){best=cost;to=k}
    }
+   if(to===at)return
    dx=cx(to)-p.x;dz=cz(to)-p.z;break
   }
   const step=Math.min(1,distance/Math.max(.001,Math.hypot(dx,dz)))
-  moveBy(p,dx*step,dz*step,.28)
+  moveHunter(p,dx*step,dz*step,.28)
  }
  let danger=null
  function damage(e,amount){
@@ -101,7 +131,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   hp=Math.max(0,hp-amount);sound('pain');damageTime=.58
   if(!hp)gameOver=.78
  }
- const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy,navigate,colliders,sound,fx,damage,warning:e=>{danger=e}})
+ const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,warning:e=>{danger=e}})
  const mission=ritual({scene,hero,enemies:monsters,sound,say,burst,fx,damage,hunters,restore(){
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
@@ -203,7 +233,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(touch)renderer.shadowMap.needsUpdate=true
  for(let a of shutters)setPanel(a,true)
  for(let a of breaches){a.g.traverse(o=>{if(o.isMesh||o.isSprite){if(o.isMesh&&o.geometry.type!=='PlaneGeometry')o.geometry.dispose();o.material.dispose()}});a.g.removeFromParent()}
- breaches.length=0
+ breaches.length=0;sun.clear();shade.set(walkable);cell=-1;revision++
  for(let a of traps){a.g.visible=a.active=false;a.spikes.visible=!!loadout.trap}
  for(let t of trails)t.o.visible=false;for(let a of particles){a.life=0;a.o.visible=false}
  for(let [x,z] of placed)trapAt(x,z)
@@ -242,7 +272,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(!a.part.visible)return
  setPanel(a,false);if(touch)renderer.shadowMap.needsUpdate=true;let g=group(poolFX)
  const path=lightPath(a.y,a.z,colliders)
- sunlight(g,path,1);breaches.push({g,...path});stats.holes++
+ sunlight(g,path,1);breaches.push({g,...path});updateShade(path);stats.holes++
  burst(new V(-9.73,a.y,a.z),4,28,2.5);burst(new V(-9.65,a.y,a.z),0,24,2)
  sound(a.stone?'impact':'timber');sound('burn');say('Sunlight breached the wall')
  }
@@ -532,7 +562,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  else if(!ms.font&&area===1)hint='Hold the tree or cleanse it with holy water'
  else if(ms.bell&&!ms.font)hint='Blue lamps mark the cloister doors'
  else if(flasks===4&&stats.time<10)hint=touch?'Tap Water to scatter bats':'G  ·  Throw holy water at bats or vampires'
- else if(!stats.holes&&area===0&&stats.time<15)hint='Breach the west wall · Lure them into the beam'
+ else if(!stats.holes&&area===0&&stats.time<15)hint='Shoot the west wall as they pass'
  else if(ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':'R   Reload'
  if($('#tip').textContent!==hint)$('#tip').textContent=hint
  }

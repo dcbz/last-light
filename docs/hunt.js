@@ -18,7 +18,7 @@ const surface=s=>s==='wall'||s==='ceiling'
 const airborne=s=>s==='jump'||s==='dive'||s==='swarm'||s==='drop'
 const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time}
 
-export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,colliders,sound,fx,damage,warning}){
+export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning}){
  const gaze=new V(),line=new T.Ray(),hit=new V()
  const obstacles=colliders.map(c=>new T.Box3(new V(c.x-c.w,c.base||0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
  const pillars=colliders.filter(c=>!c.kind&&c.h>6||c.kind==='pier'||c.kind==='screen')
@@ -40,6 +40,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
  }
  function reset(e){
+  e.lastBeam=null;e.glareSide=-1;e.glance=0
+  e.fear=e.fearDelay=e.awayX=e.awayZ=e.drive=0
   e.rising=0;e.landed=false;e.reachLimit=1.25;e.resetMotion()
   e.flock??=bats(scene,mobile)
   e.flock.cloud.visible=false;e.shadow.visible=true
@@ -59,7 +61,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
    if(d<2.5||d>14)continue
    const v=new V(c.x-hero.x,0,c.z-hero.z).normalize()
    const loc=new V(c.x,.98,c.z).addScaledVector(v,1.59)
-   if(!open(loc.x,loc.z,.34)||visible(hero,loc))continue
+   if(!open(loc.x,loc.z,.34)||sun.unsafe(loc.x,loc.z)||visible(hero,loc))continue
    const claimed=enemies.some(f=>f!==e&&f.hp>0&&f.state==='stalk'&&flat(f.goal,loc)<1.9)
    const score=-.68*flat(loc,e.g.position)-.5*Math.abs(d-6)+e.side*v.x*2.2
     -gaze.dot(v)*1.2-(claimed?9:0)+rand(0,1.3)
@@ -102,7 +104,10 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   let z=clamp(Math.round((ahead-(wall?0:2.5))/5)*5+(wall?0:2.5),min,max)
   const busy=v=>enemies.some(f=>f!==e&&f.hp>0&&f.to&&Math.abs(f.to.x-x)<.5&&Math.abs(f.to.z-v)<1)
   if(busy(z))z=[z-5,z+5,z-10,z+10].find(v=>v>=min&&v<=max&&!busy(v))??z
-  return {point:new V(x,rand(3.65,5.25),z),normal:new V(wall||Math.abs(x)<4?-s:s,0,0),type}
+  const y=rand(3.65,5.25)
+  const normal=new V(wall||Math.abs(x)<4?-s:s,0,0)
+  if(sun.overhead(x+normal.x*.6,y,z))return perch(e,'ceiling')
+  return {point:new V(x,y,z),normal,type}
  }
  // Sample the same arc used by the animation. Bend a leap around a
  // pillar when possible, and change perches if the dive is obstructed.
@@ -115,7 +120,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
     const u=i/count,w=4*u*(1-u)
     tmp.lerpVectors(from,to,u).addScaledVector(across,w*amount)
     tmp.y+=arc*w
-    if(!inside(tmp.x,tmp.z)||barriers.some(c=>Math.abs(tmp.x-c.x)<c.w&&
+    if(sun.overhead(tmp.x,tmp.y+.78,tmp.z)||!inside(tmp.x,tmp.z)||barriers.some(c=>Math.abs(tmp.x-c.x)<c.w&&
      Math.abs(tmp.z-c.z)<c.d&&tmp.y<c.h&&tmp.y+1.12>(c.base||0))){
      clear=false;break
     }
@@ -136,7 +141,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   while(e.dropIndex<limit){
    const i=e.dropIndex++,r=.4+Math.floor(i/14)*.44,a=(i%14)*Math.PI/7
    const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r
-   if(!open(x,z,.33)||sector(x,z)!==room)continue
+   if(!open(x,z,.33)||sun.unsafe(x,z)||sector(x,z)!==room)continue
    const point=new V(x,0,z),bend=corridor(p,point,.12)
    if(bend){travel(e,{point,normal:ground,type:'ground',bend},'drop');return}
   }
@@ -179,15 +184,16 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   const angle=Math.atan2(p.x-hero.x,p.z-hero.z)
   for(const offset of [0,.65,-.65,1.4,-1.4,2.4,-2.4,Math.PI]){
    const x=hero.x+Math.sin(angle+offset)*.98,z=hero.z+Math.cos(angle+offset)*.98
-   if(open(x,z,.33))return new V(x,0,z)
+   if(open(x,z,.33)&&!sun.unsafe(x,z,.47))return new V(x,0,z)
   }
-  return new V(hero.x,0,hero.z)
+  if(!sun.unsafe(hero.x,hero.z,.47))return new V(hero.x,0,hero.z)
  }
  function pressure(e){
   return enemies.filter(f=>f!==e&&f.hp>0&&['warn','dive','strike'].includes(f.state)).length
  }
  function warn(e){
   e.goal=landing(e)
+  if(!e.goal){drop(e);return}
   change(e,'warn',mobile?1.04:.79)
   sound('shriek')
  }
@@ -295,7 +301,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   const len=flat(hero,p)||1
   const x=(hero.z-p.z)/len,z=(p.x-hero.x)/len
   for(const s of [e.side,-e.side]){
-   if(!open(p.x+x*s*1.54,p.z+z*s*1.54,.36))continue
+   if(!open(p.x+x*s*1.54,p.z+z*s*1.54,.36)||sun.unsafe(p.x+x*s*1.54,p.z+z*s*1.54))continue
    e.sideStep=.38;e.dodge=3.6;e.sidex=x*s;e.sidez=z*s;e.side=-s;return
   }
   e.dodge=.75
@@ -333,15 +339,25 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
    (e.state==='rush'||e.state==='stalk'&&!e.hidden&&e.clock<1)){
    change(e,'search',4.6)
   }
-  let moving=0,low=0,attack=0,warned=0
-  if(e.state==='idle'&&e.active&&!e.stun){
+  let moving=0,low=0,attack=0,warned=0,glance=0
+  e.fearDelay=Math.max(0,e.fearDelay-dt);e.fear=Math.max(0,e.fear-dt)
+  const grounded=e.state==='rush'||e.state==='stalk'||e.state==='search'||e.state==='idle'
+  if(grounded&&!e.stun&&sun.scare(e)){
+   if(d<9)sound('recoil')
+   e.wait=Math.max(e.wait,.68)
+  }
+  if(e.state==='idle'&&e.active&&!e.stun&&!e.fear){
    if(!tracking&&e.heard&&!bound)change(e,'search',4.6)
    else if(bound||d<3.4)change(e,'rush',3)
    else if(e.id===0||e.id===4||e.id===7)vanish(e)
    else if(e.id===1||e.id===5){e.round++;travel(e,perch(e,'wall'),'jump')}
    else flank(e)
   }
-  if(e.state==='idle'&&!e.active&&e.id===0&&d>4){
+  if(grounded&&e.fear>0){
+   const recoil=e.fear/.56,speed=bound?.31:1.94
+   moveBy(p,e.awayX*dt*speed*recoil,e.awayZ*dt*speed*recoil,.29)
+   moving=recoil*.67;low=.17
+  }else if(e.state==='idle'&&!e.active&&e.id===0&&d>4){
    // The first guard is kneeling at the shrine, turning at the sound of
    // the player instead of standing motionless under the crosshair.
    low=1-T.MathUtils.smoothstep(e.awaken,.41,1.48);e.g.rotation.y=2.63*low
@@ -365,7 +381,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
    flight(e,t)
    if(e.state==='dive'){attack=.64;warning(e)}
   }else{
-   turn(e,e.normal,dt)
+   const pursuing=e.state==='rush'||e.state==='stalk'
+   if(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden)turn(e,e.normal,dt)
    if(e.state==='search'){
     low=.32
     if(tracking||e.guard>0){change(e,'rush',3);sound('growl')}
@@ -394,7 +411,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
    }else if(e.state==='warn'){
     low=1;warned=1;warning(e)
     if(e.clock<=0&&!e.stun){
-     if(room!==sector(p.x,p.z))drop(e)
+     if(room!==sector(p.x,p.z)||sun.unsafe(e.goal.x,e.goal.z,.47))drop(e)
      else travel(e,{point:e.goal,normal:ground,type:'ground'},'dive')
     }
    }else if(e.state==='recover'){
@@ -429,7 +446,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
      moving=1;low=.64
     }else if(d<2.3&&pressure(e)>=2&&!stalk){
      e.side*=-1;flank(e)
-    }else if(d<1.49&&e.wait<=0&&!e.stun&&pressure(e)<2&&visible(hero,center)){
+    }else if(d<1.49&&e.wait<=0&&!e.stun&&pressure(e)<2&&visible(hero,center)&&!sun.unsafe(p.x,p.z,.49)){
      e.struck=false;change(e,'strike',e.kind==='Ravager'?.48:e.kind==='The Cantor'?.73:.59)
     }else if(!e.stun){
      if(stalk&&flat(e.goal,p)<.55&&!e.hidden){e.hidden=true;e.clock=rand(.68,1.44)}
@@ -443,25 +460,39 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
      }else if((d>1.2||stalk)&&!(stalk&&e.hidden)){
       const speed=e.speed*(e.pin>0?.16:e.wet>0?.48:press?1.24:1)*(stalk?(seen?.91:1.58):(d<5?2.14:1.73))
       const x=p.x,z=p.z
-      navigate(p,stalk?e.goal:tracking?hero:e.memory,speed*dt,e)
+      e.drive=Math.min(1,e.drive+dt*4.3)
+      const accel=.34+.66*e.drive,brake=stalk?1:.71+.29*T.MathUtils.smoothstep(d,1.4,2.33)
+      navigate(p,stalk?e.goal:tracking?hero:e.memory,speed*dt*accel*brake*(e.push||1),e)
       for(const f of enemies){
        if(f===e||f.hp<=0||f.g.position.y>.5||f.state==='swarm')continue
        const a=f.g.position,b=flat(p,a)
        if(b<.83&&b>.001)moveBy(p,(p.x-a.x)*dt*3,(p.z-a.z)*dt*3,.28)
       }
       moving=clamp(Math.hypot(x-p.x,z-p.z)/(dt*2.5+.00001),0,1)
+      // Turn the hips into the route, with the head free to track prey.
+      // This matters most along a beam, where the route runs sideways.
+      if(moving>.08&&d>=1.58){
+       const yaw=Math.atan2(p.x-x,p.z-z)
+       facing.setFromAxisAngle(ground,yaw)
+       e.g.quaternion.slerp(facing,1-Math.exp(-dt*10))
+       const offset=Math.atan2(hero.x-p.x,hero.z-p.z)-yaw
+       if(sight)glance=clamp(Math.atan2(Math.sin(offset),Math.cos(offset)),-.87,.87)
+      }
       e.stalled=moving<.14?e.stalled+dt:0
      }
     }
    }
   }
+  if(!moving)e.drive=Math.max(0,e.drive-dt*7)
   const blend=1-Math.exp(-dt*11)
+  e.glance+=(glance-e.glance)*blend
   e.crouch+=(low-e.crouch)*blend;e.pace+=(moving-e.pace)*blend
   e.air+=((e.state==='jump'||e.state==='dive'||e.state==='drop'?1:0)-e.air)*blend
   e.anim+=dt*(2.2+e.pace*8.8+e.air*2)
   const look=Math.asin(clamp(forward.subVectors(hero,p).addScaledVector(e.normal,-(1.78-.56*e.crouch)).normalize().dot(e.normal),-.8,.8))
   e.reachLimit=clamp(flat(p,hero)-.48,.34,1.25)
   e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='dive'?0:look*.73,dt)
+  if(e.footfall&&d<8&&sight&&e.state==='rush'&&!e.fear)sound(e.footfall<0?'strideL':'strideR')
   if(e.rising>0){
    e.rising=Math.max(0,e.rising-dt)
    e.blendFromPose(1-T.MathUtils.smoothstep(e.rising,0,.44))

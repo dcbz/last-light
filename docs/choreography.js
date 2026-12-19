@@ -39,3 +39,30 @@ export function sampleStrike(out,time,underhand){
   out[j]=b[j]+(c[j]-b[j])*u*u*(3-2*u)+u*v*(v*left-u*right)
  }
 }
+
+// One full stride, starting at heel contact. The ankle lifts after
+// toe-off, folds under the hip, then reaches out ahead of the knee.
+// Phase, ankle height over rest, toe pitch, shoulder, elbow and wrist.
+const sprint=[
+ [0,    0,    0,     1.13,-1.08, .18],
+ [.11,  0,    0,      .87,-1.19, .21],
+ [.23,  0,    0,      .22,-1.28, .14],
+ [.35,  0,    0,     -.29,-1.47, .04],
+ [.47, .155, .97,    -.55,-1.58,-.08],
+ [.57, .315,1.18,    -.56,-1.45,-.14],
+ [.68, .36,  .87,    -.24,-1.26,-.09],
+ [.79, .29,  .27,     .39,-1.09, .02],
+ [.91, .113,-.18,     .98,-1.03, .12],
+ [1,    0,    0,     1.13,-1.08, .18]
+]
+export function sampleRun(out,u){
+ let i=0
+ while(i<sprint.length-2&&sprint[i+1][0]<u)i++
+ const a=sprint[i-1]||sprint[sprint.length-2],b=sprint[i],c=sprint[i+1],d=sprint[i+2]||sprint[1]
+ const span=c[0]-b[0],t=(u-b[0])/span,v=1-t
+ for(let j=1;j<b.length;j++){
+  const left=(c[j]-a[j])*span/(c[0]-a[0]+(i===0?1:0))
+  const right=(d[j]-b[j])*span/(d[0]-b[0]+(i===sprint.length-2?1:0))
+  out[j]=b[j]+(c[j]-b[j])*t*t*(3-2*t)+t*v*(v*left-t*right)
+ }
+}

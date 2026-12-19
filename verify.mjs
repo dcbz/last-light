@@ -52,7 +52,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','claw']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','claw','recoil','strideL','strideR']){
  const before=sources;bank(kind);assert(sources>before)
 }
 console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
@@ -100,7 +100,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -193,6 +193,57 @@ function solo(id=0){
  for(const f of g.monsters)if(f.id!==id){f.hp=0;f.g.visible=false}
  return g.monsters[id]
 }
+// The same window is harmless to a hunter that sees it ahead of time,
+// but fatal if it opens right across the moving body.
+{
+ function approach(){
+  const e=solo(1)
+  g.hero.set(-7.54,1.65,8.23)
+  e.g.position.set(-5.09,0,3.77);e.g.rotation.set(0,-.49,0)
+  e.state='rush';e.active=true;e.speed=1.68;e.guard=e.dodge=e.cooldown=e.clock=30
+  e.resetMotion();g.aim(-9.95,1.95,5)
+  return e
+ }
+ let e=approach()
+ run(.06);g.fire();run(.18)
+ assert.equal(g.breaches.length,1)
+ assert(e.fear>0&&e.g.position.z<3.66)
+ const head=e.head.getWorldPosition(new V())
+ assert(e.arms.some(a=>a.wrist.getWorldPosition(new V()).distanceTo(head)<.35))
+ const beam=g.breaches[0]
+ let passedTip=false
+ for(let i=0;i<300&&g.params().hp===100;i++){
+  run(1/60)
+  assert.equal(e.hp,e.maxHp)
+  assert(!inLight(beam,e.torso.getWorldPosition(new V())))
+  if(Math.abs(e.g.position.z-5)<.5&&e.g.position.x>beam.end)passedTip=true
+ }
+ assert(passedTip&&g.params().hp===80)
+ assert.equal(g.stats().sun,0)
+ e=approach();run(.4)
+ assert(!g.breaches.length&&!e.fear&&e.g.position.z>4.65)
+ g.fire();run(.5)
+ assert.equal(g.stats().sun,1);assert.equal(e.hp,0)
+ // A high opening doesn't close the entire floor lane. Recompute cached
+ // routes for both a second, lower opening and the following restart.
+ e=approach()
+ const panel=y=>g.shutters.find(a=>a.z===5&&Math.abs(a.y-y)<.01)
+ g.breach(panel(2.86))
+ assert(!g.sun.unsafe(-7,5))
+ g.breach(panel(1.95));assert(g.sun.unsafe(-7,5))
+ const p=new V(-5.25,0,3.82),goal=new V(-6,0,8)
+ g.navigate(p,goal,.04,e);const revision=e.revision
+ g.breach(g.shutters.find(a=>a.z===5.99&&Math.abs(a.y-1.95)<.01))
+ g.navigate(p,goal,.04,e);assert(e.revision>revision)
+ // Even a lateral dodge cannot slip into the beam. The player can.
+ const at=new V(-5.25,0,3.86)
+ for(let i=0;i<15;i++)g.moveHunter(at,0,.09,.28)
+ assert(at.z<4.32)
+ for(let i=0;i<12;i++)g.moveBy(at,0,.09,.28)
+ assert(Math.abs(at.z-5)<.2)
+ e=approach();assert(!g.sun.unsafe(-7,5))
+ console.log('Shading eyes, routing around light, timed window shot, overhead clearance and restart passed')
+}
 // Exercise all four facial rigs independently of the tactical director.
 {
  const atlas=new Set()
@@ -248,10 +299,14 @@ function solo(id=0){
 for(const hz of [30,60,120]){
  const e=solo(1),dt=1/hz
  e.g.rotation.set(0,0,0);e.g.position.set(0,0,0);e.resetMotion();e.state='rush'
- let contacts=0
+ let contacts=0,previousStep=0,steps=0
  for(let i=0;i<hz*2;i++){
   e.g.position.z+=dt*3.1
   e.pose(i*dt,1,0,0,.19,0,0,0,dt)
+  if(e.footfall){
+   assert.notEqual(e.footfall,previousStep)
+   previousStep=e.footfall;steps++
+  }
   if(i<hz*.5)continue
   for(const l of e.legs)if(l.planted){
    const pos=l.foot.getWorldPosition(new V())
@@ -259,7 +314,7 @@ for(const hz of [30,60,120]){
    contacts++
   }
  }
- assert(contacts>hz*.8)
+ assert(contacts>hz*.8&&steps>=5&&steps<=8)
  for(let strike=0;strike<2;strike++){
   const wrist=e.arms[strike].wrist
   e.state='strike';e.duration=.48;e.reachLimit=strike?.66:.98
