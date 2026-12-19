@@ -1,3 +1,4 @@
+import {inside,sector} from './layout.js'
 import * as T from './three.js'
 import {V,rand} from './scene.js'
 import {bats} from './bats.js'
@@ -6,14 +7,14 @@ const clamp=T.MathUtils.clamp,ground=new V(0,1,0),roof=new V(0,-1,0)
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const tmp=new V(),forward=new V(),side=new V(),basis=new T.Matrix4(),facing=new T.Quaternion()
 const surface=s=>s==='wall'||s==='ceiling'
-const airborne=s=>s==='jump'||s==='dive'||s==='swarm'
+const airborne=s=>s==='jump'||s==='dive'||s==='swarm'||s==='drop'
 const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time}
 
 export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,colliders,sound,fx,damage,warning}){
  const gaze=new V(),line=new T.Ray(),hit=new V()
- const obstacles=colliders.map(c=>new T.Box3(new V(c.x-c.w,0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
- const pillars=colliders.filter(c=>c.h>6)
- const zero=new V()
+ const obstacles=colliders.map(c=>new T.Box3(new V(c.x-c.w,c.base||0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
+ const pillars=colliders.filter(c=>!c.kind&&c.h>6||c.kind==='pier'||c.kind==='screen')
+ const barriers=colliders.filter(c=>c.h>1.7)
  function visible(a,b){
   line.origin.copy(a);line.direction.subVectors(b,a)
   const len=line.direction.length()
@@ -35,7 +36,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.flock.cloud.visible=false;e.shadow.visible=true
   e.g.quaternion.identity()
   Object.assign(e,{normal:ground,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
-   to:null,goal:null,cooldown:0,watch:0,stalled:0,chain:0,crouch:0,air:0,pace:0,flinch:false,round:0,
+   home:sector(e.g.position.x,e.g.position.z),awaken:0,to:null,goal:null,cooldown:0,watch:0,stalled:0,chain:0,crouch:0,air:0,pace:0,flinch:false,round:0,
    spawn:[1.55,3.3,5.2,8.2,11.4,14.6,17.7,21][e.id],wait:0})
   change(e,'idle');turn(e,ground,1);e.pose(e.anim,0,0,0)
  }
@@ -44,6 +45,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   // side of the player. Other hunters reserve their own ambush spots.
   let best=-Infinity,goal
   for(const c of pillars){
+   if(sector(c.x,c.z)!==sector(hero.x,hero.z))continue
    const d=flat(c,hero)
    if(d<2.5||d>14)continue
    const v=new V(c.x-hero.x,0,c.z-hero.z).normalize()
@@ -60,6 +62,20 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
  }
  function perch(e,type){
   const p=e.g.position,s=e.side
+  const room=sector(p.x,p.z)
+  if(room===1){
+   if(type==='ceiling'){
+    const x=hero.x>16.7?20.7:12.65
+    return {point:new V(x,5.68,clamp(hero.z-2.8,-7.9,4.3)),normal:roof,type}
+   }
+   const right=p.x>16.5
+   return {point:new V(right?22.38:10.62,4.65,clamp(hero.z-2.6,-10.2,4.95)),normal:new V(right?-1:1,0,0),type}
+  }
+  if(room===2){
+   const x=clamp(hero.x+(hero.x>7?-3.65:3.65),-6.1,17.6)
+   if(type==='ceiling')return {point:new V(x,5.48,-21.4),normal:roof,type}
+   return {point:new V(x,3.55,-23.73),normal:new V(0,0,1),type}
+  }
   if(type==='ceiling'){
    let x=Math.abs(hero.x)>4.9?6.72*Math.sign(hero.x):1.86*s
    const dir=p.z>hero.z?1:-1
@@ -71,7 +87,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   }
   const flank=Math.abs(hero.x)>5&&Math.sign(hero.x)===s
   const wall=flank||e.id===1&&e.round===1||e.round>1&&Math.random()<.48
-  const x=wall?s*9.74:s*(Math.abs(hero.x)>5?4.7:3.3)
+  const x=wall?(s>0?9.45:-9.74):s*(Math.abs(hero.x)>5?4.7:3.3)
   const ahead=hero.z+(hero.z>0?-5:5)
   const min=wall?-10:-12.5,max=wall?10:12.5
   let z=clamp(Math.round((ahead-(wall?0:2.5))/5)*5+(wall?0:2.5),min,max)
@@ -90,24 +106,37 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
     const u=i/count,w=4*u*(1-u)
     tmp.lerpVectors(from,to,u).addScaledVector(across,w*amount)
     tmp.y+=arc*w
-    if(Math.abs(tmp.x)>9.8||Math.abs(tmp.z)>14.65||
-     pillars.some(c=>Math.abs(tmp.x-c.x)<.69&&Math.abs(tmp.z-c.z)<.69&&tmp.y<12)){
+    if(!inside(tmp.x,tmp.z)||barriers.some(c=>Math.abs(tmp.x-c.x)<c.w&&
+     Math.abs(tmp.z-c.z)<c.d&&tmp.y<c.h&&tmp.y+1.12>(c.base||0))){
      clear=false;break
     }
    }
    if(clear)return across.multiplyScalar(amount)
   }
  }
+ function drop(e){
+  // If the player slips into a different room, land on this side of the
+  // doorway and use the ground route. Dives cannot cut through solid stone.
+  const p=e.g.position
+  for(let r=.4;r<6;r+=.44)for(let j=0;j<14;j++){
+   const a=j*Math.PI/7,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r
+   if(!open(x,z,.33)||sector(x,z)!==sector(p.x,p.z))continue
+   const point=new V(x,0,z)
+   if(corridor(p,point,.12)){travel(e,{point,normal:ground,type:'ground'},'drop');return}
+  }
+  change(e,'wall',.8);e.crawl=p.clone();e.to=p.clone()
+ }
  function travel(e,target,mode){
   e.from=e.g.position.clone();e.to=target.point;e.destination=target.type
   e.depart=e.normal;e.arrive=target.normal
   e.launch=e.g.quaternion.clone()
   const length=e.from.distanceTo(e.to)
-  e.arc=mode==='swarm'?1.24:mode==='dive'?.5:target.type==='ceiling'?.72:1.55
-  e.bend=mode==='swarm'?zero:corridor(e.from,e.to,e.arc)
+  e.arc=mode==='drop'?.12:mode==='swarm'?1.24:mode==='dive'?.5:target.type==='ceiling'?.72:1.55
+  if(sector(e.from.x,e.from.z)===2)e.arc=Math.min(e.arc,.27)
+  e.bend=corridor(e.from,e.to,e.arc)
   if(!e.bend){
-   if(mode==='dive'){travel(e,perch(e,'ceiling'),'swarm');return}
-   mode='swarm';e.bend=zero
+   if(e.from.y>.1){drop(e);return}
+   e.cooldown=2.6;change(e,'rush',3);return
   }
   if(mode==='dive')e.locked=hero.clone()
   if(mode==='swarm'){
@@ -119,6 +148,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   change(e,mode,mode==='swarm'?clamp(.95+length*.054,1.25,1.95):clamp(length/13,.51,1.12))
  }
  function vanish(e){
+  if(sector(hero.x,hero.z)!==sector(e.g.position.x,e.g.position.z)){
+   e.cooldown=2;change(e,'rush',2.8);return
+  }
   e.round++;e.chain=0;e.flinch=false
   travel(e,perch(e,'wall'),'swarm')
  }
@@ -149,6 +181,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
    e.crawl=e.g.position.clone()
    if(e.state==='wall')e.crawl.y+=e.crawl.y<4.5?1.03:-1.21
    else e.crawl.z+=Math.sign(hero.z-e.crawl.z)*2.43
+   if(!corridor(e.to,e.crawl,0))e.crawl.copy(e.to)
   }else{
    e.shadow.visible=true
    if(e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(1.05)))damage(e,22)
@@ -158,7 +191,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
  function flight(e,t){
   const u=clamp(1-e.clock/e.duration,0,1),p=e.g.position
   if(e.state==='swarm'){
-   e.flock.fly(t,u,e.source,e.sink,e.arc)
+   e.flock.fly(t,u,e.source,e.sink,e.arc,e.bend)
    const scale=Math.max(0,1-Math.min(u,1-u)*5)
    e.g.visible=scale>.02;e.g.scale.setScalar(scale)
    if(u>.5){
@@ -189,7 +222,12 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   const view=gaze.dot(forward.subVectors(center,hero).normalize())
   const seen=view>.63&&visible(hero,center),focused=seen&&view>.975
   e.watch=focused?e.watch+dt:Math.max(0,e.watch-dt*2)
-  if(!e.active&&(t>e.spawn||t>.85&&d<6||alarmed&&t>alertTime+.34+e.id*1.41))e.active=true
+  const room=sector(hero.x,hero.z)
+  if(!e.active&&room===e.home){
+   e.awaken+=dt
+   const first=e.home===0?e.spawn:1.1+(e.id%2)*2.55
+   if(e.awaken>first||e.awaken>.85&&d<6||alarmed&&t>alertTime&&e.awaken>.52+(e.id%4)*.92)e.active=true
+  }
   let moving=0,low=0,attack=0,warned=0
   if(e.state==='idle'&&e.active&&!e.stun){
    if(e.id===0||e.id===4||e.id===7)vanish(e)
@@ -206,7 +244,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
     const travelTime=1-e.clock/e.duration
     p.lerpVectors(e.to,e.crawl,clamp(travelTime*1.38,0,1));moving=travelTime<.72?.65:0
     if(e.clock<=0&&!e.stun){
-     if(e.state==='wall'&&!e.chain&&(e.id%2===0||d>8||seen&&Math.random()<.52)){
+     if(room!==sector(p.x,p.z)){drop(e)}
+     else if(e.state==='wall'&&!e.chain&&(e.id%2===0||d>8||seen&&Math.random()<.52)){
       e.chain++;travel(e,perch(e,'ceiling'),'jump')
      }else if(e.state==='ceiling'&&d>9&&e.chain<2){
       // A moving player can draw a hunter back off its beam onto a side wall.
@@ -216,7 +255,10 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
     }
    }else if(e.state==='warn'){
     low=1;warned=1;warning(e)
-    if(e.clock<=0&&!e.stun)travel(e,{point:e.goal,normal:ground,type:'ground'},'dive')
+    if(e.clock<=0&&!e.stun){
+     if(room!==sector(p.x,p.z))drop(e)
+     else travel(e,{point:e.goal,normal:ground,type:'ground'},'dive')
+    }
    }else if(e.state==='recover'){
     low=Math.max(0,e.clock/e.duration)
     if(e.clock<=0){
@@ -261,7 +303,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   }
   const blend=1-Math.exp(-dt*11)
   e.crouch+=(low-e.crouch)*blend;e.pace+=(moving-e.pace)*blend
-  e.air+=((e.state==='jump'||e.state==='dive'?1:0)-e.air)*blend
+  e.air+=((e.state==='jump'||e.state==='dive'||e.state==='drop'?1:0)-e.air)*blend
   e.anim+=dt*(2.2+e.pace*8.8+e.air*2)
   const look=Math.asin(clamp(forward.subVectors(hero,p).normalize().dot(e.normal),-.8,.8))
   e.pose(e.anim,e.pace,attack,e.stun*5,e.crouch,e.air,warned,e.state==='dive'?0:look*.73)

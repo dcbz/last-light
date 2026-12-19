@@ -2,7 +2,18 @@
 
 **[Play Last Light on GitHub Pages](https://dcbz.github.io/last-light/)**
 
-A single-player WebGL 2 cathedral assault. Plan your entry, position up to three UV traps and clear eight vampires. The west wall has 45 breakable shutter panels and 18 sections of cracked stone. Each breach creates a persistent band of lethal sunlight.
+A single-player WebGL 2 cathedral assault. Plan your entry, position up to three UV traps and clear eight vampires. The coven guards three connected areas. Four vampires hold the nave, two guard the cloister and two wait in the crypt. You can start in the nave, the west aisle or the cloister.
+
+## Routes and sunlight
+
+| The cloister | The crypt |
+| --- | --- |
+| ![The tree and arcades in the cloister](docs/cloister.webp) | ![A vampire behind a tomb in the crypt](docs/crypt.webp) |
+
+- Pass through either blue-lit east door to reach the roofless cloister. Use its central stone font and arcades for cover.
+- Go behind the altar through the amber-lit passages, or come in through the north end of the cloister to flank the crypt.
+- In the west aisle, shoot the wooden shutters or glowing cracks. Sunlight reaches at most 6.83 metres and stops at masonry, tombs and other solid cover. The crypt and cloister stay dark even if you open all 63 panels.
+- Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 17 trap sites.
 
 [![A vampire diving from the rafters](docs/preview.webp)](https://dcbz.github.io/last-light/hunt.mp4)
 
@@ -46,7 +57,7 @@ GitHub Pages serves the `docs/` directory on `main`. Push changes there to updat
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, bat swarms, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, defeat and a complete crossbow-only run. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, bat swarms, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, defeat and a complete crossbow-only run through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 ## Art and software
 

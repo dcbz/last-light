@@ -36,13 +36,13 @@ export function bats(scene,mobile){
  const cloud=mesh(scene,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
  cloud.frustumCulled=false;cloud.visible=false
  const p=new V(),dir=new V(),v=new V(),right=new V(),up=new V(),vertical=new V(0,1,0)
- return {cloud,fly(t,f,from,to,arc){
+ return {cloud,fly(t,f,from,to,arc,bend){
   cloud.visible=true
   for(const b of flock){
    const u=Math.min(1,Math.max(0,f+(b.phase/PI-1)*.134*Math.sin(f*PI)))
    const w=u*u*(3-2*u),spread=Math.sin(PI*u)**.62,a=b.orbit+t*b.speed*b.sign
    const x=Math.cos(a),z=Math.sin(a),r=b.radius*spread
-   p.lerpVectors(from,to,w)
+   p.lerpVectors(from,to,w).addScaledVector(bend,4*w*(1-w))
    p.x+=r*x;p.z+=r*z;p.y+=arc*4*w*(1-w)+spread*(b.rise+.33*Math.sin(a*1.65))
    dir.subVectors(to,from).normalize().multiplyScalar(.72)
    dir.x-=z*b.sign;dir.z+=x*b.sign;dir.y+=.37*Math.cos(a*1.65)+.45-w;dir.normalize()

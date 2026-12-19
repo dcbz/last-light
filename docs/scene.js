@@ -1,3 +1,4 @@
+import {wings} from './wings.js'
 import * as T from './three.js'
 import {handheld} from './touch.js'
 import {mergeGeometries} from './merge.js'
@@ -72,7 +73,8 @@ function shaft(g,x,y,z,length,w,h,opacity,fall){
  })
  return mesh(g,geo,mat,x,y,z)
 }
-export function sunlight(g,y,z,width){
+export function sunlight(g,{start,end,y,z,fall},width){
+ const length=end-start,mid=(start+end)*.5
  let splinters=group(g),splinterMat=std(0x54331c),edge=lit(0xffd06a)
  for(let i=0;i<22;i++){
  let s=i%2?1:-1,v=rand(-.43,.43),r=rand(.031,.126)
@@ -80,12 +82,13 @@ export function sunlight(g,y,z,width){
  o.scale.set(1,rand(.55,1.4),rand(.55,1.55));o.rotation.x=rand(0,6)
  }
  compact(splinters)
- shaft(g,-9.95,y,z,20,width,1.05,.32,.88)
- if(!handheld)for(let i=-1;i<=1;i++)shaft(g,-9.93,y+i*.22,z+i*.18,19,width*.28,.13,.125,.88)
+ shaft(g,start,y,z,length,width,1.05,.47,length*fall)
+ if(!handheld)for(let i=-1;i<=1;i++)shaft(g,start,y+i*.22,z+i*.18,length,width*.28,.13,.15,length*fall)
  glow(g,-9.74,y,z,0xffae40,4.5,4,.95)
- pool(g,-.8,z,26,width*2.3,0xffa435,.8)
+ pool(g,mid,z,length,width*2.3,0xffa435,.9)
+ glow(g,end-.05,y-fall*length,z,0xffae48,1.22,1.46,.42)
  let m=new T.MeshBasicMaterial({color:0xffbd50,transparent:true,opacity:.26,blending:T.AdditiveBlending,depthWrite:false})
- let o=mesh(g,plane,m,0,.024,z);o.scale.set(20,width,1);o.rotation.x=-PI/2
+ let o=mesh(g,plane,m,mid,.024,z);o.scale.set(length,width,1);o.rotation.x=-PI/2
 }
 // Panel geometry is already in world space after compact(). Draw one mesh
 // per material and edit only the breached panel's triangle indices.
@@ -139,10 +142,7 @@ export function cathedral(scene){
  function obstacle(x,z,w,d,h){colliders.push({x,z,w:w/2,d:d/2,h})}
  block(floor,0,-.13,0,21,.25,31)
  for(let s of [-1,1]){
- block(stone,0,7,15.35*s,21,14,.7)
- block(stone,s*10.4,8.65,0,.8,10.7,30)
- block(rock,s*10.4,.29,0,.8,.58,30)
- if(s===1)block(stone,10.4,2,0,.8,3,30)
+ if(s<0){block(stone,-10.4,8.65,0,.8,10.7,30);block(rock,-10.4,.29,0,.8,.58,30)}
  for(let z of [-12.5,-7.5,-2.5,2.5,7.5,12.5]){
  if(s>0)block(rock,s*9.95,5.3,z,.7,10.6,1.24)
  else{
@@ -202,21 +202,21 @@ export function cathedral(scene){
  for(let u of [-1,1])block(rock,-9.87,1.93,z+u*1.59,.42,2.96,.25)
  block(rock,-9.87,.54,z,.48,.14,3.48);block(rock,-9.87,3.4,z,.48,.18,3.48)
  glow(fx,-9.62,1.8,z,0xff7e21,4,3,.26);pool(fx,-8.75,z,5,4,0xff962c,.43)
- }else{
- block(wood,9.94,1.7,z,.2,3.4,2.6)
- for(let k=-4;k<=4;k++)block(iron,9.8,1.7,z+k*.3,.08,3.4,.042)
- for(let y of [.5,2.4,3.2])block(iron,9.79,y,z,.1,.12,2.7)
+ }else if(Math.abs(z)!==5){
+ block(wood,9.615,1.7,z,.2,3.4,2.6)
+ for(let k=-4;k<=4;k++)block(iron,9.47,1.7,z+k*.3,.08,3.4,.042)
+ for(let y of [.5,2.4,3.2])block(iron,9.46,y,z,.1,.12,2.7)
  }
  for(let k of [-1,1]){
- let x=s*9.94,zz=z+k*.62
+ let x=s*(s<0?9.94:9.64),zz=z+k*.62
  block(s<0?warmGlass:brass,x,6.12,zz,.09,4.1,1.02)
- for(let j=-1;j<=1;j++)block(iron,s*9.84,6.1,zz+j*.36,.12,4.2,.036)
- for(let j=0;j<6;j++)block(iron,s*9.83,4.1+j*.8,zz,.12,.055,1.06)
- for(let j of [-1,1])line(env,rock,[s*9.82,8.1,zz+j*.5],[s*9.82,8.88,zz],.13)
+ for(let j=-1;j<=1;j++)block(iron,s*(s<0?9.84:9.56),6.1,zz+j*.36,.12,4.2,.036)
+ for(let j=0;j<6;j++)block(iron,s*(s<0?9.83:9.55),4.1+j*.8,zz,.12,.055,1.06)
+ for(let j of [-1,1])line(env,rock,[s*(s<0?9.82:9.54),8.1,zz+j*.5],[s*(s<0?9.82:9.54),8.88,zz],.13)
  }
  if(s<0){
- shaft(fx,-9.9,6.15,z,18,2.25,3.52,.062,4.32);glow(fx,-9.62,6,z,0xffb14f,5,7,.66)
- pool(fx,3,z,14,3.2,0xf7943f,.1)
+ shaft(fx,-9.9,6.15,z,z===0||z===-10?5.6:11,2.25,3.52,.065,z===0||z===-10?1.34:2.64);glow(fx,-9.62,6,z,0xffb14f,5,7,.66)
+ pool(fx,-6.7,z,6,3.2,0xf7943f,.11)
  }
  }
  for(let z of [-7.5,-2.5,2.5,7.5]){
@@ -243,7 +243,7 @@ export function cathedral(scene){
  pool(fx,x,z,4.2,2.6,0,.95)
  }
  for(let z=-14;z<=14;z+=2)block(border,s*1.05,.001,z,.024,.01,1.96)
- for(let z of [-14.4,14.4]){block(rock,6*s,5,z,.98,10,.95);arch(0,4,z,s*6,4,z,4.5,.28)}
+ for(let z of [-14.4,14.4]){block(rock,6.42*s,5,z,.98,10,.95);obstacle(6.42*s,z,.98,.95,10);arch(0,4,z,s*6.42,4,z,4.5,.28)}
  }
  function arch(x,y,z,X,Y,Z,h,r){
  for(let k of [-1,1]){let pts=[];for(let i=0;i<=14;i++){let a=i/14,t=.5+k*.5*(1-a*a);pts.push(new V(x+(X-x)*t,y+h*a*(1.55-.55*a),z+(Z-z)*t))}
@@ -284,10 +284,10 @@ export function cathedral(scene){
  glow(fx,0,y+.3,z,0xffb269,6,2,.4)
  }
  let rose=new T.MeshBasicMaterial({map:tex('rose.png'),fog:false});rose.color.multiplyScalar(1.08)
- mesh(env,new T.CircleGeometry(3.68,80),rose,0,8.6,-14.85)
- for(let [r,m] of [[3.75,brass],[3.97,rock],[4.17,stone]])mesh(env,new T.TorusGeometry(r,.12,10,72),m,0,8.6,-14.78)
+ mesh(env,new T.CircleGeometry(3.68,80),rose,0,8.6,-14.6)
+ for(let [r,m] of [[3.75,brass],[3.97,rock],[4.17,stone]])mesh(env,new T.TorusGeometry(r,.12,10,72),m,0,8.6,-14.55)
  glow(fx,0,8.55,-14.45,0xff9c3c,13,13,.16)
- for(let s of [-1,1]){block(wood,s*1.65,2.75,14.92,3.25,5.5,.22);for(let y of [.7,2.5,4.8])block(iron,s*1.6,y,14.73,3.2,.15,.13)
+ for(let s of [-1,1]){block(wood,s*1.65,2.75,14.58,3.25,5.5,.22);for(let y of [.7,2.5,4.8])block(iron,s*1.6,y,14.43,3.2,.15,.13)
  for(let z of [-12,-6,1,9])candles(s*9.1,z,0,8)}
  obstacle(0,-12.3,6,2,1.45)
  block(rock,0,.22,-12.3,6,.44,2);block(stone,0,.88,-12.3,4.8,.92,1.44);block(rock,0,1.39,-12.3,5.3,.18,1.8)
@@ -299,12 +299,16 @@ export function cathedral(scene){
  let o=mesh(env,new T.DodecahedronGeometry(r,0),rock,x,.035,z);o.rotation.set(rand(0,3),rand(0,3),rand(0,3));o.scale.set(rand(.75,1.6),.42,rand(.55,1.4))
  }
  for(let i=0;i<40;i++){let x=rand(-9,9),z=rand(-14,14);pool(fx,x,z,rand(.6,3),rand(.5,4),0,.33)}
+ wings({env,fx,block,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
  compact(env)
  batchPanels(scene,shutters)
  const ambient=new T.HemisphereLight(0xb3cadc,0x534d51,1.06);scene.add(ambient)
- const sun=new T.DirectionalLight(0xffce93,3.1);sun.position.set(-19,8,2.4);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:.1,far:45});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
+ const sun=new T.DirectionalLight(0xffce93,3.1);sun.position.set(-23,11,1.6);sun.target.position.set(5,0,-5);scene.add(sun.target);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-25,right:25,top:22,bottom:-22,near:.1,far:61});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
  for(let [x,y,z,p] of [[0,2.6,-11,38],[-8,3,5,30],[7,1.8,1,13],[0,4,11,9],[-8,3,-5,27]]){
  let l=new T.PointLight(0xff9b50,p,10,2);l.position.set(x,y,z);scene.add(l);lights.push([l,p])
+ }
+ for(const [x,y,z,p,c] of [[16.6,5,-2,57,0x83baff],[16,2,-13.9,16,0xff7425],[-3.5,2.95,-20,29,0xff953c],[4,3.4,-20,27,0xe26a31],[13.7,2.85,-20.3,44,0xff6032]]){
+  const lamp=new T.PointLight(c,p,11,2);lamp.position.set(x,y,z);scene.add(lamp);lights.push([lamp,p])
  }
  const fill=new T.DirectionalLight(0x9ebdd6,.88);fill.position.set(1,4,-5);scene.add(fill)
  let dustGeo=new T.BufferGeometry(),dust=[]

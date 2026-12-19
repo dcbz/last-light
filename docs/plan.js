@@ -1,0 +1,46 @@
+import {cover,entries,entryNames,floors,lightPath,names,sector,spots,walls} from './layout.js'
+const scale=9.6,X=x=>118+x*scale,Z=z=>264+z*scale
+const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
+const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
+const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="15" letter-spacing="1.6" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width=".35">'+str+'</text>'
+export function diagram({entry,selected,hero,yaw,enemies,traps,breaches}){
+ let m=''
+ for(const [x,z,r,b] of floors){
+  const i=sector((x+r)/2,(z+b)/2)
+  m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f'][i])
+ }
+ for(const c of walls)if(!c.base)m+=rect(c.x,c.z,2*c.w,2*c.d,'#aa9e89')
+ m+=rect(-10,0,.59,30,'#aa9e89')
+ for(let s of [-1,1]){
+  for(let z=-12.5;z<=12.5;z+=5)m+=circle(4*s,z,5.9,'#938771')
+  for(const z of [-7.5,-2.5,2.5,7.5])m+=rect(s*2.18,z,2.28,.79,'#6b5843')
+ }
+ m+=rect(0,-12.3,6,2,'#88795e')
+ for(const c of cover){
+  if(c.kind==='tree'){m+=circle(c.x,c.z,17,'#675949')+circle(c.x,c.z,12,'#272527')+circle(c.x,c.z,5,'#948574');continue}
+  m+=rect(c.x,c.z,c.w*2,c.d*2,c.kind==='screen'||c.kind==='pier'?'#a0927a':'#715f50')
+ }
+ for(let z=-10;z<=10;z+=5){
+  const beam=lightPath(1.95,z,cover)
+  m+=rect(-10,z,.68,3.1,'#ffae51')
+  if(!hero)m+='<path stroke="#f6ac59" stroke-opacity=".68" stroke-dasharray="3 3" d="M'+X(-9.7)+' '+Z(z)+'H'+X(beam.end)+'"/>'
+ }
+ for(const [i,[x,z]] of [[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]]]){
+  const count=hero?enemies.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===i).length:0
+  const text=names[i].toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
+  const w=text.length*.84+1.48
+  m+=rect(x,z-.55,w,1.74,'#111418d9')+label(x,z,text,hero&&!count?'#99d9b3':'#fff3de')
+ }
+ m+=label(.2,-11.98,'ALTAR')+'<path fill="#caaf88" d="M21 58l5-16 5 16-5-3z"/>'+label(-9.59,-23.7,'N')
+ if(hero){
+  for(const t of traps)if(t.active)m+=circle(t.g.position.x,t.g.position.z,5,'#82dfff')
+  for(const b of breaches)m+=rect((b.start+b.end)/2,b.z,b.end-b.start,.65,'#efaf5a')
+  m+='<g transform="translate('+X(hero.x)+' '+Z(hero.z)+') rotate('+(-yaw*180/Math.PI)+')"><circle r="13" fill="#ff5638" stroke="#161616" stroke-width="2"/><path fill="white" d="M0 -10L7 7L0 4L-7 7Z"/></g>'
+  return m
+ }
+ for(let [i,[x,z]] of [...spots,...entries].entries()){
+  const door=i>=spots.length,n=i-spots.length,chosen=door?entry===n:selected.has(i),c=door?'#ff6942':'#89dbff'
+  m+='<g transform="translate('+X(x)+' '+Z(z)+')" tabindex="0" role="button" aria-label="'+(door?entryNames[n]:'Trap site '+(i+1))+'" aria-pressed="'+chosen+'" data-i="'+i+'"><circle r="18" fill="transparent" stroke="none"/><circle r="'+(door?13.7:11.8)+'" fill="'+(chosen?c:'#161717')+'" stroke="'+c+'" stroke-width="'+(chosen?2:1.2)+'"/><path d="'+(door?'M-6 5L0 -6L6 5L0 2Z':chosen?'M-6 0L-1 5L7 -5':'M-5 0H5M0 -5V5')+'" fill="none" stroke="'+(chosen?'#181411':c)+'" stroke-width="2"/></g>'
+ }
+ return m
+}

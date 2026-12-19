@@ -1,3 +1,5 @@
+import {diagram} from './plan.js'
+import {inside,spawns,sector,names,lightPath,inLight} from './layout.js'
 import {hunt} from './hunt.js'
 import {handling,effects} from './handling.js'
 import {film} from './film.js'
@@ -30,17 +32,20 @@ export function createGame({pref,sound,onPause,finish}){
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
  let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,pad,hadLock=false,alarmed=false,cleared,gameOver,baseFov=71
- let hurtAngle=0,muzzle=0,alertTime=0
+ let hurtAngle=0,muzzle=0,alertTime=0,lastSector=-1
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
- const gridW=40,dirs=[-1,1,-40,40,-39,39,-41,41]
- let walkable=new Uint8Array(2400),field=new Int16Array(2400),queue=new Int16Array(2400),cell=-1
- const idx=(x,z)=>clamp(Math.floor((x+10)*2),0,39)+gridW*clamp(Math.floor((z+15)*2),0,59)
- const cx=i=>i%gridW*.5-9.75,cz=i=>Math.floor(i/gridW)*.5-14.75
+ const gridW=70,gridH=84,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
+ const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int16Array(total)
+ let cell=-1
+ const idx=(x,z)=>clamp(Math.floor((x+11)*2),0,gridW-1)+gridW*clamp(Math.floor((z+26)*2),0,gridH-1)
+ const cx=i=>i%gridW*.5-10.75,cz=i=>Math.floor(i/gridW)*.5-25.75
+ const groundCover=colliders.filter(c=>!c.base)
  function open(x,z,r=.31){
- if(Math.abs(x)>9.49-r||Math.abs(z)>14.68-r)return false
- for(let c of colliders)if(Math.abs(x-c.x)<c.w+r&&Math.abs(z-c.z)<c.d+r)return false
- return true}
- for(let i=0;i<2400;i++)walkable[i]=+open(cx(i),cz(i),.32)
+  if(x< -9.49+r||!inside(x,z))return false
+  for(const c of groundCover)if(Math.abs(x-c.x)<c.w+r&&Math.abs(z-c.z)<c.d+r)return false
+  return true
+ }
+ for(let i=0;i<total;i++)walkable[i]=+open(cx(i),cz(i),.32)
  function flow(goal){
  let start=idx(goal.x,goal.z)
  if(start===cell)return
@@ -64,7 +69,7 @@ export function createGame({pref,sound,onPause,finish}){
     let k=at+offset
     if(!walkable[k]||!open((p.x+cx(k))*.5,(p.z+cz(k))*.5,.29))continue
     let cost=e.route[k]+Math.hypot(cx(k)-goal.x,cz(k)-goal.z)*.09
-    if(Math.abs(offset)===39||Math.abs(offset)===41)cost+=.34
+    if(Math.abs(offset)===gridW-1||Math.abs(offset)===gridW+1)cost+=.34
     if(cost<best){best=cost;to=k}
    }
    dx=cx(to)-p.x;dz=cz(to)-p.z;break
@@ -135,11 +140,14 @@ export function createGame({pref,sound,onPause,finish}){
  }
  function resume(){resetInput();playing=true;last=performance.now();resize();lock();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop)}
  function stop(){playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
- function pause(){if(!playing)return;stop();onPause()}
+ function pause(){
+  if(!playing)return
+  stop();$('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches});onPause()
+ }
  function start(entry,load,placed){
  stop()
- fx.reset();weaponMotion.reset();danger=null
- stats={shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]*.029;pitch=.003;hp=100
+ fx.reset();weaponMotion.reset();danger=null;lastSector=-1
+ stats={shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
  alarmed=cleared=gameOver=false;ammo=[30,1];reserve=[150,17];weaponId=load;trapCount=3
  ads=bob=fireWait=reload=swapTime=hitTime=damageTime=messageTime=walkTime=muzzle=alertTime=0
  if(touch)renderer.shadowMap.needsUpdate=true
@@ -149,9 +157,9 @@ export function createGame({pref,sound,onPause,finish}){
  for(let a of traps)a.g.visible=a.active=false
  for(let t of trails)t.o.visible=false;for(let a of particles){a.life=0;a.o.visible=false}
  for(let [x,z] of placed)trapAt(x,z)
- let positions=[[0,2.1],[-6.6,-.3],[6.6,-2.8],[-2,-5.4],[2.6,-9.6],[-7.5,-11.4],[7.5,-10.8],[0,-10.5]]
+
  for(let [i,e] of monsters.entries()){
- let [x,z]=positions[i];e.g.position.set(x,0,z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
+ let [x,z]=spawns[i];e.g.position.set(x,0,z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
  Object.assign(e,{hp:100,active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
@@ -176,7 +184,8 @@ export function createGame({pref,sound,onPause,finish}){
  function breach(a){
  if(!a.part.visible)return
  setPanel(a,false);if(touch)renderer.shadowMap.needsUpdate=true;let g=group(poolFX)
- sunlight(g,a.y,a.z,1);breaches.push({g,y:a.y,z:a.z});stats.holes++
+ const path=lightPath(a.y,a.z,colliders)
+ sunlight(g,path,1);breaches.push({g,...path});stats.holes++
  burst(new V(-9.73,a.y,a.z),4,28,2.5);burst(new V(-9.65,a.y,a.z),0,24,2)
  sound(a.stone?'impact':'timber');sound('burn');say('Sunlight breached the wall')
  }
@@ -198,7 +207,7 @@ export function createGame({pref,sound,onPause,finish}){
  else if(v>q)normal.y=Math.sign(pt.y-y)
  else normal.z=Math.sign(pt.z-z)}}
  }
- for(let c of colliders)test(c.x,c.h*.5,c.z,c.w,c.h*.5,c.d,null)
+ for(const c of colliders){const low=c.base||0;test(c.x,(c.h+low)*.5,c.z,c.w,(c.h-low)*.5,c.d,null)}
  for(const e of monsters){
   if(e.hp<=0||e.state==='swarm')continue
   e.g.updateWorldMatrix(true,true)
@@ -211,8 +220,8 @@ export function createGame({pref,sound,onPause,finish}){
  }
  for(let a of shutters)if(a.part.visible)testPanel(a)
  function testPanel(a){let old=best;test(a.stone?-9.87:-9.93,a.y,a.z,a.stone?.226:.095,a.stone?.41:.457,a.stone?.602:.496,null);if(best<old)part=a}
- for(let [k,d] of [['x',10],['z',14.95],['y',13.5]]){
- let t=((aimDir[k]>0?d:k==='y'?0:-d)-hero[k])/aimDir[k]
+ for(const [k,low,high] of [['x',-10,23],['z',-25,15],['y',0,13.5]]){
+ let t=((aimDir[k]>0?high:low)-hero[k])/aimDir[k]
  if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);wood=false}
  }
  return {target,part,zone,normal,wood,point:ray.at(best,new V())}
@@ -277,7 +286,7 @@ export function createGame({pref,sound,onPause,finish}){
     return
    }
    const center=e.torso.getWorldPosition(pt)
-   const burning=breaches.some(a=>Math.abs(a.z-center.z)<.88&&Math.abs(a.y-(center.x+10)*.044-center.y)<1.51)
+   const burning=breaches.some(a=>inLight(a,center))
    e.burn.visible=burning
    if(burning){
     e.burning+=dt;e.stun=.15;pt.y+=rand(-.4,.72);burst(pt,3,4)
@@ -293,6 +302,15 @@ export function createGame({pref,sound,onPause,finish}){
  if(el.textContent!==text)el.textContent=text
  }
  function updateHud(){
+ const area=sector(hero.x,hero.z)
+ if(lastSector!==area){
+  if(lastSector!==-1&&!gameOver){
+   const n=monsters.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===area).length
+   say(names[area]+'  ·  '+(n?n+' remaining':'Clear'),1.34)
+  }
+  lastSector=area
+ }
+ writeHud('#area',names[area])
  writeHud('#hp',hp);$('.meter div').style.width=hp+'%';writeHud('#remaining',8-stats.kills)
  writeHud('#traps',(touch?'':'F  /  ')+'UV TRAPS  × '+trapCount)
  writeHud('#gun',touch?(weaponId?'Crossbow':'Rifle'):(weaponId?'02  /  CROSSBOW':'01  /  ASSAULT RIFLE'))
@@ -315,7 +333,13 @@ export function createGame({pref,sound,onPause,finish}){
  else if(reload>0)hint=weaponId?'Loading bolt':'Reloading'
  else if(!ammo[weaponId])hint='Empty · switch weapons'
  else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?'WASD  Move    ·    1 / 2  Weapons    ·    F  Trap':'Click to aim  ·  Drag to look  ·  WASD to move'
- else if(!stats.holes&&stats.time<13)hint='Shoot the cracked stone or shutters on the west wall'
+ else if(!gameOver&&!monsters.some(e=>e.hp>0&&(e.active||sector(e.g.position.x,e.g.position.z)===area))){
+  const left=monsters.find(e=>e.hp>0)
+  if(left){
+   const next=sector(left.g.position.x,left.g.position.z)
+   hint=[['','Cloister · East doors','Crypt · Behind the altar'],['Nave · West doors','','Crypt · North passage'],['Nave · South passages','Cloister · Southeast passage','']][area][next]
+  }
+ }else if(!stats.holes&&area===0&&stats.time<13)hint='Breach the west wall · Lure them into the beam'
  else if(ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':'R   Reload'
  if($('#tip').textContent!==hint)$('#tip').textContent=hint
  }

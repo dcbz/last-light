@@ -1,3 +1,5 @@
+import {entries,spots,spawns,inLight,lightPath,sector} from './docs/layout.js'
+import {diagram} from './docs/plan.js'
 import {readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {report} from './docs/report.js'
@@ -51,7 +53,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,arsenal,weaponMotion,view,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,arsenal,weaponMotion,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -199,12 +201,76 @@ function pointAt(bone){
  for(const f of g.monsters)assert(f.g.visible&&f.state==='idle'&&!f.flock.cloud.visible&&f.g.scale.x===1)
  console.log('Stalking, bat flight, wall crawl, ceiling, aerial hit zones, dodge, dive damage, UV interception and restart passed')
 }
-for(let ent of [[0,13],[-8,8],[8,8]]){g.start(ent,0,[]);result=null;run(75);console.log('Enemy pursuit from',ent,'ended at',result?.time,'health',g.params().hp);assert(result);assert.equal(g.params().hp,0)}
+// All advertised starts, spawns and trap sites must belong to one
+// reachable component. A solid wall must stop both rounds and light.
+g.start(entries[1],0,[])
+g.flow(g.hero)
+let islands=0
+for(const [i,ok] of g.walkable.entries())if(ok&&g.field[i]===9999)islands++
+assert.equal(islands,0)
+for(const [x,z] of [...entries,...spots,...spawns]){
+ assert(g.open(x,z,.32),'Blocked marker '+[x,z])
+ assert(g.field[g.idx(x,z)]<9999,'Unreachable marker '+[x,z])
+}
+assert(!g.open(10,0)&&g.open(10,5)&&g.open(10,-5))
+assert(!g.open(0,-15)&&g.open(4.5,-15)&&g.open(-4.5,-15)&&g.open(16,-15))
+assert(!g.open(-8,-20)&&!g.open(15,9))
+const plan=diagram({entry:1,selected:new Set([0,1,2])})
+assert.equal(plan.match(/role="button"/g).length,spots.length+entries.length)
+assert.equal(plan.match(/aria-pressed="true"/g).length,4)
+g.hero.set(6.8,1.65,-1)
+g.aim(15,1.65,-1);assert(Math.abs(g.aimHit().point.x-9.68)<.02)
+g.hero.set(6.8,1.65,5)
+g.aim(15,1.65,5);assert(g.aimHit().point.x>19)
+for(const panel of g.shutters)g.breach(panel)
+assert.equal(g.breaches.length,63)
+const beam=lightPath(1.95,0,g.colliders)
+assert(beam.end< -4&&inLight(beam,{x:-5,y:.96,z:0})&&!inLight(beam,{x:-3.9,y:.96,z:0}))
+assert(lightPath(1.04,10,g.colliders).end< -8)
+for(const b of g.breaches){
+ assert(b.end< -3&&b.end>b.start)
+ assert(!inLight(b,{x:0,y:.89,z:b.z}))
+ assert(!inLight(b,{x:-6,y:5,z:b.z}))
+}
+g.monsters[0].g.position.set(-5,0,0);g.monsters[1].g.position.set(-3,0,0)
+run(.4)
+assert.equal(g.monsters[0].hp,0);assert.equal(g.monsters[1].hp,100)
+assert(g.monsters.slice(4).every(e=>e.hp===100&&!e.active))
+console.log('Connected floor plan, doors, 17 trap sites, bullet cover and all 63 simultaneous breaches passed')
+for(let ent of entries){
+ g.start(ent,0,[]);result=null;run(75)
+ console.log('Enemy pursuit from',ent,'ended at',result?.time,'health',g.params().hp)
+ assert(result);assert.equal(g.params().hp,0)
+ assert(g.monsters.filter(e=>e.home!==sector(...ent)).every(e=>!e.active))
+}
+// Walk the loop with the actual collision map, including the north link.
+const path=[{x:15,z:4.4},{x:16,z:-17.6},{x:4.5,z:-13.9},{x:7,z:5},{x:0,z:13}]
+const route={}
+g.start(entries[1],0,[])
+for(const f of g.monsters){f.hp=0;f.g.visible=false}
+for(const goal of path){
+ for(let i=0;i<1400&&Math.hypot(g.hero.x-goal.x,g.hero.z-goal.z)>.16;i++){
+  g.navigate(g.hero,goal,.075,route)
+  assert(g.open(g.hero.x,g.hero.z,.28))
+ }
+ assert(Math.hypot(g.hero.x-goal.x,g.hero.z-goal.z)<.16,'Unreachable '+JSON.stringify(goal)+' from '+g.hero.toArray())
+}
+console.log('Traversed nave → cloister → crypt → nave')
 g.start([0,13],1,[]);result=null
-for(let attempt=0;attempt<360&&!result;attempt++){
+const visited=new Set(),walker={}
+for(let attempt=0;attempt<620&&!result;attempt++){
+ const room=sector(g.hero.x,g.hero.z)
+ visited.add(room)
  let live=g.monsters.filter(e=>e.hp>0).sort((a,b)=>a.g.position.distanceTo(g.hero)-b.g.position.distanceTo(g.hero))
- for(let e of live){if(pointAt(e.torso).target===e||pointAt(e.head).target===e){g.fire();break}}
+ let target=live.find(e=>pointAt(e.torso).target===e||pointAt(e.head).target===e)
+ if(target)g.fire()
+ const next=live.find(e=>e.home===room)||live[0]
+ if(next&&!target){
+  const goal=next.home===room?next.g.position:next.home===1?path[0]:path[1]
+  for(let i=0;i<8;i++)g.navigate(g.hero,goal,.065,walker)
+ }
  run(.15)
 }
-assert.equal(result?.kills,8);console.log('Crossbow-only victory',result)
+assert.equal(visited.size,3)
+assert.equal(result?.kills,8);console.log('Crossbow-only victory in all three areas',result)
 }finally{unlinkSync('docs/test-module.mjs')}

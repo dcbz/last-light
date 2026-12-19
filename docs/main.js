@@ -1,3 +1,5 @@
+import {entries,entryNames,spots} from './layout.js'
+import {diagram} from './plan.js'
 import {loadReports} from './report.js'
 import {handheld} from './touch.js'
 document.documentElement.classList.toggle('handheld', handheld)
@@ -86,7 +88,7 @@ function screen(name){
 }
 function panel(name){
  sub=name;$('#overlay').hidden=!name;$('#dismiss').hidden=name==='end'
- for(let id of ['manual','settings','paused','end'])$('#'+id).hidden=name!==id
+ for(let id of ['manual','settings','mapView','paused','end'])$('#'+id).hidden=name!==id
  $('#overlay').scrollTop=0
 }
 all('[data-panel]').forEach(e=>e.onclick=()=>panel(e.dataset.panel))
@@ -100,28 +102,19 @@ function back(){
 }
 $('#dismiss').onclick=back
 window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Escape'||e.code==='KeyP'&&['play','paused'].includes(state))back();else if(e.code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)brief()})
-const entries=[[-8,8],[0,13],[8,8]],spots=[[-7,-10],[0,-10],[7,-10],[-7,-5],[0,-5],[7,-5],[-7,0],[0,0],[7,0],[-7,5],[0,5],[7,5],[0,10]]
 let entry=1,load=0,selected=new Set()
 function brief(){screen('brief');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})}
 $('#plan').onclick=brief;$('#again').onclick=brief
 function draw(){
  if(handheld)$('#trapNote').textContent='Tap up to three blue circles. Use Trap during the assault to place any you keep.'
- for(let [id,labels,sel] of [['entry',['West aisle','Nave','East aisle'],entry],['load',['Assault rifle','Crossbow'],load]]){
+ for(let [id,labels,sel] of [['entry',entryNames,entry],['load',['Assault rifle','Crossbow'],load]]){
  $('#'+id).innerHTML=labels.map((s,i)=>'<button class="'+(i===sel?'sel':'')+'" aria-pressed="'+(i===sel)+'">'+s+'</button>').join('')
  all('#'+id+' button').forEach((b,i)=>b.onclick=()=>{if(id==='entry')entry=i;else load=i;draw()})
  }
  $('#weaponNote').textContent=load?'Silent, lethal silver bolts. Switch to the rifle with 1.':'Automatic fire, 30-round magazine. Switch to the crossbow with 2.'
  if(handheld)$('#weaponNote').textContent=(load?'Silent, lethal silver bolts.':'Automatic fire, 30-round magazine.')+' Tap Swap to switch weapons.'
  $('#count').textContent=selected.size+' / 3 PLACED'
- let m='<g stroke="#ad9f84" fill="#201f1cd9" stroke-width="4"><path d="M60 395V35H125L150 12H210L235 35H300V395H206V405H154V395Z"/><path d="M140 67h80v14h-80z" stroke-width="2"/></g><g fill="#bbb099" font-size="12" font-family="monospace" text-anchor="middle"><text x="180" y="54">ALTAR</text><text x="180" y="426">SOUTH</text></g>'
- for(let x of [132,228]){for(let z=-12.5;z<=12.5;z+=5)m+='<circle fill="#796f5e" cx="'+x+'" cy="'+(215+12*z)+'" r="8"/>';for(let z of [-7.5,-2.5,2.5,7.5])m+='<rect x="'+(x<180?140:192)+'" y="'+(211+z*12)+'" width="28" height="8" fill="#564937"/>'}
- for(let z of [-10,-5,0,5,10])m+='<path stroke="#f4ac55" stroke-width="6" d="M60 '+(198+12*z)+'v34"/><path stroke="#efaf6159" stroke-dasharray="4 5" d="M63 '+(215+12*z)+'h216"/>'
- m+='<g font-family="Barlow" fill="#f5bd78" font-size="14"><text transform="translate(36 264) rotate(-90)">WEST · SUNLIGHT</text></g>'
- for(let [i,[x,z]] of [...spots,...entries].entries()){
- let door=i>=spots.length,n=i-spots.length,chosen=door?entry===n:selected.has(i),c=door?'#ff6942':'#89dbff'
- m+='<g transform="translate('+(x*12+180)+' '+(215+12*z)+')" tabindex="0" role="button" aria-label="'+(door?['West aisle','Nave','East aisle'][n]:'Trap site '+(i+1))+'" aria-pressed="'+chosen+'" data-i="'+i+'"><circle r="23" fill="transparent" stroke="none"/><circle r="15" fill="'+(chosen?c:'#161717')+'" stroke="'+c+'" stroke-width="'+(chosen?2:1)+'"/><path d="'+(door?'M-6 5L0 -6L6 5L0 2Z':chosen?'M-6 0L-1 5L7 -5':'M-5 0H5M0 -5V5')+'" fill="none" stroke="'+(chosen?'#181411':c)+'" stroke-width="2"/></g>'
- }
- $('#map').innerHTML=m
+ $('#map').innerHTML=diagram({entry,selected})
  all('#map [role]').forEach(b=>{let click=()=>{let i=+b.dataset.i;if(i>=spots.length)entry=i-spots.length;else if(selected.has(i))selected.delete(i);else if(selected.size<3)selected.add(i);else{$('#count').textContent='3 / 3 · REMOVE ONE FIRST';return}sound('ui');draw()};b.onclick=click;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}}})
 }
 function finish(stats){

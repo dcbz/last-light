@@ -42,7 +42,7 @@
 <div class="columns">
 <div class="map-panel"><div class="map-frame"><svg id="map" viewBox="0 0 360 430"></svg></div><div class="legend"><span>Entry</span><span>UV trap</span><span>Weak wall</span></div></div>
 <div class="orders">
-<div class="objective">Eliminate all 8 vampires. Shoot through cracked stone or shutters on the west wall to burn vampires in the sunlight.</div>
+<div class="objective">Clear the nave, cloister and crypt. Blue lamps mark the cloister doors. Follow amber lamps to the crypt. West-wall sunlight stops at cover.</div>
 <div class="label">Entry point</div><div id="entry" class="choices"></div>
 <div class="label">Starting weapon</div><div id="load" class="choices"></div>
 <p id="weaponNote"></p>
@@ -53,7 +53,7 @@
 <div id="world" hidden></div>
 <div id="hud" class="screen" hidden>
 <div id="shade"></div><div id="hurt"></div><div id="direction"></div><div id="warning"></div>
-<div class="mission"><div class="label">Clear the cathedral</div><strong id="remaining"></strong> <small>VAMPIRES LEFT</small></div>
+<div class="mission"><div class="label" id="area">Nave</div><strong id="remaining"></strong> <small>VAMPIRES LEFT</small></div>
 <div id="compass"></div>
 <button id="pause" aria-label="Pause">Ⅱ</button>
 <div id="reticle"><i></i><i></i><i></i><i></i></div><div id="marker"></div>
@@ -76,14 +76,15 @@
 <div class="keys desktop-keys"><span>Move / Sprint</span><b>W A S D &nbsp; / &nbsp; SHIFT</b><span>Look / Fire</span><b>Mouse &nbsp; / &nbsp; Left click</b><span>Aim</span><b>Right click</b><span>Rifle / Crossbow</span><b>1 &nbsp; / &nbsp; 2</b><span>Reload</span><b>R</b><span>Place UV trap</span><b>F</b><span>Pause</span><b>Esc &nbsp; / &nbsp; P</b></div>
 <div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Zoom</span><b>Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Reload / UV trap</span><b>Tap Reload / Trap</b></div>
 <p>Track the bats to see where a vampire reforms. Watch the rafters for flaring eyes. When you hear a shriek, sidestep the dive or draw it onto a UV trap. A headshot or silver bolt kills instantly.</p>
-<p>Fire into the glowing cracks in the stone or wooden shutters on the west wall. Each hole casts a lethal beam across the floor.</p>
+<p>Shoot the cracked stone or shutters along the west aisle. Sunlight stops at tombs, pillars and screens. Use the blue-lit doors to flank through the cloister, or slip behind the altar to reach the crypt. Pause to check your position.</p>
 <p class="touch-help">Turn your phone sideways for a wider view. Drag on Fire to adjust your aim while shooting.</p></div>
 <div id="settings" hidden><h2>Settings</h2>
 <label>Sound volume <output id="volOut"></output><input type="range" min="0" max="100" id="vol"></label>
 <label>Look sensitivity <output id="senseOut"></output><input type="range" min="10" max="100" id="sense"></label>
 <label>Graphics quality<select id="quality"><option value="0.75">Performance</option><option value="1">Balanced</option><option value="1.5">High</option></select></label>
 <label class="toggle">Camera motion<input type="checkbox" id="motion"></label></div>
-<div id="paused" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
+<div id="mapView" hidden><h2>Field map</h2><svg id="fieldMap" viewBox="0 0 360 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show armed traps. Gold lines show open beams.</p><button data-panel="paused">Back to pause</button></div>
+<div id="paused" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
 <div id="end" hidden><h2></h2><p></p><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
 </div></section>
 <script type="module" src="main.js"></script>
