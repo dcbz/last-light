@@ -193,6 +193,45 @@ function solo(id=0){
  for(const f of g.monsters)if(f.id!==id){f.hp=0;f.g.visible=false}
  return g.monsters[id]
 }
+// Exercise all four facial rigs independently of the tactical director.
+{
+ const atlas=new Set()
+ for(const id of [0,1,2,7]){
+  const e=solo(id),{mask}=e.face,uv=mask.geometry.attributes.uv
+  atlas.add(Math.floor(uv.getX(0)*2)+2*Math.floor(uv.getY(0)*2))
+  e.state='rush';e.g.rotation.set(0,0,0);e.resetMotion()
+  let lo=Infinity,hi=-Infinity
+  for(let i=0;i<48;i++){
+   e.g.position.z+=.041;e.pose(i*.14,1,0,0,.22,0,0,0,1/60)
+   const y=e.legs[0].foot.getWorldPosition(new V()).y
+   lo=Math.min(lo,y);hi=Math.max(hi,y)
+  }
+  assert(hi-lo>.15&&lo>.07&&lo<.13)
+  const wrist=e.arms[id%2?0:1].wrist,rest=wrist.getWorldPosition(new V()),curl=e.arms[0].flex[0].morphTargetInfluences[0]
+  e.state='strike';e.duration=.6
+  for(let i=0;i<=36;i++){
+   e.clock=(36-i)/60
+   e.pose(7+i*.05,0,Math.sin(i*Math.PI/36),0,0,0,0,0,1/60)
+   if(i===18){
+    assert(mask.morphTargetInfluences.every(x=>x>.86))
+    assert(e.arms[0].flex[0].morphTargetInfluences[0]<curl-.16)
+    assert(wrist.getWorldPosition(new V()).distanceTo(rest)>.16)
+   }
+  }
+  e.state='recover'
+  for(let i=0;i<26;i++)e.pose(10,0,0,0,0,0,0,0,1/60)
+  const head=e.head.quaternion.clone()
+  e.react(e.g.position.clone().add(new V(.1,1,0)),'head',1)
+  for(let i=0;i<6;i++)e.pose(10,0,0,0,0,0,0,0,1/60)
+  assert(e.head.quaternion.angleTo(head)>.4)
+  e.savePose();e.collapse(.5,true);assert(e.ash.value>.5)
+  e.g.updateMatrixWorld(true)
+  e.g.traverse(b=>assert(b.matrixWorld.elements.every(Number.isFinite)))
+  e.resetMotion();assert.equal(e.ash.value,-100)
+ }
+ assert.equal(atlas.size,4)
+ console.log('Four faces, jaw, snarl, claws, foot planting, directional flinch and collapse passed')
+}
 function until(e,state,max=12){
  for(let n=0;n<60*max&&e.state!==state&&g.params().playing;n++)run(1/60)
  assert.equal(e.state,state)

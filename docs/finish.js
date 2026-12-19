@@ -125,6 +125,12 @@ export function execution(scene){
  // Once the fingers release, keep the stake in the chest through the
  // rest of the fall. Recycle it on the next execution.
  const embedded=shaft.clone()
+ // Let the stake fall away when the burn line passes through the heart.
+ function consume(e){
+  if(embedded.parent!==e.torso)return
+  embedded.getWorldPosition(scratch)
+  if(e.ash.value>=scratch.y+.09)embedded.removeFromParent()
+ }
  function reset(){g.visible=false;embedded.removeFromParent()}
  function release(e){
   g.visible=false
@@ -132,7 +138,7 @@ export function execution(scene){
   embedded.position.copy(shaft.position);embedded.quaternion.copy(shaft.quaternion)
   e.torso.attach(embedded)
  }
- return {g,begin,frame,release,reset,shaft,heart,camera,
+ return {g,begin,frame,release,consume,reset,shaft,heart,camera,
   touching:()=>scratch.subVectors(shaft.position,heart).dot(axis)<=0
  }
 }

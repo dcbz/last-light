@@ -39,6 +39,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
  }
  function reset(e){
+  e.rising=0;e.resetMotion()
   e.flock??=bats(scene,mobile)
   e.flock.cloud.visible=false;e.shadow.visible=true
   e.g.quaternion.identity()
@@ -240,6 +241,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
  // Resolve a knockdown against the floor of this room, including when
  // the hit interrupts an inverted pose above a pew or a pillar.
  function down(e,seconds){
+  e.rising=0;e.savePose()
   const p=e.g.position,room=sector(p.x,p.z)
   e.g.visible=true;e.g.scale.setScalar(1);e.flock.cloud.visible=false
   e.active=true;e.hp=1;e.down=seconds;e.normal=ground;e.stun=0;e.flinch=false
@@ -267,9 +269,11 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.pose(e.anim,0,0,0,u)
   e.torso.rotation.x+=u*(.56+.07*Math.cos(e.anim))
   e.torso.position.y-=u*.19
+  if(u<1)e.blendFromPose(T.MathUtils.smoothstep(u,0,.97))
   if(e.clock>0)return
   e.down=Math.max(0,e.down-dt)
   if(!e.down){
+   e.savePose();e.rising=.44
    e.hp=Math.ceil(e.maxHp*.58);e.cooldown=2.6;e.wait=.6;e.stalled=0;e.watch=0
    change(e,'rush',2.4);sound('growl')
   }
@@ -400,7 +404,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
     }
    }else if(e.state==='strike'){
     attack=Math.sin(Math.PI*clamp(1-e.clock/e.duration,0,1))
-    if(e.clock<.21&&!e.struck){
+    if(e.clock<e.duration*.39&&!e.struck){
      e.struck=true
      if(d<1.85&&!e.stun&&visible(hero,center))damage(e,e.kind==='Ravager'?20:17)
     }
@@ -423,7 +427,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
     }else if(d<2.3&&pressure(e)>=2&&!stalk){
      e.side*=-1;flank(e)
     }else if(d<1.49&&e.wait<=0&&!e.stun&&pressure(e)<2&&visible(hero,center)){
-     e.struck=false;change(e,'strike',.53)
+     e.struck=false;change(e,'strike',e.kind==='Ravager'?.48:e.kind==='The Cantor'?.73:.59)
     }else if(!e.stun){
      if(stalk&&flat(e.goal,p)<.55&&!e.hidden){e.hidden=true;e.clock=rand(.68,1.44)}
      if(!bound&&!press&&!e.escaped&&e.hp<e.maxHp*.46&&seen&&d>2.2){
@@ -453,7 +457,11 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.air+=((e.state==='jump'||e.state==='dive'||e.state==='drop'?1:0)-e.air)*blend
   e.anim+=dt*(2.2+e.pace*8.8+e.air*2)
   const look=Math.asin(clamp(forward.subVectors(hero,p).addScaledVector(e.normal,-(1.58-.44*e.crouch)).normalize().dot(e.normal),-.8,.8))
-  e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='dive'?0:look*.73)
+  e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='dive'?0:look*.73,dt)
+  if(e.rising>0){
+   e.rising=Math.max(0,e.rising-dt)
+   e.blendFromPose(1-T.MathUtils.smoothstep(e.rising,0,.44))
+  }
  }
  function swarmCenter(e,out){
   const u=clamp(1-e.clock/e.duration,0,1),f=u*u*(3-2*u),w=4*f*(1-f)

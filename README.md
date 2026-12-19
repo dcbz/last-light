@@ -4,7 +4,7 @@
 
 A single-player WebGL 2 assault on St. Vesper Cathedral. Choose two weapons, pick a trap type, and decide which part of the ritual to tackle first. Eight vampires guard the grounds. Only the Cantor has to die.
 
-[Watch a 3.6-second finisher](https://dcbz.github.io/last-light/finisher.mp4) rendered in the game with scripted aim, no HUD and no audio.
+[Watch a Ravager attack, the Cantor cast and a close-range stake](https://dcbz.github.io/last-light/finisher.mp4) in this eight-second in-engine preview. Enemy placements and aim are scripted. The preview has no HUD or audio.
 
 ## The mission
 
@@ -24,11 +24,11 @@ A single-player WebGL 2 assault on St. Vesper Cathedral. Choose two weapons, pic
 - In the west aisle, shoot the wooden shutters or glowing cracks. Sunlight reaches at most 6.83 metres and stops at masonry, tombs and other solid cover. The crypt and cloister stay dark even if you open all 63 panels.
 - Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 17 trap sites.
 
-![A hooded vampire closing on the hunter in the nave](docs/ambush.webp)
+![A Ravager winding up for a claw strike in the nave](docs/ambush.webp)
 
 ## Hunting the vampires
 
-[Watch a bat swarm reform and attack from the ceiling](https://dcbz.github.io/last-light/hunt.mp4) in an eight-second render from the earlier build with scripted aim, no HUD and no audio.
+Watch the shoulders. Ravagers run low and swing quickly. Stalkers draw one arm back before raking across your view, then switch hands on their next strike. The crowned Cantor lifts both arms when he calls down a curse. A raised claw gives you a brief chance to back out of reach before the hit.
 
 Guards patrol the aisles, investigate rifle and shotgun fire, and track sprinting footsteps. Break sight and move quietly to leave them searching the wrong corner. A hunter can sidestep your aim while its partner closes in. Keep track of any that scatter into bats. The flock evades gunfire until it reforms on the masonry or rafters. You can shoot a vampire while it crawls upside down or leaps between surfaces.
 
@@ -76,8 +76,8 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, patrols, noise investigation, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw and claw motion, foot planting, hit reactions, collapse, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, patrols, noise investigation, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 ## Art and software
 
-The cover, stained-glass window, facial texture and tapestry were generated for Last Light. The 3D environment, weapons and animated enemies are constructed in code. Bundled texture sets from Poly Haven are medieval_blocks_03, rough_block_wall, castle_wall_slates wood_table_001, monastery_stone_floor, metal_plate_02, fabric_leather_02, quatrefoil_jacquard_fabric and belfast_sunset_puresky (CC0). Three.js and its geometry utilities use the MIT license. Anton and Barlow Condensed use the SIL Open Font License. License texts are in docs/assets.
+The cover, stained-glass window, face and costume textures, and tapestry were generated for Last Light. The 3D environment, weapons and animated enemies are constructed in code. Bundled texture sets from Poly Haven are medieval_blocks_03, rough_block_wall, castle_wall_slates wood_table_001, monastery_stone_floor, metal_plate_02, fabric_leather_02, quatrefoil_jacquard_fabric and belfast_sunset_puresky (CC0). Three.js and its geometry utilities use the MIT license. Anton and Barlow Condensed use the SIL Open Font License. License texts are in docs/assets.

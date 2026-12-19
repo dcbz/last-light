@@ -66,7 +66,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   wave.visible=curse.visible=escape.visible=flare.visible=false
   assembly.rotation.x=0
   surface.color.setHex(0x970d10);light.material.color.setHex(0xff2408);court.material.color.setHex(0xff3422)
-  const e=boss();e.hp=0;e.g.visible=false;e.sealed=true
+  const e=boss();e.hp=0;e.g.visible=false;e.sealed=true;e.chant=0
  }
  function ring(){
   if(state.cool>0)return
@@ -133,6 +133,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
     sound('curse');say('Move out of the circle',1.4)
    }
   }
+  e.chant=state.chant
   if((state.beat-=dt)<=0){
    const chase=state.escape||state.awakened&&room===2
    const near=enemies.some(f=>f.hp>0&&f.active&&flat(hero,f.g.position)<6)

@@ -9,7 +9,8 @@ import * as T from './three.js'
 import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight,setPanel} from './scene.js'
 import {guns,kit,snares,damageFor} from './gear.js'
 import {holyWater} from './holy.js'
-import {weapon,vampire,stakeRig} from './models.js'
+import {vampire} from './coven.js'
+import {weapon,stakeRig} from './models.js'
 const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 import {handheld as touch, bindTouch} from './touch.js'
 const compass=['N','NE','E','SE','S','SW','W','NW']
@@ -225,7 +226,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  function kill(e,how){
  if(e.hp<=0)return
- e.hp=0;e.death=.68;e.burn.visible=how==='sun'
+ e.hp=0;e.death=1.06;e.savePose();e.burn.visible=how==='sun'
  stats.kills++;stats[how]++
  if(how==='stake')hp=Math.min(100,hp+15)
  e.flock.cloud.visible=false;e.g.visible=true
@@ -354,7 +355,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  muzzle=bow?0:.044
  sound(bow?'bow':pump?'shotgun':'shot');if(!bow){hunters.hear(hero,pump?22:17)}
  cam.rotation.set(pitch+weaponMotion.lift,yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
- let hit=false,head=false,impact
+ let hit=false,head=false,impact,reactions=0
  for(let pellet=0;pellet<(pump?10:1);pellet++){
  const {target:e,part,point,normal,wood,zone}=aimHit(weaponMotion.cone(ads,bow)+(pellet?.062-.019*ads:0))
  let trace=trails.find(t=>!t.o.visible)
@@ -367,6 +368,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(e){
   hit=true;head||=zone==='head'
   if(bow)e.pin=3.6
+  if(!(reactions&(1<<e.id))){
+   reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)
+  }
   wound(e,damageFor(weaponId,zone,point.distanceTo(hero))*(e.wet>0?1.6:1),bow?.42:pump?.25:.084)
   if(!pellet&&e.g.position.y<.01&&e.state!=='down')moveBy(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
   burst(point,1,pump?3:12,1.6)
@@ -395,12 +399,17 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   if(e.hp<=0){
    if(e.death<=0)return
    e.death-=dt
-   const fall=1-Math.max(0,e.death/.68)
+   const fall=1-Math.max(0,e.death/1.06)
    e.g.quaternion.copy(e.lastPose)
-   e.g.rotateX(-1.44*fall*fall);e.g.rotateZ(Math.sin(e.id*21)*fall*.37)
-   p.y=Math.max(.16*fall,e.lastHeight-4.6*fall*fall)
-   if(e.burn.visible||e.lastHeight>1)e.g.scale.setScalar(Math.max(.02,1-fall*fall))
-   if(e.burn.visible){e.torso.getWorldPosition(pt);pt.y+=rand(-.42,.55);burst(pt,3,3)}
+   e.g.rotateX(-.29*fall*fall);e.g.rotateZ(Math.sin(e.id*21)*fall*.28)
+   p.y=Math.max(0,e.lastHeight-7.6*fall*fall)
+   e.collapse(fall,e.state!=='down')
+   blade.consume(e)
+   if(e.ash.value>p.y&&e.ash.value<p.y+1.8){
+    pt.copy(p);pt.y=e.ash.value;pt.x+=rand(-.181,.181);pt.z+=rand(-.16,.16)
+    burst(pt,3,2,.66)
+   }
+   e.burn.visible=e.burn.visible&&fall<.47
    if(e.death<=0){e.g.visible=false;fx.smoke(p,1.95,0x50454a,.87);burst(p,4,22,1.4)}
    return
   }
@@ -570,7 +579,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   renderCam=blade.frame(victim,t,cam,pref.motion)
   if(blade.touching()&&victim.hp>0)kill(victim,'stake')
   if(before>duration-.76&&t>=.76){burst(blade.heart,3,21);sound('ash')}
-  if(!stab){blade.release(victim);victim=null;renderCam=cam}
+  if(!stab){blade.release(victim);victim.savePose();victim=null;renderCam=cam}
  }
  jab.pose(!victim&&stab?1-stab/.64:0)
  if(held)fire()
