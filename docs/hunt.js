@@ -149,6 +149,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   }
   if(mode==='dive')e.locked=hero.clone()
   if(mode==='swarm'){
+   e.skipFlock=false
    e.source=e.torso.getWorldPosition(new V())
    e.sink=e.to.clone().addScaledVector(e.arrive,.82)
    e.cooldown=rand(7,10);sound('wings');fx.smoke(e.source,2.65,0x271824,.89)
@@ -200,7 +201,14 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
  function flight(e,t){
   const u=clamp(1-e.clock/e.duration,0,1),p=e.g.position
   if(e.state==='swarm'){
-   e.flock.fly(t,u,e.source,e.sink,e.arc,e.bend)
+   // A failed cosmetic effect must not strand the hunter mid-transition.
+   if(!e.skipFlock){
+    try{e.flock.fly(t,u,e.source,e.sink,e.arc,e.bend)}
+    catch(error){
+     e.skipFlock=true;e.flock.cloud.visible=false
+     console.warn('Skipping this bat effect',error)
+    }
+   }
    const scale=Math.max(0,1-Math.min(u,1-u)*5)
    e.g.visible=scale>.02;e.g.scale.setScalar(scale)
    if(u>.5){

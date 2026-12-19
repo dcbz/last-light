@@ -57,3 +57,83 @@ export function loadReports(context){
   source.connect(output);source.start()
  }
 }
+
+// Render the flutter and dive warning once. In combat each cue uses a
+// single source, without a burst of new filters and oscillators on iOS.
+export function attackSample(rate,kind){
+ const wing=kind==='wings',samples=new Float32Array(Math.ceil(rate*(wing?1.16:.8)))
+ let seed=3279
+ const noise=()=>((seed=seed*16807%2147483647)/1073741823.5)-1
+ const tau=2*Math.PI
+ function sweep(start,duration,from,to,level,filtered){
+  const offset=Math.round(start*rate),n=Math.ceil(duration*rate)
+  let phase=0,low=0
+  for(let i=0;i<n&&offset+i<samples.length;i++){
+   const u=i/n,freq=from*(to/from)**u
+   const env=level*Math.min(1,i/(.003*rate))*Math.exp(-6.4*u)
+   if(filtered){
+    low+=(1-Math.exp(-tau*freq/rate))*(noise()-low)
+    samples[offset+i]+=low*env
+   }else{
+    phase+=tau*freq/rate
+    samples[offset+i]+=(Math.sin(phase)+.22*Math.sin(2*phase))*env
+   }
+  }
+ }
+ if(wing){
+  for(let i=0;i<13;i++)sweep(.081*i+.016*(1+noise()),.19,2350+1350*noise(),115,.32+.09*noise(),true)
+  sweep(0,1.12,190,48,.13);sweep(.23,.23,3360,1480,.032)
+ }else{
+  sweep(0,.56,385,1180,.102);sweep(.057,.41,763,1670,.045)
+  sweep(.04,.74,2700,310,.32,true);sweep(.19,.58,148,44,.16)
+ }
+ return samples
+}
+export function loadAttacks(context){
+ const bank={}
+ for(const kind of ['wings','shriek']){
+  const wave=attackSample(32000,kind)
+  const buffer=context.createBuffer(1,wave.length,32000)
+  buffer.copyToChannel(wave,0);bank[kind]=buffer
+ }
+ return (kind,output)=>{
+  const source=context.createBufferSource()
+  source.buffer=bank[kind];source.playbackRate.value=.97+Math.random()*.06
+  source.connect(output);source.start()
+ }
+}
+
+// All cue scheduling, including the no-delay climb, uses numeric times.
+export function makeSoundBank(ac,master,noise){
+ const rifle=loadReports(ac),attacks=loadAttacks(ac)
+ function tone(f,to,d,v,delay=0,w='sine'){
+  const t=ac.currentTime+delay,g=ac.createGain()
+  const o=w==='noise'?ac.createBufferSource():ac.createOscillator()
+  let osc=o
+  if(w==='noise'){
+   o.buffer=noise;osc=ac.createBiquadFilter();osc.type='lowpass';o.connect(osc)
+  }else o.type=w
+  osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(to,t+d)
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d)
+  osc.connect(g).connect(master);o.start(t);o.stop(t+d)
+ }
+ // Keep the wave type in the sixth argument, even with no delay.
+ const hiss=(f,to,d,v,delay=0)=>tone(f,to,d,v,delay,'noise')
+ return function play(type){
+  if(type==='wings'||type==='shriek')return attacks?.(type,master)
+  if(type==='shot')rifle(master)
+  if(type==='bow'){hiss(9500,640,.09,.63,0);tone(260,64,.25,.33,0,'triangle');tone(148,110,.27,.14,.04);hiss(2800,180,.58,.19,.019)}
+  if(type==='impact'){hiss(8100,680,.22,.22,.037);tone(1240,532,.12,.043,.055)}
+  if(type==='timber'){hiss(3700,160,.28,.45,.036);tone(248,84,.16,.22,.04,'triangle');hiss(1450,210,.24,.19,.12)}
+  if(type==='confirm'){tone(1480,650,.088,.115);tone(910,610,.14,.066,.036);hiss(9000,420,.12,.21,0)}
+  if(type==='nock'){hiss(2400,230,.42,.22,.14);hiss(4100,330,.12,.39,.64);tone(380,160,.095,.22,.73,'triangle')}
+  if(type==='ui'){tone(620,270,.07,.13);hiss(6000,130,.08,.18,0)}
+  if(type==='start'){tone(120,28,1.6,.65);tone(320,100,1.4,.08);hiss(700,150,1.4,.45,0)}
+  if(type==='hit'){tone(470,150,.1,.19);hiss(1100,290,.25,.36,0)}
+  if(type==='reload'){[.19,.31,1.12,1.34,1.44].forEach(t=>{hiss(6500,140,.2,.38,t);tone(420,60,.1,.13,t)})}
+  if(type==='burn'){hiss(6000,410,1.8,.68,0);tone(650,120,1.3,.13,0,'triangle')}
+  if(type==='pain'||type==='growl'){tone(115,39,.63,.16,0,'sawtooth');hiss(950,150,.9,.5,0)}
+  if(type==='climb'){hiss(4800,390,.28,.23);tone(130,41,.18,.14,0,'triangle')}
+  if(type==='step')hiss(470,80,.19,.29,0)
+ }
+}

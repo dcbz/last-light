@@ -2,7 +2,7 @@ import {entries,spots,spawns,inLight,lightPath,sector} from './docs/layout.js'
 import {diagram} from './docs/plan.js'
 import {readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {report} from './docs/report.js'
+import {report,attackSample,makeSoundBank} from './docs/report.js'
 const mobile=process.argv.includes('--phone')
 const {execFileSync}=await import('node:child_process')
 execFileSync(process.execPath,['versions.mjs','--check'])
@@ -27,9 +27,37 @@ globalThis.matchMedia=()=>({matches:mobile})
 globalThis.innerWidth=mobile?390:1600;globalThis.innerHeight=mobile?844:900;globalThis.devicePixelRatio=mobile?3:1
 globalThis.addEventListener=(k,f)=>events[k]=f
 globalThis.cancelAnimationFrame=()=>{}
-let cb,now=performance.now()
+let cb,now=performance.now(),failedDraws=0,interrupt=false
+for(const kind of ['wings','shriek']){
+ const samples=attackSample(32000,kind)
+ assert(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<1))
+ assert(samples.some(v=>Math.abs(v)>.05))
+}
+// Safari rejects non-finite Web Audio times. Exercise the real cue code
+// even in the headless simulation, including climb with its omitted delay.
+let sources=0,filters=0
+const checkTime=t=>assert(Number.isFinite(t)&&t>=.75,'Invalid audio time '+t)
+const schedule=(value,t)=>{assert(Number.isFinite(value));checkTime(t)}
+const param={setValueAtTime:schedule,exponentialRampToValueAtTime:schedule}
+const node=()=>({
+ frequency:param,gain:param,playbackRate:{},connect(dest){return dest},
+ start(t=.75){checkTime(t);sources++},stop:checkTime
+})
+const bank=makeSoundBank({
+ currentTime:.75,createBuffer(){return {copyToChannel(){}}},
+ createBufferSource:node,createGain:node,createOscillator:node,
+ createBiquadFilter(){filters++;return node()}
+},{},{})
+for(const kind of ['wings','shriek'])bank(kind)
+assert.equal(sources,2)
+bank('climb')
+assert.equal(filters,1)
+for(const kind of ['shot','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step']){
+ const before=sources;bank(kind);assert(sources>before)
+}
+console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
 globalThis.requestAnimationFrame=f=>{cb=f;return 1}
-globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(scene){scene.updateMatrixWorld()}})
+globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(scene){if(failedDraws>0){failedDraws--;throw Error("Test display interruption")}scene.updateMatrixWorld()}})
 const {handling}=await import('./docs/handling.js')
 const {bats}=await import('./docs/bats.js')
 const {V}=await import('./docs/scene.js')
@@ -77,7 +105,7 @@ writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
 let result,pauses=0
-let g=createGame({pref:{quality:1,motion:true,sense:43},sound(){},finish:r=>result=r,onPause(){pauses++}})
+let g=createGame({pref:{quality:1,motion:true,sense:43},sound(type){if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type)},finish:r=>result=r,onPause(){pauses++}})
 function run(t){for(let i=0;i<Math.ceil(t*60)&&g.params().playing;i++)cb(now+=1000/60)}
 if(mobile){
  const {layout}=await import('./docs/touch.js')
@@ -226,6 +254,42 @@ function pointAt(bone){
   const elapsed=g.stats().time;run(.2);assert(g.stats().time>elapsed)
  }finally{e.flock.fly=fly}
  console.log('Cached swarm through pounce, continued input, and interrupted dive passed')
+ // iOS may interrupt audio separately from WebGL. An effect failure
+ // should not stop the simulation, and a lost context must pause time.
+ const errors=[],originalWarn=console.warn,originalError=console.error
+ console.warn=console.error=(...args)=>errors.push(args[0])
+ try{
+  e=solo();interrupt=true
+  const normalFlight=e.flock.fly
+  e.flock.fly=()=>{throw Error('Test flock error')}
+  until(e,'swarm');run(.23)
+  e.flock.fly=normalFlight
+  assert(e.skipFlock&&!e.flock.cloud.visible)
+  until(e,'dive')
+  const surface=elements['#world'].child
+  let prevented=false
+  const frozenAt=g.stats().time,remaining=e.clock
+  surface.listeners.webglcontextlost({preventDefault(){prevented=true}})
+  assert(prevented&&!g.params().playing&&elements['#resume'].disabled)
+  g.resume();run(.5)
+  assert(!g.params().playing&&g.stats().time===frozenAt&&e.clock===remaining)
+  surface.listeners.webglcontextrestored()
+  assert(!elements['#resume'].disabled&&!g.params().playing)
+  g.resume();until(e,'recover');assert.equal(g.params().hp,78)
+  interrupt=false
+  failedDraws=1;run(.11)
+  assert(g.params().playing)
+  failedDraws=2;run(.1)
+  assert(!g.params().playing&&!elements['#pauseStatus'].hidden)
+  g.resume();run(.1)
+  assert(g.params().playing&&elements['#pauseStatus'].hidden)
+  assert(errors.includes('Game audio unavailable'))
+  assert(errors.includes('Skipping this bat effect'))
+  assert.equal(errors.filter(m=>m==='Last Light frame interrupted').length,3)
+ }finally{
+  console.warn=originalWarn;console.error=originalError;interrupt=false
+ }
+ console.log('Audio, swarm, frame failure and mid-pounce WebGL restoration checks passed')
  e=solo();until(e,'wall');run(.35)
  assert.equal(pointAt(e.head).zone,'head');g.fire();run(.1)
  assert.equal(g.stats().heads,1);assert.equal(g.stats().kills,1)

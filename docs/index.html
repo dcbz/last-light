@@ -84,7 +84,7 @@
 <label>Graphics quality<select id="quality"><option value="0.75">Performance</option><option value="1">Balanced</option><option value="1.5">High</option></select></label>
 <label class="toggle">Camera motion<input type="checkbox" id="motion"></label></div>
 <div id="mapView" hidden><h2>Field map</h2><svg id="fieldMap" viewBox="0 0 360 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show armed traps. Gold lines show open beams.</p><button data-panel="paused">Back to pause</button></div>
-<div id="paused" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
+<div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
 <div id="end" hidden><h2></h2><p></p><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
 </div></section>
 <script type="importmap">
@@ -92,14 +92,14 @@
   "imports": {
     "./bats.js": "./bats.js?v=2bdc969cfb4e",
     "./film.js": "./film.js?v=e1eab2b8e8f9",
-    "./game.js": "./game.js?v=1807edd6db63",
+    "./game.js": "./game.js?v=705b16433f29",
     "./handling.js": "./handling.js?v=564cb1ead7ad",
-    "./hunt.js": "./hunt.js?v=e57ea45bae17",
+    "./hunt.js": "./hunt.js?v=e6325a7abd24",
     "./layout.js": "./layout.js?v=32f33541751c",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=13fdbe81fde8",
     "./plan.js": "./plan.js?v=c34eb7590151",
-    "./report.js": "./report.js?v=87a7a8da2e15",
+    "./report.js": "./report.js?v=e1763e787436",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./scene.js": "./scene.js?v=3e9eb49075b7",
     "./three.js": "./three.js?v=f7cee3c75334",
@@ -108,5 +108,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=8ac6e60c58e9"></script>
+<script type="module" src="main.js?v=9ad3a35fd814"></script>
 </body></html>

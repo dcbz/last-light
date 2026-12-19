@@ -9,7 +9,16 @@ import {weapon,vampire} from './models.js'
 const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 import {handheld as touch, bindTouch} from './touch.js'
 const compass=['N','NE','E','SE','S','SW','W','NW']
-export function createGame({pref,sound,onPause,finish}){
+export function createGame({pref,sound:playSound,onPause,finish}){
+ // Audio can be interrupted by a phone call or route change independently
+ // of rendering. A failed audio node must never cancel an attack or frame.
+ let audioWarning=false
+ function sound(type){
+  try{playSound(type)}catch(error){
+   if(!audioWarning)console.warn('Game audio unavailable',error)
+   audioWarning=true
+  }
+ }
  const renderer=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'})
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.autoClear=false
  // Cache static sunlight on mobile. Vampires have their own moving contact shadows.
@@ -32,7 +41,7 @@ export function createGame({pref,sound,onPause,finish}){
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
  let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,pad,hadLock=false,alarmed=false,cleared,gameOver,baseFov=71
- let firstDraw=true
+ let firstDraw=true,contextLost=false,frameFailures=0
  let hurtAngle=0,muzzle=0,alertTime=0,lastSector=-1
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
  const gridW=70,gridH=84,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
@@ -139,13 +148,37 @@ export function createGame({pref,sound,onPause,finish}){
  if(touch||document.pointerLockElement===canvas||!canvas.requestPointerLock)return
  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
  }
- function resume(){resetInput();playing=true;last=performance.now();resize();lock();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop)}
+ function pauseMessage(text){
+  const node=$('#pauseStatus')
+  if(!node)return
+  node.hidden=!text;node.textContent=text
+ }
+ function resume(){
+  if(contextLost)return
+  pauseMessage('');frameFailures=0;audioWarning=false
+  resetInput();playing=true;last=performance.now();resize();lock();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop)}
  function stop(){playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
  function pause(){
   if(!playing)return
   stop();$('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches});onPause()
  }
+ // Three restores its WebGL state before our restoration listener runs.
+ // Keep the simulation stopped until the player explicitly resumes.
+ canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  contextLost=true
+  pause()
+  $('#resume').disabled=true
+  pauseMessage('Graphics interrupted. Waiting for the display to recover…')
+ })
+ canvas.addEventListener('webglcontextrestored',()=>{
+  contextLost=false
+  renderer.shadowMap.needsUpdate=true
+  $('#resume').disabled=false
+  pauseMessage('Graphics restored. Resume to continue your assault.')
+ })
  function start(entry,load,placed){
+ if(contextLost){onPause();return}
  stop()
  fx.reset();weaponMotion.reset();danger=null;lastSector=-1
  stats={shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
@@ -345,7 +378,20 @@ export function createGame({pref,sound,onPause,finish}){
  if($('#tip').textContent!==hint)$('#tip').textContent=hint
  }
  function loop(now){
- if(!playing)return
+  if(!playing||contextLost)return
+  try{
+   updateFrame(now)
+   frameFailures=0
+  }catch(error){
+   console.error('Last Light frame interrupted',error)
+   if(++frameFailures>=2){
+    pause()
+    pauseMessage('Rendering interrupted. Resume to retry from this position.')
+   }
+  }
+  if(playing&&!contextLost)frame=requestAnimationFrame(loop)
+ }
+ function updateFrame(now){
  let dt=clamp((now-last)*.001,0,.05);last=now;stats.time+=dt
  fireWait=held?Math.max(-dt,fireWait-dt):Math.max(0,fireWait-dt);swapTime=Math.max(0,swapTime-dt);muzzle=Math.max(0,muzzle-dt);damageTime=Math.max(0,damageTime-dt)
  if(hitTime>0&&(hitTime-=dt)<=0)$('#marker').classList.remove('impact')
@@ -395,7 +441,6 @@ export function createGame({pref,sound,onPause,finish}){
   for(const e of monsters)e.flock.cloud.visible=false
   firstDraw=false
  }
- frame=requestAnimationFrame(loop)
  }
  function look(dx,dy){let v=(touch?pref.sense/43*2.55/clamp(Math.min(innerWidth,innerHeight),300,570):pref.sense*.000051)*(1-ads*.52);weaponMotion.turn(dx*v,dy*v);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.557,1.557)}
  addEventListener('keydown',e=>{
