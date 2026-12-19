@@ -94,7 +94,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   const e=boss()
   state.awakened=true;e.sealed=false;e.g.visible=true;e.hp=e.maxHp;e.active=true;e.stun=1.15
   flare.visible=true;fx.smoke(crypt,3.4,0x581119,.93);burst(crypt,3,36,1.61)
-  sound('cantor');say('The Cantor  ·  Evade the red circle',2.4)
+  sound('cantor',e);say('The Cantor  ·  Evade the red circle',2.4)
  }
  function tick(dt,time){
   const room=sector(hero.x,hero.z),e=boss()

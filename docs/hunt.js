@@ -47,7 +47,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.flock.cloud.visible=false;e.shadow.visible=true
   e.g.quaternion.identity()
   Object.assign(e,{patrol:0,rest:e.id*.21,memory:e.g.position.clone(),heard:0,lost:0,sideStep:0,dodge:0,ambush:0,normal:ground,wet:0,pin:0,down:0,escaped:false,guard:0,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
-   home:sector(e.g.position.x,e.g.position.z),awaken:0,to:null,goal:null,cooldown:0,watch:0,stalled:0,chain:0,crouch:0,air:0,pace:0,flinch:false,round:0,
+   home:sector(e.g.position.x,e.g.position.z),awaken:0,breath:1.1+e.id*.23,to:null,goal:null,cooldown:0,watch:0,stalled:0,chain:0,crouch:0,air:0,pace:0,flinch:false,round:0,
    wait:0})
   change(e,'idle');turn(e,ground,1);e.crouch=e.id===0?1:0;e.pose(e.anim,0,0,0,e.crouch)
  }
@@ -195,7 +195,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.goal=landing(e)
   if(!e.goal){drop(e);return}
   change(e,'warn',mobile?1.04:.79)
-  sound('shriek')
+  sound('shriek',e)
  }
  function arrive(e){
   e.normal=e.arrive;e.g.visible=true;e.g.scale.setScalar(1);e.flock.cloud.visible=false
@@ -283,7 +283,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   if(!e.down){
    e.savePose();e.rising=.44
    e.hp=Math.ceil(e.maxHp*.58);e.cooldown=2.6;e.wait=.6;e.stalled=0;e.watch=0
-   change(e,'rush',2.4);sound('growl')
+   change(e,'rush',2.4);sound('growl',e)
   }
  }
  // A report draws nearby hunters to the firing position. If the player
@@ -323,6 +323,10 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   const sight=visible(hero,center),seen=view>.63&&sight,focused=seen&&view>.975
   e.watch=focused?e.watch+dt:Math.max(0,e.watch-dt*2)
   const room=sector(hero.x,hero.z)
+  if(d<9&&!e.stun&&(e.state==='stalk'||surface(e.state)||e.state==='search'||e.state==='idle'&&room===e.home)){
+   e.breath-=dt
+   if(e.breath<=0){sound('stalk',e);e.breath=4.1+e.id%3}
+  }
   const tracking=escape||e.kind==='The Cantor'||sight
   e.heard=Math.max(0,e.heard-dt);e.dodge-=dt
   if(tracking){e.memory.copy(hero);e.lost=0}
@@ -343,7 +347,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.fearDelay=Math.max(0,e.fearDelay-dt);e.fear=Math.max(0,e.fear-dt)
   const grounded=e.state==='rush'||e.state==='stalk'||e.state==='search'||e.state==='idle'
   if(grounded&&!e.stun&&sun.scare(e)){
-   if(d<9)sound('recoil')
+   if(d<9)sound('recoil',e)
    e.wait=Math.max(e.wait,.68)
   }
   if(e.state==='idle'&&e.active&&!e.stun&&!e.fear){
@@ -385,7 +389,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    if(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden)turn(e,e.normal,dt)
    if(e.state==='search'){
     low=.32
-    if(tracking||e.guard>0){change(e,'rush',3);sound('growl')}
+    if(tracking||e.guard>0){change(e,'rush',3);sound('growl',e)}
     else if(e.clock<=0){e.active=false;e.awaken=0;e.hidden=false;change(e,'idle')}
     else if(flat(e.memory,p)>.67&&!e.stun){
      e.g.rotation.y=Math.atan2(e.memory.x-p.x,e.memory.z-p.z)
@@ -447,7 +451,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     }else if(d<2.3&&pressure(e)>=2&&!stalk){
      e.side*=-1;flank(e)
     }else if(d<1.49&&e.wait<=0&&!e.stun&&pressure(e)<2&&visible(hero,center)&&!sun.unsafe(p.x,p.z,.49)){
-     e.struck=false;change(e,'strike',e.kind==='Ravager'?.48:e.kind==='The Cantor'?.73:.59)
+     e.struck=false;sound('snarl',e);change(e,'strike',e.kind==='Ravager'?.48:e.kind==='The Cantor'?.73:.59)
     }else if(!e.stun){
      if(stalk&&flat(e.goal,p)<.55&&!e.hidden){e.hidden=true;e.clock=rand(.68,1.44)}
      if(!bound&&!press&&!e.escaped&&e.hp<e.maxHp*.46&&seen&&d>2.2){
@@ -456,7 +460,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
       vanish(e)
      }else if(stalk&&(e.clock<0||e.hidden&&!seen&&e.clock<.53||d<3)){
       if(e.hidden&&e.escaped&&!seen&&!bound&&e.hp<e.maxHp*.46){e.hp+=Math.ceil(e.maxHp*.14);e.escaped=false}
-      change(e,'rush',rand(2.45,4.4));sound('growl')
+      change(e,'rush',rand(2.45,4.4));sound('growl',e)
      }else if((d>1.2||stalk)&&!(stalk&&e.hidden)){
       const speed=e.speed*(e.pin>0?.16:e.wet>0?.48:press?1.24:1)*(stalk?(seen?.91:1.58):(d<5?2.14:1.73))
       const x=p.x,z=p.z

@@ -19,8 +19,14 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  // Audio can be interrupted by a phone call or route change independently
  // of rendering. A failed audio node must never cancel an attack or frame.
  let audioWarning=false
- function sound(type){
-  try{playSound(type)}catch(error){
+ function sound(type,e){
+  try{
+   if(!e)return playSound(type)
+   const p=e.g.position,dx=p.x-hero.x,dz=p.z-hero.z,right=cam.matrixWorld.elements
+   const distance=Math.hypot(dx,dz)
+   const pan=clamp((dx*right[0]+dz*right[8])/Math.max(.1,distance),-1,1)
+   playSound(type,{distance,pan,kind:e.kind})
+  }catch(error){
    if(!audioWarning)console.warn('Game audio unavailable',error)
    audioWarning=true
   }
@@ -265,6 +271,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  burst(p,how==='sun'?3:1,42,1.6)
  if(how==='stake'){burst(p,3,12,.75);fx.smoke(p,.53,0x7d2c1e,.48)}
  sound(e.burn.visible?'burn':'stake')
+ sound(e.burn.visible?'sear':'death',e)
  say(({sun:'Sunlight',trap:'Stake trap',stake:'Staked'})[how]+'  ·  '+stats.kills+' / 8',1.1)
  if(e.id===7){stats.cantor=true;mission.escaped()}
  }
@@ -321,9 +328,12 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   e.stun=Math.max(stun,e.stun)
   e.hp-=amount
   if(e.hp<=0){
-   hunters.down(e,8);focusTime=8;stats.downs++;sound('growl')
+   hunters.down(e,8);focusTime=8;stats.downs++;sound('downed',e)
    say(touch?'Downed  ·  Move close and tap Stake':'Downed  ·  Move close and press E')
-  }else if(e.state==='rush'||e.state==='stalk')e.flinch=true
+  }else{
+   sound('flinch',e)
+   if(e.state==='rush'||e.state==='stalk')e.flinch=true
+  }
  }
  const vTarget=new V(),facing=new V()
  function closeTarget(fallen=true){

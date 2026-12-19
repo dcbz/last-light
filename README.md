@@ -6,6 +6,14 @@ A single-player WebGL 2 assault on St. Vesper Cathedral. Choose two weapons, pic
 
 [Watch both claw attacks, a ceiling dive, the Cantor’s curse and a close-range stake](https://dcbz.github.io/last-light/finisher.mp4) in this 12-second in-engine preview. Enemy placements and aim are scripted. The preview has no HUD or audio.
 
+## Sound
+
+[Listen to Totentanz](https://dcbz.github.io/last-light/totentanz.mp3), the original 144 BPM score for St. Vesper. Pipe organ, choral synths and bells ride over a distorted bass line. The industrial drums build as enemies close in and peak during the Cantor fight and escape.
+
+[Hear a 22-second in-game encounter](https://dcbz.github.io/last-light/encounter.mp3) recorded in the iPhone simulator. Listen for the first dive from the right and a second attacker on the left.
+
+Audio starts after your first tap or click. Use **Settings → Music volume** to change the score independently of weapons and voices. Headphones help you locate a vampire by its breathing. A short snarl warns of a claw strike, while a longer shriek gives you time to sidestep a dive. The score dips briefly during these warnings.
+
 ## The mission
 
 - **Nave** — Shoot the bronze bell above the shrine or use the stake control beside its rope. The toll staggers nearby vampires. Ring it again after ten seconds to cover your retreat.
@@ -84,6 +92,10 @@ Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js versio
 
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
 
+Run `node verify-audio.mjs` to check loop synchronization, mix transitions, stereo calls, playback limits and missing-file fallback with a simulated Web Audio context.
+
 ## Art and software
+
+The vampire voices combine pitch-shifted, layered recordings from [16 Monster Growls](https://opengameart.org/content/16-monster-growls) by [StarNinjas](https://opengameart.org/users/starninjas) and [Monster Sound Effects Pack](https://opengameart.org/content/monster-sound-effects-pack) by [Ogrebane](https://opengameart.org/users/ogrebane). Both packs are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 The cover, stained-glass window, face and costume textures, and tapestry were generated for Last Light. The 3D environment, weapons and animated enemies are constructed in code. Bundled texture sets from Poly Haven are medieval_blocks_03, rough_block_wall, castle_wall_slates wood_table_001, monastery_stone_floor, metal_plate_02, fabric_leather_02, quatrefoil_jacquard_fabric and belfast_sunset_puresky (CC0). Three.js and its geometry utilities use the MIT license. Anton and Barlow Condensed use the SIL Open Font License. License texts are in docs/assets.

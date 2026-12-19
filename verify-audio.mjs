@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {createSoundtrack} from './docs/soundtrack.js'
+
+const param=()=>({
+ value:1,
+ cancelScheduledValues(time){assert(Number.isFinite(time))},
+ setTargetAtTime(value,time,rate){
+  assert(Number.isFinite(value)&&Number.isFinite(time)&&rate>0)
+  this.value=value
+ }
+})
+const sources=[],pans=[]
+const node=()=>({connect(bus){this.bus=bus;return bus}})
+const ac={
+ currentTime:7,
+ createGain:()=>({...node(),gain:param()}),
+ createStereoPanner(){
+  const stereo={...node(),pan:param()}
+  pans.push(stereo)
+  return stereo
+ },
+ createBufferSource(){
+  return {...node(),playbackRate:param(),start(at,offset,duration){
+   assert(at>=ac.currentTime&&Number.isFinite(offset))
+   assert(this.loop?this.loopEnd<=this.buffer.duration:offset+duration<=this.buffer.duration)
+   sources.push(Object.assign(this,{at,offset,duration}))
+  }}
+ },
+ async decodeAudioData(bytes){return {duration:bytes.duration}}
+}
+const original=globalThis.fetch
+try{
+ const durations={'totentanz.mp3':81,'werk.mp3':27+2/3,'coven.mp3':40}
+ globalThis.fetch=async url=>{
+  const file=url.pathname.split('/').pop()
+  assert((await readFile(url)).length>100000)
+  return {ok:true,arrayBuffer:async()=>({duration:durations[file]})}
+ }
+ const master=node(),score=createSoundtrack(ac,master,'brief',65)
+ await score.ready
+ assert.equal(sources.length,2)
+ const [music,beat]=sources
+ assert.equal(music.at,beat.at)
+ assert.equal(music.offset,.5)
+ assert.equal(beat.loopStart,.5)
+ assert.equal(music.loopEnd-music.loopStart,3*(beat.loopEnd-beat.loopStart))
+ const mix=music.bus.bus
+ assert.equal(mix.bus,master)
+ score.screen('play')
+ const initial=beat.bus.gain.value
+ assert(score.cue('pulse')&&beat.bus.gain.value>initial)
+ const combat=beat.bus.gain.value
+ assert(score.cue('pursuit')&&beat.bus.gain.value>combat)
+ score.screen('paused')
+ assert(beat.bus.gain.value<initial)
+ score.screen('play')
+ score.volume(0)
+ assert.equal(mix.gain.value,0)
+ assert.equal(sources.length,2)
+ assert.equal(score.cue('shot'),false)
+ const names=['stalk','growl','snarl','flinch','downed','shriek','sear','death','recoil','cantor']
+ for(const [i,name] of names.entries()){
+  const offsets=[]
+  for(const pan of [-1,1]){
+   ac.currentTime+=4
+   const count=sources.length
+   assert(score.cue(name,{pan,distance:4}))
+   score.cue(name)
+   assert.equal(sources.length,count+1)
+   const src=sources.at(-1)
+   offsets.push(src.offset)
+   assert.equal(pans.at(-1).bus,master)
+   assert.equal(Math.sign(pans.at(-1).pan.value),pan)
+   src.onended()
+  }
+  assert.deepEqual(offsets.sort((a,b)=>a-b),[i*4,i*4+2])
+ }
+ ac.currentTime+=5
+ const count=sources.length
+ for(const name of ['stalk','growl','flinch','downed','sear','death','recoil'])score.cue(name)
+ assert.equal(sources.length,count+5)
+ for(const name of ['shriek','snarl','cantor'])score.cue(name)
+ assert.equal(sources.length,count+7)
+ const warn=console.warn
+ try{
+  console.warn=()=>{}
+  globalThis.fetch=async()=>({ok:false,status:404})
+  const offline=createSoundtrack(ac,master,'play',65)
+  await offline.ready
+  assert.equal(offline.cue('shriek'),false)
+  assert.equal(offline.cue('pulse'),false)
+ }finally{console.warn=warn}
+ console.log('Music sync, transitions, independent volume, 20 spatial calls, voice limits and fallback passed')
+}finally{globalThis.fetch=original}
