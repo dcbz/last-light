@@ -22,6 +22,7 @@ function reach(thigh,shin,target,pole,l1,l2){
 export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id,type){
  const feral=type===1,elder=type===3,widow=type===2
  const cadence=feral?1.63:elder?1.27:1.45
+ const standingHip=legs[0].thigh+legs[0].shin+.076
  const fromB=new T.Quaternion(),fromEl=new T.Quaternion()
  const old=new V(),velocity=new V(),heading=new V(0,0,1),target=new V(),pole=new V(),delta=new V()
  let phase=0,velocityBlend=0,landing=0,impact=0,impulse=0,side=1,headHit=false
@@ -109,16 +110,18 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   else slash*=Math.exp(-dt*12)
   const lunge=cut-.73*follow
   const roar=state==='dive'?1:warn*.9
-  const stridePose=elder?.42:widow?.74:1
-  const crouch=clamp(depth*(onWall||airborne||falling||!dt?1:stridePose)+.065*feral,0,1)
-  const sway=sin(stride)*.042*walk+.009*breath
-  const hip=.897-.323*crouch-.091*walk+.052*walk*sin(stride)**2+.01*breath-.1*air-.055*coil-.084*climb
+  const stridePose=elder?.38:feral?.93:widow?.64:.71
+  // Commit to a deep fold only when perching, landing or kneeling.
+  const crouch=clamp(depth*(onWall||airborne||falling||!dt||state==='idle'||state==='recover'?1:stridePose),0,1)
+  const rest=(1-walk)*(1-climb)*(1-air)*(1-coil)*(1-crouch)
+  const sway=sin(stride)*.038*walk+.008*breath+.016*rest
+  const hip=mix(standingHip,.58,crouch)-.075*walk+.048*walk*sin(stride)**2+.005*breath-.1*air-.055*coil-.084*climb
   const chanting=elder&&e.chant>0?ease(e.chant,0,.35):0
-  const pitch=.129+.24*feral-.094*elder+.53*crouch+.148*walk*stridePose+.29*air+.54*climb+.1*warn-.27*shock+.3*lunge-.12*coil-.15*chanting
-  torso.position.set(sway+side*recoil*.048,hip,.02+.176*lunge-.095*recoil-.055*coil+.03*breath)
-  torso.rotation.set(pitch,.19*cos(stride)*walk+.042*breath+hand*slash*.62-side*recoil*.21,
-   -.08*sin(stride)*walk+hand*slash*.15+side*recoil*.15+.024*breath,'YXZ')
-  head.position.set(.007*breath,.706+.016*breath,.094+.028*walk+.06*attack+.035*feral)
+  const pitch=.027+.076*feral-.037*elder+.57*crouch+(.109+.135*feral)*walk*stridePose+.29*air+.57*climb+.1*warn-.27*shock+.34*lunge-.077*coil-.105*chanting
+  torso.position.set(sway+side*recoil*.048,hip,.01+.176*lunge-.095*recoil-.055*coil+.01*breath)
+  torso.rotation.set(pitch,-.151*cos(stride)*walk+.032*breath+.082*rest+hand*slash*.62-side*recoil*.21,
+   -.08*sin(stride)*walk+hand*slash*.15+side*recoil*.15+.018*breath-.028*rest,'YXZ')
+  head.position.set(.007*breath,.752+.007*breath,.052+.02*walk+.056*attack+.014*feral)
   head.rotation.set(-pitch*.89-.74*latency-.24*roar+.038*sin(t*.64)-.23*chanting-recoil*(headHit?.68:.18),
    -.83*torso.rotation.y+.084*sin(t*.56+id)*(1-walk)+side*recoil*.35,
    -.59*torso.rotation.z+(widow?.19:.071)*sin(t*.79+id)+side*recoil*.24)
@@ -131,7 +134,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    eye.scale.set(.048+.13*roar+.025*attack,.026+.05*roar,1)
   }
   const {cloth,mantle}=train
-  cloth.rotation.set(-pitch*.71+.31*clothLag,.08*sin(t*.76)-.27*torso.rotation.y,.115*sin(stride-.8)*walk+.06*breath)
+  cloth.rotation.set(-pitch*.96+.235*clothLag,.08*sin(t*.76)-.27*torso.rotation.y,.115*sin(stride-.8)*walk+.06*breath)
   cloth.scale.y=(feral?.69:1)*(1-.46*crouch-.2*air)
   const gust=.165+.65*clothLag+.115*sin(t*.37+id)
   mantle.morphTargetInfluences[0]=gust*(.5+.5*sin(t*.8))
@@ -140,32 +143,34 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    panel.morphTargetInfluences[0]=mantle.morphTargetInfluences[0]
    panel.morphTargetInfluences[1]=mantle.morphTargetInfluences[1]
   }
-  for(const {a,k,foot,s} of legs){
+  for(const {a,k,foot,s,thigh,shin} of legs){
    const u=(phase+(s>0?.5:0))%1,replant=ease(u,.5,1)
    const swing=u<.5?0:sin(PI*(u-.5)*2)
    const step=(.25-u+replant)*(onWall?1.06:cadence)
    const amount=clamp(walk*1.68,0,1)
-   a.position.set(.105*s+torso.position.x,hip,.012+cos(stride)*s*walk*.047)
-   target.set(s*(.137+.118*crouch+.193*climb),.094+amount*swing*(.106+.132*walk),
-    s*(.121+.15*crouch)*(1-amount)-.17*climb)
+   a.position.set(.099*s+torso.position.x,hip,torso.position.z-cos(stride)*s*walk*.044)
+   target.set(s*(.111+.112*crouch+.193*climb),.094+amount*swing*(.106+.132*walk),
+    s*(.088+.15*crouch)*(1-amount)-.17*climb)
    target.addScaledVector(heading,step*amount)
    if(air>0)target.lerp(delta.set(s*.32,.33+s*.139,-.4+.24*s),air)
    if(falling)target.lerp(delta.set(.245*s,.122,-.47),low)
-   pole.set(s*(.32+crouch*.92),0,1)
-   reach(a,k,target,pole,.428,.417)
+   pole.set(s*(.145+crouch*.72),0,1)
+   reach(a,k,target,pole,thigh,shin)
    q.copy(a.quaternion).multiply(k.quaternion).invert()
    foot.rotation.set(.62*swing*amount+.53*air,s*.125,0)
    foot.quaternion.premultiply(q)
   }
   for(const {b,el,wrist,flex,s} of arms){
-   const lead=s===hand,cycle=cos(stride)*s*stridePose
+   // Counter-swing the arm opposite the advancing foot, with the
+   // shoulder leading the wrist by a small part of the stride.
+   const lead=s===hand,cycle=-cos(stride-.19)*s*stridePose
    const reachOut=lead?coil*.5+cut*.84-follow*.81:-coil*.21+.29*cut
-   b.position.y=.455+.033*s*sin(stride)*walk+.035*warn
-   b.position.z=.025*s*cos(stride)*walk+.074*(lead?lunge:0)
-   b.rotation.set(-.17-pitch*.66+.66*cycle*walk-.29*feral-.22*depth-reachOut-.71*air+.28*s*shock-.66*chanting-.27*widow,
+   b.position.y=.486+.016*s*sin(stride)*walk+.035*warn
+   b.position.z=-.012+.035*s*cos(stride)*walk+.074*(lead?lunge:0)
+   b.rotation.set(.087+.122*s*rest-pitch*.81+.76*cycle*walk-.09*feral-.2*depth-reachOut-.71*air+.28*s*shock-.85*chanting-.088*widow,
     s*(-.25+.21*walk*cycle)-(lead?hand*.49*cut:0),
-    s*(.28+.092*breath+.265*depth+.68*air+.42*warn+shock*.23+.96*chanting+.26*elder+(lead?.87*coil-1.39*cut:.12)))
-   el.rotation.set(-.53-.29*walk-.245*sin(t*.55+s)+.33*cycle*walk-.55*warn-.32*widow-.55*chanting+(lead?-.23*coil+.76*cut:0),s*.07,-s*(.263+.15*attack))
+    s*(.205+.026*breath+.26*depth+.68*air+.42*warn+shock*.23+1.16*chanting+.06*elder+(lead?.98*coil-1.45*cut:.16*coil)))
+   el.rotation.set(-.31-.11*rest*(1-s)-.47*walk-.086*sin(t*.55+s)+.34*cycle*walk-.55*warn-.128*widow-.65*chanting+(lead?-.37*coil+.62*cut:0),s*.07,-s*(.127+.22*attack))
    if(climb>.01){
     // Diagonal hand/foot pairs move together on walls and ceilings.
     const u=(phase+(s<0?.5:0))%1,z=(.25-u+ease(u,.5,1))*1.06
@@ -177,7 +182,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
     reach(b,el,target,pole,.349,.322)
     b.quaternion.slerp(fromB,1-climb);el.quaternion.slerp(fromEl,1-climb)
    }
-   wrist.rotation.set(.18+.28*cycle*walk-.49*attack+.41*climb,s*(.36+.17*sin(t*.66+s)),s*.13)
+   wrist.rotation.set(.14+.22*cycle*walk-.49*attack+.41*climb,-s*(.94-.74*attack-.62*chanting-.81*climb+.09*sin(t*.66+s)),s*.057)
    const curl=clamp(.44+.12*sin(.64*t+s)+.23*walk-.359*attack-.32*climb-.23*chanting+.19*shock,0,1)
    for(const o of flex)o.morphTargetInfluences[0]=curl
   }

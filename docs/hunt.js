@@ -419,7 +419,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
     if(!bound&&!press&&!e.stun&&focused&&d>2.5&&d<10&&e.watch>.24&&!e.sideStep&&e.dodge<=0)evade(e,p)
     if(press&&e.state==='stalk'&&!bound)change(e,'rush',2.5)
     const stalk=e.state==='stalk'
-    low=stalk?.75:.25
+    low=stalk?.52:.19
     if(e.sideStep>0&&!bound&&!press&&!e.stun){
      e.sideStep=Math.max(0,e.sideStep-dt)
      moveBy(p,e.sidex*dt*4.15,e.sidez*dt*4.15,.3)
@@ -456,7 +456,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.crouch+=(low-e.crouch)*blend;e.pace+=(moving-e.pace)*blend
   e.air+=((e.state==='jump'||e.state==='dive'||e.state==='drop'?1:0)-e.air)*blend
   e.anim+=dt*(2.2+e.pace*8.8+e.air*2)
-  const look=Math.asin(clamp(forward.subVectors(hero,p).addScaledVector(e.normal,-(1.58-.44*e.crouch)).normalize().dot(e.normal),-.8,.8))
+  const look=Math.asin(clamp(forward.subVectors(hero,p).addScaledVector(e.normal,-(1.78-.56*e.crouch)).normalize().dot(e.normal),-.8,.8))
   e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='dive'?0:look*.73,dt)
   if(e.rising>0){
    e.rising=Math.max(0,e.rising-dt)

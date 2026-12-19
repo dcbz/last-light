@@ -109,7 +109,7 @@ export function execution(scene){
     fist.quaternion.copy(shaft.quaternion)
     fist.position.copy(shaft.position).addScaledVector(axis,.391)
    }else{
-    fist.position.set(-.264,.46,.154).applyMatrix4(body.matrixWorld)
+    fist.position.set(-.228,.477,.137).applyMatrix4(body.matrixWorld)
     fist.quaternion.copy(e.g.quaternion);fist.rotateX(.86);fist.rotateY(-.4)
     fist.position.addScaledVector(direction,.54*(1-lift)).addScaledVector(up,-.5*(1-lift))
    }

@@ -199,7 +199,18 @@ function solo(id=0){
  for(const id of [0,1,2,7]){
   const e=solo(id),{mask}=e.face,uv=mask.geometry.attributes.uv
   atlas.add(Math.floor(uv.getX(0)*2)+2*Math.floor(uv.getY(0)*2))
-  e.state='rush';e.g.rotation.set(0,0,0);e.resetMotion()
+  e.state='idle';e.g.rotation.set(0,0,0);e.resetMotion()
+  e.pose(1,0,0,0)
+  const headAtRest=e.head.getWorldPosition(new V()).sub(e.g.position)
+  const shoulder=e.arms[0].b.getWorldPosition(new V()).sub(e.g.position)
+  assert(headAtRest.y>1.7&&headAtRest.y<1.86&&Math.abs(headAtRest.z)<.18)
+  assert(shoulder.y>1.43&&headAtRest.y-shoulder.y>.22)
+  for(const l of e.legs){
+   const boot=l.foot.getWorldPosition(new V())
+   assert(Math.abs(boot.y-.094)<.003)
+   assert(l.k.quaternion.angleTo(e.g.quaternion)<.55)
+  }
+  e.state='rush'
   let lo=Infinity,hi=-Infinity
   for(let i=0;i<48;i++){
    e.g.position.z+=.041;e.pose(i*.14,1,0,0,.22,0,0,0,1/60)
