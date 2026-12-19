@@ -192,3 +192,26 @@ body{touch-action:auto}
  #brief .choices button{font-size:14px;padding:0 2px;letter-spacing:.02em}
  #brief .kit{font-size:13px}
 }
+#hud.finishing :is(.health,.ammo,.mission,#notice,#tip,#prey,#reticle,#marker,#direction,#warning,#compass,#touch){opacity:0}
+#order,#waypoint,#boss,#rite{position:absolute;text-transform:uppercase;letter-spacing:.1em;color:#ffdda0;font-size:16px;text-shadow:0 1px 4px #000,0 1px 3px #000;text-align:center}
+#order{left:3.4%;top:calc(5% + 67px);display:flex;align-items:center;gap:9px}
+#order i{border:1.5px solid;width:9px;height:9px;transform:rotate(45deg)}
+#waypoint{transform:translate(-50%,-50%);font-size:13px;line-height:1.1}
+#wayGlyph{display:block;font:30px/1 Arial,sans-serif;margin-bottom:1px}
+#wayDist{padding:2px 4px;background:#0a060696}
+#boss,#rite{left:50%;transform:translateX(-50%);top:13%;width:min(35%,400px);color:#ffe6da}
+#rite{top:67%;color:#bbf3ff}
+#boss>div,#rite>div{background:#190c0caa;border:1px solid #100c09cc;margin-top:5px}
+#bossBar,#riteBar{height:5px;background:#ce3726}
+#riteBar{background:#8ee8ff}
+#hud.finishing :is(#order,#waypoint,#boss,#rite){display:none}
+.handheld #order{top:calc(var(--safe-t) + 60px);left:50%;white-space:nowrap;transform:translateX(-50%);font-size:13px;gap:5px}
+.handheld #boss,.handheld #rite{font-size:12px;letter-spacing:.035em}
+.handheld #boss{top:calc(var(--safe-t) + 79px);width:min(46%,288px)}
+.handheld #waypoint{font-size:11px}
+.handheld #wayGlyph{font-size:24px}
+.handheld #hud:has(#boss:not([hidden])) #tip{display:none}
+@media(orientation:landscape) and (max-height:530px){
+ .handheld #order{left:calc(var(--safe-l) + 13px);transform:none}
+ .handheld #boss{top:calc(var(--safe-t) + 57px);width:27%}
+}

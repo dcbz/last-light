@@ -2,7 +2,16 @@
 
 **[Play Last Light on GitHub Pages](https://dcbz.github.io/last-light/)**
 
-A single-player WebGL 2 cathedral assault. Choose two weapons, pick a trap type and hunt eight vampires. Finish them with a stake or sunlight before they recover. The coven guards three connected areas. Four vampires hold the nave, two guard the cloister and two wait in the crypt. You can start in the nave, the west aisle or the cloister.
+A single-player WebGL 2 assault on St. Vesper Cathedral. Choose two weapons, pick a trap type, and decide which part of the ritual to tackle first. Eight vampires guard the grounds. Only the Cantor has to die.
+
+[Watch a 3.6-second finisher](https://dcbz.github.io/last-light/finisher.mp4) rendered in the game with scripted aim, no HUD and no audio.
+
+## The mission
+
+- **Nave** — Shoot the bronze bell above the shrine or use the stake control beside its rope. The toll staggers nearby vampires. Ring it again after ten seconds to cover your retreat.
+- **Cloister** — Stay beside the blood-red font for three seconds or throw holy water into it. Restoring it replenishes health, water and ammunition. You can start here and visit the nave second.
+- **Crypt** — Once both rites are complete, enter the crypt to draw out the crowned Cantor. Step outside the red circle before it erupts, or interrupt his chant with holy water. A UV mine only wounds him while he is above half health.
+- **Extraction** — After the Cantor falls, the south doors swing open and the survivors give chase. Reach the lit churchyard entrance in the nave. The game records your fastest successful escape on this device.
 
 ## Routes and sunlight
 
@@ -21,7 +30,7 @@ A single-player WebGL 2 cathedral assault. Choose two weapons, pick a trap type 
 
 [Watch a bat swarm reform and attack from the ceiling](https://dcbz.github.io/last-light/hunt.mp4) in an eight-second render from the earlier build with scripted aim, no HUD and no audio.
 
-Vampires take separate routes behind pillars and close the distance faster when you look away. Keep track of any that scatter into bats. The flock evades gunfire until it reforms on the masonry or rafters. You can shoot a vampire while it crawls upside down or leaps between surfaces.
+Guards patrol the aisles, investigate rifle and shotgun fire, and track sprinting footsteps. Break sight and move quietly to leave them searching the wrong corner. A hunter can sidestep your aim while its partner closes in. Keep track of any that scatter into bats. The flock evades gunfire until it reforms on the masonry or rafters. You can shoot a vampire while it crawls upside down or leaps between surfaces.
 
 Flaring eyes, a shriek and an orange direction marker warn of a dive. The attacker commits to your position at the start of the warning. Sidestep, fire during the descent or stand by an armed UV trap and let it land there.
 
@@ -67,7 +76,7 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and a complete crossbow and stake run through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, patrols, noise investigation, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 ## Art and software
 

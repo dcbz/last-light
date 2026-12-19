@@ -3,7 +3,7 @@ const scale=9.6,X=x=>118+x*scale,Z=z=>264+z*scale
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
 const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="15" letter-spacing="1.6" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width=".35">'+str+'</text>'
-export function diagram({entry,selected,hero,yaw,enemies,traps,breaches}){
+export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission}){
  let m=''
  for(const [x,z,r,b] of floors){
   const i=sector((x+r)/2,(z+b)/2)
@@ -32,6 +32,12 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches}){
   m+=rect(x,z-.55,w,1.74,'#111418d9')+label(x,z,text,hero&&!count?'#99d9b3':'#fff3de')
  }
  m+=label(.2,-11.98,'ALTAR')+'<path fill="#caaf88" d="M21 58l5-16 5 16-5-3z"/>'+label(-9.59,-23.7,'N')
+ for(const [x,z,name,show] of [[0,-5,'Bell',!mission?.bell],[16.7,-2.4,'Font',!mission?.font],
+  [12.3,-21.8,'Cantor',!mission?.escape],[0,14.75,'Exit',!mission||mission.escape]]){
+  if(!show)continue
+  const u=X(x),v=Z(z)
+  m+='<g transform="translate('+u+' '+v+')"><path fill="#ffd78a" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="10" y="4" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="#ffd78a" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
+ }
  if(hero){
   for(const t of traps)if(t.active)m+=circle(t.g.position.x,t.g.position.z,5,'#82dfff')
   for(const b of breaches)m+=rect((b.start+b.end)/2,b.z,b.end-b.start,.65,'#efaf5a')

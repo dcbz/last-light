@@ -10,7 +10,12 @@ export function wings({env,fx,block,stone,rock,wood,cloth,brass,iron,floor,arch,
  // Wall sections share their exact bounds with the bullet and sight tests.
  for(const c of walls){
   const {x,z,w,d,h,base}=c
-  block(stone,x,(h+base)/2,z,w*2,h-base,d*2)
+  if(z===15&&x===0){
+   // Keep the south boundary solid for navigation. The opening is the
+   // extraction trigger, with the churchyard visible through it.
+   for(const s of [-1,1])block(stone,6.6*s,h/2,z,6.8,h,d*2)
+   block(stone,0,(h+5.4)/2,z,6.4,h-5.4,d*2)
+  }else block(stone,x,(h+base)/2,z,w*2,h-base,d*2)
   if(!base&&h<10){
    for(const y of [.25,1.05,h-.37])block(rock,x,y,z,w*2+.18,y===.25?.48:.17,d*2+.18)
   }

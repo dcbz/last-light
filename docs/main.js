@@ -132,17 +132,17 @@ function elapsed(seconds){
  return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
 }
 function finish(stats){
- screen('end');$('#end h2').textContent=stats.kills===8?'Lair cleared':'Hunter fallen'
- $('#end p').textContent=stats.kills===8?'St. Vesper is silent. You ended the coven before nightfall.':'The coven survived the assault. Try a different entry or lead them into sunlight.'
+ screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
+ $('#end p').textContent=stats.escaped?'The Cantor is dead. You made it out of St. Vesper before nightfall.':stats.cantor?'The Cantor fell, but the coven caught you before you reached the south doors.':'The rite continues. Try the other approach or use the bell to stagger the pack.'
  let best=0
  try{
-  best=Number(localStorage.getItem('lastLightClear'))||0
-  if(stats.kills===8&&(!best||stats.time<best)){
-   best=stats.time;localStorage.setItem('lastLightClear',String(best))
+  best=Number(localStorage.getItem('lastLightRitualTime'))||0
+  if(stats.escaped&&(!best||stats.time<best)){
+   best=stats.time;localStorage.setItem('lastLightRitualTime',String(best))
   }
  }catch{}
- const results=[['Vampires slain',stats.kills+' / 8'],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
- if(best)results.push(['Fastest clear',elapsed(best)])
+ const results=[['Cantor',stats.cantor?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
+ if(best)results.push(['Fastest escape',elapsed(best)])
  $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
 $('#deploy').onclick=async()=>{

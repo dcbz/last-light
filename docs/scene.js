@@ -287,8 +287,37 @@ export function cathedral(scene){
  mesh(env,new T.CircleGeometry(3.68,80),rose,0,8.6,-14.6)
  for(let [r,m] of [[3.75,brass],[3.97,rock],[4.17,stone]])mesh(env,new T.TorusGeometry(r,.12,10,72),m,0,8.6,-14.55)
  glow(fx,0,8.55,-14.45,0xff9c3c,13,13,.16)
- for(let s of [-1,1]){block(wood,s*1.65,2.75,14.58,3.25,5.5,.22);for(let y of [.7,2.5,4.8])block(iron,s*1.6,y,14.43,3.2,.15,.13)
- for(let z of [-12,-6,1,9])candles(s*9.1,z,0,8)}
+ block(rock,0,5.38,14.52,6.82,.34,.46)
+ block(brass,0,4.52,14.23,.106,1.72,.09)
+ block(brass,0,4.79,14.23,.96,.107,.09)
+ const doors=[]
+ for(let s of [-1,1]){
+  const leaf=group(scene,s*3.26,0,14.58)
+  for(let i=0;i<9;i++)block(wood,-s*(.184+.362*i),2.75,0,.359,5.5,.24,leaf)
+  for(let y of [.7,2.5,4.8]){
+   block(iron,-s*1.61,y,-.14,3.2,.15,.09,leaf)
+   for(let j=0;j<7;j++)oval(leaf,brass,-s*(.2+.45*j),y,-.195,.04,.04,.03)
+  }
+  mesh(leaf,new T.TorusGeometry(.152,.028,6,24),brass,-s*2.91,2.1,-.23)
+  compact(leaf);doors.push({leaf,s})
+  for(let z of [-12,-6,1,9])candles(s*9.1,z,0,8)
+ }
+ const yard=group(scene)
+ block(rock,0,-.16,23,22,.26,17,yard)
+ for(const s of [-1,1]){
+  block(stone,5.3*s,.49,23,.81,1.07,16,yard)
+  for(let i=0;i<8;i++){
+   const x=s*(2.6+Math.sin(i*3.76)),z=16+i*2.24,y=1.12+.32*Math.sin(i*9)
+   block(rock,x,y*.5,z,.6,y,.51,yard)
+   block(rock,x,y+.39,z,.12,1,.12,yard)
+   block(rock,x,y+.55,z,.69,.13,.12,yard)
+  }
+ }
+ compact(yard)
+ const horizon=glow(yard,0,3.8,26,0xffac5a,24,15,.91)
+ const opening=glow(scene,0,2.2,14.1,0xffc380,9,8,.57)
+ const spill=pool(scene,0,12.74,7,8,0xff9c40,.68)
+ let swing=0
  obstacle(0,-12.3,6,2,1.45)
  block(rock,0,.22,-12.3,6,.44,2);block(stone,0,.88,-12.3,4.8,.92,1.44);block(rock,0,1.39,-12.3,5.3,.18,1.8)
  block(cloth,0,.99,-11.54,1.4,1.08,.09);block(cloth,0,1.5,-12.25,1.4,.06,1.75)
@@ -315,5 +344,13 @@ export function cathedral(scene){
  for(let i=0;i<(handheld?600:1900);i++)dust.push(rand(-10,10),rand(.01,10),rand(-15,15))
  dustGeo.setAttribute('position',new T.Float32BufferAttribute(dust,3))
  let motes=new T.Points(dustGeo,new T.PointsMaterial({map:soft,color:0xffce88,size:.032,transparent:true,opacity:.39,blending:T.AdditiveBlending,depthWrite:false}));scene.add(motes)
- return {colliders,shutters,animate(t){motes.position.y=.17*Math.sin(t*.55);motes.position.x=.22*Math.sin(t*.4);for(let [l,p] of lights)l.intensity=p*(.98+.04*Math.sin(t*9+p)+.03*Math.sin(t*18+p))}}
+ return {colliders,shutters,animate(t,escaped,dt){
+  swing=escaped?Math.min(1,swing+dt*.74):0
+  const reveal=T.MathUtils.smoothstep(swing,0,1)
+  for(const {leaf,s} of doors)leaf.rotation.y=s*reveal*1.47
+  yard.visible=spill.visible=opening.visible=reveal>0
+  opening.material.opacity=.51*reveal
+  horizon.material.opacity=.9*reveal
+  ambient.intensity=1.06-.35*reveal
+  motes.position.y=.17*Math.sin(t*.55);motes.position.x=.22*Math.sin(t*.4);for(let [l,p] of lights)l.intensity=p*(.98+.04*Math.sin(t*9+p)+.03*Math.sin(t*18+p))}}
 }

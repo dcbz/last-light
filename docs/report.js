@@ -124,7 +124,25 @@ export function makeSoundBank(ac,master,noise){
   if(type==='shot')rifle(master)
   if(type==='shotgun'){rifle(master);tone(126,31,.53,.87);hiss(2600,50,.79,.88);hiss(6100,310,.16,.54,.19);hiss(5000,110,.15,.63,.39)}
   if(type==='glass'){hiss(9100,1400,.67,.47);tone(2300,1310,.28,.12);tone(3440,2770,.31,.08,.08);hiss(1400,340,.76,.5,.11)}
-  if(type==='stake'){hiss(1800,80,.31,.81);tone(137,34,.44,.71);tone(296,56,.54,.19,.06,'triangle')}
+  if(type==='bell'){
+   for(const [f,v] of [[98,.34],[196,.28],[233,.15],[294,.11],[395,.087],[537,.04],[807,.042],[1192,.03]])tone(f,f*.998,6.8,v)
+   hiss(2400,160,.7,.36)
+  }
+  if(type==='bless')for(const [i,f] of [294,440,587,880,1175].entries())tone(f,f*.998,2.3,.12,i*.096)
+  if(type==='pulse'||type==='pursuit'){
+   const loud=type==='pursuit'
+   tone(87,39,.33,loud?.36:.18);tone(92,44,.26,.14,.18)
+   if(loud){hiss(570,75,.32,.4);tone(73.42,73.15,.57,.14,.1,'triangle')}
+  }
+  if(type==='choir')for(const f of [146.83,219.6,220.8,261.63])tone(f,f*.993,4.3,.03,.1,'triangle')
+  if(type==='curse'){tone(147,497,1.91,.21,0,'triangle');hiss(440,4020,1.92,.25)}
+  if(type==='cantor'||type==='escape'){
+   for(let j=0;j<3;j++){tone(98-j*8,29,1.25,.37,j*.33,'triangle');hiss(990,46,.99,.44,j*.33)}
+   if(type==='cantor')attacks('shriek',master)
+  }
+  if(type==='draw'){hiss(3100,180,.32,.37);tone(156,85,.18,.18);hiss(420,3100,.16,.53,.25)}
+  if(type==='ash'){hiss(4400,90,.92,.46);tone(81,26,.79,.5)}
+  if(type==='stake'){hiss(1800,80,.31,.81);tone(137,34,.44,.71);hiss(6100,610,.1,.76,.036);tone(58,24,.8,.48,.04);tone(392,63,.51,.17,.044,'sawtooth');tone(296,56,.54,.19,.06,'triangle')}
   if(type==='bow'){hiss(9500,640,.09,.63,0);tone(260,64,.25,.33,0,'triangle');tone(148,110,.27,.14,.04);hiss(2800,180,.58,.19,.019)}
   if(type==='impact'){hiss(8100,680,.22,.22,.037);tone(1240,532,.12,.043,.055)}
   if(type==='timber'){hiss(3700,160,.28,.45,.036);tone(248,84,.16,.22,.04,'triangle');hiss(1450,210,.24,.19,.12)}

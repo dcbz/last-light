@@ -52,7 +52,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step']){
  const before=sources;bank(kind);assert(sources>before)
 }
 console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
@@ -100,7 +100,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -168,7 +168,7 @@ if(!mobile){
 let stats={meshCount:0,triangles:0}
 for(let scene of [g.scene,g.rig])scene.traverse(o=>{if(!o.isMesh)return;stats.meshCount++;stats.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite))})
 console.log('Geometry',stats)
-g.start([0,13],0,[]);run(.12);assert.equal(g.shutters.length,63);assert.equal(g.monsters.length,8);g.fire();run(.22);assert.equal(g.stats().kills,0);assert(g.monsters[0].hp<100);assert.equal(g.params().ammo[0],29)
+g.start([0,13],0,[]);run(.12);assert.equal(g.shutters.length,63);assert.equal(g.monsters.length,8);pointAt(g.monsters[0].torso);g.fire();run(.22);assert.equal(g.stats().kills,0);assert(g.monsters[0].hp<100);assert.equal(g.params().ammo[0],29)
 g.pause();assert(!g.params().playing);assert.equal(pauses,1);g.resume();run(.1)
 g.change(1);run(.42);g.aim(0,1.15,-10.5);g.fire();run(1.5);assert.equal(g.params().ammo[1],1);assert.equal(g.params().reserve[1],22);console.log('Rifle, swap, bolt, reload, pause',g.stats())
 g.start([-8,8],0,[]);run(.1);g.aim(-9.95,1.95,5);assert(g.aimHit().part);g.fire();run(.3);assert.equal(g.breaches.length,1)
@@ -301,7 +301,7 @@ function pointAt(bone){
  const origin=e.g.position.clone();run(.43);assert(e.g.position.distanceTo(origin)>.16)
  e=solo();until(e,'swarm');run(.6)
  g.start([0,13],0,[])
- for(const f of g.monsters)assert(f.g.visible&&f.state==='idle'&&!f.flock.cloud.visible&&f.g.scale.x===1)
+ for(const f of g.monsters)assert(f.g.visible===!f.sealed&&f.state==='idle'&&!f.flock.cloud.visible&&f.g.scale.x===1)
  console.log('Stalking, bat flight, wall crawl, ceiling, aerial hit zones, dodge, dive damage, UV interception and restart passed')
 }
 {
@@ -316,10 +316,18 @@ function pointAt(bone){
  assert(e.wet>4&&e.hp===76);assert.equal(g.params().flasks,3)
  assert(g.water.pools.some(a=>a.life>0))
  g.wound(e,100,.1);run(.4)
- assert.equal(g.closeTarget(),e)
+ assert(g.closeTarget()===e)
  if(mobile)elements['#stake'].pointer('down',62,0,0)
  else events.keydown({code:'KeyE'})
- run(.15);assert(g.blade.g.visible);run(.22);assert.equal(g.stats().stake,1)
+ run(.15);assert(g.blade.g.visible);run(.21);assert.equal(g.stats().stake,0)
+ assert(!g.blade.touching()&&g.blade.shaft.position.distanceTo(g.blade.heart)>.1)
+ run(.12);assert.equal(g.stats().stake,1);assert(g.blade.g.parent===g.scene)
+ run(.08)
+ const heart=g.blade.heart.clone(),inside=g.blade.shaft.position.clone()
+ const end=new V(0,0,.145).applyQuaternion(g.blade.shaft.quaternion).add(inside)
+ assert(g.blade.touching()&&end.distanceTo(heart)<.001&&inside.distanceTo(heart)>.14)
+ const projected=heart.project(g.blade.camera)
+ assert(Math.abs(projected.x)<.42&&Math.abs(projected.y)<.52)
  run(.75);assert(!g.blade.g.visible)
  e=solo();until(e,'ceiling');g.wound(e,120,0);run(1.4)
  assert(g.open(e.g.position.x,e.g.position.z)&&e.g.position.y===0)
@@ -389,7 +397,7 @@ for(const b of g.breaches){
 g.monsters[0].g.position.set(-5,0,0);g.monsters[1].g.position.set(-3,0,0)
 run(.4)
 assert.equal(g.monsters[0].hp,0);assert.equal(g.monsters[1].hp,100)
-assert(g.monsters.slice(4).every(e=>e.hp===e.maxHp&&!e.active))
+assert(g.monsters.slice(4).every(e=>(e.hp===e.maxHp||e.sealed)&&!e.active))
 console.log('Connected floor plan, doors, 17 trap sites, bullet cover and all 63 simultaneous breaches passed')
 for(let ent of entries){
  g.start(ent,0,[]);result=null;run(75)
@@ -410,26 +418,67 @@ for(const goal of path){
  assert(Math.hypot(g.hero.x-goal.x,g.hero.z-goal.z)<.16,'Unreachable '+JSON.stringify(goal)+' from '+g.hero.toArray())
 }
 console.log('Traversed nave → cloister → crypt → nave')
+// Noise behind the east wall draws a guard to the last known gunshot,
+ // without revealing a silent player's subsequent movement.
+{
+ const e=solo(5)
+ e.g.position.set(12,0,0);g.hero.set(8,1.65,0)
+ g.hunters.hear(g.hero,17);g.hero.set(7,1.65,-1.4)
+ run(.86)
+ assert.equal(e.state,'search');assert.equal(e.memory.x,8);assert.equal(e.memory.z,0)
+ const guard=solo(4);g.hero.set(17.62,1.65,5.94)
+ const p=guard.g.position.clone();run(1.18)
+ assert(guard.g.position.distanceTo(p)>.25)
+ console.log('Off-screen patrols and last-known-position search passed')
+}
+// Both orders work. A ranged splash saves the exposure of standing at
+// the tree, and ringing the bell is also possible with an empty weapon.
+{
+ g.start(entries[2],0,[])
+ const ms=g.mission.state,boss=g.monsters[7]
+ g.hero.set(16.7,1.65,.6);run(1)
+ assert(ms.progress>0&&!ms.font)
+ g.hero.set(17,1.65,5);run(1);assert.equal(ms.progress,0)
+ g.aim(16.7,1.2,-2.4);g.cast();run(.8)
+ assert(ms.font&&!ms.bell&&g.params().flasks===4)
+ g.hero.set(12,1.65,-20);run(.08);assert(boss.sealed&&!boss.g.visible)
+ g.hero.set(.64,1.65,-3.3);g.stake();run(.1);assert(ms.bell&&ms.cool>9)
+ assert(g.monsters[0].stun>2)
+ g.hero.set(11,1.65,-20);run(.1);assert(ms.awakened&&boss.hp===260)
+ ms.next=0;run(.1);assert(ms.chant>0)
+ boss.wet=2;run(.1);assert.equal(ms.chant,0)
+ boss.wet=0;ms.next=0;run(.1)
+ const hp=g.params().hp
+ g.hero.set(16,1.65,-19);run(2.1)
+ assert.equal(g.params().hp,hp)
+ g.kill(boss,'trap');assert(ms.escape&&!g.stats().escaped)
+ g.hero.set(0,1.65,13.7);run(.1);assert(g.stats().escaped)
+ console.log('Font first, ritual gate, curse cancellation, dodge and extraction passed')
+}
 g.start([0,13],1,[]);result=null
+g.aim(0,5.58,-4.95);g.fire();run(.12)
+assert(g.mission.state.bell)
 const visited=new Set(),walker={}
-for(let attempt=0;attempt<1200&&!result;attempt++){
- const room=sector(g.hero.x,g.hero.z)
+for(let attempt=0;attempt<1000&&!result;attempt++){
+ const room=sector(g.hero.x,g.hero.z),ms=g.mission.state
  visited.add(room)
  let live=g.monsters.filter(e=>e.hp>0).sort((a,b)=>a.g.position.distanceTo(g.hero)-b.g.position.distanceTo(g.hero))
- const down=live.find(e=>e.state==='down'&&e.clock<=0)
+ const down=live.find(e=>e.state==='down'&&e.clock<=0&&e.g.position.distanceTo(g.hero)<12)
  let target=live.find(e=>e.state!=='down'&&(pointAt(e.head).target===e||pointAt(e.torso).target===e))
  if(target)g.fire()
  if(down){
   pointAt(down.torso)
   if(g.closeTarget())g.stake()
  }
- const next=down||live.find(e=>e.home===room)||live[0]
- if(next&&(!target||down)){
-  const goal=down||next.home===room?next.g.position:next.home===1?path[0]:path[1]
-  for(let i=0;i<9&&Math.hypot(g.hero.x-goal.x,g.hero.z-goal.z)>1;i++)g.navigate(g.hero,goal,.077,walker)
+ const next=down||live.find(e=>e.home===room)
+ let goal=next?.g.position
+ if(ms.escape)goal={x:0,z:13.5}
+ else if(!next)goal=!ms.font?{x:16.7,z:.55}:!ms.awakened?{x:16,z:-17}:g.monsters[7].g.position
+ if(goal&&(!target||down||ms.escape)){
+  for(let i=0;i<9&&Math.hypot(g.hero.x-goal.x,g.hero.z-goal.z)>.86;i++)g.navigate(g.hero,goal,.077,walker)
  }
  run(.15)
 }
 assert.equal(visited.size,3)
-assert.equal(result?.kills,8);console.log('Crossbow and stake victory in all three areas',result)
+assert(result?.escaped&&result.cantor);console.log('Crossbow and stake extraction through all three areas',result)
 }finally{unlinkSync('docs/test-module.mjs')}

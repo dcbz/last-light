@@ -401,6 +401,16 @@ export function vampire(scene,variant){
  head.scale.set(1.06+variant%3*.026,1.015,1.09)
  // Sculpt a moving lower jaw into the scan, leaving brow and upper teeth fixed.
  mask.morphTargetInfluences[0]=0
+ if(variant===7){
+  const crown=group(head)
+  cyl(crown,brass,0,.17,0,.184,.189,.062,18)
+  for(let j=0;j<13;j++){
+   const a=j*PI*2/13,h=.28+.16*Math.cos(a*4)
+   line(crown,brass,[.17*Math.sin(a),.17,.18*Math.cos(a)],[.264*Math.sin(a),.27+h*.54,.27*Math.cos(a)],.042,.001)
+   oval(crown,red,.184*Math.sin(a),.17,.187*Math.cos(a),.009,.019,.009)
+  }
+  compact(crown)
+ }
  if(elder||variant%4===0)cowl(head,rig,variant)
  else {
   // High, swept collar and layered ridges leave the face exposed.
@@ -466,7 +476,7 @@ export function vampire(scene,variant){
  compact(rig)
  const burn=glow(torso,0,.24,.14,0xff7e0a,2,2.8,.97);burn.visible=false
  g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true})
- return {g,burn,zones,torso,head,shadow,pose(t,walk,attack,stun,crouch=0,air=0,warn=0,look=0){
+ return {g,burn,zones,torso,head,shadow,arms,pose(t,walk,attack,stun,crouch=0,air=0,warn=0,look=0){
   mask.morphTargetInfluences[0]=Math.min(1,.095+.09*Math.cos(t*.69)+attack*.91+warn*.68+stun*.27)
   const swing=Math.sin(t),stride=swing*walk,breath=Math.sin(t*.51+variant)
   const low=Math.max(crouch,warn*.74),lean=.155+.68*low+.19*walk+.23*attack+.35*air-stun*.31
