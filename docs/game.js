@@ -1,3 +1,5 @@
+import {handling,effects} from './handling.js'
+import {film} from './film.js'
 import * as T from './three.js'
 import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight,setPanel} from './scene.js'
 import {weapon,vampire} from './models.js'
@@ -9,20 +11,24 @@ export function createGame({pref,sound,onPause,finish}){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.autoClear=false
  // Cache static sunlight on mobile. Vampires have their own moving contact shadows.
  if(touch){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true}
+ const lens=film(renderer,pref)
  let canvas=renderer.domElement;$('#world').append(canvas)
  let scene=new T.Scene(),cam=new T.PerspectiveCamera(71,1,.04,65)
- scene.background=new T.Color(0x392723);scene.fog=new T.FogExp2(0x483739,.039)
+ scene.background=new T.Color(0x282e39);scene.fog=new T.FogExp2(0x344352,.031)
  cam.rotation.order='YXZ'
  const {colliders,shutters,animate}=cathedral(scene)
  const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=[weapon(rig,false),weapon(rig,true)]
  rig.add(new T.HemisphereLight(0xffedde,0x9b9aaa,1.7))
- let rim=new T.DirectionalLight(0xffcd88,3.2);rim.position.set(-4,6,-4);rig.add(rim)
- let front=new T.DirectionalLight(0xcbd7f3,1.65);front.position.set(3,1,4);rig.add(front)
+ let rim=new T.DirectionalLight(0xffd5a2,3.9);rim.position.set(-4,6,-4);rig.add(rim)
+ let front=new T.DirectionalLight(0xcbd7f3,2.4);front.position.set(3,1,4);rig.add(front)
  const blast=new T.PointLight(0xffae55,0,6),highlight=new T.PointLight(0xff932a,0,4)
  scene.add(blast);rig.add(highlight);highlight.position.set(.16,-.15,-1)
+ const weaponMotion=handling(),fx=effects(scene,rig,touch)
+ const weaponLight=new T.DirectionalLight(0xffdfb1,2.45)
+ weaponLight.position.set(-3,1,1);rig.add(weaponLight)
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
- let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,recoil,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,pad,hadLock=false,alarmed=false,cleared,gameOver,baseFov=71
+ let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,pad,hadLock=false,alarmed=false,cleared,gameOver,baseFov=71
  let hurtAngle=0,muzzle=0,flowDirty=true,alertTime=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
  const gridW=40,gridH=60,dirs=[-1,1,-40,40,-39,39,-41,41]
@@ -43,9 +49,10 @@ export function createGame({pref,sound,onPause,finish}){
  function resize(){
  const bounds=$('#world').getBoundingClientRect()
  const w=bounds.width||innerWidth,h=bounds.height||innerHeight,aspect=w/h
- const cap=touch?Math.sqrt(850000/(w*h)):Infinity
+ const cap=Math.sqrt((touch?850000:4300000)/(w*h))
  renderer.setPixelRatio(Math.min(devicePixelRatio,Number(pref.quality),cap))
  renderer.setSize(w,h,false)
+ lens.resize(w*renderer.getPixelRatio(),h*renderer.getPixelRatio())
  cam.aspect=view.aspect=aspect
  baseFov=touch?clamp(71+Math.max(0,1-aspect)*68,71,109):71
  cam.fov=baseFov-ads*24
@@ -72,7 +79,7 @@ export function createGame({pref,sound,onPause,finish}){
  let pIdx=0
  function burst(p,kind,n=16,strength=1){
  for(let i=0;i<n;i++){let a=particles[pIdx++%particles.length];a.o.visible=true;a.o.position.copy(p);a.o.material=colors[kind===3&&i%2?0:kind];a.life=a.max=rand(.17,.74)
- a.size=rand(.014,.055);a.v.set(rand(-1,1),rand(.1,2.4),rand(-1,1)).multiplyScalar(strength);a.gravity=kind===3?-1.8:7}
+ a.size=kind===1?rand(.004,.017):rand(.007,.032);a.v.set(rand(-1,1),rand(.1,2.4),rand(-1,1)).multiplyScalar(strength);a.gravity=kind===3?-1.8:7}
  }
  function trapAt(x,z){
  const a=traps.find(t=>!t.active);if(!a||!open(x,z,.15))return false
@@ -82,7 +89,7 @@ export function createGame({pref,sound,onPause,finish}){
  if(!trapCount)return say('No UV traps left')
  let x=hero.x-Math.sin(yaw)*1.5,z=hero.z-Math.cos(yaw)*1.5
  if(traps.some(t=>t.active&&dist(t.g.position,{x,z})<1)||!trapAt(x,z))return say('Find clear ground')
- sound('reload');say('UV trap armed')
+ sound('ui');say('UV trap armed')
  }
  function say(msg,d=1.45){$('#notice').textContent=msg;messageTime=d}
  function resetInput(){for(let k in keys)keys[k]=false;move.x=move.z=0;held=aiming=false;pad?.reset();syncAim()}
@@ -96,9 +103,10 @@ export function createGame({pref,sound,onPause,finish}){
  function pause(){if(!playing)return;stop();onPause()}
  function start(entry,load,placed){
  stop()
- stats={kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]*.029;pitch=.018;hp=100
+ fx.reset();weaponMotion.reset()
+ stats={shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]*.029;pitch=.003;hp=100
  alarmed=cleared=gameOver=false;flowDirty=true;ammo=[30,1];reserve=[150,17];weaponId=load;trapCount=3
- ads=recoil=bob=fireWait=reload=swapTime=hitTime=damageTime=messageTime=walkTime=muzzle=alertTime=0
+ ads=bob=fireWait=reload=swapTime=hitTime=damageTime=messageTime=walkTime=muzzle=alertTime=0
  if(touch)renderer.shadowMap.needsUpdate=true
  for(let a of shutters)setPanel(a,true)
  for(let a of breaches){a.g.traverse(o=>{if(o.isMesh||o.isSprite){if(o.isMesh&&o.geometry.type!=='PlaneGeometry')o.geometry.dispose();o.material.dispose()}});a.g.removeFromParent()}
@@ -111,13 +119,13 @@ export function createGame({pref,sound,onPause,finish}){
  let [x,z]=positions[i];e.g.position.set(x,0,z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
  Object.assign(e,{hp:100,active:false,attack:0,wait:0,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  }
- $('#notice').textContent='';$('#marker').textContent='';$('#hurt').style.opacity=0
+ $('#notice').textContent='';$('#marker').classList.remove('impact');$('#hurt').style.opacity=0
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud();resume()
  }
  function change(n){if(n===weaponId||gameOver)return;weaponId=n;reload=0;swapTime=.36;fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
  function reloadNow(){
  let id=weaponId;if(reload>0||ammo[id]===(id?1:30)||!reserve[id]||gameOver)return
- reload=reloadLength=id?1.06:1.65;sound('reload')
+ reload=reloadLength=id?1.06:1.65;sound(id?'nock':'reload')
  }
  function kill(e,how){
  if(e.hp<=0&&e.death>0)return
@@ -132,14 +140,24 @@ export function createGame({pref,sound,onPause,finish}){
  setPanel(a,false);if(touch)renderer.shadowMap.needsUpdate=true;let g=group(poolFX)
  sunlight(g,a.y,a.z,1);breaches.push({g,y:a.y,z:a.z});stats.holes++
  burst(new V(-9.73,a.y,a.z),4,28,2.5);burst(new V(-9.65,a.y,a.z),0,24,2)
- sound('burn');say('Sunlight breached the wall')
+ sound(a.stone?'impact':'timber');sound('burn');say('Sunlight breached the wall')
  }
- function aimHit(){
- cam.getWorldDirection(aimDir);ray.set(hero,aimDir)
- let best=60,target=null,part=null
+ function aimHit(dispersion=0){
+ cam.getWorldDirection(aimDir)
+ if(dispersion>0){
+  const angle=Math.random()*PI*2,r=Math.sqrt(Math.random())*dispersion
+  aimDir.add(new V(r*Math.cos(angle),r*Math.sin(angle),0).applyQuaternion(cam.quaternion)).normalize()
+ }
+ ray.set(hero,aimDir)
+ let best=60,target=null,part=null,wood=false,normal=new V(0,1,0)
  function test(x,y,z,w,h,d,e){
  hitBox.min.set(x-w,y-h,z-d);hitBox.max.set(x+w,y+h,z+d)
- if(ray.intersectBox(hitBox,pt)){let l=hero.distanceTo(pt);if(l<best){best=l;target=e;part=null}}
+ if(ray.intersectBox(hitBox,pt)){let l=hero.distanceTo(pt);if(l<best){best=l;target=e;part=null;wood=h<.6&&w>1
+ const u=Math.abs((pt.x-x)/w),v=Math.abs((pt.y-y)/h),q=Math.abs((pt.z-z)/d)
+ normal.set(0,0,0)
+ if(u>v&&u>q)normal.x=Math.sign(pt.x-x)
+ else if(v>q)normal.y=Math.sign(pt.y-y)
+ else normal.z=Math.sign(pt.z-z)}}
  }
  for(let c of colliders)test(c.x,c.h*.5,c.z,c.w,c.h*.5,c.d,null)
  for(let e of monsters)if(e.hp>0){let p=e.g.position;test(p.x,.86,p.z,.34,.84,.31,e);test(p.x,1.72,p.z,.22,.21,.24,e)}
@@ -147,35 +165,56 @@ export function createGame({pref,sound,onPause,finish}){
  function testPanel(a){let old=best;test(a.stone?-9.87:-9.93,a.y,a.z,a.stone?.226:.095,a.stone?.41:.457,a.stone?.602:.496,null);if(best<old)part=a}
  for(let [k,d] of [['x',10],['z',14.95],['y',13.5]]){
  let t=((aimDir[k]>0?d:k==='y'?0:-d)-hero[k])/aimDir[k]
- if(t>0&&t<best){best=t;target=part=null}
+ if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);wood=false}
  }
- return {target,part,point:ray.at(best,new V())}
+ return {target,part,normal,wood,point:ray.at(best,new V())}
  }
  function fire(){
  if(fireWait>0||reload>0||gameOver||!playing)return
  if(!ammo[weaponId]){if(reserve[weaponId])reloadNow();else say('Empty  ·  switch weapons');return}
- ammo[weaponId]--;let bow=weaponId===1;fireWait=bow?.61:.11;recoil=bow?.62:1;muzzle=bow?0:.061
+ ammo[weaponId]--;stats.shots++
+ const bow=weaponId===1
+ fireWait=(bow?.61:.092)+(held?Math.max(-.032,fireWait):0)
+ muzzle=bow?0:.044
  sound(bow?'bow':'shot');if(!bow&&!alarmed){alarmed=true;alertTime=stats.time}
- let {target:e,part,point}=aimHit()
+ cam.rotation.set(pitch+weaponMotion.lift,yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
+ const {target:e,part,point,normal,wood}=aimHit(weaponMotion.cone(ads,bow))
+ weaponMotion.impulse(bow,ads)
+ if(!bow){
+  fx.eject(ads)
+  fx.smoke(new V(.103*(1-ads),-.125,-1.17).applyQuaternion(cam.quaternion).add(hero),.31,0xc4c1b8,.26)
+ }
  let trace=trails.find(t=>!t.o.visible)
  if(trace){
- let a=new V(.14*(1-ads),-.19+.115*ads,-1).applyQuaternion(cam.quaternion).add(hero)
+ let a=new V(.085*(1-ads),-.16+.039*ads,-1.22).applyQuaternion(cam.quaternion).add(hero)
  let attr=trace.o.geometry.attributes.position;attr.setXYZ(0,a.x,a.y,a.z);attr.setXYZ(1,point.x,point.y,point.z);attr.needsUpdate=true
- trace.o.visible=true;trace.ttl=bow?.135:.082;trace.o.material.color.setHex(bow?0xffebc5:0xffb14a)
+ trace.o.visible=true;trace.ttl=bow?.114:.058;trace.o.material.color.setHex(bow?0xffebc5:0xffb14a)
  }
  if(e){
- let head=point.y>1.53;e.active=true;e.hp-=bow||head?110:36;e.stun=.19
- burst(point,1,12,1.6);sound('hit');hitTime=.16;$('#marker').textContent='×';$('#marker').style.color=e.hp<=0?'#ff4b25':'white'
+ let head=point.y>1.55
+ stats.hits++;if(head)stats.heads++
+ e.active=true;e.hp-=bow||head?110:point.y<.78?26:36;e.stun=.19
+ moveBy(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
+ burst(point,1,12,1.6);sound('hit');hitTime=.16;$('#marker').textContent='';$('#marker').classList.add('impact');$('#marker').style.color=e.hp<=0?'#ff5837':'white'
+ if(head)sound('confirm')
  if(e.hp<=0)kill(e,head?'head':bow?'bow':'shot')
  }else if(part)breach(part)
- else burst(point,0,9,1.9)
+ else{
+  fx.mark(point,normal,wood);burst(point,wood?4:0,wood?11:6,1.65)
+  sound(wood?'timber':'impact')
+ }
  if(bow)held=false
  if(!ammo[weaponId]&&reserve[weaponId])reloadNow()
  }
  function tickEnemy(e,dt){
  let p=e.g.position
  if(e.hp<=0){
- if(e.death>0){e.death-=dt;e.g.scale.y=Math.max(.001,e.death/.68);e.g.rotation.x-=dt*1.5;if(e.burn.visible){pt.copy(p);pt.y=rand(.3,1.4);burst(pt,3,3)}if(e.death<=0)e.g.visible=false}
+ if(e.death>0){e.death-=dt
+ const fall=1-Math.max(0,e.death/.68)
+ e.g.rotation.x=-1.44*fall*fall;e.g.rotation.z=Math.sin(e.id*21)*fall*.37
+ e.g.position.y=.16*fall
+ if(e.burn.visible)e.g.scale.setScalar(Math.max(.02,1-fall*fall))
+ if(e.burn.visible){pt.copy(p);pt.y=rand(.3,1.4);burst(pt,3,3)}if(e.death<=0){e.g.visible=false;fx.smoke(p,1.95,0x50454a,.87);burst(p,4,22,1.4)}}
  return}
  let d=dist(p,hero),id=e.id
  if(!e.active&&((stats.time>2&&d<8)||(alarmed&&stats.time>alertTime+id*1.8)||stats.time>8+id*4.5)){
@@ -224,6 +263,9 @@ export function createGame({pref,sound,onPause,finish}){
  writeHud('#rounds',String(ammo[weaponId]).padStart(2,'0'));writeHud('#reserve','/ '+reserve[weaponId])
  let angle=(-yaw*180/PI%360+360)%360
  writeHud('#compass',compass[Math.round(angle/45)%8]+'  '+String(Math.floor(angle)).padStart(3,'0')+'°')
+ $('#reticle').style.transform='translate(-50%,-50%) scale('+(1+weaponMotion.cone(ads,weaponId)*31+weaponMotion.kick*.27)+')'
+ $('#marker').style.opacity=Math.max(0,Math.min(1,hitTime*12))
+ $('#marker').style.transform='translate(-50%,-50%) scale('+(1+Math.max(0,hitTime)*2.6)+')'
  $('#direction').style.transform='translate(-50%,-50%) rotate('+(hurtAngle+yaw)+'rad)';$('#direction').style.opacity=damageTime*2;$('#reticle').style.opacity=1-ads;$('#hurt').style.opacity=Math.max(damageTime*1.5,hp<26?.3:0)
  let hint=''
  if(reload>0)hint=weaponId?'Loading bolt':'Reloading'
@@ -236,8 +278,8 @@ export function createGame({pref,sound,onPause,finish}){
  function loop(now){
  if(!playing)return
  let dt=clamp((now-last)*.001,0,.05);last=now;stats.time+=dt
- fireWait-=dt;swapTime=Math.max(0,swapTime-dt);muzzle=Math.max(0,muzzle-dt);damageTime=Math.max(0,damageTime-dt)
- if(hitTime>0&&(hitTime-=dt)<=0)$('#marker').textContent=''
+ fireWait=held?Math.max(-dt,fireWait-dt):Math.max(0,fireWait-dt);swapTime=Math.max(0,swapTime-dt);muzzle=Math.max(0,muzzle-dt);damageTime=Math.max(0,damageTime-dt)
+ if(hitTime>0&&(hitTime-=dt)<=0)$('#marker').classList.remove('impact')
  if(messageTime>0&&(messageTime-=dt)<=0)$('#notice').textContent=''
  if(reload>0&&(reload-=dt)<=0){let n=Math.min(reserve[weaponId],(weaponId?1:30)-ammo[weaponId]);ammo[weaponId]+=n;reserve[weaponId]-=n;reload=0}
  let x=+!!keys.KeyD-!!keys.KeyA+move.x,z=+!!keys.KeyS-!!keys.KeyW+move.z
@@ -251,25 +293,32 @@ export function createGame({pref,sound,onPause,finish}){
  gameOver-=dt;if(!cleared)hero.y=Math.max(.34,hero.y-2.5*dt)
  if(gameOver<=0){stop();finish(stats);return}
  }
- ads+=((aiming&&reload<=0?1:0)-ads)*Math.min(1,dt*15)
- cam.fov=baseFov-ads*24;cam.updateProjectionMatrix()
- cam.rotation.set(pitch+(pref.motion?recoil*.011:0),yaw,0,'YXZ')
+ weaponMotion.tick(dt,moving,!!sprint,x)
+ ads+=((aiming&&reload<=0&&swapTime<=0?1:0)-ads)*(1-Math.exp(-dt*18))
+ cam.fov=baseFov-ads*24+(pref.motion?weaponMotion.run*4:0);cam.updateProjectionMatrix()
+ cam.rotation.set(pitch+weaponMotion.lift,yaw+weaponMotion.drift,pref.motion?-.015*x*(1-ads):0,'YXZ')
  if(held)fire()
  flow();for(let e of monsters)tickEnemy(e,dt)
  for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);a.o.scale.setScalar(Math.max(.001,a.size*a.life/a.max));if(a.life<=0||a.o.position.y<0){a.o.visible=false;a.life=0}}
- let r=reload>0?Math.sin(reload/reloadLength*PI):0,sway=(1-ads)*(moving&&pref.motion?.013:.002)
- for(let [i,{g,flash}] of arsenal.entries()){
- g.visible=i===weaponId;flash.visible=muzzle>0&&!i;flash.rotation.z=now
- g.position.set(.165*(touch?clamp(cam.aspect,.55,1):1)*(1-ads)+Math.sin(bob*.5)*sway,-.269+.127*ads+Math.sin(bob)*sway-r*.13-swapTime*.82,-.205+ads*.062+recoil*.051)
- g.rotation.set(recoil*.053+r*.24,-r*.39,-r*.78+(1-ads)*.018)
+ const progress=reload>0?1-reload/reloadLength:0
+ const narrow=touch?clamp(cam.aspect,.57,1):1
+ for(const [i,item] of arsenal.entries()){
+  item.g.visible=i===weaponId
+  if(!item.g.visible)continue
+  item.flash.visible=muzzle>0&&!i;item.flash.rotation.z=now
+  weaponMotion.pose(item,ads,bob,stats.time,pref.motion,progress,swapTime,narrow,ammo[i]>0)
  }
- recoil=Math.max(0,recoil-dt*9);blast.position.copy(hero);blast.intensity=muzzle*94;highlight.intensity=muzzle*22
+ fx.update(dt)
+ blast.position.copy(hero).addScaledVector(cam.getWorldDirection(pt),.74)
+ blast.intensity=muzzle*510;highlight.intensity=muzzle*31
+ weaponLight.intensity=1.75+Math.max(0,Math.cos(yaw))*.91
+ weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
  for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
  animate(stats.time);updateHud()
- renderer.clear();renderer.render(scene,cam);renderer.clearDepth();renderer.render(rig,view)
+ lens.render(scene,cam,rig,view,stats.time)
  frame=requestAnimationFrame(loop)
  }
- function look(dx,dy){let v=(touch?pref.sense/43*2.55/clamp(Math.min(innerWidth,innerHeight),300,570):pref.sense*.000051)*(1-ads*.52);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.38,1.38)}
+ function look(dx,dy){let v=(touch?pref.sense/43*2.55/clamp(Math.min(innerWidth,innerHeight),300,570):pref.sense*.000051)*(1-ads*.52);weaponMotion.turn(dx*v,dy*v);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.38,1.38)}
  addEventListener('keydown',e=>{
  if(!playing||e.repeat)return;keys[e.code]=true
  if(e.code==='KeyR')reloadNow();if(e.code==='KeyF')deploy();if(e.code==='Digit1')change(0);if(e.code==='Digit2')change(1)
@@ -291,17 +340,17 @@ export function createGame({pref,sound,onPause,finish}){
   globalThis.visualViewport?.addEventListener('resize',resize)
  }
  canvas.oncontextmenu=e=>e.preventDefault()
- canvas.onpointerdown=e=>{
-  if(!playing||e.pointerType==='touch'||e.pointerType==='pen'&&touch)return
+ canvas.onmousedown=e=>{
+  if(!playing||e.sourceCapabilities?.firesTouchEvents)return
   if(!document.pointerLockElement)lock()
   if(e.button===0){held=true;fire()}if(e.button===2)aiming=true
  }
  addEventListener('mousemove',e=>{if(playing&&(document.pointerLockElement===canvas||e.buttons||!canvas.requestPointerLock&&!touch))look(e.movementX,e.movementY)})
  function release(e){
-  if(e.pointerType!=='mouse')return
+  if(e.pointerType&&e.pointerType!=='mouse')return
   if(e.button===0)held=false
   if(e.button===2)aiming=false
  }
- addEventListener('pointerup',release);addEventListener('pointercancel',release)
+ addEventListener('mouseup',release);addEventListener('pointercancel',release)
  return {start,pause,resume,stop,resize}
 }

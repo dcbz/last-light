@@ -4,6 +4,14 @@
 
 A single-player WebGL 2 cathedral assault. Plan your entry, position up to three UV traps and clear eight vampires. The west wall has 45 breakable shutter panels and 18 sections of cracked stone. Each breach creates a persistent band of lethal sunlight.
 
+![Offscreen game render of a close-range encounter in the nave](docs/preview.webp)
+
+## Shooting
+
+The rifle kicks upward and drifts sideways during sustained fire. Fire short bursts to let it settle. Moving and sprinting widen hip-fire spread. Use the red dot to tighten your group. The crossbow stays quiet, with a single silver bolt per reload. Check your accuracy and headshots in the debrief.
+
+Balanced and High add bloom. On supported desktops they also add HDR lighting and screen-space contact shadows. Performance skips those passes. Phones use lower-resolution textures and cached shadows.
+
 ## Play on a phone
 
 Open the game link in a WebGL 2 browser. Portrait and landscape both work. Turn sideways for a wider view.
@@ -30,8 +38,8 @@ GitHub Pages serves the `docs/` directory on `main`. Push changes there to updat
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, pursuit from each starting position, defeat and a complete crossbow-only run. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, pursuit from each starting position, defeat and a complete crossbow-only run. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 ## Art and software
 
-The cover and stained-glass art were generated for Last Light. The 3D environment, weapons and animated enemies are constructed in code. Bundled texture sets from Poly Haven are medieval_blocks_03, rough_block_wall, castle_wall_slates and wood_table_001 (CC0). Three.js and its geometry utilities use the MIT license. Anton and Barlow Condensed use the SIL Open Font License. License texts are in docs/assets.
+The cover, stained-glass window, facial texture and tapestry were generated for Last Light. The 3D environment, weapons and animated enemies are constructed in code. Bundled texture sets from Poly Haven are medieval_blocks_03, rough_block_wall, castle_wall_slates wood_table_001, monastery_stone_floor, metal_plate_02, fabric_leather_02, quatrefoil_jacquard_fabric and belfast_sunset_puresky (CC0). Three.js and its geometry utilities use the MIT license. Anton and Barlow Condensed use the SIL Open Font License. License texts are in docs/assets.

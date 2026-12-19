@@ -19,9 +19,9 @@ export function compact(g){
 }
 const loader=new T.TextureLoader()
 const textures=new Map()
-function tex(file,col=true){
+export function tex(file,col=true){
  if(textures.has(file))return textures.get(file)
- const path=handheld?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
+ const path=handheld&&(!file.endsWith('.webp')||file.startsWith('flagstone'))?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
  const t=loader.load(path)
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=handheld?1:4
  if(col)t.colorSpace=T.SRGBColorSpace
@@ -50,7 +50,26 @@ function shaft(g,x,y,z,length,w,h,opacity,fall){
  let pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){let t=pos.getY(i)+.5;pos.setXYZ(i,t*length,pos.getX(i)*h*(1+t*.22)-fall*t,pos.getZ(i)*w*(1+t*.18))}
  geo.computeVertexNormals()
- const mat=new T.ShaderMaterial({uniforms:{power:{value:opacity}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,vertexShader:'varying vec2 v; varying float edge; void main(){ v=uv; vec4 p=modelViewMatrix*vec4(position,1.);edge=abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}',fragmentShader:'varying vec2 v; varying float edge; uniform float power;void main(){float t=1.-v.y;float streak=.85+.1*sin(v.x*104.)+.05*cos(v.x*70.);gl_FragColor=vec4(1.,.62,.23,power*pow(t,.86)*streak*sqrt(edge));}'})
+ // Measure the view ray's distance to the beam axis in elliptical coordinates.
+ // This softens the whole silhouette, even when a pillar clips the shaft.
+ const mat=new T.ShaderMaterial({
+  uniforms:{power:{value:opacity},shape:{value:new T.Vector4(length,w,h,fall)}},
+  transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+  vertexShader:`varying vec3 p;varying vec3 eye;
+    void main(){p=position;eye=cameraPosition-modelMatrix[3].xyz;
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`uniform float power;uniform vec4 shape;varying vec3 p,eye;
+   vec2 offset(vec3 q){return (q.yz+vec2(q.x*shape.w/shape.x,0.))*2./shape.zy;}
+   void main(){
+    vec2 a=offset(p),dir=a-offset(eye);
+    vec2 orth=vec2(dir.y,-dir.x)/max(.0001,length(dir));
+    float v=dot(a,orth)/(1.+.2*p.x/shape.x);
+    float edge=1.-smoothstep(.1,1.,abs(v));
+    float streak=.8+.12*sin(v*32.)+.06*cos(v*87.);
+    float falloff=clamp(1.-p.x/shape.x,0.,1.);
+    gl_FragColor=vec4(1.,.52,.21,power*edge*streak*falloff);
+   }`
+ })
  return mesh(g,geo,mat,x,y,z)
 }
 export function sunlight(g,y,z,width){
@@ -106,7 +125,12 @@ export function setPanel(panel,visible){
  }
 }
 export function cathedral(scene){
- let stone=surface('medieval_blocks_03',0xb0a8a0,4),rock=surface('rough_block_wall',0x978e83,3),floor=surface('castle_wall_slates',0xa7a3a0,4,.48),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=std(0x292625,.62),brass=std(0xb4864a,.45,.34),cloth=std(0x671618),flame=lit(0xffedaa),wax=std(0xe1ceab),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
+ let stone=surface('medieval_blocks_03',0xb0a8a0,4),rock=surface('rough_block_wall',0x978e83,3),floor=std(0xc6c9d0,.035,.58),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=std(0x292625,.62),brass=std(0xb4864a,.45,.34),cloth=std(0x671618),flame=lit(0xffedaa),wax=std(0xe1ceab),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
+ floor.map=tex('flagstone.webp');floor.normalMap=tex('flagstone-n.webp',false);floor.roughnessMap=tex('flagstone-r.webp',false);floor.userData.tile=4.2;floor.normalScale.set(.66,.66)
+ const tapestry=std(0xffffff);tapestry.map=tex('vestment.webp');tapestry.side=T.DoubleSide
+ const border=std(0x937a54,.6,.43)
+ const warmGlass=lit(0xffd994);warmGlass.color.multiplyScalar(2.7)
+ flame.color.multiplyScalar(3.5)
  let env=group(scene),colliders=[],shutters=[],lights=[],fx=group(scene)
  function block(m,x,y,z,w,h,d,p=env){
  let o=mesh(p,new T.BoxGeometry(w,h,d),m,x,y,z),a=o.geometry.attributes
@@ -154,10 +178,14 @@ export function cathedral(scene){
  arch(x,6.7,z,s*10,6.7,z,3.6,.22)
  if(s===1)arch(-4,6.7,z,4,6.7,z,5.45,.29)
  if(z===-12.5||z===-2.5||z===7.5){
- block(cloth,x,4.75,z+.67,1.12,3.95,.06)
- for(let k of [-1,1])block(brass,x+k*.48,4.75,z+.71,.025,3.9,.025)
- block(brass,x,4.8,z+.72,.078,1.38,.025);block(brass,x,5.12,z+.73,.62,.07,.025)
- for(let k=-4;k<=4;k++)block(cloth,x+k*.12,2.73,z+.67,.12,rand(.12,.55),.05)
+ const drape=new T.PlaneGeometry(1.46,3.94,40,10),pos=drape.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const u=pos.getX(i),v=pos.getY(i),fold=Math.sin(u*21+.38*v)
+  pos.setXYZ(i,u,v+(v< -1.96?rand(-.18,.06)+.3*Math.abs(u):0),.062*fold+.025*Math.cos(u*36-.53*v)+.025*v)
+ }
+ drape.computeVertexNormals();mesh(env,drape,tapestry,x,4.45,z+.83)
+ line(env,brass,[x-.91,6.46,z+.81],[x+.91,6.46,z+.81],.033)
+ for(let k of [-1,1])oval(env,brass,x+k*.94,6.46,z+.81,.066,.066,.066)
  }
  candles(x-s*.84,z+.43,0,4)
  }
@@ -181,24 +209,40 @@ export function cathedral(scene){
  }
  for(let k of [-1,1]){
  let x=s*9.94,zz=z+k*.62
- block(s<0?hot:brass,x,6.12,zz,.09,4.1,1.02)
+ block(s<0?warmGlass:brass,x,6.12,zz,.09,4.1,1.02)
  for(let j=-1;j<=1;j++)block(iron,s*9.84,6.1,zz+j*.36,.12,4.2,.036)
  for(let j=0;j<6;j++)block(iron,s*9.83,4.1+j*.8,zz,.12,.055,1.06)
  for(let j of [-1,1])line(env,rock,[s*9.82,8.1,zz+j*.5],[s*9.82,8.88,zz],.13)
  }
  if(s<0){
- shaft(fx,-9.9,6.15,z,18,2.3,3.6,.13,3.35);glow(fx,-9.62,6,z,0xffb14f,5,7,.66)
- pool(fx,3,z,14,3.2,0xf7943f,.34)
+ shaft(fx,-9.9,6.15,z,18,2.25,3.52,.062,4.32);glow(fx,-9.62,6,z,0xffb14f,5,7,.66)
+ pool(fx,3,z,14,3.2,0xf7943f,.1)
  }
  }
  for(let z of [-7.5,-2.5,2.5,7.5]){
  let x=s*2.18;obstacle(x,z,2.28,.79,1)
  block(wood,x,.48,z,2.24,.14,.75);block(wood,x,.74,z+.34,2.24,.54,.12).rotation.x=.12
  block(wood,x,1.02,z+.38,2.34,.08,.17)
+ block(wood,x,.46,z+.421,2.16,.055,.064)
+ for(let j=-3;j<=3;j++){
+  let xx=x+j*.29
+  block(wood,xx,.701,z+.42,.034,.434,.038)
+  for(let d of [-1,1]){
+   line(env,wood,[xx,.86,z+.431],[xx+.106*d,.959,z+.44],.025,.017,6)
+  }
+ }
+ for(let side of [-1,1]){
+  const xx=x+side*1.067
+  block(wood,xx,.69,z+.375,.147,.81,.16)
+  cyl(env,wood,xx,1.107,z+.375,.052,.094,.13,8)
+  oval(env,wood,xx,1.184,z+.375,.074,.09,.074)
+  box(env,brass,xx,.798,z+.462,.014,.157,.009)
+  box(env,brass,xx,.834,z+.463,.076,.016,.008)
+ }
  for(let k of [-1,1]){block(wood,x+k*1.05,.4,z,.14,.8,.83);block(wood,x+k*1.05,.85,z,.18,.1,.88)}
  pool(fx,x,z,4.2,2.6,0,.95)
  }
- for(let z=-14;z<=14;z+=2)block(rock,s*1.05,.001,z,.14,.01,1.96)
+ for(let z=-14;z<=14;z+=2)block(border,s*1.05,.001,z,.024,.01,1.96)
  for(let z of [-14.4,14.4]){block(rock,6*s,5,z,.98,10,.95);arch(0,4,z,s*6,4,z,4.5,.28)}
  }
  function arch(x,y,z,X,Y,Z,h,r){
@@ -207,7 +251,7 @@ export function cathedral(scene){
  }
  function candles(x,z,y,n){
  let high=0;for(let i=0;i<n;i++){let h=rand(.13,.47),a=x+rand(-.3,.3),b=z+rand(-.24,.24);high=Math.max(h,high);cyl(env,wax,a,y+h/2,b,.045,.05,h,8);oval(env,flame,a,y+h+.06,b,.029,.079,.029)}
- glow(fx,x,y+high,z,0xff8f23,1.55,1.4,.85);pool(fx,x,z,3,3,0xff8422,.64,y+.017)
+ glow(fx,x,y+high,z,0xff8f23,1.15,1.1,.39);pool(fx,x,z,2.55,2.55,0xff8422,.32,y+.017)
  }
  for(let s of [-1,1])block(stone,-10.35,1.93,14.24*s,.7,2.76,1.54)
  // The shattered roof lets the sun reach the nave.
@@ -216,18 +260,28 @@ export function cathedral(scene){
  block(rock,s*(10-w/2),12.82,z,w,.42,1.49).rotation.z=-s*.094
  if(i%3===0)block(wood,s*5,12.38,z,10,.23,.28).rotation.z=-s*.1
  }
- let sky=lit(0xffb765);block(sky,0,14.12,0,24,.2,33)
+ const sky=new T.MeshBasicMaterial({map:tex('clouds.webp'),side:T.BackSide,fog:false})
+ sky.color.setScalar(1.38)
+ const dome=new T.SphereGeometry(44,36,24)
+ const coords=dome.attributes.uv
+ for(let i=0;i<coords.count;i++)coords.setY(i,.31+coords.getY(i)*.52)
+ const skyMesh=mesh(scene,dome,sky)
+ skyMesh.rotation.y=-1.2
+ for(let s of [-1,1])for(let i=0;i<22;i++){
+ const len=rand(1,7),z=rand(-15,15)
+ block(wood,s*(8-len*.46),12.24+rand(-.35,.24),z,len,.25,rand(.16,.38)).rotation.z=s*rand(-.35,.15)
+ }
  for(let z of [-10,0,10]){
- let y=6.45;line(env,iron,[0,y,z],[0,13.5,z],.035)
+ let y=7.82;line(env,iron,[0,y,z],[0,13.5,z],.035)
  mesh(env,new T.TorusGeometry(1.35,.069,7,36),iron,0,y,z).rotation.x=PI/2
  for(let i=0;i<12;i++){let a=PI*i/6,x=1.35*Math.cos(a),b=z+1.35*Math.sin(a);cyl(env,brass,x,y+.14,b,.06,.075,.32);oval(env,flame,x,y+.36,b,.044,.11,.044)
  if(i%3===0)line(env,iron,[x,y,b],[0,y+2,z],.023)}
  glow(fx,0,y+.3,z,0xffb269,6,2,.4)
  }
- let rose=new T.MeshBasicMaterial({map:tex('rose.png')})
+ let rose=new T.MeshBasicMaterial({map:tex('rose.png'),fog:false});rose.color.multiplyScalar(1.08)
  mesh(env,new T.CircleGeometry(3.68,80),rose,0,8.6,-14.85)
  for(let [r,m] of [[3.75,brass],[3.97,rock],[4.17,stone]])mesh(env,new T.TorusGeometry(r,.12,10,72),m,0,8.6,-14.78)
- glow(fx,0,8.55,-14.45,0xff9c3c,13,13,.3)
+ glow(fx,0,8.55,-14.45,0xff9c3c,13,13,.16)
  for(let s of [-1,1]){block(wood,s*1.65,2.75,14.92,3.25,5.5,.22);for(let y of [.7,2.5,4.8])block(iron,s*1.6,y,14.73,3.2,.15,.13)
  for(let z of [-12,-6,1,9])candles(s*9.1,z,0,8)}
  obstacle(0,-12.3,6,2,1.45)
@@ -236,20 +290,21 @@ export function cathedral(scene){
  block(brass,0,2.98,-12.7,.16,3.04,.16);block(brass,0,3.55,-12.7,1.64,.16,.16)
  for(let s of [-1,1]){candles(s*1.78,-12,1.49,10);candles(s*2.9,-10.85,0,9)}
  for(let i=0;i<370;i++){
- let x=rand(-9.6,9.6),z=rand(-14.6,14.6),r=rand(.025,.19)*(Math.abs(x)>5?1.4:.7)
- let o=mesh(env,new T.DodecahedronGeometry(r,0),rock,x,.035,z);o.rotation.set(rand(0,3),rand(0,3),rand(0,3));o.scale.y=.64
+ let x=rand(-9.6,9.6),z=rand(-14.6,14.6),r=rand(.015,.16)*(Math.abs(x)>5?1.4:.56)
+ let o=mesh(env,new T.DodecahedronGeometry(r,0),rock,x,.035,z);o.rotation.set(rand(0,3),rand(0,3),rand(0,3));o.scale.set(rand(.75,1.6),.42,rand(.55,1.4))
  }
  for(let i=0;i<40;i++){let x=rand(-9,9),z=rand(-14,14);pool(fx,x,z,rand(.6,3),rand(.5,4),0,.33)}
  compact(env)
- if(handheld)batchPanels(scene,shutters)
- const ambient=new T.HemisphereLight(0xffe5ca,0x786b7b,1.15);scene.add(ambient)
- const sun=new T.DirectionalLight(0xffc180,2.35);sun.position.set(-8,10,3);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:.1,far:45});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
- for(let [x,y,z,p] of [[0,3,-11,72],[-7,3,6,42],[6,3,1,36],[0,4,11,48],[-7,3,-5,43]]){
- let l=new T.PointLight(0xff942f,p,10,2);l.position.set(x,y,z);scene.add(l);lights.push([l,p])
+ batchPanels(scene,shutters)
+ const ambient=new T.HemisphereLight(0xb3cadc,0x534d51,1.06);scene.add(ambient)
+ const sun=new T.DirectionalLight(0xffce93,3.1);sun.position.set(-19,8,2.4);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:.1,far:45});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
+ for(let [x,y,z,p] of [[0,2.6,-11,38],[-8,3,5,30],[7,1.8,1,13],[0,4,11,9],[-8,3,-5,27]]){
+ let l=new T.PointLight(0xff9b50,p,10,2);l.position.set(x,y,z);scene.add(l);lights.push([l,p])
  }
+ const fill=new T.DirectionalLight(0x9ebdd6,.88);fill.position.set(1,4,-5);scene.add(fill)
  let dustGeo=new T.BufferGeometry(),dust=[]
  for(let i=0;i<(handheld?600:1900);i++)dust.push(rand(-10,10),rand(.01,10),rand(-15,15))
  dustGeo.setAttribute('position',new T.Float32BufferAttribute(dust,3))
- let motes=new T.Points(dustGeo,new T.PointsMaterial({map:soft,color:0xffce88,size:.052,transparent:true,opacity:.63,blending:T.AdditiveBlending,depthWrite:false}));scene.add(motes)
+ let motes=new T.Points(dustGeo,new T.PointsMaterial({map:soft,color:0xffce88,size:.032,transparent:true,opacity:.39,blending:T.AdditiveBlending,depthWrite:false}));scene.add(motes)
  return {colliders,shutters,animate(t){motes.position.y=.17*Math.sin(t*.55);motes.position.x=.22*Math.sin(t*.4);for(let [l,p] of lights)l.intensity=p*(.98+.04*Math.sin(t*9+p)+.03*Math.sin(t*18+p))}}
 }

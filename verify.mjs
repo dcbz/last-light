@@ -1,5 +1,6 @@
 import {readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {report} from './docs/report.js'
 const mobile=process.argv.includes('--phone')
 const elements={},events={},captures=new Map()
 class MockElement {
@@ -24,10 +25,33 @@ globalThis.addEventListener=(k,f)=>events[k]=f
 globalThis.cancelAnimationFrame=()=>{}
 let cb,now=performance.now()
 globalThis.requestAnimationFrame=f=>{cb=f;return 1}
-globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(scene){scene.updateMatrixWorld()}})
+globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(scene){scene.updateMatrixWorld()}})
+const {handling}=await import('./docs/handling.js')
+for(let i=0;i<3;i++){
+ const [left,right]=report(32000,i)
+ assert.notDeepEqual(left,right)
+ for(const ch of [left,right]){
+  const rms=(a,b)=>Math.sqrt(ch.slice(a,b).reduce((s,v)=>s+v*v,0)/(b-a))
+  assert(ch.every(v=>Number.isFinite(v)&&Math.abs(v)<1))
+  assert(rms(0,800)>.17&&rms(4800,9600)>.003&&rms(43500,45000)<.002)
+ }
+}
+for(const rate of [30,60,120]){
+ const motion=handling()
+ const base=motion.cone(0,0)
+ for(let shot=0;shot<5;shot++){
+  motion.impulse(false,0)
+  for(let frame=0;frame<Math.round(rate*.092);frame++)motion.tick(1/rate,false,false,0)
+ }
+ assert(motion.lift>.06&&motion.cone(0,0)>base*2)
+ assert(motion.cone(1,0)<motion.cone(0,0)*.12)
+ for(let frame=0;frame<rate;frame++)motion.tick(1/rate,false,false,0)
+ assert(Math.abs(motion.lift)<.0001&&Math.abs(motion.drift)<.0001)
+}
+console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,arsenal,weaponMotion,view,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -73,6 +97,24 @@ if(mobile){
  assert(g.cam.rotation.y<before-.25);assert.equal(captures.size,2)
  g.pause();assert.equal(captures.size,0);g.resume();run(.2);g.stop();pauses=0
  console.log('Phone checks passed: 20 layouts, move + fire + aim, sprint, cancel, reload, trap, swap, rotation and pause')
+}
+if(!mobile){
+ // Right and left buttons can be held together. The optic must converge
+ // on the centre of the camera, including while the mechanism cycles.
+ g.start([0,13],0,[]);run(.1)
+ const surface=elements['#world'].child
+ surface.onmousedown({button:2});run(.52)
+ const optic=g.arsenal[0].dot,projected=optic.position.clone()
+ const aligned=()=>{optic.getWorldPosition(projected).project(g.view);assert(Math.hypot(projected.x,projected.y)<.002)}
+ aligned()
+ surface.onmousedown({button:0});run(.32);aligned()
+ assert.equal(g.stats().shots,4);assert(g.cam.fov<49)
+ events.mouseup({button:0});run(.7);assert.equal(g.stats().shots,4)
+ events.mouseup({button:2});run(.45);assert(g.cam.fov>70)
+ events.keydown({code:'KeyR'});run(.72)
+ assert(g.arsenal[0].magazine.position.y<-.35)
+ run(1);assert.equal(g.params().ammo[0],30);assert.equal(g.params().reserve[0],146)
+ console.log('Dual mouse buttons, optic alignment through recoil and magazine exchange passed')
 }
 let stats={meshCount:0,triangles:0}
 for(let scene of [g.scene,g.rig])scene.traverse(o=>{if(!o.isMesh)return;stats.meshCount++;stats.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite))})

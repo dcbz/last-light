@@ -148,3 +148,7 @@ body{touch-action:auto}
  .handheld .ammo{right:calc(var(--safe-r) + 59px)}
  .handheld #touch button{font-size:12px}
 }
+#marker.impact:before,#marker.impact:after{content:"";position:absolute;top:14px;left:0;width:30px;height:2px;background:linear-gradient(to right,currentColor 25%,transparent 25% 75%,currentColor 75%);transform:rotate(45deg)}
+#marker.impact:after{transform:rotate(-45deg)}
+#world canvas{filter:none}
+#shade{background:radial-gradient(ellipse,transparent 47%,#06080c12 75%,#05050679)}

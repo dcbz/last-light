@@ -1,0 +1,100 @@
+import * as T from './three.js'
+import {handheld} from './touch.js'
+
+// Render the cathedral and the close-focus weapon on separate depth layers.
+// The phone path combines both layers before grading and skips depth sampling.
+export function film(renderer,pref){
+ const full=!handheld && renderer.extensions?.has('EXT_color_buffer_float')
+ const format={type:full?T.HalfFloatType:T.UnsignedByteType}
+ const combined=new T.WebGLRenderTarget(1,1,format)
+ const world=full?new T.WebGLRenderTarget(1,1,{...format,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)}):null
+ const bloom=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{...format,depthBuffer:false}))
+ const camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false
+ const px={value:new T.Vector2()},time={value:0},direction={value:new T.Vector2()}
+ const vertexShader='varying vec2 uv0; void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}'
+ const pass=(uniforms,code)=>new T.ShaderMaterial({
+  vertexShader,depthTest:false,depthWrite:false,uniforms:{px,time,...uniforms},
+  fragmentShader:'varying vec2 uv0;uniform vec2 px; uniform float time;\n'+code
+ })
+ const ao=full?pass({frame:{value:world.texture},depthMap:{value:world.depthTexture}},`
+  uniform sampler2D frame,depthMap;
+  float depth(vec2 uv){float z=texture2D(depthMap,uv).r;return 2.6/(65.-64.96*z);}
+  void main(){
+   vec3 c=texture2D(frame,uv0).rgb;
+   float d=depth(uv0);
+   float occ=0.;
+   vec2 stepUV=px*clamp(72./max(d,.1),2.,20.);
+   vec2 axis=vec2(.71934,.69466);
+   for(int i=0;i<6;i++){
+    vec2 s=stepUV*axis*(.3+.13*float(i));
+    float a=d-depth(uv0+s),b=d-depth(uv0-s);
+    float nearEdge=smoothstep(.009,.14,min(a+b,.55))*(1.-smoothstep(.26,.85,max(abs(a),abs(b))));
+    occ+=nearEdge;
+    axis=mat2(.866,.5,-.5,.866)*axis;
+   }
+   gl_FragColor=vec4(c*max(.49,1.-occ*.102),1.);
+  }`):null
+ const blur=pass({source:{value:combined.texture},direction,threshold:{value:1}},`
+  uniform sampler2D source;uniform vec2 direction;uniform float threshold;
+  vec3 light(vec2 uv){
+   vec3 v=texture2D(source,uv).rgb;
+   return min(v,vec3(4.))*mix(1.,smoothstep(.29,1.08,max(v.r,max(v.g,v.b))),threshold);
+  }
+  void main(){
+   vec3 c=light(uv0)*.227;
+   c+=(light(uv0+direction*1.385)+light(uv0-direction*1.385))*.316;
+   c+=(light(uv0+direction*3.231)+light(uv0-direction*3.231))*.0705;
+   gl_FragColor=vec4(c,1.);
+  }`)
+ const grade=pass({frame:{value:combined.texture},glowTex:{value:bloom[1].texture},strength:{value:0}},`
+  uniform sampler2D frame,glowTex;uniform float strength;
+  float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
+  void main(){
+   vec3 c=texture2D(frame,uv0).rgb;
+   vec3 up=texture2D(frame,uv0+vec2(0.,px.y)).rgb;
+   vec3 dn=texture2D(frame,uv0-vec2(0.,px.y)).rgb;
+   vec3 rt=texture2D(frame,uv0+vec2(px.x,0.)).rgb;
+   vec3 lt=texture2D(frame,uv0-vec2(px.x,0.)).rgb;
+   vec3 avg=(up+dn+rt+lt)*.25;
+   float diff=abs(lum(avg)-lum(c));
+   c=mix(max(c+(c-avg)*.16,0.),avg,.38*smoothstep(.06,.3,diff));
+   c+=texture2D(glowTex,uv0).rgb*strength;
+   vec2 mid=uv0-.5;
+   c*=1.15-.64*dot(mid,mid);
+   c=mix(vec3(lum(c)),c,.86);
+   c=max(c,vec3(0.));
+   c=c*(2.36*c+.17)/(c*(2.26*c+.83)+.178);
+   c+=vec3(.002,.0037,.0057)*(1.-smoothstep(0.,.14,lum(c)));
+   gl_FragColor=vec4(c,1.);
+   #include <colorspace_fragment>
+   float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))+floor(time*24.)*.139));
+   gl_FragColor.rgb+=(noise-.5)*.022;
+  }`)
+ function draw(mat,target){
+  quad.material=mat;renderer.setRenderTarget(target);renderer.render(quad,camera)
+ }
+ return {
+  resize(w,h){
+   const x=Math.max(1,Math.round(w)),y=Math.max(1,Math.round(h))
+   px.value.set(1/x,1/y)
+   combined.setSize(x,y);world?.setSize(x,y)
+   for(let b of bloom)b.setSize(Math.max(1,x>>2),Math.max(1,y>>2))
+  },
+  render(scene,cam,rig,view,t){
+   time.value=t
+   const detailed=full&&pref.quality>=1
+   renderer.setRenderTarget(detailed?world:combined);renderer.clear();renderer.render(scene,cam)
+   if(detailed)draw(ao,combined)
+   renderer.clearDepth();renderer.render(rig,view)
+   if(pref.quality>=1){
+    direction.value.set(5*px.value.x,0);blur.uniforms.source.value=combined.texture;blur.uniforms.threshold.value=1
+    draw(blur,bloom[0])
+    direction.value.set(0,5*px.value.y);blur.uniforms.source.value=bloom[0].texture;blur.uniforms.threshold.value=0
+    draw(blur,bloom[1])
+   }
+   grade.uniforms.strength.value=pref.quality>=1?.245:0
+   draw(grade,null)
+  }
+ }
+}

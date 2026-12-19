@@ -1,3 +1,4 @@
+import {loadReports} from './report.js'
 import {handheld} from './touch.js'
 document.documentElement.classList.toggle('handheld', handheld)
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
@@ -18,11 +19,14 @@ document.fonts.load("500px Anton").then(()=>{
 for(let i=0;i<(handheld?14:45);i++){let e=document.createElement('i');e.style.cssText='left:'+Math.random()*95+'%;bottom:'+Math.random()*50+'%;width:'+(1+Math.random()*2)+'px;height:'+Math.random()*4+'px;animation-delay:-'+Math.random()*16+'s;animation-duration:'+(6+Math.random()*10)+'s';$('#ash').append(e)}
 const pref={vol:65,sense:43,quality:1,motion:!handheld}
 try{Object.assign(pref,JSON.parse(localStorage.getItem('lastLightSettings')))}catch{}
-let ac,master,noise,muted=false
+let ac,master,noise,rifle,muted=false
 function audioInit(){
  if(!window.AudioContext)return
  if(ac){ac.resume();return}
- ac=new AudioContext();master=ac.createGain();master.connect(ac.destination);master.gain.value=muted?0:pref.vol*.007
+ ac=new AudioContext();master=ac.createGain();const limiter=ac.createDynamicsCompressor()
+ limiter.threshold.value=-8;limiter.ratio.value=7;limiter.attack.value=.002;limiter.release.value=.16
+ master.connect(limiter).connect(ac.destination);master.gain.value=muted?0:pref.vol*.007
+ rifle=loadReports(ac)
  noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);let a=noise.getChannelData(0)
  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
  for(let f of [43.65,65.38,87.6,130.81]){let o=ac.createOscillator(),g=ac.createGain();g.gain.value=.033;o.frequency.value=f;o.connect(g).connect(master);o.start()}
@@ -38,12 +42,16 @@ function sound(type){
  osc.connect(g).connect(master);o.start(t);o.stop(t+d)
  }
  const hiss=(...p)=>tone(...p,'noise')
- if(type==='shot'){hiss(9500,240,.42,.95,0);tone(165,39,.38,.8);hiss(1600,170,1.1,.35,.055);hiss(3500,130,.85,.18,.16)}
- if(type==='bow'){hiss(5100,150,.34,.65,0);tone(350,64,.25,.22,0,'triangle');tone(130,90,.21,.1,.06)}
+ if(type==='shot')rifle(master)
+ if(type==='bow'){hiss(9500,640,.09,.63,0);tone(260,64,.25,.33,0,'triangle');tone(148,110,.27,.14,.04);hiss(2800,180,.58,.19,.019)}
+ if(type==='impact'){hiss(8100,680,.22,.22,.037);tone(1240,532,.12,.043,.055)}
+ if(type==='timber'){hiss(3700,160,.28,.45,.036);tone(248,84,.16,.22,.04,'triangle');hiss(1450,210,.24,.19,.12)}
+ if(type==='confirm'){tone(1480,650,.088,.115);tone(910,610,.14,.066,.036);hiss(9000,420,.12,.21,0)}
+ if(type==='nock'){hiss(2400,230,.42,.22,.14);hiss(4100,330,.12,.39,.64);tone(380,160,.095,.22,.73,'triangle')}
  if(type==='ui'){tone(620,270,.07,.13);hiss(6000,130,.08,.18,0)}
  if(type==='start'){tone(120,28,1.6,.65);tone(320,100,1.4,.08);hiss(700,150,1.4,.45,0)}
  if(type==='hit'){tone(470,150,.1,.19);hiss(1100,290,.25,.36,0)}
- if(type==='reload'){[0,.38,.78].forEach(t=>{hiss(6500,140,.2,.38,t);tone(420,60,.1,.13,t)})}
+ if(type==='reload'){[.19,.31,1.12,1.34,1.44].forEach(t=>{hiss(6500,140,.2,.38,t);tone(420,60,.1,.13,t)})}
  if(type==='burn'){hiss(6000,410,1.8,.68,0);tone(650,120,1.3,.13,0,'triangle')}
  if(type==='pain'||type==='growl'){tone(115,39,.63,.16,0,'sawtooth');hiss(950,150,.9,.5,0)}
  if(type==='step')hiss(470,80,.19,.29,0)
@@ -110,7 +118,7 @@ function draw(){
 function finish(stats){
  screen('end');$('#end h2').textContent=stats.kills===8?'Lair cleared':'Hunter fallen'
  $('#end p').textContent=stats.kills===8?'St. Vesper is silent. You ended the coven before nightfall.':'The coven survived the assault. Try a different entry or lead them into sunlight.'
- $('#results').innerHTML=[['Vampires slain',stats.kills+' / 8'],['Sunlight kills',stats.sun],['UV trap kills',stats.trap],['Open breaches',stats.holes],['Time',Math.floor(stats.time/60)+':'+String(Math.floor(stats.time%60)).padStart(2,'0')]].map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
+ $('#results').innerHTML=[['Vampires slain',stats.kills+' / 8'],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['UV trap kills',stats.trap],['Open breaches',stats.holes],['Time',Math.floor(stats.time/60)+':'+String(Math.floor(stats.time%60)).padStart(2,'0')]].map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
 $('#deploy').onclick=async()=>{
  if(loading)return;loading=true;$('#deploy span').textContent='Entering cathedral…'
