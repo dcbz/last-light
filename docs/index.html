@@ -4,7 +4,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Last Light — St. Vesper Cathedral</title>
 <link rel="preload" href="assets/anton.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="preload" href="assets/dusk.png" as="image">
+<meta name="theme-color" content="#0d0b09">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
+<link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -44,7 +47,7 @@
 <div class="label">Starting weapon</div><div id="load" class="choices"></div>
 <p id="weaponNote"></p>
 <div class="label">UV traps <b id="count"></b></div>
-<p>Select up to three circles on the map. Carry any remaining traps and deploy them with <kbd>F</kbd>.</p>
+<p id="trapNote">Select up to three circles on the map. Carry any remaining traps and deploy them with <kbd>F</kbd>.</p>
 <button id="deploy" class="primary"><svg><use href="#play"/></svg><span>Begin assault</span><i></i></button>
 </div></div></div></section>
 <div id="world" hidden></div>
@@ -57,16 +60,24 @@
 <div id="notice"></div><div id="tip"></div>
 <div class="health"><span>✚</span> <strong id="hp"></strong><div class="meter"><div></div></div><small id="traps"></small></div>
 <div class="ammo"><div id="gun" class="label"></div><strong id="rounds"></strong> <small id="reserve"></small></div>
-<div id="touch"><div id="stick"><div></div></div><button id="fire">FIRE</button><button id="swap">SWAP</button><button id="trap">TRAP</button><button id="reload">R</button><button id="aim">AIM</button></div>
+<div id="touch">
+<div id="stick" aria-label="Movement joystick"><div></div></div>
+<button id="fire" aria-label="Fire and drag to aim"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9"/><circle cx="16" cy="16" r="2" fill="currentColor"/></svg>Fire</button>
+<button id="swap" aria-label="Switch weapon">Swap</button>
+<button id="trap" aria-label="Place UV trap">Trap</button>
+<button id="reload" aria-label="Reload">Reload</button>
+<button id="aim" aria-label="Aim down sights" aria-pressed="false">Aim</button>
+</div>
 </div>
 <section id="overlay" class="screen veil" hidden><div class="dialog">
 <button class="close" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
 <div class="label red">Last Light &nbsp; / &nbsp; St. Vesper</div>
 <div id="manual" hidden><h2>Field manual</h2>
-<div class="keys"><span>Move / Sprint</span><b>W A S D &nbsp; / &nbsp; SHIFT</b><span>Look / Fire</span><b>Mouse &nbsp; / &nbsp; Left click</b><span>Aim</span><b>Right click</b><span>Rifle / Crossbow</span><b>1 &nbsp; / &nbsp; 2</b><span>Reload</span><b>R</b><span>Place UV trap</span><b>F</b><span>Pause</span><b>Esc &nbsp; / &nbsp; P</b></div>
+<div class="keys desktop-keys"><span>Move / Sprint</span><b>W A S D &nbsp; / &nbsp; SHIFT</b><span>Look / Fire</span><b>Mouse &nbsp; / &nbsp; Left click</b><span>Aim</span><b>Right click</b><span>Rifle / Crossbow</span><b>1 &nbsp; / &nbsp; 2</b><span>Reload</span><b>R</b><span>Place UV trap</span><b>F</b><span>Pause</span><b>Esc &nbsp; / &nbsp; P</b></div>
+<div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Zoom</span><b>Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Reload / UV trap</span><b>Tap Reload / Trap</b></div>
 <p>Watch for red eyes. A headshot or a silver bolt will drop a vampire instantly. Lure pursuers over a UV trap to burn a group.</p>
 <p>Fire into the glowing cracks in the stone or wooden shutters on the west wall. Each hole casts a lethal beam across the floor.</p>
-<p>On touchscreens, drag left to move and right to look. Play in landscape for a wider view.</p></div>
+<p class="touch-help">Turn your phone sideways for a wider view. Drag on Fire to adjust your aim while shooting.</p></div>
 <div id="settings" hidden><h2>Settings</h2>
 <label>Sound volume <output id="volOut"></output><input type="range" min="0" max="100" id="vol"></label>
 <label>Look sensitivity <output id="senseOut"></output><input type="range" min="10" max="100" id="sense"></label>

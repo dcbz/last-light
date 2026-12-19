@@ -23,7 +23,128 @@ button.primary{background:linear-gradient(100deg,#dc4428,#ae2919);min-height:3.0
 #reticle,#marker{top:50%;width:30px;height:30px;filter:drop-shadow(0 1px 2px #000)}#reticle i{position:absolute;left:14px;height:7px;width:2px;background:#fff;transform-origin:1px 15px}#reticle i:nth-child(2){transform:rotate(90deg)}#reticle i:nth-child(3){transform:rotate(180deg)}#reticle i:nth-child(4){transform:rotate(270deg)}#reticle:after{content:'';position:absolute;left:14px;top:14px;background:white;width:2px;height:2px}#marker{font:32px/30px Arial;color:#ff6240}#touch{display:none}
 @media(max-aspect-ratio:1/1){#art{background-position:62% center}#art:after{background:linear-gradient(90deg,#070606df,transparent 95%),linear-gradient(0deg,#050405bb,transparent 40%)}.hero{left:7vw;width:min(49vw,33vh);top:48%}.location{bottom:4%}.columns{display:flex;flex-direction:column;gap:20px}.map-frame{height:clamp(278px,43vh,480px)}.orders{gap:10px}.label{font-size:12px}.objective,p{font-size:16px}.plan-wrap{max-width:520px}}
 @media(max-height:620px) and (orientation:landscape){.hero{width:37vh;top:50%}nav button{font-size:clamp(13px,3.7vh,17px);min-height:2.3em}nav button.primary{min-height:2.5em}h1{margin-bottom:8%}.insignia{margin-bottom:3%}.map-frame{height:330px}.location{font-size:15px}#utility button{width:36px;height:36px}.orders .label{margin-top:0}.choices button{font-size:15px}.objective,p{font-size:15px}}
-@media(pointer:coarse){#touch{display:block;pointer-events:none}#touch button,#stick{display:flex;position:absolute;border-radius:50%;background:#1117;border:1px solid #fff6;width:52px;height:52px;justify-content:center;align-items:center;padding:0;pointer-events:auto;font-size:14px}#stick{left:5%;bottom:23%;width:100px;height:100px}#stick div{width:42%;height:42%;border-radius:100%;background:#ffffff55}#touch #fire{right:6%;bottom:26%;background:#a3281c88;width:72px;height:72px}#swap{right:18%;bottom:22%}#trap{right:18%;bottom:40%}#reload{right:3%;bottom:50%}#aim{right:11%;bottom:51%}#hud .label,#hud small{font-size:11px}.ammo strong,.health strong{font-size:24px}.meter{width:100px}#tip{font-size:12px}.mission{top:3%}}
 #direction{position:absolute;top:50%;left:50%;width:clamp(140px,24vh,300px);aspect-ratio:1;border-radius:100%;background:conic-gradient(from -40deg,transparent,#ff351d 40deg,transparent 80deg);mask:radial-gradient(transparent 64%,black 69%);opacity:0}
 #world canvas{filter:contrast(1.1) saturate(.93)}
 @media (prefers-reduced-motion:reduce){#ash{display:none}}
+
+/* Phone layout. Keep native document gestures available in the scrolling menus. */
+.touch-keys,.touch-help{display:none}
+:root{
+ --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+ --safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)
+}
+body{touch-action:auto}
+#world,#world canvas,#hud,#touch,#touch *{touch-action:none;-webkit-touch-callout:none}
+.veil{overscroll-behavior:contain;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.screen,#art,#ash,#world{height:100dvh}
+.handheld body{overscroll-behavior:none;-webkit-text-size-adjust:100%}
+.handheld #art{background-image:url(assets/mobile/dusk.webp)}
+.handheld .primary:before{background-image:url(assets/mobile/rough_block_wall.webp)}
+@media(pointer:coarse){
+ #art{background-image:url(assets/mobile/dusk.webp)}
+ .primary:before{background-image:url(assets/mobile/rough_block_wall.webp)}
+}
+.handheld #world canvas{filter:none}
+.handheld .veil{
+ padding:calc(var(--safe-t) + 16px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 20px) calc(var(--safe-l) + 16px);
+ align-items:flex-start;backdrop-filter:none;background:#0c0b0af0
+}
+.handheld .dialog,.handheld .plan-wrap{margin-block:auto;flex-shrink:0}
+.handheld #utility{top:calc(var(--safe-t) + 12px);right:calc(var(--safe-r) + 15px)}
+.handheld #utility button,.handheld .close,.handheld #pause{width:44px;height:44px}
+.handheld .desktop-keys{display:none}
+.handheld .touch-keys{display:grid;font-size:16px}
+.handheld .touch-help{display:block}
+.handheld .dialog h2,.handheld h2{font-size:clamp(34px,6dvh,48px)}
+.handheld .dialog .label,.handheld header .label{max-width:calc(100% - 52px);font-size:12px;letter-spacing:.06em}
+.handheld header .label{max-width:none}
+.handheld .keys{letter-spacing:.025em}
+.handheld .dialog button:not(.close),.handheld #deploy{min-height:49px}
+.handheld .choices button{min-height:46px;letter-spacing:.02em;font-size:16px}
+.handheld .choices{gap:6px}
+.handheld .legend{gap:15px;font-size:12px;letter-spacing:0;padding:6px 0}
+.handheld .map-panel{padding:6px;min-width:0}
+.handheld .map-frame{height:clamp(315px,49dvh,446px)}
+.handheld .orders{gap:9px;min-width:0}
+.handheld .orders p,.handheld .objective{font-size:15px;line-height:1.38}
+.handheld #map [role] circle:first-child{stroke:none}
+.handheld .orders .label{margin-top:6px;letter-spacing:.05em}
+.handheld .location{right:calc(var(--safe-r) + 18px);bottom:calc(var(--safe-b) + 16px)}
+.handheld .hero{left:calc(var(--safe-l) + 6vw);top:49%;width:clamp(180px,50vw,32dvh)}
+.handheld nav button{min-height:46px;white-space:nowrap;font-size:17px;gap:12px;padding-inline:14px;letter-spacing:.055em}
+.handheld nav .primary{min-height:51px}
+.handheld .columns{margin-top:16px;gap:18px}
+.handheld #touch{
+ display:block;position:absolute;pointer-events:none;
+ inset:var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l)
+}
+#touch button,#stick{
+ position:absolute;transform:translate(-50%,-50%);pointer-events:auto;
+ display:flex;align-items:center;justify-content:center;
+ min-height:0;padding:0;gap:1px;border-radius:50%;color:#fff5e6;
+ font-size:14px;letter-spacing:.028em;text-shadow:0 1px 3px black;
+ border:1.5px solid #fff1daaa;background:#110f0dc4;box-shadow:0 2px 8px #0005,inset 0 0 0 3px #ffffff0d
+}
+#touch button>* ,#stick div{pointer-events:none}
+#touch #fire{background:#a72e1ac9;border-color:#ffad87;flex-direction:column;font-size:13px;letter-spacing:.1em}
+#touch #fire svg{width:43%;height:43%;stroke-width:2}
+#touch button.pressed,#touch #fire.pressed,#touch #aim[aria-pressed=true]{background:#e44728eb;border-color:#fff4db;box-shadow:0 0 15px #ff6a304d}
+#stick{background:radial-gradient(#0b0b09a1,#1b19164a);border-color:#fff4dc75;box-shadow:inset 0 0 0 6px #09090752}
+#stick:before{content:'';position:absolute;width:12px;height:12px;top:9px;border-top:2px solid #eee9deaa;border-left:2px solid #eee9deaa;transform:rotate(45deg)}
+#stick.running{border-color:#ff905c;background:#a341214a}
+#stick div{width:43%;height:43%;border:1.5px solid #fff4dba9;border-radius:50%;background:#e4dacc55;box-shadow:0 2px 6px #0003}
+.handheld #pause{right:calc(var(--safe-r) + 10px);top:calc(var(--safe-t) + 10px)}
+.handheld .health,.handheld .ammo{top:calc(var(--safe-t) + 9px);bottom:auto}
+.handheld .health{left:calc(var(--safe-l) + 13px)}
+.handheld .ammo{right:calc(var(--safe-r) + 65px)}
+.handheld .health strong,.handheld .ammo strong{font-size:23px;line-height:1.08}
+.handheld .health span{font-size:22px}
+.handheld .meter{width:86px;height:4px;margin:4px 0 0}
+.handheld #hud .label,.handheld #hud small,.handheld #compass{font:normal 13px Barlow,sans-serif;letter-spacing:.06em}
+.handheld .ammo .label{margin:0 0 2px}
+.handheld #hud #reserve{font-size:16px}
+.handheld #compass{top:calc(var(--safe-t) + 21px);font-size:15px;padding:2px 10px}
+.handheld .mission{left:50%;top:calc(var(--safe-t) + 35px);transform:translateX(-50%);white-space:nowrap;line-height:1}
+.handheld .mission .label{display:none}
+.handheld .mission strong{font-size:17px}
+.handheld #notice,.handheld #tip{font-size:14px;line-height:1.15;letter-spacing:.06em;pointer-events:none}
+.handheld #notice{top:60%;width:min(58%,300px)}
+.handheld #tip{top:auto;bottom:calc(var(--safe-b) + 8px);transform:translateX(-50%);max-width:calc(100% - 305px);width:max-content;padding:6px 9px}
+@media(orientation:portrait){
+ .handheld #art{background-position:68% center}
+ .handheld .hero{width:clamp(174px,50vw,31dvh)}
+ .handheld .hero h1{margin-bottom:10%}
+ .handheld #tip{top:calc(var(--safe-t) + 84px);bottom:auto;max-width:92%}
+ .handheld #notice{width:88%;top:56%}
+ .handheld .location{font-size:14px}
+ .handheld .location small{font-size:12px}
+ .handheld #brief header{padding-bottom:12px}
+ .handheld .columns{gap:15px}
+ .handheld #deploy{margin-bottom:4px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ .handheld .hero{width:clamp(158px,42dvh,206px);top:50%}
+ .handheld .insignia{display:none}
+ .handheld h1{width:min(100%,calc(100dvh - 174px - var(--safe-t) - var(--safe-b)));margin:0 auto 8px}
+ .handheld nav{gap:0}
+ .handheld nav button{min-height:44px;font-size:16px}
+ .handheld nav button.primary{min-height:46px;margin-bottom:2px}
+ .handheld .location{font-size:14px}
+ .handheld .columns{grid-template-columns:minmax(215px,1fr) minmax(260px,1.2fr);gap:14px}
+ .handheld .map-frame{height:340px}
+ .handheld .legend{gap:10px}
+ .handheld #brief header{padding-bottom:10px}
+ .handheld header h2{margin-top:6px}
+ .handheld .map-panel{align-self:start}
+}
+@media(max-height:310px) and (orientation:landscape){
+ .handheld #tip{display:none}
+ .handheld .mission{top:calc(var(--safe-t) + 33px)}
+}
+@media(max-width:355px){
+ .handheld #hud small,.handheld #hud .label{font-size:12px}
+ .handheld #hud .mission small{letter-spacing:0}
+ .handheld .meter{width:67px}
+ .handheld .ammo{right:calc(var(--safe-r) + 59px)}
+ .handheld #touch button{font-size:12px}
+}

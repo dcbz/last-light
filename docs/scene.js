@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {handheld} from './touch.js'
 import {mergeGeometries} from './merge.js'
 export const V=T.Vector3, PI=Math.PI,rand=(a,b)=>a+Math.random()*(b-a)
 export function group(p,x=0,y=0,z=0){let g=new T.Group();p.add(g);g.position.set(x,y,z);return g}
@@ -17,7 +18,16 @@ export function compact(g){
  g.clear();for(let [m,arr] of batch){let o=mesh(g,mergeGeometries(arr),m);o.castShadow=!m.isMeshBasicMaterial;o.receiveShadow=true}
 }
 const loader=new T.TextureLoader()
-function tex(file,col=true){let t=loader.load('assets/'+file);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;if(col)t.colorSpace=T.SRGBColorSpace;return t}
+const textures=new Map()
+function tex(file,col=true){
+ if(textures.has(file))return textures.get(file)
+ const path=handheld?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
+ const t=loader.load(path)
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=handheld?1:4
+ if(col)t.colorSpace=T.SRGBColorSpace
+ textures.set(file,t)
+ return t
+}
 function surface(file,color,size,roughness=.85){
  let mat=std(color,0,roughness);mat.map=tex(file+'.jpg');mat.normalMap=tex(file+'-n.jpg',false);mat.normalScale.set(.7,.7);mat.userData.tile=size;return mat
 }
@@ -52,11 +62,48 @@ export function sunlight(g,y,z,width){
  }
  compact(splinters)
  shaft(g,-9.95,y,z,20,width,1.05,.32,.88)
- for(let i=-1;i<=1;i++)shaft(g,-9.93,y+i*.22,z+i*.18,19,width*.28,.13,.125,.88)
+ if(!handheld)for(let i=-1;i<=1;i++)shaft(g,-9.93,y+i*.22,z+i*.18,19,width*.28,.13,.125,.88)
  glow(g,-9.74,y,z,0xffae40,4.5,4,.95)
  pool(g,-.8,z,26,width*2.3,0xffa435,.8)
  let m=new T.MeshBasicMaterial({color:0xffbd50,transparent:true,opacity:.26,blending:T.AdditiveBlending,depthWrite:false})
  let o=mesh(g,plane,m,0,.024,z);o.scale.set(20,width,1);o.rotation.x=-PI/2
+}
+// Panel geometry is already in world space after compact(). Draw one mesh
+// per material and edit only the breached panel's triangle indices.
+function batchPanels(scene,panels){
+ const batches=new Map()
+ for(const panel of panels){
+  panel.ranges=[]
+  for(const obj of panel.part.children){
+   if(!batches.has(obj.material))batches.set(obj.material,[])
+   batches.get(obj.material).push({panel,geometry:obj.geometry})
+  }
+  panel.part.removeFromParent()
+  panel.part.clear()
+ }
+ for(const [material,items] of batches){
+  const geometry=mergeGeometries(items.map(item=>item.geometry))
+  const obj=mesh(scene,geometry,material)
+  obj.castShadow=!material.isMeshBasicMaterial
+  obj.receiveShadow=true
+  const index=geometry.index
+  let start=0
+  for(const item of items){
+   const end=start+item.geometry.index.count
+   item.panel.ranges.push({index,start,original:index.array.slice(start,end)})
+   start=end
+  }
+ }
+}
+export function setPanel(panel,visible){
+ if(panel.part.visible===visible)return
+ panel.part.visible=visible
+ if(!panel.ranges)return
+ for(const {index,start,original} of panel.ranges){
+  if(visible)index.array.set(original,start)
+  else index.array.fill(0,start,start+original.length)
+  index.needsUpdate=true
+ }
 }
 export function cathedral(scene){
  let stone=surface('medieval_blocks_03',0xb0a8a0,4),rock=surface('rough_block_wall',0x978e83,3),floor=surface('castle_wall_slates',0xa7a3a0,4,.48),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=std(0x292625,.62),brass=std(0xb4864a,.45,.34),cloth=std(0x671618),flame=lit(0xffedaa),wax=std(0xe1ceab),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
@@ -194,13 +241,14 @@ export function cathedral(scene){
  }
  for(let i=0;i<40;i++){let x=rand(-9,9),z=rand(-14,14);pool(fx,x,z,rand(.6,3),rand(.5,4),0,.33)}
  compact(env)
+ if(handheld)batchPanels(scene,shutters)
  const ambient=new T.HemisphereLight(0xffe5ca,0x786b7b,1.15);scene.add(ambient)
- const sun=new T.DirectionalLight(0xffc180,2.35);sun.position.set(-8,10,3);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:.1,far:45});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
+ const sun=new T.DirectionalLight(0xffc180,2.35);sun.position.set(-8,10,3);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,near:.1,far:45});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
  for(let [x,y,z,p] of [[0,3,-11,72],[-7,3,6,42],[6,3,1,36],[0,4,11,48],[-7,3,-5,43]]){
  let l=new T.PointLight(0xff942f,p,10,2);l.position.set(x,y,z);scene.add(l);lights.push([l,p])
  }
  let dustGeo=new T.BufferGeometry(),dust=[]
- for(let i=0;i<1900;i++)dust.push(rand(-10,10),rand(.01,10),rand(-15,15))
+ for(let i=0;i<(handheld?600:1900);i++)dust.push(rand(-10,10),rand(.01,10),rand(-15,15))
  dustGeo.setAttribute('position',new T.Float32BufferAttribute(dust,3))
  let motes=new T.Points(dustGeo,new T.PointsMaterial({map:soft,color:0xffce88,size:.052,transparent:true,opacity:.63,blending:T.AdditiveBlending,depthWrite:false}));scene.add(motes)
  return {colliders,shutters,animate(t){motes.position.y=.17*Math.sin(t*.55);motes.position.x=.22*Math.sin(t*.4);for(let [l,p] of lights)l.intensity=p*(.98+.04*Math.sin(t*9+p)+.03*Math.sin(t*18+p))}}

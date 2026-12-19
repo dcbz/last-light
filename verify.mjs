@@ -1,19 +1,32 @@
 import {readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const elements={},events={}
+const mobile=process.argv.includes('--phone')
+const elements={},events={},captures=new Map()
 class MockElement {
  style={};getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}}
- append(){} addEventListener(){} removeEventListener(){}
+ append(child){this.child=child}
+ listeners={};firstElementChild={style:{}};classList={add(){},remove(){},toggle(){}}
+ getBoundingClientRect(){return {left:0,top:0,width:innerWidth,height:innerHeight}}
+ addEventListener(type,f){this.listeners[type]=f}
+ removeEventListener(){}
+ setAttribute(k,v){this[k]=v}
+ setPointerCapture(id){captures.set(id,this)}
+ hasPointerCapture(id){return captures.get(id)===this}
+ releasePointerCapture(id){captures.delete(id)}
+ pointer(type,id,x,y){
+  this.listeners['pointer'+type]({pointerType:'touch',pointerId:id,clientX:x,clientY:y,preventDefault(){}})
+ }
 }
 globalThis.document={createElement:()=>new MockElement,createElementNS:()=>new MockElement,querySelector:s=>elements[s]??=new MockElement,addEventListener(){},pointerLockElement:null}
-globalThis.matchMedia=()=>({matches:false})
-globalThis.innerWidth=1600;globalThis.innerHeight=900;globalThis.devicePixelRatio=1
+globalThis.matchMedia=()=>({matches:mobile})
+globalThis.innerWidth=mobile?390:1600;globalThis.innerHeight=mobile?844:900;globalThis.devicePixelRatio=mobile?3:1
 globalThis.addEventListener=(k,f)=>events[k]=f
 globalThis.cancelAnimationFrame=()=>{}
 let cb,now=performance.now()
 globalThis.requestAnimationFrame=f=>{cb=f;return 1}
+globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(scene){scene.updateMatrixWorld()}})
 const code=readFileSync('docs/game.js','utf8')
- .replace("new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})","{domElement:{},shadowMap:{},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(scene){scene.updateMatrixWorld()}}")
+ .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
  .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
@@ -21,6 +34,46 @@ const {createGame}=await import('./docs/test-module.mjs')
 let result,pauses=0
 let g=createGame({pref:{quality:1,motion:true,sense:43},sound(){},finish:r=>result=r,onPause(){pauses++}})
 function run(t){for(let i=0;i<Math.ceil(t*60)&&g.params().playing;i++)cb(now+=1000/60)}
+if(mobile){
+ const {layout}=await import('./docs/touch.js')
+ const devices=[[320,480],[360,640],[390,844],[414,896],[430,932],[375,565],[768,1024],[344,882],[320,568],[360,760]]
+ for(const [w,h] of devices){
+  for(const [width,height] of [[w,h-74],[h-80,w-70]]){
+   const all=Object.values(layout(width,height))
+   for(const [index,{x,y,size}] of all.entries()){
+    assert(size>=44&&x-size/2>=0&&x+size/2<=width&&y-size/2>=0&&y+size/2<=height,'outside '+width+'x'+height)
+    for(const b of all.slice(index+1))assert(Math.hypot(x-b.x,y-b.y)>(size+b.size)/2,'overlap '+width+'x'+height)
+   }
+  }
+ }
+ const surface=elements['#world'].child, fire=elements['#fire'],stick=elements['#stick']
+ const tap=selector=>{const el=elements[selector];el.pointer('down',10,0,0);el.pointer('up',10,0,0)}
+ g.start([0,13],0,[]);run(.1)
+ assert(g.cam.fov>90&&g.cam.aspect<1)
+ surface.pointer('down',1,85,600);surface.pointer('move',1,85,525)
+ fire.pointer('down',2,336,668);fire.pointer('move',2,374,666)
+ run(.42)
+ assert(g.hero.z<10.7);assert(g.cam.rotation.y<-.18);assert(g.params().ammo[0]<=27)
+ fire.pointer('cancel',2,374,666)
+ const ammo=g.params().ammo[0],z=g.hero.z
+ run(.2);assert(g.hero.z<z);assert.equal(ammo,g.params().ammo[0])
+ surface.pointer('up',1,85,525)
+ const pos=g.hero.clone();run(.2);assert.equal(g.hero.z,pos.z)
+ tap('#reload');run(1.8);assert.equal(g.params().ammo[0],30)
+ tap('#aim');run(.5);assert(g.cam.fov<88);assert.equal(elements['#aim']['aria-pressed'],'true')
+ tap('#aim');tap('#trap');assert.equal(elements['#notice'].textContent,'Find clear ground');assert.equal(g.params().trapCount,3)
+ g.start([0,13],0,[]);run(.1);tap('#trap');assert.equal(g.params().trapCount,2)
+ tap('#swap');run(.4);assert.equal(elements['#gun'].textContent,'Crossbow')
+ fire.pointer('down',3,336,668);assert.equal(g.params().ammo[1],0)
+ globalThis.innerWidth=844;globalThis.innerHeight=390;events.resize()
+ assert.equal(captures.size,0);run(.3);assert(g.cam.fov===71&&g.cam.aspect>2)
+ const before=g.cam.rotation.y
+ surface.pointer('down',4,490,170);surface.pointer('move',4,565,170)
+ stick.pointer('down',5,80,260);run(.05)
+ assert(g.cam.rotation.y<before-.25);assert.equal(captures.size,2)
+ g.pause();assert.equal(captures.size,0);g.resume();run(.2);g.stop();pauses=0
+ console.log('Phone checks passed: 20 layouts, move + fire + aim, sprint, cancel, reload, trap, swap, rotation and pause')
+}
 let stats={meshCount:0,triangles:0}
 for(let scene of [g.scene,g.rig])scene.traverse(o=>{if(!o.isMesh)return;stats.meshCount++;stats.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite))})
 console.log('Geometry',stats)
@@ -30,6 +83,18 @@ g.change(1);run(.42);g.aim(0,1.15,-10.5);g.fire();run(1.5);assert.equal(g.params
 g.start([-8,8],0,[]);run(.1);g.aim(-9.95,1.95,5);assert(g.aimHit().part);g.fire();run(.3);assert.equal(g.breaches.length,1)
 g.monsters[2].g.position.set(-5,0,5);run(.6);assert.equal(g.stats().sun,1);console.log('Sunlight',g.stats())
 g.aim(-9.9,2.05,7.5);assert(g.aimHit().part.stone);g.fire();run(.3);assert.equal(g.breaches.length,2);console.log('Stone breach',g.stats())
+if(mobile){
+ const broken=g.shutters.filter(a=>!a.part.visible)
+ assert.equal(broken.length,2)
+ for(const panel of broken)for(const {index,start,original} of panel.ranges){
+  assert(index.array.slice(start,start+original.length).every(v=>v===0))
+ }
+ g.start([0,13],0,[])
+ for(const panel of broken)for(const {index,start,original} of panel.ranges){
+  assert.deepEqual(index.array.slice(start,start+original.length),original)
+ }
+ console.log('Mobile wall geometry restored after restart')
+}
 g.start([0,13],0,[[0,5],[7,-10]]);assert.equal(g.params().trapCount,1);g.deploy();assert.equal(g.params().trapCount,0);g.monsters[0].g.position.set(0,0,5);run(.3);assert(g.stats().trap>=1);console.log('Trap',g.stats())
 for(let ent of [[0,13],[-8,8],[8,8]]){g.start(ent,0,[]);result=null;run(75);console.log('Enemy pursuit from',ent,'ended at',result?.time,'health',g.params().hp);assert(result);assert.equal(g.params().hp,0)}
 g.start([0,13],1,[]);result=null

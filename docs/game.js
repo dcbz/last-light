@@ -1,12 +1,14 @@
 import * as T from './three.js'
-import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight} from './scene.js'
+import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight,setPanel} from './scene.js'
 import {weapon,vampire} from './models.js'
 const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-const touch=matchMedia('(pointer:coarse)').matches
+import {handheld as touch, bindTouch} from './touch.js'
 const compass=['N','NE','E','SE','S','SW','W','NW']
 export function createGame({pref,sound,onPause,finish}){
- const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+ const renderer=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'})
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.autoClear=false
+ // Cache static sunlight on mobile. Vampires have their own moving contact shadows.
+ if(touch){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true}
  let canvas=renderer.domElement;$('#world').append(canvas)
  let scene=new T.Scene(),cam=new T.PerspectiveCamera(71,1,.04,65)
  scene.background=new T.Color(0x392723);scene.fog=new T.FogExp2(0x483739,.039)
@@ -20,7 +22,7 @@ export function createGame({pref,sound,onPause,finish}){
  scene.add(blast);rig.add(highlight);highlight.position.set(.16,-.15,-1)
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
- let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads,recoil,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,drag,joy,hadLock=false,alarmed=false,cleared,gameOver,zoom=0
+ let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,recoil,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,pad,hadLock=false,alarmed=false,cleared,gameOver,baseFov=71
  let hurtAngle=0,muzzle=0,flowDirty=true,alertTime=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
  const gridW=40,gridH=60,dirs=[-1,1,-40,40,-39,39,-41,41]
@@ -39,11 +41,24 @@ export function createGame({pref,sound,onPause,finish}){
  }
  function moveBy(p,x,z,r){if(open(p.x+x,p.z,r))p.x+=x;if(open(p.x,p.z+z,r))p.z+=z}
  function resize(){
- let w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,Number(pref.quality)));renderer.setSize(w,h,false)
- cam.aspect=view.aspect=w/h;cam.updateProjectionMatrix();view.updateProjectionMatrix()
+ const bounds=$('#world').getBoundingClientRect()
+ const w=bounds.width||innerWidth,h=bounds.height||innerHeight,aspect=w/h
+ const cap=touch?Math.sqrt(850000/(w*h)):Infinity
+ renderer.setPixelRatio(Math.min(devicePixelRatio,Number(pref.quality),cap))
+ renderer.setSize(w,h,false)
+ cam.aspect=view.aspect=aspect
+ baseFov=touch?clamp(71+Math.max(0,1-aspect)*68,71,109):71
+ cam.fov=baseFov-ads*24
+ view.fov=touch?clamp(62+Math.max(0,1-aspect)*45,62,88):62
+ cam.updateProjectionMatrix();view.updateProjectionMatrix()
+ pad?.resize()
  }
  addEventListener('resize',resize);resize()
- for(let i=0;i<8;i++)monsters.push({...vampire(scene,i),id:i})
+ for(let i=0;i<8;i++){
+  const enemy=vampire(scene,i)
+  if(touch)enemy.g.traverse(o=>{o.castShadow=false})
+  monsters.push({...enemy,id:i})
+ }
  for(let i=0;i<3;i++){
  let g=group(scene);cyl(g,barrelMat,0,.044,0,.195,.234,.082);cyl(g,uvMat,0,.091,0,.16,.16,.02);cyl(g,barrelMat,0,.106,0,.12,.12,.02)
  for(let j=0;j<4;j++)box(g,uvMat,Math.cos(j*PI/2)*.079,.121,Math.sin(j*PI/2)*.079,.021,.012,.021)
@@ -51,7 +66,7 @@ export function createGame({pref,sound,onPause,finish}){
  traps.push({g,active:false})
  }
  const puff=new T.IcosahedronGeometry(1),colors=[0xffaf3a,0x8a1209,0x7deaff,0xff6c14,0x3a2921].map(lit)
- for(let i=0;i<210;i++){let o=mesh(scene,puff,colors[0]);o.visible=false;particles.push({o,v:new V(),life:0})}
+ for(let i=0;i<(touch?78:210);i++){let o=mesh(scene,puff,colors[0]);o.visible=false;particles.push({o,v:new V(),life:0})}
  const trails=[]
  for(let i=0;i<5;i++){let m=new T.LineBasicMaterial({color:0xffcf88,transparent:true,opacity:.6,depthWrite:false,blending:T.AdditiveBlending});let geo=new T.BufferGeometry().setFromPoints([new V(),new V()]);let o=new T.Line(geo,m);o.frustumCulled=false;o.visible=false;scene.add(o);trails.push({o,ttl:0})}
  let pIdx=0
@@ -70,7 +85,8 @@ export function createGame({pref,sound,onPause,finish}){
  sound('reload');say('UV trap armed')
  }
  function say(msg,d=1.45){$('#notice').textContent=msg;messageTime=d}
- function resetInput(){for(let k in keys)keys[k]=false;move.x=move.z=0;held=aiming=false;drag=joy=null;$('#stick div').style.transform='none'}
+ function resetInput(){for(let k in keys)keys[k]=false;move.x=move.z=0;held=aiming=false;pad?.reset();syncAim()}
+ function syncAim(){if(touch)$('#aim').setAttribute('aria-pressed',String(aiming))}
  function lock(){
  if(touch||document.pointerLockElement===canvas||!canvas.requestPointerLock)return
  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
@@ -82,8 +98,9 @@ export function createGame({pref,sound,onPause,finish}){
  stop()
  stats={kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]*.029;pitch=.018;hp=100
  alarmed=cleared=gameOver=false;flowDirty=true;ammo=[30,1];reserve=[150,17];weaponId=load;trapCount=3
- zoom=ads=recoil=bob=fireWait=reload=swapTime=hitTime=damageTime=messageTime=walkTime=muzzle=alertTime=0
- for(let a of shutters)a.part.visible=true
+ ads=recoil=bob=fireWait=reload=swapTime=hitTime=damageTime=messageTime=walkTime=muzzle=alertTime=0
+ if(touch)renderer.shadowMap.needsUpdate=true
+ for(let a of shutters)setPanel(a,true)
  for(let a of breaches){a.g.traverse(o=>{if(o.isMesh||o.isSprite){if(o.isMesh&&o.geometry.type!=='PlaneGeometry')o.geometry.dispose();o.material.dispose()}});a.g.removeFromParent()}
  breaches.length=0
  for(let a of traps)a.g.visible=a.active=false
@@ -97,7 +114,7 @@ export function createGame({pref,sound,onPause,finish}){
  $('#notice').textContent='';$('#marker').textContent='';$('#hurt').style.opacity=0
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud();resume()
  }
- function change(n){if(n===weaponId||gameOver)return;weaponId=n;reload=0;swapTime=.36;fireWait=.32;held=false;aiming=false;sound('ui')}
+ function change(n){if(n===weaponId||gameOver)return;weaponId=n;reload=0;swapTime=.36;fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
  function reloadNow(){
  let id=weaponId;if(reload>0||ammo[id]===(id?1:30)||!reserve[id]||gameOver)return
  reload=reloadLength=id?1.06:1.65;sound('reload')
@@ -112,7 +129,7 @@ export function createGame({pref,sound,onPause,finish}){
  }
  function breach(a){
  if(!a.part.visible)return
- a.part.visible=false;let g=group(poolFX)
+ setPanel(a,false);if(touch)renderer.shadowMap.needsUpdate=true;let g=group(poolFX)
  sunlight(g,a.y,a.z,1);breaches.push({g,y:a.y,z:a.z});stats.holes++
  burst(new V(-9.73,a.y,a.z),4,28,2.5);burst(new V(-9.65,a.y,a.z),0,24,2)
  sound('burn');say('Sunlight breached the wall')
@@ -196,29 +213,35 @@ export function createGame({pref,sound,onPause,finish}){
  if(e.attack===0)e.struck=false
  e.anim+=dt*(walk?8.8:1.8);e.pose(e.anim,walk?1:0,Math.sin(e.attack/.43*PI),e.stun*5)
  }
+ function writeHud(selector,value){
+ const el=$(selector),text=String(value)
+ if(el.textContent!==text)el.textContent=text
+ }
  function updateHud(){
- $('#hp').textContent=hp;$('.meter div').style.width=hp+'%';$('#remaining').textContent=8-stats.kills
- $('#traps').textContent='F  /  UV TRAPS  × '+trapCount;$('#gun').textContent=weaponId?'02  /  CROSSBOW':'01  /  ASSAULT RIFLE';$('#rounds').textContent=String(ammo[weaponId]).padStart(2,'0');$('#reserve').textContent='/ '+reserve[weaponId]
+ writeHud('#hp',hp);$('.meter div').style.width=hp+'%';writeHud('#remaining',8-stats.kills)
+ writeHud('#traps',(touch?'':'F  /  ')+'UV TRAPS  × '+trapCount)
+ writeHud('#gun',touch?(weaponId?'Crossbow':'Rifle'):(weaponId?'02  /  CROSSBOW':'01  /  ASSAULT RIFLE'))
+ writeHud('#rounds',String(ammo[weaponId]).padStart(2,'0'));writeHud('#reserve','/ '+reserve[weaponId])
  let angle=(-yaw*180/PI%360+360)%360
- $('#compass').textContent=compass[Math.round(angle/45)%8]+'  '+String(Math.floor(angle)).padStart(3,'0')+'°'
+ writeHud('#compass',compass[Math.round(angle/45)%8]+'  '+String(Math.floor(angle)).padStart(3,'0')+'°')
  $('#direction').style.transform='translate(-50%,-50%) rotate('+(hurtAngle+yaw)+'rad)';$('#direction').style.opacity=damageTime*2;$('#reticle').style.opacity=1-ads;$('#hurt').style.opacity=Math.max(damageTime*1.5,hp<26?.3:0)
  let hint=''
  if(reload>0)hint=weaponId?'Loading bolt':'Reloading'
  else if(!ammo[weaponId])hint='Empty · switch weapons'
- else if(stats.time<6)hint=touch?'Drag right to look  ·  Left stick to move':document.pointerLockElement?'WASD  Move    ·    1 / 2  Weapons    ·    F  Trap':'Click to aim  ·  Drag to look  ·  WASD to move'
+ else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?'WASD  Move    ·    1 / 2  Weapons    ·    F  Trap':'Click to aim  ·  Drag to look  ·  WASD to move'
  else if(!stats.holes&&stats.time<13)hint='Shoot the cracked stone or shutters on the west wall'
- else if(ammo[weaponId]<7&&!weaponId)hint='R   Reload'
+ else if(ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':'R   Reload'
  if($('#tip').textContent!==hint)$('#tip').textContent=hint
  }
  function loop(now){
  if(!playing)return
  let dt=clamp((now-last)*.001,0,.05);last=now;stats.time+=dt
  fireWait-=dt;swapTime=Math.max(0,swapTime-dt);muzzle=Math.max(0,muzzle-dt);damageTime=Math.max(0,damageTime-dt)
- if((hitTime-=dt)<=0)$('#marker').textContent=''
- if((messageTime-=dt)<=0)$('#notice').textContent=''
+ if(hitTime>0&&(hitTime-=dt)<=0)$('#marker').textContent=''
+ if(messageTime>0&&(messageTime-=dt)<=0)$('#notice').textContent=''
  if(reload>0&&(reload-=dt)<=0){let n=Math.min(reserve[weaponId],(weaponId?1:30)-ammo[weaponId]);ammo[weaponId]+=n;reserve[weaponId]-=n;reload=0}
  let x=+!!keys.KeyD-!!keys.KeyA+move.x,z=+!!keys.KeyS-!!keys.KeyW+move.z
- let sprint=(keys.ShiftLeft||keys.ShiftRight)&&!aiming,vel=(sprint?6.5:aiming?2.35:4.2)*dt/Math.max(1,Math.hypot(x,z)),moving=Math.hypot(x,z)>.1
+ let sprint=(keys.ShiftLeft||keys.ShiftRight||move.sprint)&&!aiming,vel=(sprint?6.5:aiming?2.35:4.2)*dt/Math.max(1,Math.hypot(x,z)),moving=Math.hypot(x,z)>.1
  if(!gameOver){
  yaw+=dt*1.7*(+!!keys.ArrowLeft-!!keys.ArrowRight);pitch=clamp(pitch+dt*1.3*(+!!keys.ArrowUp-!!keys.ArrowDown),-1.38,1.38)
  moveBy(hero,(x*Math.cos(yaw)+z*Math.sin(yaw))*vel,(z*Math.cos(yaw)-x*Math.sin(yaw))*vel,.34)
@@ -229,7 +252,7 @@ export function createGame({pref,sound,onPause,finish}){
  if(gameOver<=0){stop();finish(stats);return}
  }
  ads+=((aiming&&reload<=0?1:0)-ads)*Math.min(1,dt*15)
- cam.fov=71-ads*24;cam.updateProjectionMatrix()
+ cam.fov=baseFov-ads*24;cam.updateProjectionMatrix()
  cam.rotation.set(pitch+(pref.motion?recoil*.011:0),yaw,0,'YXZ')
  if(held)fire()
  flow();for(let e of monsters)tickEnemy(e,dt)
@@ -237,7 +260,7 @@ export function createGame({pref,sound,onPause,finish}){
  let r=reload>0?Math.sin(reload/reloadLength*PI):0,sway=(1-ads)*(moving&&pref.motion?.013:.002)
  for(let [i,{g,flash}] of arsenal.entries()){
  g.visible=i===weaponId;flash.visible=muzzle>0&&!i;flash.rotation.z=now
- g.position.set(.165*(1-ads)+Math.sin(bob*.5)*sway,-.269+.127*ads+Math.sin(bob)*sway-r*.13-swapTime*.82,-.205+ads*.062+recoil*.051)
+ g.position.set(.165*(touch?clamp(cam.aspect,.55,1):1)*(1-ads)+Math.sin(bob*.5)*sway,-.269+.127*ads+Math.sin(bob)*sway-r*.13-swapTime*.82,-.205+ads*.062+recoil*.051)
  g.rotation.set(recoil*.053+r*.24,-r*.39,-r*.78+(1-ads)*.018)
  }
  recoil=Math.max(0,recoil-dt*9);blast.position.copy(hero);blast.intensity=muzzle*94;highlight.intensity=muzzle*22
@@ -246,7 +269,7 @@ export function createGame({pref,sound,onPause,finish}){
  renderer.clear();renderer.render(scene,cam);renderer.clearDepth();renderer.render(rig,view)
  frame=requestAnimationFrame(loop)
  }
- function look(dx,dy){let v=pref.sense*.000051*(touch?1.82:1)*(1-ads*.47);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.38,1.38)}
+ function look(dx,dy){let v=(touch?pref.sense/43*2.55/clamp(Math.min(innerWidth,innerHeight),300,570):pref.sense*.000051)*(1-ads*.52);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.38,1.38)}
  addEventListener('keydown',e=>{
  if(!playing||e.repeat)return;keys[e.code]=true
  if(e.code==='KeyR')reloadNow();if(e.code==='KeyF')deploy();if(e.code==='Digit1')change(0);if(e.code==='Digit2')change(1)
@@ -257,24 +280,28 @@ export function createGame({pref,sound,onPause,finish}){
  addEventListener('blur',pause)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)hadLock=true;else if(hadLock&&playing)pause()})
+ if(touch){
+  const controls=Object.fromEntries(['stick','fire','swap','trap','reload','aim'].map(id=>[id,$('#'+id)]))
+  pad=bindTouch({canvas,controls,pad:$('#touch'),move,look,active:()=>playing&&!gameOver,
+   shoot(pressed){held=pressed;if(pressed)fire()},
+   actions:{swap:()=>change(1-weaponId),trap:deploy,reload:reloadNow,
+    aim(){aiming=!aiming;syncAim()}}
+  })
+  // iOS can change the visible canvas as the address bar expands or collapses.
+  globalThis.visualViewport?.addEventListener('resize',resize)
+ }
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
- if(!playing)return
- if(e.pointerType==='touch'){drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return}
- if(!document.pointerLockElement)lock()
- if(e.button===0){held=true;fire()}if(e.button===2)aiming=true
+  if(!playing||e.pointerType==='touch'||e.pointerType==='pen'&&touch)return
+  if(!document.pointerLockElement)lock()
+  if(e.button===0){held=true;fire()}if(e.button===2)aiming=true
  }
- addEventListener('mousemove',e=>{if(playing&&!touch&&(document.pointerLockElement===canvas||e.buttons||!canvas.requestPointerLock))look(e.movementX,e.movementY)})
- canvas.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}
- let stick=$('#stick')
- function steer(e){let b=stick.getBoundingClientRect(),x=e.clientX-b.x-b.width/2,z=e.clientY-b.y-b.height/2,l=Math.max(34,Math.hypot(x,z));move.x=x/l;move.z=z/l;$('#stick div').style.transform='translate('+move.x*28+'px,'+move.z*28+'px)'}
- stick.onpointerdown=e=>{joy=e.pointerId;stick.setPointerCapture(joy);steer(e)};stick.onpointermove=e=>{if(e.pointerId===joy)steer(e)}
+ addEventListener('mousemove',e=>{if(playing&&(document.pointerLockElement===canvas||e.buttons||!canvas.requestPointerLock&&!touch))look(e.movementX,e.movementY)})
  function release(e){
- if(e.pointerId===joy){joy=null;move.x=move.z=0;$('#stick div').style.transform='none'}
- if(drag?.id===e.pointerId)drag=null
- if(e.pointerType!=='touch'||e.target.id==='fire'){if(e.button===0||e.pointerType==='touch')held=false;if(e.button===2)aiming=false}
+  if(e.pointerType!=='mouse')return
+  if(e.button===0)held=false
+  if(e.button===2)aiming=false
  }
  addEventListener('pointerup',release);addEventListener('pointercancel',release)
- $('#fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);held=true;fire()};$('#swap').onclick=()=>change(1-weaponId);$('#trap').onclick=deploy;$('#reload').onclick=reloadNow;$('#aim').onclick=()=>aiming=!aiming
  return {start,pause,resume,stop,resize}
 }

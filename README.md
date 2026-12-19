@@ -4,9 +4,19 @@
 
 A single-player WebGL 2 cathedral assault. Plan your entry, position up to three UV traps and clear eight vampires. The west wall has 45 breakable shutter panels and 18 sections of cracked stone. Each breach creates a persistent band of lethal sunlight.
 
+## Play on a phone
+
+Open the game link in a WebGL 2 browser. Portrait and landscape both work. Turn sideways for a wider view.
+
+- Drag on the left to move. Push the stick farther forward to sprint.
+- Drag on the right to look. Hold and drag **Fire** to steer while shooting.
+- Tap **Aim** to toggle the sights, **Swap** to change weapons and **Reload** to reload.
+- Tap blue circles on the map to pre-place traps. Use **Trap** in combat to deploy one on clear ground.
+- Tap **Ⅱ** to pause and change sensitivity, sound or graphics quality.
+
 ## Play locally
 
-From this directory, run `python3 -m http.server 8031 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8031/ in a WebGL 2 browser. All assets are bundled. Desktop mouse and keyboard are recommended.
+From this directory, run `python3 -m http.server 8031 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8031/ in a WebGL 2 browser. All assets are bundled. Desktop controls are listed below.
 
 - WASD to move and Shift to sprint
 - Mouse to look, left click to fire, right click to aim
@@ -20,7 +30,7 @@ GitHub Pages serves the `docs/` directory on `main`. Push changes there to updat
 
 ## Verification
 
-Run `node verify.mjs` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, pursuit from each starting position, defeat and a complete crossbow-only run. It does not exercise WebGL or browser input.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, pursuit from each starting position, defeat and a complete crossbow-only run. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 ## Art and software
 

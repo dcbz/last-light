@@ -1,3 +1,5 @@
+import {handheld} from './touch.js'
+document.documentElement.classList.toggle('handheld', handheld)
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 const title=$('#title'),ctx=title.getContext('2d')
 document.fonts.load("500px Anton").then(()=>{
@@ -13,8 +15,8 @@ document.fonts.load("500px Anton").then(()=>{
  for(let i=0;i<8600;i++){ctx.globalAlpha=.15+rnd()*.8;let x=rnd()*960,y=rnd()*942,s=.5+rnd()**5*5;for(let j=0;j<6;j++)ctx.fillRect(x+rnd()*s*2,y+rnd()*s,s*rnd(),s*rnd())}
  for(let i=0;i<150;i++){ctx.globalAlpha=rnd()*.7;let x=rnd()*960,y=rnd()*942;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rnd()*100,y-10-rnd()*120);ctx.lineWidth=rnd()*1.6;ctx.stroke()}
 })
-for(let i=0;i<45;i++){let e=document.createElement('i');e.style.cssText='left:'+Math.random()*95+'%;bottom:'+Math.random()*50+'%;width:'+(1+Math.random()*2)+'px;height:'+Math.random()*4+'px;animation-delay:-'+Math.random()*16+'s;animation-duration:'+(6+Math.random()*10)+'s';$('#ash').append(e)}
-const pref={vol:65,sense:43,quality:1,motion:true}
+for(let i=0;i<(handheld?14:45);i++){let e=document.createElement('i');e.style.cssText='left:'+Math.random()*95+'%;bottom:'+Math.random()*50+'%;width:'+(1+Math.random()*2)+'px;height:'+Math.random()*4+'px;animation-delay:-'+Math.random()*16+'s;animation-duration:'+(6+Math.random()*10)+'s';$('#ash').append(e)}
+const pref={vol:65,sense:43,quality:1,motion:!handheld}
 try{Object.assign(pref,JSON.parse(localStorage.getItem('lastLightSettings')))}catch{}
 let ac,master,noise,muted=false
 function audioInit(){
@@ -51,6 +53,11 @@ for(let key in pref){let el=$('#'+key),out=$('#'+key+'Out');if(key==='motion')el
  el.oninput=()=>{pref[key]=key==='motion'?el.checked:+el.value;if(out)out.value=el.value+'%';try{localStorage.setItem('lastLightSettings',JSON.stringify(pref))}catch{}if(key==='vol'){muted=false;volume();sound('ui')}game?.resize()}}
 volume()
 document.addEventListener('pointerdown',audioInit,{capture:true})
+document.addEventListener('visibilitychange',()=>{
+ if(!ac)return
+ if(document.hidden)ac.suspend().catch(()=>{})
+ else ac.resume().catch(()=>{})
+})
 document.addEventListener('click',e=>{if(e.target.closest('button')){audioInit();sound('ui')}},true)
 $('#audio').onclick=()=>{muted=!muted;if(!muted&&pref.vol===0){pref.vol=65;$('#vol').value=65;$('#volOut').value='65%'}volume()}
 $('#fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('#fullscreen').hidden=true}}
@@ -81,11 +88,13 @@ let entry=1,load=0,selected=new Set()
 function brief(){screen('brief');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})}
 $('#plan').onclick=brief;$('#again').onclick=brief
 function draw(){
+ if(handheld)$('#trapNote').textContent='Tap up to three blue circles. Use Trap during the assault to place any you keep.'
  for(let [id,labels,sel] of [['entry',['West aisle','Nave','East aisle'],entry],['load',['Assault rifle','Crossbow'],load]]){
  $('#'+id).innerHTML=labels.map((s,i)=>'<button class="'+(i===sel?'sel':'')+'" aria-pressed="'+(i===sel)+'">'+s+'</button>').join('')
  all('#'+id+' button').forEach((b,i)=>b.onclick=()=>{if(id==='entry')entry=i;else load=i;draw()})
  }
  $('#weaponNote').textContent=load?'Silent, lethal silver bolts. Switch to the rifle with 1.':'Automatic fire, 30-round magazine. Switch to the crossbow with 2.'
+ if(handheld)$('#weaponNote').textContent=(load?'Silent, lethal silver bolts.':'Automatic fire, 30-round magazine.')+' Tap Swap to switch weapons.'
  $('#count').textContent=selected.size+' / 3 PLACED'
  let m='<g stroke="#ad9f84" fill="#201f1cd9" stroke-width="4"><path d="M60 395V35H125L150 12H210L235 35H300V395H206V405H154V395Z"/><path d="M140 67h80v14h-80z" stroke-width="2"/></g><g fill="#bbb099" font-size="12" font-family="monospace" text-anchor="middle"><text x="180" y="54">ALTAR</text><text x="180" y="426">SOUTH</text></g>'
  for(let x of [132,228]){for(let z=-12.5;z<=12.5;z+=5)m+='<circle fill="#796f5e" cx="'+x+'" cy="'+(215+12*z)+'" r="8"/>';for(let z of [-7.5,-2.5,2.5,7.5])m+='<rect x="'+(x<180?140:192)+'" y="'+(211+z*12)+'" width="28" height="8" fill="#564937"/>'}
@@ -93,7 +102,7 @@ function draw(){
  m+='<g font-family="Barlow" fill="#f5bd78" font-size="14"><text transform="translate(36 264) rotate(-90)">WEST · SUNLIGHT</text></g>'
  for(let [i,[x,z]] of [...spots,...entries].entries()){
  let door=i>=spots.length,n=i-spots.length,chosen=door?entry===n:selected.has(i),c=door?'#ff6942':'#89dbff'
- m+='<g transform="translate('+(x*12+180)+' '+(215+12*z)+')" tabindex="0" role="button" aria-label="'+(door?['West aisle','Nave','East aisle'][n]:'Trap site '+(i+1))+'" aria-pressed="'+chosen+'" data-i="'+i+'"><circle r="14" fill="'+(chosen?c:'#161717')+'" stroke="'+c+'" stroke-width="'+(chosen?2:1)+'"/><path d="'+(door?'M-6 5L0 -6L6 5L0 2Z':chosen?'M-6 0L-1 5L7 -5':'M-5 0H5M0 -5V5')+'" fill="none" stroke="'+(chosen?'#181411':c)+'" stroke-width="2"/></g>'
+ m+='<g transform="translate('+(x*12+180)+' '+(215+12*z)+')" tabindex="0" role="button" aria-label="'+(door?['West aisle','Nave','East aisle'][n]:'Trap site '+(i+1))+'" aria-pressed="'+chosen+'" data-i="'+i+'"><circle r="23" fill="transparent" stroke="none"/><circle r="15" fill="'+(chosen?c:'#161717')+'" stroke="'+c+'" stroke-width="'+(chosen?2:1)+'"/><path d="'+(door?'M-6 5L0 -6L6 5L0 2Z':chosen?'M-6 0L-1 5L7 -5':'M-5 0H5M0 -5V5')+'" fill="none" stroke="'+(chosen?'#181411':c)+'" stroke-width="2"/></g>'
  }
  $('#map').innerHTML=m
  all('#map [role]').forEach(b=>{let click=()=>{let i=+b.dataset.i;if(i>=spots.length)entry=i-spots.length;else if(selected.has(i))selected.delete(i);else if(selected.size<3)selected.add(i);else{$('#count').textContent='3 / 3 · REMOVE ONE FIRST';return}sound('ui');draw()};b.onclick=click;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}}})
@@ -105,10 +114,12 @@ function finish(stats){
 }
 $('#deploy').onclick=async()=>{
  if(loading)return;loading=true;$('#deploy span').textContent='Entering cathedral…'
+ $('#brief').inert=true
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  try{if(!game)game=(await import('./game.js')).createGame({pref,sound,finish,onPause:()=>screen('paused')})
  screen('play');game.start(entries[entry],load,[...selected].map(i=>spots[i]));sound('start')
  }catch(e){console.error(e);screen('brief');$('#weaponNote').textContent='Unable to start 3D rendering. Enable WebGL 2 or try another browser.'}
- finally{loading=false;$('#deploy span').textContent='Begin assault'}
+ finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }
 function resume(){screen('play');game.resume()}
 $('#resume').onclick=resume;$('#pause').onclick=()=>game.pause()
