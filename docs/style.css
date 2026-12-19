@@ -159,3 +159,36 @@ body{touch-action:auto}
 #fieldMap{width:100%;height:clamp(285px,52dvh,580px);background:#12141694;border:1px solid var(--line)}
 #mapView h2{margin-bottom:14px}
 #mapView p{font-size:15px;line-height:1.4;margin:10px 0}
+#utility #fullscreen,#wide{width:auto;padding:0 15px;gap:9px;font-size:15px;letter-spacing:.06em}
+#wide{pointer-events:auto;position:absolute;top:4%;right:calc(3% + 52px);min-height:43px;background:#100f0c68;border:1px solid #f9f4e454}
+#wide:hover{background:#080807b5;border-color:var(--paper)}
+#wide svg,#fullscreen svg{width:18px;height:18px}
+.handheld #wide{display:none}
+#brief .orders{gap:clamp(5px,.78vh,11px)}
+#brief .orders .label{margin-top:6px}
+.orders .kit{font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:#ffecd0}
+.kit span{padding:0 .4em;color:#88dcff}
+.orders p{font-size:15px;line-height:1.38}
+.orders .objective{font-size:17px;line-height:1.35}
+#brief .choices button{min-height:42px}
+#prey{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);width:148px;text-align:center;font-size:15px;letter-spacing:.11em;text-transform:uppercase;color:#fff1db}
+#prey>div{background:#130d0cbd;box-shadow:0 0 4px #0009;margin-top:4px}
+#preyBar{height:3px}
+#touch #stake[aria-pressed=true]{background:#eb5329dc;box-shadow:0 0 20px #eb532990;border-color:#fff1da}
+#touch #water{color:#c4f1ff;border-color:#9cdfffc9;white-space:normal;font-size:12px;line-height:1.12}
+#traps{white-space:pre}
+.handheld #prey{font-size:13px;width:121px;top:34%}
+@media(max-height:810px) and (orientation:landscape){
+ #brief{padding-block:2.5vh}
+ #brief header{padding-bottom:1.6vh}
+ #brief .columns{margin-top:2vh}
+ #brief h2{font-size:clamp(34px,5.3vh,45px);margin-top:5px}
+ #brief .objective{font-size:15px}
+ #brief .orders p{font-size:14px}
+ #brief #deploy{margin-top:3px}
+}
+@media(max-width:420px),(max-height:500px){
+ #brief .choices{gap:4px}
+ #brief .choices button{font-size:14px;padding:0 2px;letter-spacing:.02em}
+ #brief .kit{font-size:13px}
+}

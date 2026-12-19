@@ -115,14 +115,15 @@ function hand(g,x,y,z,left){
  }
  oval(g,gloves,x+s*.03,y+.047,z+.02,.021,.025,.058).rotation.x=.36
 }
-export function weapon(parent,bow){
+const shellRed=std(0x881716,.12,.37)
+export function weapon(parent,bow,shotgun=false){
  let g=group(parent),p=group(g),body=bow?brown:gunmetal
  const magazine=group(g,0,-.126,-.41),support=group(g,-.044,-.078,-.59),bolt=group(g),slide=group(g)
  const strings=[]
  bevel(p,body,0,0,-.32,.094,.103,.46,.012)
  box(p,black,0,-.045,-.348,.1,.045,.41)
  box(p,black,0,-.095,-.2,.062,.16,.09).rotation.x=-.24
- if(!bow){
+ if(!bow&&!shotgun){
  bevel(magazine,black,0,0,0,.079,.204,.124,.007)
  bevel(magazine,rubber,0,-.106,0,.085,.016,.136,.004)
  for(let i=0;i<6;i++)bevel(magazine,gunmetal,0,.04-i*.022,0,.082,.006,.127,.002)
@@ -137,7 +138,28 @@ export function weapon(parent,bow){
  for(let i=0;i<5;i++)box(p,gunmetal,.056*s,.007,-.22-i*.015,.005,.037,.005)
  for(let z of [-.16,-.32,-.45])line(p,steel,[s*.055,0,z],[s*.06,0,z],.007,.007,8)
  }
- if(!bow){
+ if(shotgun){
+  const walnut=std(0x73381e,.02,.48)
+  walnut.map=tex('wood_table_001.jpg');walnut.color.multiplyScalar(3.8)
+  bevel(p,walnut,0,-.021,-.13,.106,.13,.218,.018)
+  bevel(p,gunmetal,0,.006,-.37,.122,.122,.405,.014)
+  tube(p,gunmetal,0,.029,-.803,.037,.56,24)
+  tube(p,black,0,-.045,-.766,.031,.46,20)
+  tube(p,steel,0,.029,-1.052,.041,.046)
+  tube(p,black,0,.029,-1.081,.032,.014)
+  for(let j=0;j<6;j++)tube(p,black,0,.029,-.968-j*.012,.038,.006)
+  bevel(slide,walnut,0,-.048,-.736,.108,.083,.302,.022)
+  for(let j=0;j<11;j++)bevel(slide,brown,0,-.052,-.627-j*.021,.114,.083,.01,.004)
+  for(let j=0;j<4;j++){
+   const z=-.232-j*.077
+   cyl(p,brass,-.071,.047,z,.022,.022,.029)
+   cyl(p,shellRed,-.071,-.006,z,.021,.021,.083)
+   cyl(p,black,-.071,-.001,z,.023,.023,.023)
+   cyl(p,ink,-.071,.062,z,.007,.007,.003)
+  }
+  bevel(p,black,0,.088,-.917,.022,.062,.029)
+  oval(p,red,0,.117,-.918,.006,.006,.007)
+ }else if(!bow){
  tube(p,gunmetal,0,0,-.662,.054,.34,8)
  tube(p,black,0,.002,-.88,.022,.2)
  tube(p,gunmetal,0,.002,-.989,.031,.104)
@@ -163,7 +185,12 @@ export function weapon(parent,bow){
  cyl(bolt,steel,0,.076,-.966,0,.021,.083,4).rotation.x=-PI/2
  }
  for(let k of [-1,1]){box(p,gunmetal,k*.034,.053,-.465,.013,.017,.661);for(let i=0;i<34;i++)box(p,black,k*.032,.066,-.139-.019*i,.022,.012,.012)}
- optic(p);lens(g)
+ if(shotgun){
+  for(const z of [-.223,-.247]){
+   mesh(p,new T.TorusGeometry(.055,.007,8,40),gunmetal,0,.142,z)
+   for(const s of [-1,1])bevel(p,black,.046*s,.101,z,.012,.072,.023)
+  }
+ }else {optic(p);lens(g)}
  bevel(p,gunmetal,0,.006,-.13,.105,.106,.13,.018)
  bevel(p,black,0,.052,-.135,.124,.017,.102,.005)
  for(let k=0;k<8;k++)bevel(p,alloy,0,.066,-.093-k*.011,.081,.008,.006,.001)
@@ -173,7 +200,7 @@ export function weapon(parent,bow){
   screw(p,s*.034,.029,-.054,.005)
   for(let k=0;k<6;k++)box(p,ink,s*.059,.014,-.148-k*.013,.006,.026,.005).rotation.x=-.15
  }
- if(!bow){
+ if(!bow&&!shotgun){
   tube(p,black,-.074,.012,-.685,.025,.186)
   tube(p,alloy,-.074,.012,-.587,.026,.019)
   tube(p,rubber,-.074,.012,-.575,.021,.014)
@@ -208,6 +235,12 @@ export function weapon(parent,bow){
    support.rotation.z=reach*1.56
   }
   slide.position.z=.066*kick+.095*rack
+  if(shotgun){
+   const action=Math.sin(Math.PI*Math.min(1,Math.max(0,(item.pump-.08)/.43)))
+   slide.position.z=.134*action+.065*rack
+   support.position.z+=slide.position.z-.092
+   support.position.y-=.023
+  }
   if(bow){
    const cocked=loaded?1:smooth(.13,.7,progress)
    bolt.visible=loaded||progress>.5
@@ -220,11 +253,21 @@ export function weapon(parent,bow){
    }
   }
  }
- return {g,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint}
+ const item={g,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
+ return item
 }
-const skin=std(0x948986),eye=lit(0xff410e),silk=std(0x30131a,.04,.68),coat=std(0x22232a,.04,.71),boots=std(0x241d1b,.16,.55)
-const flesh=std(0xe8e6ec,.01,.64)
-flesh.map=tex('feral.webp')
+const skin=std(0xdbcac5),eye=lit(0xff410e),silk=std(0x30131a,.04,.68),coat=std(0x22232a,.04,.71),boots=std(0x241d1b,.16,.55)
+const flesh=std(0xfff7f5,.025,.54)
+flesh.map=tex('revenant.webp')
+// The limbs use the same mottled skin as the temples.
+skin.map=flesh.map
+skin.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+  'diffuseColor *= texture2D(map,vec2(.015,.47)+vMapUv*vec2(.115,.21));')
+}
+flesh.bumpMap=flesh.map;flesh.bumpScale=.0036
+const ashen=flesh.clone();ashen.color.setHex(0xc9d7e5)
+const pallid=flesh.clone();pallid.color.setHex(0xe3e9d6)
 eye.color.multiplyScalar(2.6)
 for(const m of [boots,gloves,brown,black,skin]){
  m.normalMap=tex('leather-n.webp',false);m.normalScale.set(.38,.38)
@@ -239,18 +282,25 @@ function skull(){
   const a=(uv.getX(i)-.5)*2*PI,t=1-uv.getY(i),y=.227-.411*t
   const curve=Math.sqrt(Math.max(0,1-(2*t-1)**2))
   const width=.135*curve**.74*(1-.17*Math.max(0,t-.6)/.4)
-  const x=width*Math.sin(a),u=x/.294+.5,v=(t-.252)/.747
+  const x=width*Math.sin(a),u=x/.252+.5,v=(t-.337)/.66
   const side=Math.abs(x),front=Math.max(0,Math.cos(a))
   let z=.143*curve*Math.cos(a)+.042*t-.02
-  z+=front*(.047*gaussian(x/.021,(v-.523)/.135)+.015*gaussian(x/.025,(v-.35)/.23)
-   +.019*gaussian((side-.068)/.049,(v-.21)/.062)-.017*gaussian((side-.06)/.039,(v-.308)/.06)
+  z+=front*(.047*gaussian(x/.021,(v-.46)/.134)+.015*gaussian(x/.025,(v-.35)/.23)
+   +.019*gaussian((side-.066)/.049,(v-.112)/.062)-.017*gaussian((side-.062)/.039,(v-.196)/.06)
    +.016*gaussian((side-.081)/.029,(v-.464)/.082)-.013*gaussian((side-.084)/.029,(v-.628)/.094)
-   +.026*gaussian(x/.065,(v-.734)/.115)+.04*gaussian(x/.054,(v-.92)/.117))
+   +.034*gaussian(x/.067,(v-.61)/.096)-.014*gaussian(x/.05,(v-.708)/.068)
+   +.042*gaussian(x/.054,(v-.89)/.119))
   pos.setXYZ(i,x,y,z)
-  if(Math.cos(a)>0)uv.setXY(i,u,1-Math.max(.008,Math.min(.967,v<0?-v*.24:v)))
+  if(Math.cos(a)>0)uv.setXY(i,T.MathUtils.clamp(u,.006,.994),1-Math.max(.008,Math.min(.984,v<0?-v*.177:v)))
   else uv.setXY(i,.5+Math.sin(a)*.36,.96-.06*t)
  }
  geo.computeVertexNormals()
+ const jaw=pos.clone()
+ for(let i=0;i<jaw.count;i++){
+  const a=T.MathUtils.smoothstep(-pos.getY(i),.074,.148)*T.MathUtils.smoothstep(pos.getZ(i),-.08,.106)
+  jaw.setY(i,pos.getY(i)-.061*a);jaw.setZ(i,pos.getZ(i)-.019*a)
+ }
+ geo.morphAttributes.position=[jaw]
  return geo
 }
 const faceGeometry=skull()
@@ -303,7 +353,7 @@ function cowl(head,rig,variant){
 }
 export function vampire(scene,variant){
  const g=group(scene),torso=group(g,0,.94,0),rig=group(torso),legs=[],arms=[],eyes=[],zones=[]
- const elder=variant%3===1,fabric=elder?silk:coat
+ const elder=variant===3||variant===7,fabric=elder?silk:coat
  const shadow=pool(g,0,0,2.1,1.55,0,.96)
  const zone=(bone,x,y,z,r,part='body')=>zones.push({bone,center:new T.Vector3(x,y,z),r,part})
  // A pleated, split mantle trails independently behind the shoulders.
@@ -347,30 +397,35 @@ export function vampire(scene,variant){
  }
  box(rig,brass,0,.282,.222,.013,.089,.016);box(rig,brass,0,.3,.221,.054,.014,.017)
  const head=group(torso,0,.728,.158)
- mesh(head,faceGeometry,flesh)
- if(elder)cowl(head,rig,variant)
+ const mask=mesh(head,faceGeometry,[flesh,ashen,pallid][variant%3])
+ head.scale.set(1.06+variant%3*.026,1.015,1.09)
+ // Sculpt a moving lower jaw into the scan, leaving brow and upper teeth fixed.
+ mask.morphTargetInfluences[0]=0
+ if(elder||variant%4===0)cowl(head,rig,variant)
  else {
   // High, swept collar and layered ridges leave the face exposed.
   for(let s of [-1,1]){
    for(let j=0;j<5;j++){
     const u=j/4
     line(rig,shroud,[s*(.13+.033*j),.435,.083-.045*j],
-     [s*(.234+.177*u),.777-.158*u,-.214-.092*u],.084,.002,8)
+     [s*(.234+.177*u),.688-.158*u,-.214-.092*u],.084,.002,8)
     line(rig,damask,[s*(.12+.043*j),.47-.02*j,.115-.024*j],
-     [s*(.248+.182*u),.724-.156*u,-.203-.105*u],.033,.002,7)
+     [s*(.248+.182*u),.655-.156*u,-.203-.105*u],.033,.002,7)
    }
   }
  }
  zone(head,0,.015,.006,.211,'head')
  zone(torso,0,.393,.008,.285);zone(torso,0,.11,0,.225)
  zone(g,0,.855,0,.209)
- const fangs=std(0xba9e85,.01,.56)
+ const fangs=std(0xc9ac8c,.04,.42)
  for(let s of [-1,1]){
-  const ear=cyl(head,skin,s*.137,.016,.009,.006,.027,.136,8)
-  ear.rotation.z=-s*.67;ear.scale.z=.53
-  oval(head,eye,s*.062,.029,.116,.007,.006,.007).rotation.z=s*.25
-  line(head,fangs,[s*.03,-.098,.142],[s*.029,-.13,.145],.0058,.0005,8)
-  eyes.push(glow(head,s*.062,.029,.137,0xff2d09,.138,.068,.51))
+  const ear=cyl(head,skin,s*.133,.013,.009,.002,.026,.099,10)
+  ear.rotation.z=-s*.49;ear.scale.z=.67
+  oval(head,skin,s*.127,-.015,.014,.017,.034,.014)
+  oval(head,brown,s*.138,.003,.023,.007,.024,.005).rotation.z=-s*.46
+  oval(head,eye,s*.063,.035,.11,.0042,.0041,.003).rotation.z=s*.25
+  line(head,fangs,[s*.037,-.077,.148],[s*.029,-.128,.147],.0068,.00045,9)
+  eyes.push(glow(head,s*.063,.035,.129,0xff571e,.138,.068,.51))
   const a=group(g,.122*s,.95,0),k=group(a,0,-.45,0)
   line(a,coat,[0,0,0],[0,-.46,.02],.116,.076)
   line(k,boots,[0,0,0],[0,-.39,-.03],.095,.052)
@@ -385,7 +440,7 @@ export function vampire(scene,variant){
     [.069,.129,.148,.16],[.073,.124,.137,.145],.009)
    frill.position.y=.021-j*.062;frill.rotation.z=s*(.41-.13*j);frill.scale.setScalar(1-j*.092)
   }
-  garment(el,skin,[.029,-.049,-.124,-.25,-.37,-.419],
+  garment(el,fabric,[.029,-.049,-.124,-.25,-.37,-.419],
    [.06,.087,.084,.052,.041,.056],[.066,.08,.079,.062,.04,.042],.003)
   for(let j=0;j<4;j++){
    const r=.087-.008*j
@@ -412,6 +467,7 @@ export function vampire(scene,variant){
  const burn=glow(torso,0,.24,.14,0xff7e0a,2,2.8,.97);burn.visible=false
  g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true})
  return {g,burn,zones,torso,head,shadow,pose(t,walk,attack,stun,crouch=0,air=0,warn=0,look=0){
+  mask.morphTargetInfluences[0]=Math.min(1,.095+.09*Math.cos(t*.69)+attack*.91+warn*.68+stun*.27)
   const swing=Math.sin(t),stride=swing*walk,breath=Math.sin(t*.51+variant)
   const low=Math.max(crouch,warn*.74),lean=.155+.68*low+.19*walk+.23*attack+.35*air-stun*.31
   const hip=.94-.32*low-.072*walk+.044*Math.abs(stride)+breath*.015-.105*air
@@ -419,12 +475,13 @@ export function vampire(scene,variant){
   torso.rotation.set(lean,-.19*stride+.088*breath+.23*attack,.078*breath-.13*stride)
   head.rotation.x=-lean*.84+.04*Math.cos(t*.49)-look
   head.rotation.z=Math.sin(t*.58+variant)*.104+.17*stun
+  head.position.z=.158+attack*.083+.027*warn
   head.rotation.y=-torso.rotation.y+.16*Math.cos(t*.76)*(1-walk)
   train.rotation.set(.09*breath+.29*walk+.48*air-.43*low,.135*Math.sin(t*.81),-.12*stride)
   train.scale.y=1-.37*low-.19*air
   for(const eye of eyes){
-   eye.material.opacity=.35+.08*breath+.61*warn
-   eye.scale.set(.145+.34*warn,.068+.103*warn,1)
+   eye.material.opacity=.15+.055*breath+.74*warn+.34*attack
+   eye.scale.set(.108+.34*warn,.052+.103*warn,1)
   }
   for(let {a,k,s} of legs){
    a.position.y=hip
@@ -439,5 +496,25 @@ export function vampire(scene,variant){
    el.rotation.x=-.83-.25*Math.sin(t+s)-walk*.23+.36*low+.43*attack-.21*stun
    el.rotation.z=-s*(.185+.12*attack+.25*low)
   }
+ }}
+}
+
+// A separate foreground rig lets the hunter swing the stake while the
+// carried firearm is lowered, with the grip anchored to the right wrist.
+export function stakeRig(parent){
+ const g=group(parent),oak=std(0xbd7543,.02,.62)
+ oak.map=tex('wood_table_001.jpg');oak.color.multiplyScalar(4.2)
+ hand(g,.032,-.021,.002,false)
+ const handle=cyl(g,oak,0,.033,0,.035,.041,.39,10)
+ handle.rotation.x=-.32
+ line(g,oak,[0,.202,-.056],[0,.413,-.144],.035,.001,10)
+ for(const y of [-.136,.075,.092,.139])cyl(g,brass,0,y,-.33*y,.04,.041,.014,12).rotation.x=-.32
+ for(let i=0;i<7;i++)cyl(g,brown,0,-.109+i*.026,.036-i*.0085,.039,.041,.023,12).rotation.x=-.32
+ compact(g);g.visible=false
+ return {g,pose(t){
+  g.visible=t>0
+  const wind=T.MathUtils.smoothstep(t,0,.29),thrust=T.MathUtils.smoothstep(t,.28,.57),exit=T.MathUtils.smoothstep(t,.61,1)
+  g.rotation.set(-.95-.58*wind-.4*thrust+.48*exit,-.19+.4*thrust,-.37+.42*wind)
+  g.position.set(.30-.23*thrust+.27*exit,-.48+.76*wind+.014*thrust-.68*exit,-.5+.17*wind-.51*thrust+.42*exit)
  }}
 }

@@ -35,7 +35,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.flock??=bats(scene,mobile)
   e.flock.cloud.visible=false;e.shadow.visible=true
   e.g.quaternion.identity()
-  Object.assign(e,{normal:ground,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
+  Object.assign(e,{normal:ground,wet:0,pin:0,down:0,escaped:false,guard:0,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
    home:sector(e.g.position.x,e.g.position.z),awaken:0,to:null,goal:null,cooldown:0,watch:0,stalled:0,chain:0,crouch:0,air:0,pace:0,flinch:false,round:0,
    spawn:[1.55,3.3,5.2,8.2,11.4,14.6,17.7,21][e.id],wait:0})
   change(e,'idle');turn(e,ground,1);e.pose(e.anim,0,0,0)
@@ -194,7 +194,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
    if(!corridor(e.to,e.crawl,0))e.crawl.copy(e.to)
   }else{
    e.shadow.visible=true
-   if(e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(1.05)))damage(e,22)
+   if(e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(1.05)))damage(e,e.kind==='Elder'?26:22)
    e.wait=1.45;change(e,'recover',.82)
   }
  }
@@ -230,7 +230,51 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   }
   if(e.clock<=0)arrive(e)
  }
- function step(e,dt,t,alarmed,alertTime){
+ // Resolve a knockdown against the floor of this room, including when
+ // the hit interrupts an inverted pose above a pew or a pillar.
+ function down(e,seconds){
+  const p=e.g.position,room=sector(p.x,p.z)
+  e.g.visible=true;e.g.scale.setScalar(1);e.flock.cloud.visible=false
+  e.active=true;e.hp=1;e.down=seconds;e.normal=ground;e.stun=0;e.flinch=false
+  e.fallFrom=p.clone();e.floor=p.clone().setY(0)
+  if(!open(p.x,p.z,.31)){
+   for(let i=0;i<140;i++){
+    const r=.38+Math.floor(i/14)*.42,a=i*Math.PI/7
+    const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r
+    if(open(x,z,.31)&&sector(x,z)===room){e.floor.set(x,0,z);break}
+   }
+  }
+  change(e,'down',.28+Math.sqrt(p.y/18))
+  // The nearest active pack member breaks cover to punish a finisher.
+  const ally=enemies.filter(f=>f!==e&&f.hp>0&&f.active&&f.state!=='down'&&flat(f.g.position,p)<9)
+   .sort((a,b)=>flat(a.g.position,p)-flat(b.g.position,p))[0]
+  if(ally)ally.guard=3.2
+ }
+ function recover(e,dt){
+  const p=e.g.position
+  e.clock-=dt
+  const u=clamp(1-e.clock/e.duration,0,1)
+  p.lerpVectors(e.fallFrom,e.floor,u*u)
+  turn(e,ground,dt);e.shadow.visible=u>.9
+  e.crouch=u;e.pace=e.air=0;e.anim+=dt*3.4
+  e.pose(e.anim,0,0,0,u)
+  e.torso.rotation.x+=u*(.56+.07*Math.cos(e.anim))
+  e.torso.position.y-=u*.19
+  if(e.clock>0)return
+  e.down=Math.max(0,e.down-dt)
+  if(!e.down){
+   e.hp=Math.ceil(e.maxHp*.58);e.cooldown=2.6;e.wait=.6;e.stalled=0;e.watch=0
+   change(e,'rush',2.4);sound('growl')
+  }
+ }
+ function step(e,dt,t,alarmed,alertTime,reloading){
+  if(e.state==='down'){recover(e,dt);return}
+  const bound=e.wet>0||e.pin>0
+  e.guard=Math.max(0,e.guard-dt)
+  if(bound){
+   e.cooldown=Math.max(e.cooldown,1)
+   if(surface(e.state)||e.state==='warn'||e.state==='dive'||e.state==='jump')drop(e)
+  }
   const p=e.g.position,d=flat(p,hero)
   e.clock-=dt;e.wait-=dt;e.cooldown-=dt
   e.stun=Math.max(0,e.stun-dt)
@@ -247,7 +291,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   }
   let moving=0,low=0,attack=0,warned=0
   if(e.state==='idle'&&e.active&&!e.stun){
-   if(e.id===0||e.id===4||e.id===7)vanish(e)
+   if(bound)change(e,'rush',3)
+   else if(e.id===0||e.id===4||e.id===7)vanish(e)
    else if(e.id===1||e.id===5){e.round++;travel(e,perch(e,'wall'),'jump')}
    else flank(e)
   }
@@ -289,10 +334,12 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
     attack=Math.sin(Math.PI*clamp(1-e.clock/e.duration,0,1))
     if(e.clock<.21&&!e.struck){
      e.struck=true
-     if(d<1.85&&!e.stun&&visible(hero,center))damage(e,17)
+     if(d<1.85&&!e.stun&&visible(hero,center))damage(e,e.kind==='Ravager'?20:17)
     }
-    if(e.clock<=0){e.wait=1.16;change(e,'recover',.69)}
+    if(e.clock<=0){e.wait=e.kind==='Ravager'?.94:1.16;change(e,'recover',.69)}
    }else if(e.state==='stalk'||e.state==='rush'){
+    const press=e.guard>0||reloading&&d<8&&seen
+    if(press&&e.state==='stalk'&&!bound)change(e,'rush',2.5)
     const stalk=e.state==='stalk'
     low=stalk?.75:.25
     if(d<2.3&&pressure(e)>=2&&!stalk){
@@ -301,12 +348,15 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
      e.struck=false;change(e,'strike',.53)
     }else if(!e.stun){
      if(stalk&&flat(e.goal,p)<.55&&!e.hidden){e.hidden=true;e.clock=rand(.68,1.44)}
-     if(e.cooldown<=0&&(e.flinch||e.watch>.73&&d>2||e.stalled>.7||!stalk&&e.clock<0)){
+     if(!bound&&!press&&!e.escaped&&e.hp<e.maxHp*.46&&seen&&d>2.2){
+      e.escaped=true;e.cooldown=3.1;e.flinch=false;e.side*=-1;flank(e)
+     }else if(!press&&e.cooldown<=0&&(e.flinch||e.watch>.73&&d>2||e.stalled>.7||!stalk&&e.clock<0)){
       vanish(e)
      }else if(stalk&&(e.clock<0||e.hidden&&!seen&&e.clock<.53||d<3)){
+      if(e.hidden&&e.escaped&&!seen&&!bound&&e.hp<e.maxHp*.46){e.hp+=Math.ceil(e.maxHp*.14);e.escaped=false}
       change(e,'rush',rand(2.45,4.4));sound('growl')
      }else if((d>1.2||stalk)&&!(stalk&&e.hidden)){
-      const speed=e.speed*(stalk?(seen?.91:1.58):(d<5?2.14:1.73))
+      const speed=e.speed*(e.pin>0?.16:e.wet>0?.48:press?1.24:1)*(stalk?(seen?.91:1.58):(d<5?2.14:1.73))
       const x=p.x,z=p.z
       navigate(p,stalk?e.goal:hero,speed*dt,e)
       for(const f of enemies){
@@ -324,8 +374,18 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   e.crouch+=(low-e.crouch)*blend;e.pace+=(moving-e.pace)*blend
   e.air+=((e.state==='jump'||e.state==='dive'||e.state==='drop'?1:0)-e.air)*blend
   e.anim+=dt*(2.2+e.pace*8.8+e.air*2)
-  const look=Math.asin(clamp(forward.subVectors(hero,p).normalize().dot(e.normal),-.8,.8))
-  e.pose(e.anim,e.pace,attack,e.stun*5,e.crouch,e.air,warned,e.state==='dive'?0:look*.73)
+  const look=Math.asin(clamp(forward.subVectors(hero,p).addScaledVector(e.normal,-(1.58-.44*e.crouch)).normalize().dot(e.normal),-.8,.8))
+  e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='dive'?0:look*.73)
  }
- return {reset,step}
+ function swarmCenter(e,out){
+  const u=clamp(1-e.clock/e.duration,0,1),f=u*u*(3-2*u),w=4*f*(1-f)
+  out.lerpVectors(e.source,e.sink,f).addScaledVector(e.bend,w)
+  out.y+=e.arc*w
+ }
+ function reform(e,point){
+  e.flock.cloud.visible=false;e.g.visible=true;e.g.scale.setScalar(1)
+  e.g.position.copy(point);e.g.position.y=Math.max(0,point.y-.82)
+  drop(e)
+ }
+ return {reset,step,visible,down,swarmCenter,reform}
 }

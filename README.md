@@ -2,7 +2,7 @@
 
 **[Play Last Light on GitHub Pages](https://dcbz.github.io/last-light/)**
 
-A single-player WebGL 2 cathedral assault. Plan your entry, position up to three UV traps and clear eight vampires. The coven guards three connected areas. Four vampires hold the nave, two guard the cloister and two wait in the crypt. You can start in the nave, the west aisle or the cloister.
+A single-player WebGL 2 cathedral assault. Choose two weapons, pick a trap type and hunt eight vampires. Finish them with a stake or sunlight before they recover. The coven guards three connected areas. Four vampires hold the nave, two guard the cloister and two wait in the crypt. You can start in the nave, the west aisle or the cloister.
 
 ## Routes and sunlight
 
@@ -15,15 +15,23 @@ A single-player WebGL 2 cathedral assault. Plan your entry, position up to three
 - In the west aisle, shoot the wooden shutters or glowing cracks. Sunlight reaches at most 6.83 metres and stops at masonry, tombs and other solid cover. The crypt and cloister stay dark even if you open all 63 panels.
 - Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 17 trap sites.
 
-[![A vampire diving from the rafters](docs/preview.webp)](https://dcbz.github.io/last-light/hunt.mp4)
+![A hooded vampire closing on the hunter in the nave](docs/ambush.webp)
 
 ## Hunting the vampires
 
-[Watch a bat swarm reform and attack from the ceiling](https://dcbz.github.io/last-light/hunt.mp4) in an eight-second game render with scripted aim, no HUD and no audio.
+[Watch a bat swarm reform and attack from the ceiling](https://dcbz.github.io/last-light/hunt.mp4) in an eight-second render from the earlier build with scripted aim, no HUD and no audio.
 
-Vampires take separate routes behind pillars and close the distance faster when you look away. Keep track of any that scatter into bats. The flock is immune to gunfire until it reforms on the masonry or rafters. You can shoot a vampire while it crawls upside down or leaps between surfaces.
+Vampires take separate routes behind pillars and close the distance faster when you look away. Keep track of any that scatter into bats. The flock evades gunfire until it reforms on the masonry or rafters. You can shoot a vampire while it crawls upside down or leaps between surfaces.
 
 Flaring eyes, a shriek and an orange direction marker warn of a dive. The attacker commits to your position at the start of the warning. Sidestep, fire during the descent or stand by an armed UV trap and let it land there.
+
+## Loadout and finishers
+
+- Choose two of the rifle, crossbow and pump shotgun. The shotgun fires ten pellets and loses power beyond five metres. Silver bolts pin vampires and interrupt a climb. Your selections are saved on this device.
+- Shooting downs a vampire for eight seconds. Approach, face it and stake it to recover up to 15 health. Survivors rise with over half their health. Elders take more punishment and Ravagers strike harder. Wounded vampires look for cover, and pack members may rush you during a reload or finisher.
+- Place three UV mines to knock down groups for five seconds, or take three stake traps to finish individual vampires at half health or less. You can carry any traps you leave off the map.
+- Four flasks of holy water can interrupt bat flight. The splash hurts vampires and leaves a seven-second pool. Soaked vampires move slowly, cannot turn into bats and take 60% more weapon damage.
+- A stake jab can push back a standing attacker. Sunlight can kill a vampire even at full health.
 
 ## Shooting
 
@@ -39,6 +47,7 @@ Open the game link in a WebGL 2 browser. Portrait and landscape both work. Turn 
 - Drag on the right to look. Hold and drag **Fire** to steer while shooting.
 - Tap **Aim** to toggle the sights, **Swap** to change weapons and **Reload** to reload.
 - Tap blue circles on the map to pre-place traps. Use **Trap** in combat to deploy one on clear ground.
+- Tap **Water** to throw a flask or **Stake** to finish a downed enemy. The Stake button lights up in reach.
 - Tap **Ⅱ** to pause and change sensitivity, sound or graphics quality.
 
 ## Play locally
@@ -47,8 +56,9 @@ From this directory, run `python3 -m http.server 8031 --directory docs --bind 12
 
 - WASD to move and Shift to sprint
 - Mouse to look, left click to fire, right click to aim
-- 1 for the rifle, 2 for the crossbow, R to reload
-- F to deploy a UV trap, P or Escape to pause
+- 1 and 2 to select your weapons, R to reload
+- E to stake or jab, G to throw holy water, F to deploy a trap
+- M to toggle fullscreen, P or Escape to pause
 - Arrow keys and Space also support looking and firing
 
 ## GitHub Pages
@@ -57,7 +67,7 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, defeat and a complete crossbow-only run through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and a complete crossbow and stake run through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 ## Art and software
 

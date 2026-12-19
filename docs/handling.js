@@ -13,13 +13,13 @@ export function handling(){
    return (bow?.0025:.0055)*(1-ads)**2+(.009*pace+.014*run+.019*heat)*(1-.92*ads)
   },
   turn(x,y){pan=limit(pan+x*.13,-.055,.055);tilt=limit(tilt+y*.1,-.042,.042)},
-  impulse(bow,ads){
-   const power=bow?.4:1-.48*ads
+  impulse(bow,ads,pump=false){
+   const power=bow?.4:(pump?3.25:1)*(1-.48*ads)
    const pattern=[.18,-.22,-.53,-.26,.12,.39,.41,.31,.14,-.38,-.56,-.34]
    const side=pattern[burst%pattern.length]+rand(-.17,.17)
    lift=Math.min(.136,lift+power*(.014+heat*.006))
    drift=limit(drift+side*power*.014,-.054,.054)
-   kick=bow?.6:1;twist=side;heat=Math.min(1,heat+(bow?.1:.176));burst++;wait=.116
+   kick=bow?.6:pump?1.6:1;twist=side;heat=Math.min(1,heat+(bow?.1:.176));burst++;wait=.116
   },
   tick(dt,moving,sprint,strafe){
    wait-=dt

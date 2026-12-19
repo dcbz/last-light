@@ -17,7 +17,9 @@ export function layout(width,height){
   aim:right(121,133,54),
   reload:right(119,65,54),
   swap:right(51,32,54),
-  trap:right(51,181,54)
+  trap:right(51,181,54),
+  stake:right(117,197,54),
+  water:{x:60*scale,y:height-bottom-189*scale,size:55*scale}
  }
 }
 

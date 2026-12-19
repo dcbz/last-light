@@ -122,6 +122,9 @@ export function makeSoundBank(ac,master,noise){
  return function play(type){
   if(type==='wings'||type==='shriek')return attacks?.(type,master)
   if(type==='shot')rifle(master)
+  if(type==='shotgun'){rifle(master);tone(126,31,.53,.87);hiss(2600,50,.79,.88);hiss(6100,310,.16,.54,.19);hiss(5000,110,.15,.63,.39)}
+  if(type==='glass'){hiss(9100,1400,.67,.47);tone(2300,1310,.28,.12);tone(3440,2770,.31,.08,.08);hiss(1400,340,.76,.5,.11)}
+  if(type==='stake'){hiss(1800,80,.31,.81);tone(137,34,.44,.71);tone(296,56,.54,.19,.06,'triangle')}
   if(type==='bow'){hiss(9500,640,.09,.63,0);tone(260,64,.25,.33,0,'triangle');tone(148,110,.27,.14,.04);hiss(2800,180,.58,.19,.019)}
   if(type==='impact'){hiss(8100,680,.22,.22,.037);tone(1240,532,.12,.043,.055)}
   if(type==='timber'){hiss(3700,160,.28,.45,.036);tone(248,84,.16,.22,.04,'triangle');hiss(1450,210,.24,.19,.12)}

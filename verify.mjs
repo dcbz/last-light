@@ -52,7 +52,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['shot','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step']){
+for(const kind of ['shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step']){
  const before=sources;bank(kind);assert(sources>before)
 }
 console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
@@ -100,7 +100,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,arsenal,weaponMotion,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -136,7 +136,7 @@ if(mobile){
  tap('#aim');run(.5);assert(g.cam.fov<88);assert.equal(elements['#aim']['aria-pressed'],'true')
  tap('#aim');tap('#trap');assert.equal(elements['#notice'].textContent,'Find clear ground');assert.equal(g.params().trapCount,3)
  g.start([0,13],0,[]);run(.1);tap('#trap');assert.equal(g.params().trapCount,2)
- tap('#swap');run(.4);assert.equal(elements['#gun'].textContent,'Crossbow')
+ tap('#swap');run(.4);assert.equal(elements['#gun'].textContent,'CROSSBOW')
  fire.pointer('down',3,336,668);assert.equal(g.params().ammo[1],0)
  globalThis.innerWidth=844;globalThis.innerHeight=390;events.resize()
  assert.equal(captures.size,0);run(.3);assert(g.cam.fov===71&&g.cam.aspect>2)
@@ -168,9 +168,9 @@ if(!mobile){
 let stats={meshCount:0,triangles:0}
 for(let scene of [g.scene,g.rig])scene.traverse(o=>{if(!o.isMesh)return;stats.meshCount++;stats.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite))})
 console.log('Geometry',stats)
-g.start([0,13],0,[]);run(.12);assert.equal(g.shutters.length,63);assert.equal(g.monsters.length,8);g.fire();run(.22);assert.equal(g.stats().kills,1);assert.equal(g.params().ammo[0],29)
+g.start([0,13],0,[]);run(.12);assert.equal(g.shutters.length,63);assert.equal(g.monsters.length,8);g.fire();run(.22);assert.equal(g.stats().kills,0);assert(g.monsters[0].hp<100);assert.equal(g.params().ammo[0],29)
 g.pause();assert(!g.params().playing);assert.equal(pauses,1);g.resume();run(.1)
-g.change(1);run(.42);g.aim(0,1.15,-10.5);g.fire();run(1.5);assert.equal(g.params().ammo[1],1);assert.equal(g.params().reserve[1],16);console.log('Rifle, swap, bolt, reload, pause',g.stats())
+g.change(1);run(.42);g.aim(0,1.15,-10.5);g.fire();run(1.5);assert.equal(g.params().ammo[1],1);assert.equal(g.params().reserve[1],22);console.log('Rifle, swap, bolt, reload, pause',g.stats())
 g.start([-8,8],0,[]);run(.1);g.aim(-9.95,1.95,5);assert(g.aimHit().part);g.fire();run(.3);assert.equal(g.breaches.length,1)
 g.monsters[2].g.position.set(-5,0,5);run(.6);assert.equal(g.stats().sun,1);console.log('Sunlight',g.stats())
 g.aim(-9.9,2.05,7.5);assert(g.aimHit().part.stone);g.fire();run(.3);assert.equal(g.breaches.length,2);console.log('Stone breach',g.stats())
@@ -186,7 +186,7 @@ if(mobile){
  }
  console.log('Mobile wall geometry restored after restart')
 }
-g.start([0,13],0,[[0,5],[7,-10]]);assert.equal(g.params().trapCount,1);g.deploy();assert.equal(g.params().trapCount,0);g.monsters[0].g.position.set(0,0,5);run(.3);assert(g.stats().trap>=1);console.log('Trap',g.stats())
+g.start([0,13],0,[[0,5],[7,-10]]);assert.equal(g.params().trapCount,1);g.deploy();assert.equal(g.params().trapCount,0);g.monsters[0].g.position.set(0,0,5);run(.3);assert(g.stats().downs>=1&&g.monsters[0].state==='down');console.log('Trap',g.stats())
 // Isolate one hunter for state transitions, shot registration and dodging.
 function solo(id=0){
  g.start([0,13],0,[])
@@ -292,10 +292,10 @@ function pointAt(bone){
  console.log('Audio, swarm, frame failure and mid-pounce WebGL restoration checks passed')
  e=solo();until(e,'wall');run(.35)
  assert.equal(pointAt(e.head).zone,'head');g.fire();run(.1)
- assert.equal(g.stats().heads,1);assert.equal(g.stats().kills,1)
+ assert.equal(g.stats().heads,1);assert.equal(g.stats().kills,0);assert.equal(e.hp,76)
  e=solo();until(e,'warn')
  trap.g.position.copy(e.goal);trap.active=trap.g.visible=true
- run(2.4);assert.equal(g.stats().trap,1);assert.equal(g.params().hp,100)
+ run(2.4);assert.equal(g.stats().downs,1);assert.equal(g.params().hp,100)
  e=solo(2);e.active=true;until(e,'stalk')
  assert(e.goal&&Math.abs(e.goal.x)>2)
  const origin=e.g.position.clone();run(.43);assert(e.g.position.distanceTo(origin)>.16)
@@ -303,6 +303,57 @@ function pointAt(bone){
  g.start([0,13],0,[])
  for(const f of g.monsters)assert(f.g.visible&&f.state==='idle'&&!f.flock.cloud.visible&&f.g.scale.x===1)
  console.log('Stalking, bat flight, wall crawl, ceiling, aerial hit zones, dodge, dive damage, UV interception and restart passed')
+}
+{
+ let e=solo()
+ g.wound(e,110,.1);run(.6);g.stake();assert.equal(g.stats().kills,0)
+ assert.equal(e.state,'down');g.fire();run(.1);assert.equal(e.state,'down')
+ run(7.8);assert(e.hp>50&&e.state!=='down')
+ e=solo();e.g.position.set(0,0,11.5);run(.1)
+ if(mobile)elements['#water'].pointer('down',61,0,0)
+ else events.keydown({code:'KeyG'})
+ run(.2)
+ assert(e.wet>4&&e.hp===76);assert.equal(g.params().flasks,3)
+ assert(g.water.pools.some(a=>a.life>0))
+ g.wound(e,100,.1);run(.4)
+ assert.equal(g.closeTarget(),e)
+ if(mobile)elements['#stake'].pointer('down',62,0,0)
+ else events.keydown({code:'KeyE'})
+ run(.15);assert(g.blade.g.visible);run(.22);assert.equal(g.stats().stake,1)
+ run(.75);assert(!g.blade.g.visible)
+ e=solo();until(e,'ceiling');g.wound(e,120,0);run(1.4)
+ assert(g.open(e.g.position.x,e.g.position.z)&&e.g.position.y===0)
+ g.start([0,13],{primary:2,secondary:1,trap:1},[[0,5]])
+ e=g.monsters[0];e.g.position.set(0,0,5);run(.1)
+ assert(g.traps[0].active&&e.hp===100);g.wound(e,51,0);run(.1)
+ assert.equal(g.stats().trap,1)
+ e=g.monsters[1];e.g.position.set(0,0,11);e.g.rotation.set(0,0,0);run(.1)
+ pointAt(e.torso);g.fire();run(.1)
+ assert(g.arsenal[2].pump>0&&e.hp<63&&e.hp>0)
+ assert.equal(g.stats().hits,1)
+ events.keydown({code:'Digit2'});run(.45);assert.equal(g.params().weaponId,1)
+ g.change(0);assert.equal(g.params().weaponId,1)
+ events.keydown({code:'Digit1'});run(.45);assert.equal(g.params().weaponId,2)
+ e=solo();until(e,'swarm');run(.42)
+ const center=new V()
+ g.hunters.swarmCenter(e,center)
+ g.splash(center);run(.1)
+ assert(!e.flock.cloud.visible&&e.g.visible&&e.wet>4&&e.hp===76)
+ assert.notEqual(e.state,'swarm')
+ e=solo();e.g.position.set(0,0,11);run(.07)
+ g.cast();run(.22);pointAt(e.torso);g.fire()
+ assert(e.hp<60&&e.hp>50,'Holy water boosts a body shot')
+ e=solo();e.g.position.set(0,0,11.5);run(.08)
+ g.stake();assert.equal(e.hp,84);assert.equal(g.stats().kills,0)
+ e=solo();e.g.position.set(0,0,11);run(.07)
+ g.change(1);run(.42);pointAt(e.torso);g.fire();run(1.2)
+ assert(e.pin>2&&e.state!=='swarm'&&e.state!=='wall')
+ g.start([0,13],{primary:2,secondary:0,trap:0},[])
+ e=g.monsters[0];e.g.position.set(0,0,11.2);run(.1)
+ g.cast();run(.27);pointAt(e.torso);g.fire();run(.52)
+ assert.equal(e.state,'down')
+ g.stake();run(.46);assert.equal(g.stats().stake,1)
+ console.log('Recovery, water, staking, falls, spring traps, shotgun and weapon slots passed')
 }
 // All advertised starts, spawns and trap sites must belong to one
 // reachable component. A solid wall must stop both rounds and light.
@@ -338,7 +389,7 @@ for(const b of g.breaches){
 g.monsters[0].g.position.set(-5,0,0);g.monsters[1].g.position.set(-3,0,0)
 run(.4)
 assert.equal(g.monsters[0].hp,0);assert.equal(g.monsters[1].hp,100)
-assert(g.monsters.slice(4).every(e=>e.hp===100&&!e.active))
+assert(g.monsters.slice(4).every(e=>e.hp===e.maxHp&&!e.active))
 console.log('Connected floor plan, doors, 17 trap sites, bullet cover and all 63 simultaneous breaches passed')
 for(let ent of entries){
  g.start(ent,0,[]);result=null;run(75)
@@ -361,19 +412,24 @@ for(const goal of path){
 console.log('Traversed nave → cloister → crypt → nave')
 g.start([0,13],1,[]);result=null
 const visited=new Set(),walker={}
-for(let attempt=0;attempt<620&&!result;attempt++){
+for(let attempt=0;attempt<1200&&!result;attempt++){
  const room=sector(g.hero.x,g.hero.z)
  visited.add(room)
  let live=g.monsters.filter(e=>e.hp>0).sort((a,b)=>a.g.position.distanceTo(g.hero)-b.g.position.distanceTo(g.hero))
- let target=live.find(e=>pointAt(e.torso).target===e||pointAt(e.head).target===e)
+ const down=live.find(e=>e.state==='down'&&e.clock<=0)
+ let target=live.find(e=>e.state!=='down'&&(pointAt(e.head).target===e||pointAt(e.torso).target===e))
  if(target)g.fire()
- const next=live.find(e=>e.home===room)||live[0]
- if(next&&!target){
-  const goal=next.home===room?next.g.position:next.home===1?path[0]:path[1]
-  for(let i=0;i<8;i++)g.navigate(g.hero,goal,.065,walker)
+ if(down){
+  pointAt(down.torso)
+  if(g.closeTarget())g.stake()
+ }
+ const next=down||live.find(e=>e.home===room)||live[0]
+ if(next&&(!target||down)){
+  const goal=down||next.home===room?next.g.position:next.home===1?path[0]:path[1]
+  for(let i=0;i<9&&Math.hypot(g.hero.x-goal.x,g.hero.z-goal.z)>1;i++)g.navigate(g.hero,goal,.077,walker)
  }
  run(.15)
 }
 assert.equal(visited.size,3)
-assert.equal(result?.kills,8);console.log('Crossbow-only victory in all three areas',result)
+assert.equal(result?.kills,8);console.log('Crossbow and stake victory in all three areas',result)
 }finally{unlinkSync('docs/test-module.mjs')}

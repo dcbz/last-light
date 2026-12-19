@@ -1,4 +1,5 @@
 import {entries,entryNames,spots} from './layout.js'
+import {guns,snares} from './gear.js'
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -50,8 +51,32 @@ document.addEventListener('visibilitychange',()=>{
 })
 document.addEventListener('click',e=>{if(e.target.closest('button')){audioInit();sound('ui')}},true)
 $('#audio').onclick=()=>{muted=!muted;if(!muted&&pref.vol===0){pref.vol=65;$('#vol').value=65;$('#volOut').value='65%'}volume()}
-$('#fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('#fullscreen').hidden=true}}
-if(!document.fullscreenEnabled)$('#fullscreen').hidden=true
+const fullControls=all('[data-full]'),root=document.documentElement
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+const requestFull=root.requestFullscreen||root.webkitRequestFullscreen
+const exitFull=document.exitFullscreen||document.webkitExitFullscreen
+function reflectFullscreen(){
+ for(const button of fullControls){
+  button.hidden=!requestFull||!exitFull||(document.fullscreenEnabled??document.webkitFullscreenEnabled)===false
+  button.querySelector('span').textContent=isFull()?'Exit fullscreen':'Fullscreen'
+  button.setAttribute('aria-pressed',String(isFull()))
+ }
+}
+async function fullscreen(){
+ if(!requestFull||!exitFull)return
+ try{
+  if(isFull())await exitFull.call(document)
+  else await requestFull.call(root)
+ }catch{
+  for(const b of fullControls)b.querySelector('span').textContent='Fullscreen unavailable'
+ }
+}
+for(const button of fullControls)button.onclick=fullscreen
+for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,()=>{
+ reflectFullscreen();game?.resize()
+})
+reflectFullscreen()
+window.addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat)fullscreen()})
 let state='home',game,sub,loading=false
 function screen(name){
  state=name;for(let id of ['home','brief','world','hud','utility','art','ash'])$('#'+id).hidden=!({home:['home','utility','art','ash'],brief:['brief','art'],play:['world','hud'],paused:['world'],end:['world']}[name].includes(id))
@@ -73,32 +98,59 @@ function back(){
 }
 $('#dismiss').onclick=back
 window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Escape'||e.code==='KeyP'&&['play','paused'].includes(state))back();else if(e.code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)brief()})
-let entry=1,load=0,selected=new Set()
+let entry=1,load={primary:0,secondary:1,trap:0},selected=new Set()
+try{
+ const saved=JSON.parse(localStorage.getItem('lastLightKit'))
+ if(saved&&guns[saved.primary]&&guns[saved.secondary]&&saved.primary!==saved.secondary&&snares[saved.trap])load=saved
+}catch{}
 function brief(){screen('brief');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})}
 $('#plan').onclick=brief;$('#again').onclick=brief
 function draw(){
- if(handheld)$('#trapNote').textContent='Tap up to three blue circles. Use Trap during the assault to place any you keep.'
- for(let [id,labels,sel] of [['entry',entryNames,entry],['load',['Assault rifle','Crossbow'],load]]){
- $('#'+id).innerHTML=labels.map((s,i)=>'<button class="'+(i===sel?'sel':'')+'" aria-pressed="'+(i===sel)+'">'+s+'</button>').join('')
- all('#'+id+' button').forEach((b,i)=>b.onclick=()=>{if(id==='entry')entry=i;else load=i;draw()})
+ const weapons=guns.map(g=>g.name)
+ for(const [id,labels,sel] of [['entry',entryNames,entry],['load',weapons,load.primary],
+  ['second',weapons,load.secondary],['snare',snares.map(s=>s.name),load.trap]]){
+  $('#'+id).innerHTML=labels.map((s,i)=>'<button class="'+(i===sel?'sel':'')+'" aria-pressed="'+(i===sel)+'">'+s+'</button>').join('')
+  all('#'+id+' button').forEach((b,i)=>b.onclick=()=>{
+   if(id==='entry')entry=i
+   else if(id==='snare')load.trap=i
+   else{
+    const [slot,other]=id==='load'?['primary','secondary']:['secondary','primary']
+    if(i===load[other])load[other]=load[slot]
+    load[slot]=i
+   }
+   try{localStorage.setItem('lastLightKit',JSON.stringify(load))}catch{}
+   draw()
+  })
  }
- $('#weaponNote').textContent=load?'Silent, lethal silver bolts. Switch to the rifle with 1.':'Automatic fire, 30-round magazine. Switch to the crossbow with 2.'
- if(handheld)$('#weaponNote').textContent=(load?'Silent, lethal silver bolts.':'Automatic fire, 30-round magazine.')+' Tap Swap to switch weapons.'
+ $('#weaponNote').textContent=[load.primary,load.secondary].map(id=>guns[id].desc).join(' ')
+ $('#trapNote').textContent=snares[load.trap].desc+' '+(handheld?'Tap':'Click')+' blue circles to pre-place traps or carry them in.'
  $('#count').textContent=selected.size+' / 3 PLACED'
  $('#map').innerHTML=diagram({entry,selected})
  all('#map [role]').forEach(b=>{let click=()=>{let i=+b.dataset.i;if(i>=spots.length)entry=i-spots.length;else if(selected.has(i))selected.delete(i);else if(selected.size<3)selected.add(i);else{$('#count').textContent='3 / 3 · REMOVE ONE FIRST';return}sound('ui');draw()};b.onclick=click;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}}})
 }
+function elapsed(seconds){
+ return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
+}
 function finish(stats){
  screen('end');$('#end h2').textContent=stats.kills===8?'Lair cleared':'Hunter fallen'
  $('#end p').textContent=stats.kills===8?'St. Vesper is silent. You ended the coven before nightfall.':'The coven survived the assault. Try a different entry or lead them into sunlight.'
- $('#results').innerHTML=[['Vampires slain',stats.kills+' / 8'],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['UV trap kills',stats.trap],['Open breaches',stats.holes],['Time',Math.floor(stats.time/60)+':'+String(Math.floor(stats.time%60)).padStart(2,'0')]].map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
+ let best=0
+ try{
+  best=Number(localStorage.getItem('lastLightClear'))||0
+  if(stats.kills===8&&(!best||stats.time<best)){
+   best=stats.time;localStorage.setItem('lastLightClear',String(best))
+  }
+ }catch{}
+ const results=[['Vampires slain',stats.kills+' / 8'],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
+ if(best)results.push(['Fastest clear',elapsed(best)])
+ $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
 $('#deploy').onclick=async()=>{
  if(loading)return;loading=true;$('#deploy span').textContent='Entering cathedral…'
  $('#brief').inert=true
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  try{if(!game)game=(await import('./game.js')).createGame({pref,sound,finish,onPause:()=>screen('paused')})
- screen('play');game.start(entries[entry],load,[...selected].map(i=>spots[i]));sound('start')
+ screen('play');game.start(entries[entry],{...load},[...selected].map(i=>spots[i]));sound('start')
  }catch(e){console.error(e);screen('brief');$('#weaponNote').textContent='Unable to start 3D rendering. Enable WebGL 2 or try another browser.'}
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }
