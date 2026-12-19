@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=ad692ace376c">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -87,5 +87,26 @@
 <div id="paused" hidden><h2>Paused</h2><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
 <div id="end" hidden><h2></h2><p></p><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
 </div></section>
-<script type="module" src="main.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "./bats.js": "./bats.js?v=2bdc969cfb4e",
+    "./film.js": "./film.js?v=e1eab2b8e8f9",
+    "./game.js": "./game.js?v=1807edd6db63",
+    "./handling.js": "./handling.js?v=564cb1ead7ad",
+    "./hunt.js": "./hunt.js?v=e57ea45bae17",
+    "./layout.js": "./layout.js?v=32f33541751c",
+    "./merge.js": "./merge.js?v=c8a8b8dd3e01",
+    "./models.js": "./models.js?v=13fdbe81fde8",
+    "./plan.js": "./plan.js?v=c34eb7590151",
+    "./report.js": "./report.js?v=87a7a8da2e15",
+    "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
+    "./scene.js": "./scene.js?v=3e9eb49075b7",
+    "./three.js": "./three.js?v=f7cee3c75334",
+    "./touch.js": "./touch.js?v=abc81954629d",
+    "./wings.js": "./wings.js?v=c269c2321986"
+  }
+}
+</script>
+<script type="module" src="main.js?v=8ac6e60c58e9"></script>
 </body></html>

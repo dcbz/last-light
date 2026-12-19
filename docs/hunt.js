@@ -114,17 +114,26 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
    if(clear)return across.multiplyScalar(amount)
   }
  }
+ // An interrupted pounce needs another landing on this side of the wall.
+ // Cap the search per frame, even when all the nearby tiles are blocked.
  function drop(e){
-  // If the player slips into a different room, land on this side of the
-  // doorway and use the ground route. Dives cannot cut through solid stone.
-  const p=e.g.position
-  for(let r=.4;r<6;r+=.44)for(let j=0;j<14;j++){
-   const a=j*Math.PI/7,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r
-   if(!open(x,z,.33)||sector(x,z)!==sector(p.x,p.z))continue
-   const point=new V(x,0,z)
-   if(corridor(p,point,.12)){travel(e,{point,normal:ground,type:'ground'},'drop');return}
+  change(e,'findLanding')
+  e.dropIndex=0
+  findLanding(e)
+ }
+ function findLanding(e){
+  const p=e.g.position,room=sector(p.x,p.z)
+  const limit=Math.min(e.dropIndex+8,13*14)
+  while(e.dropIndex<limit){
+   const i=e.dropIndex++,r=.4+Math.floor(i/14)*.44,a=(i%14)*Math.PI/7
+   const x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r
+   if(!open(x,z,.33)||sector(x,z)!==room)continue
+   const point=new V(x,0,z),bend=corridor(p,point,.12)
+   if(bend){travel(e,{point,normal:ground,type:'ground',bend},'drop');return}
   }
-  change(e,'wall',.8);e.crawl=p.clone();e.to=p.clone()
+  if(e.dropIndex===13*14){
+   change(e,'wall',.8);e.crawl=p.clone();e.to=p.clone()
+  }
  }
  function travel(e,target,mode){
   e.from=e.g.position.clone();e.to=target.point;e.destination=target.type
@@ -133,7 +142,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
   const length=e.from.distanceTo(e.to)
   e.arc=mode==='drop'?.12:mode==='swarm'?1.24:mode==='dive'?.5:target.type==='ceiling'?.72:1.55
   if(sector(e.from.x,e.from.z)===2)e.arc=Math.min(e.arc,.27)
-  e.bend=corridor(e.from,e.to,e.arc)
+  e.bend=target.bend??corridor(e.from,e.to,e.arc)
   if(!e.bend){
    if(e.from.y>.1){drop(e);return}
    e.cooldown=2.6;change(e,'rush',3);return
@@ -234,7 +243,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,navigate,collide
    else if(e.id===1||e.id===5){e.round++;travel(e,perch(e,'wall'),'jump')}
    else flank(e)
   }
-  if(airborne(e.state)){
+  if(e.state==='findLanding'){
+   low=1;findLanding(e)
+  }else if(airborne(e.state)){
    flight(e,t)
    if(e.state==='dive'){attack=.64;warning(e)}
   }else{

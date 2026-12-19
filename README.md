@@ -53,11 +53,11 @@ From this directory, run `python3 -m http.server 8031 --directory docs --bind 12
 
 ## GitHub Pages
 
-GitHub Pages serves the `docs/` directory on `main`. Push changes there to update the game. All game paths are relative to the project URL.
+GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript or CSS, run `node versions.mjs` to refresh the cache keys in `docs/index.html`. Commit that file with the changes and push to update the game. All game paths are relative to the project URL.
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, bat swarms, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, defeat and a complete crossbow-only run through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, geometry, weapon switching, firing, reloading, both breach types, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, defeat and a complete crossbow-only run through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 ## Art and software
 

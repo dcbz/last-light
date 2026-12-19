@@ -32,6 +32,7 @@ export function createGame({pref,sound,onPause,finish}){
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
  let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,pad,hadLock=false,alarmed=false,cleared,gameOver,baseFov=71
+ let firstDraw=true
  let hurtAngle=0,muzzle=0,alertTime=0,lastSector=-1
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
  const gridW=70,gridH=84,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
@@ -383,7 +384,17 @@ export function createGame({pref,sound,onPause,finish}){
  weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
  for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
  animate(stats.time);updateHud()
+ // Upload the empty flock buffers and compile their material with the
+ // opening scene. All wing vertices are coincident until the first flight.
+ if(firstDraw){
+  fx.prepare?.(renderer)
+  for(const e of monsters)e.flock.cloud.visible=true
+ }
  lens.render(scene,cam,rig,view,stats.time)
+ if(firstDraw){
+  for(const e of monsters)e.flock.cloud.visible=false
+  firstDraw=false
+ }
  frame=requestAnimationFrame(loop)
  }
  function look(dx,dy){let v=(touch?pref.sense/43*2.55/clamp(Math.min(innerWidth,innerHeight),300,570):pref.sense*.000051)*(1-ads*.52);weaponMotion.turn(dx*v,dy*v);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.557,1.557)}

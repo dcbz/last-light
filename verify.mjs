@@ -4,6 +4,8 @@ import {readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {report} from './docs/report.js'
 const mobile=process.argv.includes('--phone')
+const {execFileSync}=await import('node:child_process')
+execFileSync(process.execPath,['versions.mjs','--check'])
 const elements={},events={},captures=new Map()
 class MockElement {
  style={};getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}}
@@ -29,6 +31,23 @@ let cb,now=performance.now()
 globalThis.requestAnimationFrame=f=>{cb=f;return 1}
 globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(scene){scene.updateMatrixWorld()}})
 const {handling}=await import('./docs/handling.js')
+const {bats}=await import('./docs/bats.js')
+const {V}=await import('./docs/scene.js')
+{
+ // A previous release of the AI calls fly without the optional path bend.
+ // Replaying that call used to throw on the first frame of every swarm.
+ const flock=bats({add(){}},mobile)
+ const pos=flock.cloud.geometry.attributes.position.array
+ const from=new V(0,1,2),to=new V(3,4,8)
+ for(const u of [0,.1,.5,.8,1]){
+  flock.fly(1.9,u,from,to,1.24)
+  const previous=pos.slice()
+  assert(previous.every(Number.isFinite))
+  flock.fly(1.9,u,from,to,1.24,new V())
+  assert.deepEqual(pos,previous)
+ }
+ console.log('Cached five-argument swarm calls and current flight paths agree')
+}
 for(let i=0;i<3;i++){
  const [left,right]=report(32000,i)
  assert.notDeepEqual(left,right)
@@ -187,6 +206,26 @@ function pointAt(bone){
  assert(e.g.position.distanceTo(locked)<.001)
  assert.equal(g.params().hp,100)
  e=solo();until(e,'warn');until(e,'recover');assert.equal(g.params().hp,78)
+ // Move through an exit during a wind-up. The hunter must find a safe
+ // landing instead of locking up or following us through the wall.
+ e=solo();until(e,'warn');g.hero.set(13.72,1.65,4.6)
+ until(e,'drop',2.5);until(e,'recover',1.4)
+ assert.equal(g.params().hp,100)
+ assert.equal(sector(e.g.position.x,e.g.position.z),0)
+ assert(g.open(e.g.position.x,e.g.position.z,.3))
+ // Simulate the cached caller in a full encounter, including movement
+ // while the swarm is visible, the dive warning and the landing.
+ e=solo()
+ const fly=e.flock.fly
+ e.flock.fly=(t,u,from,to,arc)=>fly(t,u,from,to,arc)
+ try{
+  until(e,'swarm');g.keys.KeyD=true;run(.2);g.keys.KeyD=false
+  assert(g.hero.x>.5&&e.flock.cloud.visible)
+  until(e,'dive');until(e,'recover')
+  assert.equal(g.params().hp,78)
+  const elapsed=g.stats().time;run(.2);assert(g.stats().time>elapsed)
+ }finally{e.flock.fly=fly}
+ console.log('Cached swarm through pounce, continued input, and interrupted dive passed')
  e=solo();until(e,'wall');run(.35)
  assert.equal(pointAt(e.head).zone,'head');g.fire();run(.1)
  assert.equal(g.stats().heads,1);assert.equal(g.stats().kills,1)

@@ -97,6 +97,7 @@ export function effects(scene,rig,small){
  }
  return {
   smoke,
+  prepare(renderer){renderer.initTexture?.(soft)},
   reset(){for(const a of shells)a.g.visible=false;for(const m of holes)m.visible=false;for(const a of clouds)a.o.visible=false},
   eject(ads){
    const a=shells[shell++%shells.length]

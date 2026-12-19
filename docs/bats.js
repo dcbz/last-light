@@ -1,6 +1,9 @@
 import * as T from './three.js'
 import {V,mesh,rand,PI} from './scene.js'
 
+// Older cached hunters call fly with five arguments and use a straight path.
+const straight=new V()
+
 // One dynamic mesh per flock. The wing fingers fold on the upstroke and
 // their trailing membranes lag behind the leading edge.
 export function bats(scene,mobile){
@@ -36,10 +39,11 @@ export function bats(scene,mobile){
  const cloud=mesh(scene,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
  cloud.frustumCulled=false;cloud.visible=false
  const p=new V(),dir=new V(),v=new V(),right=new V(),up=new V(),vertical=new V(0,1,0)
- return {cloud,fly(t,f,from,to,arc,bend){
+ return {cloud,fly(t,f,from,to,arc,bend=straight){
   cloud.visible=true
+  const stagger=.134*Math.sin(f*PI)
   for(const b of flock){
-   const u=Math.min(1,Math.max(0,f+(b.phase/PI-1)*.134*Math.sin(f*PI)))
+   const u=Math.min(1,Math.max(0,f+(b.phase/PI-1)*stagger))
    const w=u*u*(3-2*u),spread=Math.sin(PI*u)**.62,a=b.orbit+t*b.speed*b.sign
    const x=Math.cos(a),z=Math.sin(a),r=b.radius*spread
    p.lerpVectors(from,to,w).addScaledVector(bend,4*w*(1-w))
