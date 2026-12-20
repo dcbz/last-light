@@ -2,7 +2,7 @@ import * as T from './three.js'
 import {V,PI,mesh,cyl,line,oval,pool,glow,lit,std,rand} from './scene.js'
 import {walls,portals,cover,floors} from './layout.js'
 
-export function wings({env,fx,block,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders}){
+export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders}){
  const cold=lit(0x94c6eb),ember=lit(0xff8531),bone=std(0x918274),bark=wood.clone(),rust=std(0x41211f)
  bark.color.setHex(0x604636);bark.roughness=.96
  const coldGlow=(x,y,z,r)=>glow(fx,x,y,z,0x6d9ed3,r,r,.36)
@@ -149,8 +149,8 @@ export function wings({env,fx,block,stone,rock,wood,cloth,brass,iron,floor,arch,
  glow(fx,x,1.55,z,0xff621b,4.5,1.56,.41)
  for(let X of [12.65,20.7]){
   const s=X<16?-1:1
-  block(rock,X+s*1.21,6.22,-2.45,3.31,.46,18.96)
-  block(rock,X,5.93,-2.48,.68,.4,18.84)
+  support(rock,X+s*1.21,6.22,-2.45,3.31,.46,18.96)
+  support(rock,X,5.93,-2.48,.68,.4,18.84)
   for(const [a,b] of [[-11.9,-9],[-9,-.5],[-.5,2.3],[2.3,6.9]])
    arch(X,3.58,a,X,3.58,b,2.37,.2)
  }
@@ -170,7 +170,7 @@ export function wings({env,fx,block,stone,rock,wood,cloth,brass,iron,floor,arch,
   let a=mesh(env,new T.IcosahedronGeometry(r,0),i%3?rock:rust,X,.031,Z);a.scale.y=.32;a.rotation.y=rand(-3,3)
  }
  // Low rib vault, burial recesses and chains distinguish the crypt.
- block(rock,5.75,5.89,-20,26.51,.6,10.2);block(rock,16,5.26,-13.5,4.2,.29,3)
+ support(rock,5.75,5.89,-20,26.51,.6,10.2);support(rock,16,5.26,-13.5,4.2,.29,3)
  for(const X of [-6.89,-1,7,14.65,18.5]){
   arch(X,3.16,-22.64,X,3.16,-17.35,2.32,.224)
   block(rock,X,5.57,-20,.52,.39,9.81)

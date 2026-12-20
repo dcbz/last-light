@@ -193,8 +193,8 @@ if(mobile){
 }
 g.start([0,13],0,[[0,5],[7,-10]]);assert.equal(g.params().trapCount,1);g.deploy();assert.equal(g.params().trapCount,0);g.monsters[0].g.position.set(0,0,5);run(.3);assert(g.stats().downs>=1&&g.monsters[0].state==='down');console.log('Trap',g.stats())
 // Isolate one hunter for state transitions, shot registration and dodging.
-function solo(id=0){
- g.start([0,13],0,[])
+function solo(id=0,weapon=0){
+ g.start([0,13],weapon,[])
  for(const f of g.monsters)if(f.id!==id){f.hp=0;f.g.visible=false}
  return g.monsters[id]
 }
@@ -510,13 +510,63 @@ function pointAt(bone){
  g.stake();assert.equal(e.hp,84);assert.equal(g.stats().kills,0)
  e=solo();e.g.position.set(0,0,11);run(.07)
  g.change(1);run(.42);pointAt(e.torso);g.fire();run(1.2)
- assert(e.pin>2&&e.state!=='swarm'&&e.state!=='wall')
+ assert.equal(e.pin,0)
  g.start([0,13],{primary:2,secondary:0,trap:0},[])
  e=g.monsters[0];e.g.position.set(0,0,11.2);run(.1)
  g.cast();run(.27);pointAt(e.torso);g.fire();run(.52)
  assert.equal(e.state,'down')
  g.stake();run(.46);assert.equal(g.stats().stake,1)
  console.log('Recovery, water, staking, falls, spring traps, shotgun and weapon slots passed')
+}
+// Fire actual bolts through the weapon and hit-zone code. A nearby
+// wall only counts on the far side of the body along the shot.
+{
+ function target(x,z,fromX,fromZ){
+  const e=solo(1,1)
+  g.hero.set(fromX,1.65,fromZ)
+  e.g.position.set(x,0,z)
+  e.g.rotation.y=Math.atan2(fromX-x,fromZ-z)
+  return e
+ }
+ function shoot(e){
+  assert.equal(pointAt(e.torso).target,e)
+  g.fire()
+  assert(e.hp<100&&e.stun>0)
+ }
+ for(const ePos of [
+  [0,11,0,13],           // Open nave
+  [8.12,-1,6,-1],        // Beyond reach of the wall
+  [9.19,-1,9.19,1.6],    // Parallel to a wall
+  [9.19,5,6.4,5],        // Open door
+  [6.8,.76,6.8,-1.7],   // Stone tomb, not a wall
+  [23.4,4.5,21,4.5]      // Through the old map boundary
+ ]){
+  const e=target(...ePos)
+  shoot(e);assert.equal(e.pin,0)
+ }
+ let e=target(38.15,1.45,36,1.45)
+ shoot(e);assert(e.pin>3)
+ e=target(9.19,-1,6,-1)
+ shoot(e)
+ const start=e.g.position.clone()
+ run(1.2)
+ assert(e.pin>2&&e.g.position.distanceTo(start)<.001)
+ assert.equal(elements['#preyName'].textContent,'Pinned')
+ run(2.5);assert.equal(e.pin,0);assert(!e.anchor)
+ e=target(-9.19,5,-7,5)
+ shoot(e);assert(e.anchor?.panel)
+ const panel=e.anchor.panel
+ g.breach(panel);run(.04);assert.equal(e.pin,0)
+ e=target(-9.19,5,-7,5)
+ g.breach(panel);shoot(e);assert.equal(e.pin,0)
+ e=solo(0,1)
+ until(e,'ceiling');run(.24)
+ const perch=e.g.position.clone()
+ shoot(e);run(1.15)
+ assert(e.pin>2&&e.state==='ceiling'&&e.g.position.distanceTo(perch)<.001)
+ run(2.6);assert.equal(e.pin,0)
+ until(e,'dive',5)
+ console.log('Crossbow damage, wall direction, range, doors, breaches, ceiling pin and release passed')
 }
 // All advertised starts, spawns and trap sites must belong to one
 // reachable component. A solid wall must stop both rounds and light.

@@ -65,9 +65,9 @@ function flames(parent,places){
  return clock
 }
 
-export function ossuary({env,fx,block,stone,rock,iron,brass,wood,arch,lights}){
- block(rock,31,5.66,-9,16.12,.48,32.1)
- block(stone,21,5.26,-20,4.12,.42,4.05)
+export function ossuary({env,fx,block,support,stone,rock,iron,brass,wood,arch,lights}){
+ support(rock,31,5.66,-9,16.12,.48,32.1)
+ support(stone,21,5.26,-20,4.12,.42,4.05)
  // Ribbed bays, transverse arches and a lower roof over the crypt link.
  for(const z of [2.1,-7.3,-12.25,-19.7]){
   for(const [a,b] of [[23.2,28.35],[28.35,35.25],[35.25,38.8]])

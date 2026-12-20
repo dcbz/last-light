@@ -140,16 +140,24 @@ export function cathedral(scene){
  let o=mesh(p,new T.BoxGeometry(w,h,d),m,x,y,z),a=o.geometry.attributes
  if(m.userData.tile){let du=Math.random(),dv=Math.random();for(let i=0;i<a.uv.count;i++){let nx=Math.abs(a.normal.getX(i)),ny=Math.abs(a.normal.getY(i));a.uv.setXY(i,du+a.uv.getX(i)*(nx?d:w)/m.userData.tile,dv+a.uv.getY(i)*(ny?d:h)/m.userData.tile)}}
  return o}
+ // Capture the solid roof sections and west masonry before batching.
+ // Empty space between rafters and broken panels cannot hold a bolt.
+ const mounts=[]
+ function support(...args){
+  const o=block(...args)
+  mounts.push(new T.Box3().setFromObject(o))
+  return o
+ }
  function obstacle(x,z,w,d,h){colliders.push({x,z,w:w/2,d:d/2,h})}
  block(floor,0,-.13,0,21,.25,31)
  for(let s of [-1,1]){
- if(s<0){block(stone,-10.4,8.65,0,.8,10.7,30);block(rock,-10.4,.29,0,.8,.58,30)}
+ if(s<0){support(stone,-10.4,8.65,0,.8,10.7,30);support(rock,-10.4,.29,0,.8,.58,30)}
  for(let z of [-12.5,-7.5,-2.5,2.5,7.5,12.5]){
  if(s>0)block(rock,s*9.95,5.3,z,.7,10.6,1.24)
  else{
- block(rock,-9.95,6.94,z,.7,7.32,1.24)
- block(rock,-9.95,.41,z,.7,.82,1.24)
- for(let k of [-1,1])block(rock,-10.12,2.05,z+k*.78,.62,2.48,.47)
+ support(rock,-9.95,6.94,z,.7,7.32,1.24)
+ support(rock,-9.95,.41,z,.7,.82,1.24)
+ for(let k of [-1,1])support(rock,-10.12,2.05,z+k*.78,.62,2.48,.47)
  block(hot,-10.46,2.04,z,.06,2.49,1.22)
  for(let j=0;j<3;j++){
  let y=1.23+j*.82,part=group(scene)
@@ -200,7 +208,7 @@ export function cathedral(scene){
  for(let side of [-1,1])for(let v of [-1,1])box(part,iron,-9.9,y+v*.31,zz+side*.4,.05,.052,.052)
  compact(part);shutters.push({part,y,z:zz})
  }
- for(let u of [-1,1])block(rock,-9.87,1.93,z+u*1.59,.42,2.96,.25)
+ for(let u of [-1,1])support(rock,-9.87,1.93,z+u*1.59,.42,2.96,.25)
  block(rock,-9.87,.54,z,.48,.14,3.48);block(rock,-9.87,3.4,z,.48,.18,3.48)
  glow(fx,-9.62,1.8,z,0xff7e21,4,3,.26);pool(fx,-8.75,z,5,4,0xff962c,.43)
  }else if(Math.abs(z)!==5){
@@ -257,7 +265,7 @@ export function cathedral(scene){
  for(let s of [-1,1])block(stone,-10.35,1.93,14.24*s,.7,2.76,1.54)
  // Longitudinal timbers under the damaged roof support the hanging hunters.
  for(const x of [-6.72,-1.86,1.86,6.72]){
-  block(wood,x,11.64,0,.39,.38,29.9)
+  support(wood,x,11.64,0,.39,.38,29.9)
   for(let z=-12.5;z<15;z+=5)block(iron,x,11.636,z,.415,.408,.16)
  }
  // The shattered roof lets the sun reach the nave.
@@ -329,8 +337,8 @@ export function cathedral(scene){
  let o=mesh(env,new T.DodecahedronGeometry(r,0),rock,x,.035,z);o.rotation.set(rand(0,3),rand(0,3),rand(0,3));o.scale.set(rand(.75,1.6),.42,rand(.55,1.4))
  }
  for(let i=0;i<40;i++){let x=rand(-9,9),z=rand(-14,14);pool(fx,x,z,rand(.6,3),rand(.5,4),0,.33)}
- wings({env,fx,block,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
- const fire=ossuary({env,fx,block,stone,rock,wood,brass,iron,arch,lights})
+ wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
+ const fire=ossuary({env,fx,block,support,stone,rock,wood,brass,iron,arch,lights})
  compact(env)
  batchPanels(scene,shutters)
  const ambient=new T.HemisphereLight(0xb3cadc,0x534d51,1.06);scene.add(ambient)
@@ -353,7 +361,7 @@ export function cathedral(scene){
  })
  for(const [i,l] of lights.entries())l.phase=i*7.33
  const dayFog=scene.fog.color.clone(),nightFog=new T.Color(0x020101)
- return {colliders,shutters,animate(t,escaped,dt,eye){
+ return {colliders,shutters,mounts,animate(t,escaped,dt,eye){
   const dark=darkness(eye.x,eye.z)
   skyMesh.position.copy(eye)
   fire(t)

@@ -40,7 +40,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.flock??=bats(scene,mobile)
   e.flock.cloud.visible=false;e.shadow.visible=true
   e.g.quaternion.identity()
-  Object.assign(e,{memory:e.g.position.clone(),heard:0,lost:0,sideStep:0,dodge:0,ambush:0,normal:ground,wet:0,pin:0,down:0,escaped:false,guard:0,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
+  Object.assign(e,{memory:e.g.position.clone(),heard:0,lost:0,sideStep:0,dodge:0,ambush:0,normal:ground,wet:0,pin:0,anchor:null,down:0,escaped:false,guard:0,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
    home:sector(e.g.position.x,e.g.position.z),awaken:0,breath:1.1+e.id*.23,to:null,goal:null,cooldown:0,watch:0,stalled:0,chain:0,crouch:0,air:0,pace:0,flinch:false,round:0,
    wait:0})
   change(e,'idle');resetPatrol(e);e.crouch=e.id===0?1:0;e.pose(e.anim,0,0,0,e.crouch)
@@ -256,6 +256,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  // the hit interrupts an inverted pose above a pew or a pillar.
  function down(e,seconds){
   e.rising=0;e.savePose()
+  if(e.anchor){e.anchor=null;e.pin=0}
   const p=e.g.position,room=sector(p.x,p.z)
   e.g.visible=true;e.g.scale.setScalar(1);e.flock.cloud.visible=false
   e.active=true;e.hp=1;e.down=seconds;e.normal=ground;e.stun=0;e.flinch=false
@@ -314,6 +315,14 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  }
  function step(e,dt,t,reloading,escape){
   if(e.state==='down'){recover(e,dt);return}
+  if(e.anchor&&e.pin>0){
+   // Hold the contact point and pause the attack clock. Keep breathing
+   // and playing hit reactions, even while attached to the ceiling.
+   e.stun=Math.max(0,e.stun-dt);e.anim+=dt*2.2
+   e.pace*=Math.exp(-dt*12)
+   e.pose(e.anim,e.pace,0,.25+.1*Math.sin(e.anim*5),e.crouch,e.air,0,0,dt)
+   return
+  }
   const bound=e.wet>0||e.pin>0
   e.guard=Math.max(0,e.guard-dt)
   if(bound){

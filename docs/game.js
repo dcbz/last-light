@@ -41,7 +41,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let scene=new T.Scene(),cam=new T.PerspectiveCamera(71,1,.04,65)
  scene.background=new T.Color(0x282e39);scene.fog=new T.FogExp2(0x344352,.031)
  cam.rotation.order='YXZ'
- const {colliders,shutters,animate}=cathedral(scene)
+ const {colliders,shutters,mounts,animate}=cathedral(scene)
  const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=[weapon(rig,false),weapon(rig,true),weapon(rig,false,true)],jab=stakeRig(rig),blade=execution(scene)
  const sky=new T.HemisphereLight(0xffedde,0x9b9aaa,1.7);rig.add(sky)
  let rim=new T.DirectionalLight(0xffd5a2,3.9);rim.position.set(-4,6,-4);rig.add(rim)
@@ -295,6 +295,45 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  burst(new V(-9.73,a.y,a.z),4,28,2.5);burst(new V(-9.65,a.y,a.z),0,24,2)
  sound(a.stone?'impact':'timber');sound('burn');say('Sunlight breached the wall')
  }
+ // Continue the actual shot through the struck body part. The closest
+ // piece of scenery wins, so furniture cannot act as a wall behind it.
+ const pinRay=new T.Ray(),anchorHit=new V()
+ const backing=colliders.map(c=>({
+  box:new T.Box3(new V(c.x-c.w,c.base||0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)),
+  solid:c.kind==='wall'
+ }))
+ for(const box of mounts)backing.push({box,solid:true})
+ // The same panel bounds drive both the initial hit and the follow-through.
+ for(const panel of shutters){
+  const {stone,y,z}=panel
+  const center=new V(stone?-9.87:-9.93,y,z)
+  const half=stone?new V(.226,.41,.602):new V(.095,.457,.496)
+  panel.bounds={center,half}
+  backing.push({box:new T.Box3(center.clone().sub(half),center.clone().add(half)),solid:true,panel})
+ }
+ function supportBehind(origin,direction,reach){
+  pinRay.set(origin,direction)
+  let anchor=null
+  for(const c of backing){
+   if(c.panel&&!c.panel.part.visible)continue
+   if(!pinRay.intersectBox(c.box,anchorHit))continue
+   const gap=origin.distanceTo(anchorHit)
+   if(gap>reach)continue
+   reach=gap
+   anchor=c.solid?c:null
+  }
+  return anchor
+ }
+ function boltAnchor(e,point){
+  // A hanging vampire's chest can be well below its feet. Check the
+  // actual handhold when the shot pushes it into the supporting plane.
+  if((e.state==='ceiling'||e.state==='wall'||e.state==='warn')&&aimDir.dot(e.normal)<-.1){
+   const start=e.g.position.clone().addScaledVector(e.normal,.4)
+   const contact=supportBehind(start,e.normal.clone().negate(),.95)
+   if(contact)return contact
+  }
+  return supportBehind(point,aimDir,1)
+ }
  const sphere=new T.Sphere()
  function aimHit(dispersion=0){
  cam.getWorldDirection(aimDir)
@@ -327,8 +366,12 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   }
  }
  for(let a of shutters)if(a.part.visible)testPanel(a)
- function testPanel(a){let old=best;test(a.stone?-9.87:-9.93,a.y,a.z,a.stone?.226:.095,a.stone?.41:.457,a.stone?.602:.496,null);if(best<old)part=a}
- for(const [k,low,high] of [['x',-10,23],['z',-25,15],['y',0,13.5]]){
+ function testPanel(a){
+  const old=best,{center,half}=a.bounds
+  test(center.x,center.y,center.z,half.x,half.y,half.z,null)
+  if(best<old)part=a
+ }
+ for(const [k,low,high] of [['x',-10,39],['z',-25,15],['y',0,13.5]]){
  let t=((aimDir[k]>0?high:low)-hero[k])/aimDir[k]
  if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);wood=false}
  }
@@ -427,12 +470,15 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(e){
   hit=true;head||=zone==='head'
   if(e.thrall){horde.drop(e,'hit',point,aimDir,pump?4.3:bow?2.8:3.45);continue}
-  if(bow)e.pin=3.6
+  if(bow&&e.state!=='down'){
+   const anchor=boltAnchor(e,point)
+   if(anchor){e.anchor=anchor;e.pin=3.6}
+  }
   if(!(reactions&(1<<e.id))){
    reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)
   }
   wound(e,damageFor(weaponId,zone,point.distanceTo(hero))*(e.wet>0?1.6:1),bow?.42:pump?.25:.084)
-  if(!pellet&&e.g.position.y<.01&&e.state!=='down')moveBy(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
+  if(!pellet&&!e.anchor&&e.g.position.y<.01&&e.state!=='down')moveBy(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
   burst(point,1,pump?3:12,1.6)
  }else if(part)breach(part)
  else if(pellet<4){
@@ -494,6 +540,8 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    return
   }
   e.wet=Math.max(0,e.wet-dt);e.pin=Math.max(0,e.pin-dt)
+  if(e.anchor?.panel&&!e.anchor.panel.part.visible)e.pin=0
+  if(!e.pin)e.anchor=null
   if(e.state!=='swarm'){
    if(p.y<.55)for(const a of water.pools){
     if(a.life>0&&dist(a.g.position,p)<2.3&&hunters.visible(vTarget.copy(a.g.position).setY(.35),e.torso.getWorldPosition(pt))){
