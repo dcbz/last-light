@@ -8,11 +8,42 @@ export const snares=[
  {name:'Stake trap',desc:'Kills one vampire at half strength or less. Healthy targets pass safely.'}
 ]
 export function kit(load){
- if(typeof load==='number')return {primary:load,secondary:load===0?1:0,trap:0}
- return load
+ if(typeof load==='number')load={primary:load,secondary:load===0?1:0,trap:0}
+ const {primary,secondary,trap,tool,modified}=load
+ return {primary,secondary,trap,tool:tools[tool]?tool:0,modified:modified===true}
 }
-export function damageFor(id,zone,distance){
+export function damageFor(id,zone,distance,modified=false){
+ if(modified){
+  if(id===2)return zone==='head'?92:zone==='limb'?32:54
+  return damageFor(id,zone,distance)*(id===0?.8:.75)
+ }
  if(id===2)return (zone==='head'?8.4:zone==='limb'?4.1:6.7)*Math.max(.24,Math.min(1,1-(distance-5)/13))
  if(id===1)return zone==='head'?67:zone==='limb'?31:46
  return zone==='head'?24:zone==='limb'?8:12
+}
+
+// Only the primary can be modified. The backup always retains its normal
+// behaviour, so swapping a weapon to the other slot changes its role.
+export const mods=[
+ {name:'Suppressor',label:'Suppressed rifle',desc:'Cuts hearing range from 17 m to 7 m. Deals 20% less damage.'},
+ {name:'Repeater',label:'Repeating bow',desc:'Three quick shots per load. Light bolts deal 25% less damage and cannot pin.',cap:3,stock:21,reload:1.65,delay:.29},
+ {name:'Silver slug',label:'Slug shotgun',desc:'One accurate slug instead of ten pellets. Harder to hit a swarm, stronger at range.'}
+]
+export const tools=[
+ {name:'Blood lure',short:'Lure',count:2,time:8,desc:'Aim at the floor or a trap. Draw nearby guards and thralls for 8s. Close attackers and the Cantor resist.'},
+ {name:'Echo lens',short:'Scan',count:3,time:10,desc:'Track vampires through walls within 18 m for 10s. Check the field map for targets behind you.'},
+ {name:'UV lantern',short:'Lamp',count:1,time:7,desc:'Hold a 3.5 m circle for 7s. Stuns exposed vampires, scatters bats and kills thralls. The Cantor resists.'},
+ {name:'Adrenaline',short:'Stim',count:2,time:5,desc:'Restore 35 health and move 25% faster for 5s. Slip through crowds on the way out.'}
+]
+export const plans=[
+ {name:'Ambush',entry:0,primary:1,secondary:2,modified:false,trap:0,tool:0,sites:[3,14],hint:'Lure guards onto a mine or into the west aisle. Break the shutters as they cross.'},
+ {name:'Ghost',entry:3,primary:0,secondary:1,modified:true,trap:1,tool:1,sites:[21,11],hint:'Scan the dark passages. Bypass patrols, then weaken pursuers before they reach the stakes.'},
+ {name:'Bulwark',entry:2,primary:2,secondary:0,modified:false,trap:0,tool:2,sites:[15,12],hint:'Hold the font with the lantern. Save the last mine for the south doors.'},
+ {name:'Breakout',entry:1,primary:2,secondary:1,modified:true,trap:1,tool:3,sites:[9,12],hint:'Use slugs on the Cantor. Keep a stim for the sprint through the horde.'}
+]
+export function armory(load){
+ const gunsForRun=guns.slice()
+ const i=load.primary
+ if(load.modified)gunsForRun[i]={...guns[i],...mods[i],name:mods[i].label}
+ return gunsForRun
 }

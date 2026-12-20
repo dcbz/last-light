@@ -175,7 +175,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -279,6 +279,70 @@ function solo(id=0,weapon=0){
  g.start([0,13],weapon,[])
  for(const f of g.monsters)if(f.id!==id){f.hp=0;f.g.visible=false}
  return g.monsters[id]
+}
+// Exercise the selected hardware via its real controls and the live AI.
+{
+ const {plans,kit,armory,damageFor}=await import('./docs/gear.js')
+ const activate=()=>{
+  if(mobile){
+   const key=elements['#gadget']
+   key.pointer('down',11,100,300);key.pointer('up',11,100,300)
+  }else{
+   events.keydown({code:'KeyQ'});events.keyup({code:'KeyQ'})
+  }
+ }
+ const custom=(tool,primary=0,modified=false)=>({tool,primary,secondary:primary===1?0:1,trap:0,modified})
+ for(const p of plans){
+  g.start(entries[p.entry],p,p.sites.map(i=>spots[i]));run(.06)
+  assert.equal(g.params().trapCount,1)
+  assert.equal(g.params().weaponId,p.primary)
+  assert.equal(g.traps.filter(t=>t.active).length,2)
+ }
+ assert.equal(kit({primary:0,secondary:1,trap:1}).tool,0)
+ assert.equal(armory(custom(0,0,true))[1].cap,1)
+ assert.equal(damageFor(2,'body',17,true),54)
+ assert.equal(damageFor(0,'head',5,true),24*.8)
+ let e=solo(1,custom(0))
+ e.g.position.set(0,0,8.7);run(.08)
+ g.aim(0,0,5);activate();activate()
+ assert.equal(g.gear.charges,1);assert.equal(g.stats().gadgets,1)
+ run(.56);assert(g.gear.lure&&Math.abs(g.gear.lure.z-5)<.3)
+ assert.equal(e.state,'search')
+ assert(e.memory.distanceTo(g.gear.lure)<.1)
+ const runner=g.horde.spawn(.22,9)
+ runner.age=1;runner.angle=Math.PI
+ run(.33)
+ assert(runner.trail.distanceTo(g.gear.lure)<.1&&runner.g.position.z<9)
+ g.wound(e,5,.1);run(.3);assert(e.ignoreLure>1.8)
+ e=solo(0,custom(1));run(.08);activate();run(.1)
+ assert(g.gear.scan(e)&&!g.gear.scan(g.monsters[7]))
+ assert.equal(g.gear.charges,2)
+ g.hero.set(31.8,1.65,-8.1);run(.1)
+ assert(g.mission.state.supplied&&g.gear.charges===3)
+ assert(!g.gear.scan(e));run(10.1);assert.equal(g.gear.left,0)
+ e=solo(1,custom(2))
+ e.g.position.set(0,0,10.65)
+ const near=g.horde.spawn(.35,11.6)
+ run(.08);activate();run(.3)
+ assert(!near.live&&e.stun>0&&e.hp===100&&g.gear.location)
+ assert.equal(g.gear.charges,0)
+ e=solo(1,custom(3))
+ g.damage(e,57);activate();assert.equal(g.params().hp,78)
+ assert(g.gear.stim&&!g.gear.location)
+ e.hp=0;g.keys.KeyW=true;run(.5);g.keys.KeyW=false
+ assert(g.hero.z<10.52)
+ run(4.6);assert(!g.gear.stim)
+ e=solo(0,custom(1,1,true));e.hp=0;run(.1)
+ assert.equal(g.params().ammo[1],3)
+ for(let n=0;n<3;n++){g.fire();run(.34)}
+ assert.equal(g.stats().shots,3);assert.equal(g.params().ammo[1],0)
+ run(1.6);assert.equal(g.params().ammo[1],3)
+ e=solo(0,custom(1,0,true));e.hp=0;run(.1)
+ for(let n=0;n<4;n++){g.fire();run(.1)}
+ assert.equal(g.hunters.noise,0)
+ g.start([0,13],0,[])
+ assert.equal(g.params().ammo[1],1);assert.equal(g.gear.left,0)
+ console.log('Quick plans, lure tracking, lens, cache, lantern, stim, custom primary and reset passed')
 }
 // The same window is harmless to a hunter that sees it ahead of time,
 // but fatal if it opens right across the moving body.

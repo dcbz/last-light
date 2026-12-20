@@ -10,7 +10,8 @@ import {handling,effects} from './handling.js'
 import {film} from './film.js'
 import * as T from './three.js'
 import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight,setPanel} from './scene.js'
-import {guns,kit,snares,damageFor} from './gear.js'
+import {gadgets} from './gadgets.js'
+import {armory,kit,snares,damageFor} from './gear.js'
 import {holyWater} from './holy.js'
 import {vampire} from './coven.js'
 import {weapon,stakeRig} from './models.js'
@@ -56,7 +57,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
  let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,pad,hadLock=false,cleared,gameOver,baseFov=71
- let loadout,flasks,stab,victim,focus,focusTime
+ let guns,loadout,flasks,stab,victim,focus,focusTime
  let firstDraw=true,contextLost=false,frameFailures=0
  let hurtAngle=0,muzzle=0,lastSector=-1,crackle=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
@@ -152,12 +153,16 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    streakUntil=stats.time+1.35
    stats.bestStreak=Math.max(stats.bestStreak,streak)
   }})
+ function useGear(){
+  if(playing&&!gameOver&&!stab&&!victim&&gear.use())stats.gadgets++
+ }
  const push=shove({hero,cam,enemies:monsters,horde,hunters,moveBy,sound})
  function bash(){
   if(gameOver||stab||!push.start())return
   aiming=false;syncAim()
  }
- const mission=ritual({scene,hero,enemies:monsters,sound,say,burst,fx,damage,hunters,horde,restore(){
+ const mission=ritual({scene,hero,enemies:monsters,sound,say,burst,fx,damage,hunters,horde,restore(cache=false){
+  if(cache)gear.resupply()
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
  }})
@@ -184,6 +189,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   })
   monsters.push({...enemy,id:i})
  }
+ const gear=gadgets({scene,hero,cam,monsters,horde,hunters,open,sound,say,heal(n){hp=Math.min(100,hp+n)}})
  for(let i=0;i<3;i++){
  let g=group(scene);cyl(g,barrelMat,0,.044,0,.195,.234,.082);cyl(g,uvMat,0,.091,0,.16,.16,.02);cyl(g,barrelMat,0,.106,0,.12,.12,.02)
  for(let j=0;j<4;j++)box(g,uvMat,Math.cos(j*PI/2)*.079,.121,Math.sin(j*PI/2)*.079,.021,.012,.021)
@@ -231,7 +237,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  function stop(){playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
  function pause(){
   if(!playing)return
-  stop();$('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state});onPause()
+  stop();$('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state,gear});onPause()
  }
  // Three restores its WebGL state before our restoration listener runs.
  // Keep the simulation stopped until the player explicitly resumes.
@@ -253,8 +259,13 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  stop()
  fx.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
  streak=streakUntil=0
- stats={escaped:false,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
- cleared=gameOver=false;loadout=kit(load)
+ stats={escaped:false,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
+ cleared=gameOver=false;loadout=kit(load);guns=armory(loadout);gear.reset(loadout.tool)
+ for(const [i,item] of arsenal.entries()){
+  item.attachment.visible=loadout.modified&&loadout.primary===i
+  item.feed=0
+  item.flash.position.z=item.attachment.visible&&i===0?-1.27:-1.056
+ }
  ammo=guns.map(g=>g.cap);reserve=guns.map(g=>g.stock);weaponId=loadout.primary;trapCount=3
  push.reset();blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
  ads=bob=fireWait=reload=swapTime=hitTime=damageTime=messageTime=walkTime=muzzle=0
@@ -393,7 +404,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   if(e.hp<=0||e.state==='down')return
   focus=e;focusTime=2.8;e.active=true;e.memory.copy(hero);e.lost=0
   e.stun=Math.max(stun,e.stun)
-  e.hp-=amount
+  e.ignoreLure=2.5;e.hp-=amount
   if(e.hp<=0){
    hunters.down(e,8);focusTime=8;stats.downs++;sound('downed',e)
    say(touch?'Downed  ·  Move close and tap Stake':'Downed  ·  Move close and press E')
@@ -463,12 +474,18 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(!ammo[weaponId]){if(reserve[weaponId])reloadNow();else say('Empty  ·  switch weapons');return}
  ammo[weaponId]--;stats.shots++
  const bow=weaponId===1,pump=weaponId===2
+ const modified=loadout.modified&&weaponId===loadout.primary
+ const suppressed=modified&&weaponId===0
  fireWait=guns[weaponId].delay+(held?Math.max(-.032,fireWait):0)
- muzzle=bow?0:.044
- sound(bow?'bow':pump?'shotgun':'shot');if(!bow){hunters.hear(hero,pump?22:17);horde.hear(hero,pump?22:17)}
+ muzzle=bow?0:suppressed?.009:.044
+ sound(bow?'bow':pump?'shotgun':suppressed?'quietShot':'shot')
+ if(!bow){
+  const reach=suppressed?7:pump?22:17
+  hunters.hear(hero,reach);horde.hear(hero,reach)
+ }
  cam.rotation.set(pitch+weaponMotion.lift,yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
  let hit=false,head=false,finishHit=false,impact,reactions=0
- for(let pellet=0;pellet<(pump?10:1);pellet++){
+ for(let pellet=0;pellet<(pump&&!modified?10:1);pellet++){
  const {target:e,part,point,normal,wood,zone}=aimHit(weaponMotion.cone(ads,bow)+(pellet?.062-.019*ads:0))
  let trace=trails.find(t=>!t.o.visible)
  if(trace){
@@ -481,14 +498,14 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   if(e.state==='down')continue
   hit=true;head||=zone==='head'
   if(e.thrall){finishHit=true;horde.drop(e,'hit',point,aimDir,pump?4.3:bow?2.8:3.45);continue}
-  if(bow&&e.state!=='down'){
+  if(bow&&!modified&&e.state!=='down'){
    const anchor=boltAnchor(e,point)
    if(anchor){e.anchor=anchor;e.pin=3.6}
   }
   if(!(reactions&(1<<e.id))){
    reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)
   }
-  wound(e,damageFor(weaponId,zone,point.distanceTo(hero))*(e.wet>0?1.6:1),bow?.42:pump?.25:.084)
+  wound(e,damageFor(weaponId,zone,point.distanceTo(hero),modified)*(e.wet>0?1.6:1),bow?.42:pump?.25:.084)
   finishHit||=e.state==='down'
   if(!pellet&&!e.anchor&&e.g.position.y<.01&&e.state!=='down')moveBy(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
   burst(point,1,pump?3:12,1.6)
@@ -515,7 +532,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   fx.eject(ads)
   fx.smoke(new V(.103*(1-ads),-.125,-1.17).applyQuaternion(cam.quaternion).add(hero),.31,0xc4c1b8,.26)
  }
- if(bow)held=false
+ if(bow){held=false;if(modified)arsenal[1].feed=.26}
  if(!ammo[weaponId]&&reserve[weaponId])reloadNow()
  }
  function triggerTrap(t,e){
@@ -582,7 +599,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    }
    e.burning=0
   }
-  hunters.step(e,dt,stats.time,reload>0,mission.state.escape)
+  hunters.step(e,dt,stats.time,reload>0,mission.state.escape,gear.lure)
  }
  function writeHud(selector,value){
  const el=$(selector),text=String(value)
@@ -706,7 +723,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(!gameOver&&!victim){
  yaw+=dt*1.7*(+!!keys.ArrowLeft-!!keys.ArrowRight);pitch=clamp(pitch+dt*1.3*(+!!keys.ArrowUp-!!keys.ArrowDown),-1.557,1.557)
  const dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=z*Math.cos(yaw)-x*Math.sin(yaw)
- if(moving)vel*=horde.stride(dx,dz)
+ if(moving)vel*=gear.stim?1.25:horde.stride(dx,dz)
  moveBy(hero,dx*vel,dz*vel,.34)
  if(moving){bob+=dt*(sprint?13:9);if((walkTime-=dt)<=0){sound('step');if(sprint){hunters.hear(hero,8);horde.hear(hero,8)}walkTime=sprint?.29:.43}}
  hero.y=1.65+(moving&&pref.motion?.027*Math.sin(bob):0)
@@ -735,21 +752,23 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  focusTime-=worldDt;water.tick(worldDt,monsters,hunters.swarmCenter,horde.crowd)
  arsenal[2].pump=Math.max(0,arsenal[2].pump-dt)
  if(!gameOver){
-  hunters.update(worldDt);mission.tick(worldDt,stats.time)
+  gear.tick(worldDt);hunters.update(worldDt);mission.tick(worldDt,stats.time)
   if(mission.atExit()&&!victim){
    stats.escaped=cleared=true;gameOver=1.1;sound('bless');say('Extracted')
   }
  }
- if(!gameOver)horde.tick(worldDt,mission.state)
+ if(!gameOver)horde.tick(worldDt,mission.state,gear.lure)
  danger=null;for(let e of monsters)if(e!==victim)tickEnemy(e,worldDt)
  for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);a.o.scale.setScalar(Math.max(.001,a.size*a.life/a.max));if(a.life<=0||a.o.position.y<0){a.o.visible=false;a.life=0}}
  const progress=reload>0?1-reload/reloadLength:0
  const narrow=touch?clamp(cam.aspect,.57,1):1
  for(const [i,item] of arsenal.entries()){
+  item.feed=Math.max(0,item.feed-dt);item.rounds=ammo[i]
   item.g.visible=i===weaponId&&!stab
   if(!item.g.visible)continue
   item.flash.visible=muzzle>0&&i!==1;item.flash.rotation.z=now
   weaponMotion.pose(item,ads,bob,stats.time,pref.motion,push.busy?0:progress,swapTime,narrow,ammo[i]>0)
+  if(item.attachment.visible&&i===0)item.flash.scale.multiplyScalar(.27)
   push.pose(item.g)
  }
  fx.update(dt)
@@ -771,7 +790,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   blast.intensity=1.18-1.051*dark
   blast.color.setRGB(.565+.435*dark,.658-.37*dark,.847-.79*dark)
  }
- cam.updateMatrixWorld();updateHud()
+ cam.updateMatrixWorld();updateHud();gear.readouts()
  // Upload the empty flock buffers and compile their material with the
  // opening scene. All wing vertices are coincident until the first flight.
  if(firstDraw){
@@ -792,6 +811,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  keys[e.code]=true
  if(e.code==='KeyR')reloadNow();if(e.code==='KeyF')deploy();if(e.code==='KeyE')stake();if(e.code==='KeyG')cast()
  if(e.code==='Digit1')change(loadout.primary);if(e.code==='Digit2')change(loadout.secondary)
+ if(e.code==='KeyQ')useGear()
  if(e.code==='Space')bash()
  })
  addEventListener('keyup',e=>{keys[e.code]=false})
@@ -800,10 +820,10 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)hadLock=true;else if(hadLock&&playing)pause()})
  if(touch){
-  const controls=Object.fromEntries(['stick','fire','swap','trap','reload','aim','stake','water','push'].map(id=>[id,$('#'+id)]))
+  const controls=Object.fromEntries(['stick','fire','swap','trap','reload','aim','stake','water','push','gadget'].map(id=>[id,$('#'+id)]))
   pad=bindTouch({canvas,controls,pad:$('#touch'),move,look,active:()=>playing&&!gameOver,
    shoot(pressed){held=pressed;if(pressed)fire()},
-   actions:{swap,push:bash,water:cast,stake,trap:deploy,reload:reloadNow,
+   actions:{swap,gadget:useGear,push:bash,water:cast,stake,trap:deploy,reload:reloadNow,
     aim(){aiming=!aiming;syncAim()}}
   })
   // iOS can change the visible canvas as the address bar expands or collapses.

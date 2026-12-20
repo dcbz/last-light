@@ -219,3 +219,53 @@ body{touch-action:auto}
  .handheld #order{left:calc(var(--safe-l) + 13px);transform:none}
  .handheld #boss{top:calc(var(--safe-t) + 57px);width:27%}
 }
+
+/* The route and its equipment can be edited independently of quick plans. */
+#brief .plan-wrap{width:min(1120px,100%)}
+#brief .columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,62px)}
+#brief .route{display:flex;flex-direction:column;gap:9px;min-width:0}
+#brief .route .label{margin-top:6px}
+#brief .map-panel{flex:1;width:100%}
+#brief .map-frame{height:auto;aspect-ratio:512/430}
+#brief .orders{min-width:0}
+#brief p{margin:0;font-size:15px;line-height:1.34}
+#brief .choices button{min-width:0;line-height:1.1}
+#brief #tuning{gap:0}
+#brief #tuning button{font-size:14px;min-height:34px;letter-spacing:.09em}
+#brief #tuning .sel{color:#afe8ff;background:#25475b75;border-color:#76c3e6b0}
+#brief #tools button{min-height:77px;flex-direction:column;gap:6px;padding:6px 2px;font-size:15px;letter-spacing:.035em}
+#tools svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+#tools .sel svg{color:#ff8a61}
+#brief #deploy{margin-top:5px}
+#readouts,#hud[data-effect=Stim]:after{position:absolute;inset:0;pointer-events:none}
+#readouts span{position:absolute;transform:translate(-50%,-100%);padding:3px 5px;background:#100e0edb;border-bottom:1px solid #ffbc7e;color:#ffe2b5;font:14px Barlow;white-space:nowrap}
+#readouts span:after{content:'';position:absolute;left:calc(50% - 4px);bottom:-5px;border:4px solid transparent;border-bottom:0;border-top-color:#ffbc7e}
+#hud[data-effect=Stim]:after{content:'';box-shadow:inset 0 0 7vh #7cffd440}
+#hud[data-effect=Scan] #shade{box-shadow:inset 0 0 12vh #eb872c49}
+#hud.finishing #readouts,.handheld #gadgetStatus{display:none}
+#gadgetStatus{display:block;margin-top:5px;color:#ffce8e}
+#touch #gadget{font-size:12px;border-color:#efbd7e;color:#ffdb9d;white-space:normal;line-height:1.12}
+#touch #gadget[data-state=active],#gadgetStatus[data-state=active]{color:#9dffe8;border-color:#97ebd2}
+#touch #gadget[data-state=spent],#gadgetStatus[data-state=spent]{opacity:.48}
+@media (max-width:900px),(max-height:770px){
+ #brief .choices{gap:4px}
+ #brief .choices button{font-size:14px;padding:0 2px;letter-spacing:.02em}
+ #brief #tools button{font-size:14px;min-height:68px}
+ #brief .orders,#brief .route{gap:6px}
+ #brief p{font-size:14px}
+}
+@media (max-width:720px),(max-aspect-ratio:1/1){
+ #brief .columns{display:flex;flex-direction:column;gap:16px}
+ #brief .plan-wrap{max-width:530px}
+ #brief #tools button{font-size:13px}
+ #brief .choices button{min-height:44px}
+ #brief #tuning button{min-height:40px}
+}
+#readouts .edge{border:1px solid #ffba7880;border-radius:2px}
+#readouts .edge:after{display:none}
+@media(min-width:900px) and (orientation:landscape){
+ #brief .map-frame{max-height:clamp(275px,46vh,490px)}
+ #brief #strategy{min-height:2.68em}
+ #brief .orders{justify-content:flex-start}
+ #brief #deploy{margin-top:auto}
+}

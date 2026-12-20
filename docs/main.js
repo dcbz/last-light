@@ -1,7 +1,7 @@
 import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots} from './layout.js'
-import {guns,snares} from './gear.js'
+import {guns,snares,kit,plans,tools,mods} from './gear.js'
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -102,35 +102,65 @@ function back(){
 }
 $('#dismiss').onclick=back
 window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Escape'||e.code==='KeyP'&&['play','paused'].includes(state))back();else if(e.code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)brief()})
-let entry=1,load={primary:0,secondary:1,trap:0},selected=new Set()
+let entry=1,load=kit(0),selected=new Set()
 try{
  const saved=JSON.parse(localStorage.getItem('lastLightKit'))
- if(saved&&guns[saved.primary]&&guns[saved.secondary]&&saved.primary!==saved.secondary&&snares[saved.trap])load=saved
+ if(saved&&guns[saved.primary]&&guns[saved.secondary]&&saved.primary!==saved.secondary&&snares[saved.trap]){
+  load=kit(saved)
+  if(entries[saved.entry])entry=saved.entry
+  if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(i=>Number.isInteger(i)&&spots[i]).slice(0,3))
+ }
 }catch{}
+function save(){
+ try{localStorage.setItem('lastLightKit',JSON.stringify({...load,entry,sites:[...selected]}))}catch{}
+ draw()
+}
 function brief(){screen('brief');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})}
 $('#plan').onclick=brief;$('#again').onclick=brief
+const toolIcons=[
+ '<path d="M14 3h12v4H14zM16 7v6L9 24a9 9 0 0 0 8 13h6a9 9 0 0 0 8-13l-7-11V7M11 21h18"/><path fill="currentColor" d="M20 24l-3 5a3.4 3.4 0 1 0 6 0z"/>',
+ '<circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="10"/><path d="M20 20L30 8M4 20h5m22 0h5M20 4v5m0 22v5"/><circle cx="20" cy="20" r="2"/>',
+ '<path d="M16 8V6a4 4 0 0 1 8 0v2M11 9h18l2 5H9zM12 14l2 17h12l2-17M10 36l3-5h14l3 5zM20 17v11m-4-7h8M5 19l-3-2m3 9-3 2m33-9 3-2m-3 9 3 2"/>',
+ '<path d="M24 5l11 11m-9-3 5-5m-3-3 7 7M22 9 8 23l9 9 14-14M12 28l-9 9M16 16l4 4m-8 0 4 4M8 20l12 12"/>'
+]
+function choices(id,labels,current,select){
+ const root=$('#'+id)
+ // Reuse focused buttons when the rest of the plan updates.
+ if(!root.children.length)root.innerHTML=labels.map(()=>'<button></button>').join('')
+ Array.from(root.children).forEach((b,i)=>{
+  b.innerHTML=(id==='tools'?'<svg aria-hidden="true" viewBox="0 0 40 40">'+toolIcons[i]+'</svg>':'')+labels[i]
+  b.classList.toggle('sel',i===current)
+  b.setAttribute('aria-pressed',String(i===current))
+  b.onclick=()=>{select(i);save()}
+ })
+}
 function draw(){
  const weapons=guns.map(g=>g.name)
- for(const [id,labels,sel] of [['entry',entryNames,entry],['load',weapons,load.primary],
-  ['second',weapons,load.secondary],['snare',snares.map(s=>s.name),load.trap]]){
-  $('#'+id).innerHTML=labels.map((s,i)=>'<button class="'+(i===sel?'sel':'')+'" aria-pressed="'+(i===sel)+'">'+s+'</button>').join('')
-  all('#'+id+' button').forEach((b,i)=>b.onclick=()=>{
-   if(id==='entry')entry=i
-   else if(id==='snare')load.trap=i
-   else{
-    const [slot,other]=id==='load'?['primary','secondary']:['secondary','primary']
-    if(i===load[other])load[other]=load[slot]
-    load[slot]=i
-   }
-   try{localStorage.setItem('lastLightKit',JSON.stringify(load))}catch{}
-   draw()
+ const preset=plans.findIndex(p=>p.entry===entry&&Object.keys(load).every(k=>p[k]===load[k])&&p.sites.length===selected.size&&p.sites.every(i=>selected.has(i)))
+ choices('plans',plans.map(p=>p.name),preset,i=>{
+  const p=plans[i];entry=p.entry;load=kit(p);selected=new Set(p.sites)
+ })
+ $('#strategy').textContent=plans[preset]?.hint||'Ring the bell and cleanse the font in either order. Hunt the Cantor, then escape through the south doors.'
+ choices('entry',entryNames,entry,i=>entry=i)
+ for(const [id,slot,other] of [['load','primary','secondary'],['second','secondary','primary']]){
+  choices(id,weapons,load[slot],i=>{
+   if(i===load[slot])return
+   if(i===load[other])load[other]=load[slot]
+   if(slot==='primary'||i===load.primary)load.modified=false
+   load[slot]=i
   })
  }
- $('#weaponNote').textContent=[load.primary,load.secondary].map(id=>guns[id].desc).join(' ')
- $('#trapNote').textContent=snares[load.trap].desc+' '+(handheld?'Tap':'Click')+' blue circles to pre-place traps or carry them in.'
+ const mod=mods[load.primary],tool=tools[load.tool]
+ choices('tuning',['Standard',mod.name],Number(load.modified),i=>load.modified=!!i)
+ choices('tools',tools.map(t=>t.name),load.tool,i=>load.tool=i)
+ choices('snare',snares.map(s=>s.name),load.trap,i=>load.trap=i)
+ $('#weaponNote').textContent=load.modified?mod.desc:guns[load.primary].desc
+ $('#uses').textContent=tool.count+(tool.count===1?' charge':' charges')+'  /  '+(handheld?'Tap '+tool.short:'Q')
+ $('#toolNote').textContent=tool.desc
+ $('#trapNote').textContent=snares[load.trap].desc+' '+(handheld?'Tap':'Click')+' blue sites to place or remove traps.'
  $('#count').textContent=selected.size+' / 3 PLACED'
  $('#map').innerHTML=diagram({entry,selected})
- all('#map [role]').forEach(b=>{let click=()=>{let i=+b.dataset.i;if(i>=spots.length)entry=i-spots.length;else if(selected.has(i))selected.delete(i);else if(selected.size<3)selected.add(i);else{$('#count').textContent='3 / 3 · REMOVE ONE FIRST';return}sound('ui');draw()};b.onclick=click;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}}})
+ all('#map [role]').forEach(b=>{let click=()=>{let i=+b.dataset.i;if(i>=spots.length)entry=i-spots.length;else if(selected.has(i))selected.delete(i);else if(selected.size<3)selected.add(i);else{$('#count').textContent='3 / 3 · REMOVE ONE FIRST';return}sound('ui');save()};b.onclick=click;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}}})
 }
 function elapsed(seconds){
  return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
@@ -145,7 +175,7 @@ function finish(stats){
    best=stats.time;localStorage.setItem('lastLightRitualTime',String(best))
   }
  }catch{}
- const results=[['Cantor',stats.cantor?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
+ const results=[['Cantor',stats.cantor?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Gadget uses',stats.gadgets],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
  if(best)results.push(['Fastest escape',elapsed(best)])
  $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }

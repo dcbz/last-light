@@ -196,7 +196,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   e.pace+=(min(1,moved/max(.0001,dt*speed))-e.pace)*min(1,dt*10)
   e.phase+=moved*3.13+dt*.94
  }
- function step(e,dt){
+ function step(e,dt,lure){
   const p=e.g.position,d=distance(hero,p)
   e.age+=dt
   if(e.age<.54)return
@@ -209,6 +209,10 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    if(!e.live)return
   }
   if(e.stun>0){e.stun=max(0,e.stun-dt);e.pace=0;return}
+  if(lure&&!e.swing&&d>1.7&&distance(lure,p)<12&&sector(lure.x,lure.z)===sector(p.x,p.z)&&
+    visible(e.chest,origin.copy(lure).setY(.45))){
+   e.trail.copy(lure);e.track=.45;sniff(e,dt);return
+  }
   if(!tide){
    e.track=max(0,e.track-dt)
    const room=sector(hero.x,hero.z)
@@ -250,7 +254,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   }
   if(x||z)moveBy(p,x,z,.245)
  }
- function tick(dt,ms){
+ function tick(dt,ms,lure){
   const start=idx(hero.x,hero.z)
   if((alive||ms.bell||ms.font||ms.escape)&&cell!==start){
    flood(start,walkable,field);cell=start
@@ -258,7 +262,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   director(dt,ms)
   damageDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
   for(const e of crowd){
-   if(e.live)step(e,dt)
+   if(e.live)step(e,dt,lure)
    else if(e.fall>0){
     e.fall+=dt
     if(e.rag.advance(dt)&&landDelay<=0&&distance(e.chest,hero)<9){

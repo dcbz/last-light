@@ -34,7 +34,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
  }
  function reset(e){
-  e.investigate=false;e.settle=0;e.connected=false;e.lastBeam=null;e.glareSide=-1;e.glance=0
+  e.ignoreLure=0;e.investigate=false;e.settle=0;e.connected=false;e.lastBeam=null;e.glareSide=-1;e.glance=0
   e.fear=e.fearDelay=e.awayX=e.awayZ=e.drive=0
   e.rising=0;e.landed=false;e.reachLimit=1.25;e.resetMotion()
   e.flock??=bats(scene,mobile)
@@ -352,7 +352,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   }
   e.dodge=.75
  }
- function step(e,dt,t,reloading,escape){
+ function step(e,dt,t,reloading,escape,lure){
+  e.ignoreLure=Math.max(0,e.ignoreLure-dt)
   if(e.state==='down'){recover(e,dt);return}
   if(e.anchor&&e.pin>0){
    // Hold the contact point and pause the attack clock. Keep breathing
@@ -390,9 +391,19 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   // A guard can chase across a doorway if it saw the crossing. Losing
   // sight across that threshold cuts the pursuit short.
   const following=e.active&&e.state!=='search'
-  const tracking=relentless||sight&&exposed&&d<(same?14:6.5)&&
+  // A decoy changes the last known position. Use normal search navigation
+  // so even distracted guards respect masonry and already-open sunbeams.
+  const distracted=lure&&!e.ignoreLure&&e.id!==7&&d>2.25&&flat(lure,p)<12&&
+   sector(lure.x,lure.z)===sector(p.x,p.z)&&
+   ['idle','search','stalk','rush','withdraw'].includes(e.state)
+  if(distracted){
+   e.active=true;e.memory.copy(lure);e.lost=0
+   if(e.state!=='search')search(e)
+   e.clock=Math.max(e.clock,1.45)
+  }
+  const tracking=!distracted&&(relentless||sight&&exposed&&d<(same?14:6.5)&&
    (following&&(toward>-.32||d<3.5||surface(e.state)||airborne(e.state)||e.state==='warn')||
-    inView&&d<(same?9:4))
+    inView&&d<(same?9:4)))
   e.heard=Math.max(0,e.heard-dt);e.dodge-=dt;e.settle=Math.max(0,e.settle-dt)
   if(!e.heard)e.investigate=false
   if(tracking&&e.active){e.memory.copy(hero);e.lost=0}

@@ -120,8 +120,8 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   if(!state.supplied&&room===3){
    gleam.material.opacity=.58+.14*Math.sin(time*3.6)
    if(flat(hero,cache)<2.55){
-    state.supplied=true;chest.visible=false;restore()
-    sound('bless');burst(cache,2,15,1.6);say('Ossuary cache  ·  Health, water and ammunition',2.3)
+    state.supplied=true;chest.visible=false;restore(true)
+    sound('bless');burst(cache,2,15,1.6);say('Cache  ·  Supplies and one gadget charge',2.3)
    }
   }
   state.cool=Math.max(0,state.cool-dt)

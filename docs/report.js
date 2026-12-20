@@ -135,6 +135,12 @@ export function makeSoundBank(ac,master,noise){
    return
   }
   if(type==='wings'||type==='shriek')return attacks?.(type,master)
+  if(type==='scan')for(const d of [0,.21,.52])tone(940,1300,.37,.115,d)
+  if(type==='lure'){hiss(2200,360,.22,.25);tone(275,89,.31,.15)}
+  if(type==='lurePulse'){tone(93,58,.27,.14);tone(81,50,.26,.096,.17)}
+  if(type==='lantern'){tone(270,1230,.52,.17);hiss(2300,450,1.2,.23)}
+  if(type==='stim'){hiss(7200,1000,.49,.2);tone(61,107,.47,.24)}
+  if(type==='quietShot'){hiss(1780,240,.21,.55);tone(151,49,.23,.36);hiss(5400,620,.12,.1,.047)}
   if(type==='shot')rifle(master)
   if(type==='shotgun'){rifle(master);tone(126,31,.53,.87);hiss(2600,50,.79,.88);hiss(6100,310,.16,.54,.19);hiss(5000,110,.15,.63,.39)}
   if(type==='glass'){hiss(9100,1400,.67,.47);tone(2300,1310,.28,.12);tone(3440,2770,.31,.08,.08);hiss(1400,340,.76,.5,.11)}

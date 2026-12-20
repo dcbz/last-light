@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=68b3d768c9a1">
+<link rel="stylesheet" href="style.css?v=b8bb4e9b6187">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -40,14 +40,22 @@
 <div class="plan-wrap">
 <header><div><div class="label red">St. Vesper Cathedral &nbsp; / &nbsp; 18:42</div><h2>Assault plan</h2></div><button class="close" data-back aria-label="Back to menu"><svg><use href="#close"/></svg></button></header>
 <div class="columns">
+<div class="route">
+<div class="label">Quick plans <b>Gear, entry &amp; traps</b></div>
+<div id="plans" class="choices"></div>
+<p id="strategy"></p>
 <div class="map-panel"><div class="map-frame"><svg id="map" viewBox="0 0 512 430"></svg></div><div class="legend"><span>Entry</span><span>Trap site</span><span>Weak wall</span></div></div>
-<div class="orders">
-<div class="objective">Shoot the nave bell and cleanse the cloister font in either order. The torchlit ossuary holds spare supplies. Slay the Cantor in the crypt. Outrun the horde to the south doors.</div>
 <div class="label">Entry point</div><div id="entry" class="choices"></div>
+</div>
+<div class="orders">
 <div class="label">01 &nbsp; Primary</div><div id="load" class="choices"></div>
-<div class="label">02 &nbsp; Secondary</div><div id="second" class="choices"></div>
+<div id="tuning" class="choices"></div>
 <p id="weaponNote"></p>
-<div class="label">Traps <b id="count"></b></div><div id="snare" class="choices"></div>
+<div class="label">02 &nbsp; Secondary</div><div id="second" class="choices"></div>
+<div class="label">03 &nbsp; Field gadget <b id="uses"></b></div>
+<div id="tools" class="choices"></div>
+<p id="toolNote"></p>
+<div class="label">04 &nbsp; Traps <b id="count"></b></div><div id="snare" class="choices"></div>
 <p id="trapNote"></p>
 <div class="kit">Oak stake <span>+</span> 4 holy water flasks</div>
 <button id="deploy" class="primary"><svg><use href="#play"/></svg><span>Begin assault</span><i></i></button>
@@ -65,14 +73,15 @@
 <div id="prey" hidden><span id="preyName"></span><div><div id="preyBar"></div></div></div>
 <button id="pause" aria-label="Pause">Ⅱ</button>
 <div id="reticle"><i></i><i></i><i></i><i></i></div><svg id="marker" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 5L16 16M32 16L43 5M32 32L43 43M5 43L16 32"/><path d="M5 5L16 16M32 16L43 5M32 32L43 43M5 43L16 32"/></svg>
-<div id="notice"></div><div id="tip"></div>
-<div class="health"><span>✚</span> <strong id="hp"></strong><div class="meter"><div></div></div><small id="traps"></small></div>
+<div id="readouts"></div><div id="notice"></div><div id="tip"></div>
+<div class="health"><span>✚</span> <strong id="hp"></strong><div class="meter"><div></div></div><small id="traps"></small><small id="gadgetStatus"></small></div>
 <div class="ammo"><div id="gun" class="label"></div><strong id="rounds"></strong> <small id="reserve"></small></div>
 <div id="touch">
 <div id="stick" aria-label="Movement joystick"><div></div></div>
 <button id="fire" aria-label="Fire and drag to aim"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M16 1v9M16 22v9M1 16h9M22 16h9"/><circle cx="16" cy="16" r="2" fill="currentColor"/></svg>Fire</button>
 <button id="swap" aria-label="Switch weapon">Swap</button>
 <button id="trap" aria-label="Place trap">Trap</button>
+<button id="gadget" aria-label="Use field gadget">Lure</button>
 <button id="water" aria-label="Throw holy water">Water</button>
 <button id="push" aria-label="Push enemies back">Push</button>
 <button id="stake" aria-label="Stake a downed vampire">Stake</button>
@@ -84,10 +93,12 @@
 <button class="close" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
 <div class="label red">Last Light &nbsp; / &nbsp; St. Vesper</div>
 <div id="manual" hidden><h2>Field manual</h2>
-<div class="keys desktop-keys"><span>Move / Sprint</span><b>W A S D &nbsp; / &nbsp; SHIFT</b><span>Look / Fire</span><b>Mouse &nbsp; / &nbsp; Left click</b><span>Aim</span><b>Right click</b><span>Primary / Secondary</span><b>1 &nbsp; / &nbsp; 2</b><span>Reload</span><b>R</b><span>Shove</span><b>Space</b><span>Place trap</span><b>F</b><span>Stake / Holy water</span><b>E &nbsp; / &nbsp; G</b><span>Fullscreen</span><b>M</b><span>Pause</span><b>Esc &nbsp; / &nbsp; P</b></div>
-<div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b>Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
+<div class="keys desktop-keys"><span>Move / Sprint</span><b>W A S D &nbsp; / &nbsp; SHIFT</b><span>Look / Fire</span><b>Mouse &nbsp; / &nbsp; Left click</b><span>Aim</span><b>Right click</b><span>Primary / Secondary</span><b>1 &nbsp; / &nbsp; 2</b><span>Reload</span><b>R</b><span>Shove</span><b>Space</b><span>Use field gadget</span><b>Q</b><span>Place trap</span><b>F</b><span>Stake / Holy water</span><b>E &nbsp; / &nbsp; G</b><span>Fullscreen</span><b>M</b><span>Pause</span><b>Esc &nbsp; / &nbsp; P</b></div>
+<div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b>Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
+<p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Only your primary weapon can take a modification.</p>
+<p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
 <p>Shove to interrupt a swipe and push a group back. Let your arms recover between shoves. A white hit marker means a hit, gold means a headshot and red means a knockdown or kill.</p>
-<p>The ossuary links the east side of the cloister to the crypt. Follow the torches and look for blue vials on the middle tomb. Walk up to refill health, holy water and ammunition once. Stay in the shadows to slip past distant guards. Torchlight exposes you but won’t burn them.</p>
+<p>The ossuary links the east side of the cloister to the crypt. Follow the torches and look for blue vials on the middle tomb. Walk up to refill health, holy water, ammunition and one gadget charge once. Stay in the shadows to slip past distant guards. Torchlight exposes you but won’t burn them.</p>
 <p>Line up a wall behind a vampire or shoot it against the ceiling to pin it with a crossbow. In open space a bolt only wounds and briefly staggers it.</p>
 <p>Watch where guards look. A single shot usually draws one investigator. Sustained fire can bring others. When a vampire breaks off, move behind cover and walk away from your last position.</p>
 <p>Ring the bell above the nave shrine with a shot or pull its rope with Stake. Each toll stuns the nave for three seconds. You can ring again after ten seconds.</p>
@@ -118,20 +129,21 @@
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
     "./film.js": "./film.js?v=ec67c628d0d3",
     "./finish.js": "./finish.js?v=3f325615c5f3",
-    "./game.js": "./game.js?v=16ab9fc29042",
-    "./gear.js": "./gear.js?v=3ec161de5f6f",
+    "./gadgets.js": "./gadgets.js?v=5e75323aba2c",
+    "./game.js": "./game.js?v=db976db4cc59",
+    "./gear.js": "./gear.js?v=fa8449725383",
     "./handling.js": "./handling.js?v=4390138dd9d1",
     "./holy.js": "./holy.js?v=62621eebdab8",
-    "./hunt.js": "./hunt.js?v=bfa9f64ffc3c",
+    "./hunt.js": "./hunt.js?v=35fe6107e575",
     "./layout.js": "./layout.js?v=9825e9e75c19",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
-    "./models.js": "./models.js?v=c79a115add3a",
+    "./models.js": "./models.js?v=94215322d1ec",
     "./motion.js": "./motion.js?v=e4373af2b141",
     "./ossuary.js": "./ossuary.js?v=54517373bfb3",
     "./patrol.js": "./patrol.js?v=5c1769fcedce",
-    "./plan.js": "./plan.js?v=278b030dffc8",
-    "./report.js": "./report.js?v=448a545cbbca",
-    "./ritual.js": "./ritual.js?v=cecdee4adb9a",
+    "./plan.js": "./plan.js?v=b5e78cc69a9b",
+    "./report.js": "./report.js?v=47c94b10c6d8",
+    "./ritual.js": "./ritual.js?v=9b5689d159ef",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./scene.js": "./scene.js?v=60223651f5b4",
     "./scenery.js": "./scenery.js?v=ca693eb055c2",
@@ -140,13 +152,13 @@
     "./storm.js": "./storm.js?v=c90c4e6be1e2",
     "./thrall-fall.js": "./thrall-fall.js?v=37fe5809145b",
     "./thrall-model.js": "./thrall-model.js?v=9ade92310a32",
-    "./thralls.js": "./thralls.js?v=ed3f1ca43815",
+    "./thralls.js": "./thralls.js?v=34c1cbc261c3",
     "./three.js": "./three.js?v=f7cee3c75334",
-    "./touch.js": "./touch.js?v=74c6a7bbe490",
+    "./touch.js": "./touch.js?v=86d532aadf24",
     "./weather-audio.js": "./weather-audio.js?v=fb337dcccca2",
     "./wings.js": "./wings.js?v=3b319a103b9f"
   }
 }
 </script>
-<script type="module" src="main.js?v=f08c7260f771"></script>
+<script type="module" src="main.js?v=fbe1ecc88237"></script>
 </body></html>

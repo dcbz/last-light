@@ -119,7 +119,32 @@ const shellRed=std(0x881716,.12,.37)
 export function weapon(parent,bow,shotgun=false){
  let g=group(parent),p=group(g),body=bow?brown:gunmetal
  const magazine=group(g,0,-.126,-.41),support=group(g,-.044,-.078,-.59),bolt=group(g),slide=group(g)
- const strings=[]
+ const strings=[],attachment=group(g),spares=[]
+ // Keep the optional hardware separate from the batched weapon. Each
+ // crossbow reserve bolt disappears from its rail as it feeds the string.
+ if(bow){
+  for(const z of [-.46,-.735]){
+   bevel(attachment,gunmetal,-.065,.039,z,.096,.046,.044)
+   bevel(attachment,brass,-.094,.067,z,.068,.013,.031)
+  }
+  for(let i=0;i<2;i++){
+   const spare=group(attachment,-.082-i*.031,.084,-.576)
+   tube(spare,steel,0,0,0,.007,.59)
+   cyl(spare,brass,0,0,-.32,0,.014,.058,5).rotation.x=-PI/2
+   box(spare,brass,0,0,.26,.004,.033,.06)
+   spares.push(spare)
+  }
+ }else if(shotgun){
+  tube(attachment,steel,0,.029,-1.112,.042,.085,24)
+  for(let i=0;i<3;i++)tube(attachment,black,0,.029,-1.09-i*.019,.043,.009,24)
+  for(let i=0;i<4;i++)cyl(attachment,alloy,-.071,.026,-.232-i*.077,.023,.023,.023)
+ }else{
+  tube(attachment,black,0,.002,-1.117,.047,.284,28)
+  tube(attachment,steel,0,.002,-.989,.049,.022,20)
+  for(let j=0;j<9;j++)tube(attachment,gunmetal,0,.002,-1.035-j*.023,.048,.011,24)
+  tube(attachment,brass,0,.002,-1.226,.048,.004,24)
+ }
+ attachment.visible=false
  bevel(p,body,0,0,-.32,.094,.103,.46,.012)
  box(p,black,0,-.045,-.348,.1,.045,.41)
  box(p,black,0,-.095,-.2,.062,.16,.09).rotation.x=-.24
@@ -242,9 +267,11 @@ export function weapon(parent,bow,shotgun=false){
    support.position.y-=.023
   }
   if(bow){
-   const cocked=loaded?1:smooth(.13,.7,progress)
+   const cycling=attachment.visible&&loaded&&item.feed>0
+   const cocked=cycling?1-item.feed/.26:loaded?1:smooth(.13,.7,progress)
+   for(let i=0;i<spares.length;i++)spares[i].visible=item.rounds>i+1||progress>.68
    bolt.visible=loaded||progress>.5
-   const nock=loaded?1:smooth(.5,.82,progress)
+   const nock=cycling?smooth(.45,.94,cocked):loaded?1:smooth(.5,.82,progress)
    bolt.position.set(-.15*(1-nock),.13*(1-nock),.09*(1-nock))
    for(const {string,s} of strings){
     a.set(s*.47,.099,-.5);b.set(0,.076,-.81+cocked*.57)
@@ -253,7 +280,7 @@ export function weapon(parent,bow,shotgun=false){
    }
   }
  }
- const item={g,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
+ const item={g,attachment,spares,feed:0,rounds:0,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
  return item
 }
 for(const m of [gloves,brown,black]){
