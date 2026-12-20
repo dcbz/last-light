@@ -2,6 +2,7 @@ import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots} from './layout.js'
 import {guns,snares,kit,plans,tools,mods} from './gear.js'
+import {rites,lords,rollContract} from './contracts.js'
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -102,7 +103,7 @@ function back(){
 }
 $('#dismiss').onclick=back
 window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Escape'||e.code==='KeyP'&&['play','paused'].includes(state))back();else if(e.code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)brief()})
-let entry=1,load=kit(0),selected=new Set()
+let contract,entry=1,load=kit(0),selected=new Set()
 try{
  const saved=JSON.parse(localStorage.getItem('lastLightKit'))
  if(saved&&guns[saved.primary]&&guns[saved.secondary]&&saved.primary!==saved.secondary&&snares[saved.trap]){
@@ -115,7 +116,7 @@ function save(){
  try{localStorage.setItem('lastLightKit',JSON.stringify({...load,entry,sites:[...selected]}))}catch{}
  draw()
 }
-function brief(){screen('brief');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})}
+function brief(){contract=rollContract(contract);screen('brief');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})}
 $('#plan').onclick=brief;$('#again').onclick=brief
 const toolIcons=[
  '<path d="M14 3h12v4H14zM16 7v6L9 24a9 9 0 0 0 8 13h6a9 9 0 0 0 8-13l-7-11V7M11 21h18"/><path fill="currentColor" d="M20 24l-3 5a3.4 3.4 0 1 0 6 0z"/>',
@@ -140,7 +141,8 @@ function draw(){
  choices('plans',plans.map(p=>p.name),preset,i=>{
   const p=plans[i];entry=p.entry;load=kit(p);selected=new Set(p.sites)
  })
- $('#strategy').textContent=plans[preset]?.hint||'Ring the bell and cleanse the font in either order. Hunt the Cantor, then escape through the south doors.'
+ $('#assignment').innerHTML=contract.required.map((id,i)=>'<span><b>0'+(i+1)+'</b>'+rites[id].label+'</span>').join('')+'<span><b>HUNT</b>'+lords[contract.lord].name+'</span>'
+ $('#strategy').textContent=plans[preset]?.hint||'Complete the three rites in any order, then enter the upper crypt. Escape through the south doors.'
  choices('entry',entryNames,entry,i=>entry=i)
  for(const [id,slot,other] of [['load','primary','secondary'],['second','secondary','primary']]){
   choices(id,weapons,load[slot],i=>{
@@ -159,7 +161,7 @@ function draw(){
  $('#toolNote').textContent=tool.desc
  $('#trapNote').textContent=snares[load.trap].desc+' '+(handheld?'Tap':'Click')+' blue sites to place or remove traps.'
  $('#count').textContent=selected.size+' / 3 PLACED'
- $('#map').innerHTML=diagram({entry,selected})
+ $('#map').innerHTML=diagram({entry,selected,mission:contract})
  all('#map [role]').forEach(b=>{let click=()=>{let i=+b.dataset.i;if(i>=spots.length)entry=i-spots.length;else if(selected.has(i))selected.delete(i);else if(selected.size<3)selected.add(i);else{$('#count').textContent='3 / 3 · REMOVE ONE FIRST';return}sound('ui');save()};b.onclick=click;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}}})
 }
 function elapsed(seconds){
@@ -167,7 +169,7 @@ function elapsed(seconds){
 }
 function finish(stats){
  screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
- $('#end p').textContent=stats.escaped?'The Cantor is dead. You made it out of St. Vesper before nightfall.':stats.cantor?'The horde caught you. Use holy water to clear the route to the south doors.':'The rite continues. Try the other approach or use the bell to stagger the pack.'
+ $('#end p').textContent=stats.escaped?stats.boss+' is dead. You made it out of St. Vesper before nightfall.':stats.bossSlain?'The horde caught you. Use holy water to clear the route to the south doors.':'The rite continues. Try the other approach or use the bell to stagger the pack.'
  let best=0
  try{
   best=Number(localStorage.getItem('lastLightRitualTime'))||0
@@ -175,7 +177,7 @@ function finish(stats){
    best=stats.time;localStorage.setItem('lastLightRitualTime',String(best))
   }
  }catch{}
- const results=[['Cantor',stats.cantor?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Gadget uses',stats.gadgets],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
+ const results=[['Rites complete',(stats.rites||0)+' / 3'],[stats.boss,stats.bossSlain?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Gadget uses',stats.gadgets],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
  if(best)results.push(['Fastest escape',elapsed(best)])
  $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
@@ -184,7 +186,7 @@ $('#deploy').onclick=async()=>{
  $('#brief').inert=true
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  try{if(!game)game=(await import('./game.js')).createGame({pref,sound,finish,onPause:()=>screen('paused')})
- screen('play');game.start(entries[entry],{...load},[...selected].map(i=>spots[i]));sound('start')
+ screen('play');game.start(entries[entry],{...load,contract},[...selected].map(i=>spots[i]));sound('start')
  }catch(e){console.error(e);screen('brief');$('#weaponNote').textContent='Unable to start 3D rendering. Enable WebGL 2 or try another browser.'}
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }

@@ -2,6 +2,7 @@ import {storm} from './storm.js'
 import {glassLight} from './scenery.js'
 import {dusk,particles} from './atmosphere.js'
 import {ossuary,darkness} from './ossuary.js'
+import {buildAnnexes} from './annex.js'
 import {wings,braziers} from './wings.js'
 import * as T from './three.js'
 import {handheld} from './touch.js'
@@ -347,6 +348,7 @@ export function cathedral(scene){
  }
  for(let i=0;i<40;i++){let x=rand(-9,9),z=rand(-14,14);pool(fx,x,z,rand(.6,3),rand(.5,4),0,.33)}
  wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
+ buildAnnexes({env,fx,block,stone,rock,wood,brass,iron,floor,arch,candles,colliders,lights,cloth})
  const fire=ossuary({env,fx,block,support,stone,rock,wood,brass,iron,arch,lights})
  compact(furnishings)
  for(const part of furnishings.children)part.layers.enable(3)

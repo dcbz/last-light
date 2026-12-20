@@ -269,3 +269,15 @@ body{touch-action:auto}
  #brief .orders{justify-content:flex-start}
  #brief #deploy{margin-top:auto}
 }
+#assignment{display:grid;grid-template-columns:repeat(2,auto);gap:9px clamp(16px,3vw,44px);margin:0 auto;text-align:left;font:16px/1.2 Barlow,sans-serif}
+#assignment span{display:flex;align-items:center;gap:9px}
+#assignment b{font:600 12px/1 Barlow,sans-serif;letter-spacing:1px;color:#ffbb76}
+#assignment span:last-child b{color:#ff6447}
+@media(max-width:850px){
+ #brief header{flex-wrap:wrap}
+ #assignment{width:100%;order:3;margin:16px 0 0;gap:8px;font-size:15px}
+}
+@media(max-width:450px){
+ #assignment{font-size:13px;grid-template-columns:1fr 1fr}
+ #assignment span{gap:5px}
+}

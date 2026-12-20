@@ -4,6 +4,8 @@ import {mesh,line,glow,cyl,pool,std,lit,PI,group} from './scene.js'
 import {sconces} from './layout.js'
 const {smoothstep}=T.MathUtils
 export function darkness(x,z){
+ if(z< -25)return 1-.12*smoothstep(28-x,0,11)
+ if(z>7&&x>12)return 0
  return z< -15?smoothstep(x,18.6,22.7):smoothstep(x,22.1,25.5)
 }
 

@@ -1,15 +1,12 @@
 import * as T from './three.js'
 import {V,PI,mesh,cyl,line,box,oval,group,lit,std,glow,pool,compact,tex} from './scene.js'
-import {sector,relic} from './layout.js'
+import {rites,lords} from './contracts.js'
+import {sector,relic,annex} from './layout.js'
 
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const bell=new V(0,5.58,-4.95),font=new V(16.7,1.34,-2.4),gate=new V(0,1.3,14.42)
 const crypt=new V(12.3,1.25,-21.8)
-const door=(x,z)=>new V(x,1.65,z)
-const north=[door(-4.5,-15.5),door(4.5,-15.5)],east=[door(10,5),door(10,-5)]
-const passage=door(16,-14),sideDoor=door(22.3,4.5),cryptLink=door(18.6,-20)
 const cache=new V(relic[0],1.63,relic[1])
-const closest=(p,list)=>flat(p,list[0])<flat(p,list[1])?list[0]:list[1]
 export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hunters,horde}){
  const state={},brass=std(0xb6773e,.54,.44),iron=std(0x30252a,.63,.38)
  brass.normalMap=tex('leather-n.webp',false)
@@ -78,13 +75,68 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  const shroud=glow(curse,0,.26,0,0xff2106,4.8,1.56,.48)
  const flare=glow(scene,crypt.x,1.64,crypt.z,0xeb1900,5,4,.9)
  const boss=()=>enemies[7]
- function reset(){
+ // Shootable reliquaries exist only on their assigned runs.
+ const targets=[]
+ for(const [id,x,y,z] of [['heart',0,2.58,-12.23],['tower',33.5,7.53,8.15],['tower',37.75,8.14,11.5],['tower',33.5,7.53,14.85]]){
+  const g=group(scene,x,y,z),red=std(0xa31318,.31,.23)
+  red.emissive.setHex(0xb50d00)
+  if(id==='tower')for(const side of [-1,1]){
+   const a=[side*.36,.41,0],b=[side*(z===11.5?1.33:1.65),9.15-y,z===11.5?-.75:-.65]
+   line(g,iron,a,b,.024)
+   for(let k=1;k<12;k++){
+    const u=k/12
+    oval(g,brass,a[0]*(1-u)+b[0]*u,a[1]*(1-u)+b[1]*u,b[2]*u,.042,.067,.042)
+   }
+  }
+  g.rotation.y=z===11.5?-PI/2:z===14.85?PI:0
+  const gem=mesh(g,new T.OctahedronGeometry(.36),red)
+  gem.scale.set(.82,1.23,.82);gem.rotation.y=.46
+  for(const r of [.49,.55])mesh(g,new T.TorusGeometry(r,.027,6,36),brass)
+  for(let i=0;i<8;i++){
+   const a=i*PI/4
+   box(g,runes,.57*Math.sin(a),.57*Math.cos(a),0,.04,.22,.05).rotation.z=-a
+  }
+  compact(g)
+  const halo=glow(g,0,0,.12,0xff230f,2.7,2.7,.54)
+  targets.push({id,g,halo,seal:true})
+ }
+ const tomb=new V(11,-2.75,-32),ward=group(scene,11,-4.46,-32)
+ for(const r of [3.2,3.35])mesh(ward,new T.RingGeometry(r-.047,r,64),glass).rotation.x=-PI/2
+ for(let i=0;i<32;i++){
+  const a=i*PI/16
+  box(ward,glass,3.25*Math.sin(a),0,3.25*Math.cos(a),.032,.019,i%4?.23:.6).rotation.y=a
+ }
+ compact(ward)
+ const lane=group(scene),blue=lit(0x98eeff),axis=new V(),offset=new V()
+ for(const s of [-1,1])box(lane,blue,s*.94,.052,0,.066,.043,16)
+ box(lane,new T.MeshBasicMaterial({color:0x55bfff,transparent:true,opacity:.31,depthWrite:false}),0,.041,0,1.88,.02,16)
+ const ground={heart:targets[0].g.position,tower:targets[1].g.position,vault:tomb,supplied:cache,bell,font}
+ function reset(contract){
+  Object.assign(state,contract,{heart:false,tower:false,vault:false,seals:0,hold:0,ambush:false,defend:false,count:0})
+  const lord=lords[state.lord]
+  boss().kind=lord.name;boss().maxHp=lord.hp
+  state.warning=lord.warning
+  for(const t of targets)t.g.visible=state.required.includes(t.id)
+  lane.visible=false;ward.visible=state.required.includes('vault')
+  ruby.color.setHex(lord.color);aura.material.color.setHex(lord.color);shroud.material.color.setHex(lord.color);flare.material.color.setHex(lord.color)
   chest.visible=true
   Object.assign(state,{supplied:false,bell:false,font:false,progress:0,cool:0,awakened:false,escape:false,chant:0,next:3.8,beat:3})
   wave.visible=curse.visible=escape.visible=flare.visible=false
   assembly.rotation.x=0
   surface.color.setHex(0x970d10);light.material.color.setHex(0xff2408);court.material.color.setHex(0xff3422)
   const e=boss();e.hp=0;e.g.visible=false;e.sealed=true;e.chant=0
+ }
+ function shatter(t){
+  if(!t.g.visible)return
+  t.g.visible=false;burst(t.g.position,3,33,2.7);sound('glass')
+  if(t.id==='heart'){
+   state.heart=true;say('Heart destroyed  ·  The choir stirs')
+   horde.spawn(-4.5,-13.8);horde.spawn(4.5,-13.8)
+  }else{
+   state.tower=++state.seals===3
+   say(state.tower?'Tower seals shattered':state.seals+' / 3 seals shattered')
+   if(state.tower)sound('bell')
+  }
  }
  function ring(){
   if(state.cool>0)return
@@ -104,7 +156,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   say('Font restored  ·  Health, water and ammunition',2.3)
  }
  function escaped(){
-  state.escape=escape.visible=true;state.chant=0;curse.visible=false
+  state.escape=escape.visible=true;state.chant=0;curse.visible=lane.visible=false
   sound('bell');sound('escape')
   for(const e of enemies)if(e.hp>0){e.active=true;e.guard=9}
   say('Thrall horde  ·  Run for the south doors',3.1)
@@ -113,7 +165,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   const e=boss()
   state.awakened=true;e.sealed=false;e.g.visible=true;e.hp=e.maxHp;e.active=true;e.stun=1.15
   flare.visible=true;fx.smoke(crypt,3.4,0x581119,.93);burst(crypt,3,36,1.61)
-  sound('cantor',e);say('The Cantor  ·  Evade the red circle',2.4)
+  sound('cantor',e);say(e.kind+'  ·  '+state.warning,2.4)
  }
  function tick(dt,time){
   const room=sector(hero.x,hero.z),e=boss()
@@ -137,26 +189,58 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
    state.progress=T.MathUtils.clamp(state.progress+dt*(flat(hero,font)<3.85?.355:-.48),0,1)
    if(state.progress>=1)bless()
   }else for(const f of enemies)if(f.hp>0&&f.g.position.y<1&&flat(f.g.position,font)<5.5)f.wet=Math.max(f.wet,1.9)
-  if(state.bell&&state.font&&!state.awakened&&room===2)wake()
+  for(const t of targets)if(t.g.visible)t.halo.material.opacity=.49+.18*Math.sin(5*time)
+  if(!state.ambush&&annex(hero.x,hero.z)==='tower'&&hero.x>24){
+   state.ambush=true;sound('horde')
+   for(const [x,z] of [[31.4,9],[31.4,14],[35,10],[35,13],[37,11.5]])horde.spawn(x,z)
+  }
+  if(ward.visible){
+   ward.rotation.y=time*.16
+   const near=flat(hero,tomb)<3.35
+   if(!state.defend&&near){
+    state.defend=true;sound('horde');say('Stay inside the blue circle',1.8)
+    for(const [x,z] of [[16.9,-32],[15,-35.6],[14.3,-28.2],[8,-34],[8,-30],[18.4,-32]])horde.spawn(x,z)
+   }
+   state.hold=T.MathUtils.clamp(state.hold+dt*(near?.2:-.095),0,1)
+   if(state.hold===1){
+    state.vault=true;ward.visible=false;sound('bless');burst(tomb,2,45,3);say('Tomb consecrated')
+    horde.purge(tomb,5)
+   }
+  }
+  const count=state.required.reduce((n,key)=>n+Number(state[key]),0)
+  if(count===3&&state.count<3)say('Rites complete  ·  Enter the upper crypt',2.4)
+  state.count=count
+  if(count===3&&!state.awakened&&room===2)wake()
   if(state.awakened&&!state.escape){
    flare.visible=e.stun>0&&e.state==='idle'
    const rage=e.hp<e.maxHp*.5
-   if(e.wet||e.state==='down'||room!==sector(e.g.position.x,e.g.position.z)){
+   if(e.wet||e.state==='down'||annex(hero.x,hero.z)||room!==sector(e.g.position.x,e.g.position.z)){
     if(state.chant)sound('glass')
-    state.chant=0;state.next=3.25;curse.visible=false
+    state.chant=0;state.next=3.25;curse.visible=lane.visible=false
    }else if(state.chant){
     state.chant=Math.max(0,state.chant-dt)
     curse.rotation.y=time*2.6;aura.material.opacity=.75+.25*Math.sin(time*16)
     shroud.material.opacity=.13+.47*(1-state.chant/2)
     if(!state.chant){
-     curse.visible=false;burst(curse.position,3,52,2.6);sound('burn')
+     curse.visible=lane.visible=false;burst(curse.position,3,52,2.6);sound('burn')
      fx.smoke(curse.position,3,0x912211,.9)
-     if(flat(hero,curse.position)<2.09)damage(e,26)
+     if(state.lord===1)horde.brood(room,rage?6:4)
+     else if(state.lord===2){
+      offset.subVectors(hero,lane.position).setY(0)
+      if(Math.abs(offset.dot(axis))<8&&Math.abs(offset.x*axis.z-offset.z*axis.x)<.94)damage(e,34)
+     }else if(flat(hero,curse.position)<2.09)damage(e,26)
      state.next=rage?3.7:5
     }
    }else if((state.next-=dt)<=0){
-    state.chant=rage?1.48:2;curse.visible=true;curse.position.copy(hero).setY(0)
-    sound('curse');say('Move out of the circle',1.4)
+    state.chant=rage?1.48:2
+    curse.position.copy(state.lord===1?e.g.position:hero).setY(hero.y-1.65)
+    if(state.lord===2){
+     lane.visible=true;lane.position.copy(curse.position)
+     axis.subVectors(hero,e.g.position).setY(0).normalize()
+     if(!axis.lengthSq())axis.z=1
+     lane.rotation.y=Math.atan2(axis.x,axis.z)
+    }else curse.visible=true
+    sound('curse');say(state.warning,1.4)
    }
   }
   e.chant=state.chant
@@ -168,23 +252,20 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   }
  }
  function goal(){
-  const room=sector(hero.x,hero.z)
-  if(room===3){
-   if(state.escape)return ['Escape via cloister',sideDoor]
-   if(state.bell&&state.font)return state.awakened?['Slay the Cantor',boss().g.position]:['Enter the crypt',cryptLink]
-   if(!state.font)return ['Cleanse the font',sideDoor]
-   return ['Shoot the bell',hero.z< -14?cryptLink:sideDoor]
-  }
-  const approach=room===1?passage:closest(hero,north)
-  if(state.escape)return ['Escape south',room===2?closest(hero,north):room===1?closest(hero,east):gate]
-  if(state.bell&&state.font){
-   if(!state.awakened)return ['Enter the crypt',room===2?crypt:approach]
-   return ['Slay the Cantor',boss().g.position]
-  }
-  if(!state.font&&(room===1||state.bell))return ['Cleanse the font',room===1?font:room===0?closest(hero,east):passage]
-  return ['Shoot the bell',room===0?bell:room===1?closest(hero,east):closest(hero,north)]
+  if(state.escape)return ['Escape south',gate]
+  if(state.awakened)return ['Slay '+boss().kind,boss().g.position]
+  const pending=state.required.filter(id=>!state[id])
+  if(!pending.length)return ['3/3  ·  Enter the upper crypt',crypt]
+  const area=annex(hero.x,hero.z),room=sector(hero.x,hero.z)
+  const score=id=>flat(hero,ground[id])+(area===id?-100:rites[id].room===room?-15:0)
+  const id=pending.reduce((a,b)=>score(a)<score(b)?a:b)
+  const seals=id==='tower'?targets.find(t=>t.id===id&&t.g.visible):null
+  const pos=seals?.g.position||ground[id]
+  const label=seals&&area===id?'Shoot seals '+state.seals+'/3':rites[id].label
+  return [state.count+'/3  ·  '+label,pos]
  }
- return {reset,tick,state,goal,ring,escaped,bell,font,gate,
+ return {reset,tick,state,goal,ring,escaped,bell,font,gate,targets,shatter,
+  nearTomb:()=>ward.visible&&flat(hero,tomb)<3.35,
   splash(p){if(flat(p,font)<2.55&&p.y<3.5)bless()},
   nearCord:()=>flat(hero,{x:.64,z:-3.94})<1.55&&hero.z>bell.z&&!state.cool,
   nearFont:()=>!state.font&&flat(hero,font)<3.85,

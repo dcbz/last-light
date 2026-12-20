@@ -2,7 +2,11 @@
 
 **[Play Last Light on GitHub Pages](https://dcbz.github.io/last-light/)**
 
-A single-player WebGL 2 assault on St. Vesper Cathedral. Choose two weapons, pick a trap type, and decide which part of the ritual to tackle first. Eight vampires guard the grounds and packs of thralls rise during the assault. Only the Cantor has to die.
+A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws three objectives and one vampire lord. Study the map, choose an entry and customize your gear. Only the marked lord has to die.
+
+| The bell tower | The lower crypt |
+| --- | --- |
+| ![Three seals suspended around a bronze bell above the cloister](docs/tower.webp) | ![A ward surrounds the sarcophagus in the lower crypt](docs/lower-crypt.webp) |
 
 [Watch the storm roll in](https://dcbz.github.io/last-light/storm.mp4). This 10-second in-engine montage contains lightning flashes. It uses staged encounters, slowed attacks and the game's rain and thunder with the HUD hidden.
 
@@ -24,10 +28,18 @@ Audio starts after your first tap or click. Use **Settings → Music volume** to
 
 ## The mission
 
-- **Nave** — Shoot the bronze bell above the shrine or use the stake control beside its rope. The toll staggers nearby vampires. Ring it again after ten seconds to cover your retreat.
-- **Cloister** — Stay beside the blood-red font for three seconds or throw holy water into it. Restoring it replenishes health, water and ammunition. You can start here and visit the nave second.
-- **Crypt** — Once both rites are complete, enter the crypt to draw out the crowned Cantor. Step outside the red circle before it erupts, or interrupt his chant with holy water. A UV mine only wounds him while he is above half health.
-- **Extraction** — After the Cantor falls, the south doors swing open and the survivors give chase alongside a growing horde of thralls. Reach the lit churchyard entrance in the nave. The game records your fastest successful escape on this device.
+Each briefing picks three of six rites, always including the tower or the lower crypt. The next briefing changes both the trio and the boss. Gear changes keep your assignment intact. Complete the gold diamonds in any order. Pause and open **Field map** to check the list.
+
+- **Nave bell** — Shoot the bronze bell above the shrine or pull its rope with the stake control. Ring it every ten seconds to stagger the nave guards.
+- **Altar heart** — Destroy the ruby suspended over the altar. Watch the flanking doors for thralls.
+- **Cloister font** — Stay beside the dead tree for three seconds or throw holy water at its roots. The font restores health, water and ammunition.
+- **Ossuary cache** — Recover the blue vials on the central tomb. The bell, cache and font still work as optional aids on other assignments.
+- **Bell tower** — Take the south cloister passage, turn east and climb the stairs. Shoot the three hanging seals while fighting off a pack.
+- **Lower crypt** — Enter the dark tunnel at the north end of the ossuary, turn west and descend. Defend the blue circle for five seconds. Progress drains if you leave.
+
+Enter the **upper crypt** after the third rite. The Cantor marks a red circle underfoot. The Widow summons thralls. The Warden lines up a blue beam you can sidestep. Holy water interrupts all three. UV mines wound a boss above half health. Finish the fight with a stake or sunlight.
+
+When the boss falls, the south doors swing open. Sprint through the nave to the lit churchyard entrance. The game records your fastest successful escape on this device.
 
 ## The thrall horde
 
@@ -35,17 +47,17 @@ Audio starts after your first tap or click. Use **Settings → Music volume** to
 
 Look for empty eye slits in a stitched linen sack, rope bindings and ragged work clothes. These are the one-hit thralls. The fanged vampires can recover from gunfire, so keep a stake ready for them. A thrall’s stride, the weapon and where the shot lands determine how it falls. Bodies settle on the floor and fade after a short delay.
 
-The first rite wakes four thralls, followed by three more. The second wakes seven, followed by four. Local gunfire shortens the gap. Before the final escape, break sight and move quietly to shake a pack. Any bullet, pellet or bolt kills a thrall. A stake jab can sweep up to three in front of you. Ring the bell again to stun the nave, or lead the pack into sunlight, a UV mine or the pool left by a flask of holy water.
+The bell and font each wake two waves. Whichever you trigger first wakes four thralls followed by three more. The other wakes seven followed by four. Local gunfire shortens the gap. Before the final escape, break sight and move quietly to shake a pack. Any bullet, pellet or bolt kills a thrall. A stake jab can sweep up to three in front of you. Ring the bell again to stun the nave, or lead the pack into sunlight, a UV mine or the pool left by a flask of holy water.
 
-When the Cantor dies, 33 more thralls rush in from all four areas. Reinforcements keep coming, up to 80 active thralls on desktop or 56 on handheld devices. The HUD switches to the live thrall count during extraction. A crowd in your path slows you down, so open a gap and sprint through. You can escape with enemies still alive.
+When the boss dies, up to 33 more thralls rush in from the main halls. Reinforcements keep coming, up to 80 active thralls on desktop or 56 on handheld devices. The HUD switches to the live thrall count during extraction. A crowd in your path slows you down, so open a gap and sprint through. You can escape with enemies still alive.
 
 ## The ossuary
 
 [Watch the nine-second in-game preview](https://dcbz.github.io/last-light/ossuary.mp4). It uses a scripted camera, the game’s score and three views of the new wing with the HUD hidden.
 
-Choose **Ossuary** in the assault plan or take the east passage near the south end of the cloister. The three vaulted halls add 528 square metres. Follow the orange torch marks on the map to the northwest passage into the crypt. Two guards patrol opposite ends of the wing. Three more patrol the nave, one guards the cloister and one watches the crypt while the Cantor sleeps.
+Choose **Ossuary** in the assault plan or take the east passage near the south end of the cloister. The three vaulted halls add 528 square metres. Follow the orange torch marks on the map to the northwest passage into the crypt. Two guards patrol opposite ends of the wing. Three more patrol the nave, one guards the cloister and one watches the crypt while the boss sleeps.
 
-- Walk up to the blue vials on the central tomb for 45 health, a holy water refill and extra ammunition once per run.
+- Walk up to the blue vials on the central tomb for 45 health, a holy water refill, one gadget charge and extra ammunition once per run.
 - Unalerted guards lose sight of a quiet player in the dark beyond 5.5 metres. Stepping into torchlight exposes you. Sprinting and gunshots still carry in the dark.
 - Torch flames flicker and throw sparks. Only sunlight from a breach burns vampires.
 
@@ -62,7 +74,7 @@ Vampires shield their eyes and retreat from a nearby beam. They can run around i
 - Pass through either blue-lit east door to reach the roofless cloister. Use its central stone font and arcades for cover.
 - Go behind the altar through the amber-lit passages, or come in through the north end of the cloister to flank the crypt.
 - In the west aisle, shoot the wooden shutters or glowing cracks. Sunlight reaches at most 6.83 metres and stops at masonry, tombs and other solid cover. The crypt and cloister stay dark even if you open all 63 panels.
-- Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 23 trap sites.
+- Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 25 trap sites.
 
 ![A Ravager winding up for a claw strike in the nave](docs/ambush.webp)
 
@@ -76,7 +88,7 @@ Seven guards walk separate routes through the nave, cloister, crypt and ossuary.
 
 A lone shot usually draws one investigator. Keep firing and more guards join the hunt. Sprinting carries less far than a gunshot. Pulling the bell rope stuns the nave without giving away your position.
 
-After a swipe or missed dive, watch for a vampire pulling back into cover. Use that window to reload, set a trap or break sight. Walk away from the spot where you were last seen. Guards check that spot, sweep the area and return to patrol. The Cantor and the extraction horde keep pursuing you.
+After a swipe or missed dive, watch for a vampire pulling back into cover. Use that window to reload, set a trap or break sight. Walk away from the spot where you were last seen. Guards check that spot, sweep the area and return to patrol. The boss and the extraction horde keep pursuing you.
 
 A hunter can sidestep your aim while its partner closes in. Keep track of any that scatter into bats. The flock evades gunfire until it reforms on the masonry or rafters. You can shoot a vampire while it crawls upside down or leaps between surfaces.
 
@@ -84,11 +96,24 @@ Flaring eyes, a shriek and an orange direction marker warn of a dive. The attack
 
 ## Loadout and finishers
 
+Ambush, Ghost, Bulwark and Breakout set your entry, weapons, modification, gadget and two trap sites. Customize any part. The game remembers your kit on this device.
+
+Press **Q** or tap the gadget beside **Water**. Choose one before deploying.
+
+| Gadget | Charges | Use |
+| --- | --- | --- |
+| Blood lure | 2 | Draw nearby guards and thralls toward a trap for eight seconds. Shooting a guard breaks the distraction. |
+| Echo lens | 3 | Track vampires within 18 metres through walls for ten seconds. |
+| UV lantern | 1 | Protect a 3.5-metre circle for seven seconds. Stun guards, scatter bats and kill thralls. The boss resists. |
+| Adrenaline | 2 | Recover 35 health and move 25% faster through crowds for five seconds. |
+
+Your primary can take a suppressor, a repeating bow mechanism or silver slugs. The suppressor cuts gunshot range from 17 to 7 metres at a 20% damage penalty. The repeater fires three lighter bolts per load and loses its pin. Slugs replace the pellet spread with one precise shot.
+
 - Choose two of the rifle, crossbow and pump shotgun. The shotgun fires ten pellets and loses power beyond five metres. Silver bolts wound and briefly stagger vampires in the open. Line up a wall or ceiling within one metre behind the hit to pin a vampire for 3.6 seconds. Shooting up at a hanging vampire can pin it to its support. Breaking a panel releases a vampire pinned to it. Your selections are saved on this device.
 - Shooting downs a vampire for eight seconds. Approach, face it and stake it to recover up to 15 health. Survivors rise with over half their health. Elders take more punishment and Ravagers strike harder. Wounded vampires look for cover, and pack members may rush you during a reload or finisher.
 - Place three UV mines to knock down groups for five seconds, or take three stake traps to finish individual vampires at half health or less. You can carry any traps you leave off the map.
 - Four flasks of holy water can interrupt bat flight. The splash hurts vampires and leaves a seven-second pool. Soaked vampires move slowly, cannot turn into bats and take 60% more weapon damage.
-- Press **Space** or tap **Push** to shove enemies in front of you. The shove interrupts swipes and moves thralls farther than vampires. The Cantor resists most of the push. Recovery takes about 1.3 seconds.
+- Press **Space** or tap **Push** to shove enemies in front of you. The shove interrupts swipes and moves thralls farther than vampires. The boss resists most of the push. Recovery takes about 1.3 seconds.
 - A stake jab can push back a standing attacker. Sunlight can kill a vampire even at full health.
 
 ## Shooting
@@ -118,7 +143,7 @@ From this directory, run `python3 -m http.server 8031 --directory docs --bind 12
 - WASD to move and Shift to sprint
 - Mouse to look, left click to fire, right click to aim
 - 1 and 2 to select your weapons, R to reload
-- E to stake or jab, G to throw holy water, F to deploy a trap
+- E to stake or jab, G to throw holy water, F to deploy a trap, Q to use your gadget
 - M to toggle fullscreen, P or Escape to pause
 - Arrow keys to look, Space to shove
 
@@ -128,7 +153,7 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks lightning timing, stereo weather samples, vampire shadow layers, world depth and weapon separation on both camera types, recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, the ossuary’s alternate passages, shadow detection, one-use resupply, seven complete patrol circuits, idle gestures, directional detection, noise investigation, pursuit and disengagement, melee shoves, hit markers, staggered waves, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. Both runs check one-hit thrall kills, directional impacts and falls at 30, 60 and 120 Hz, cover, crowd pressure, area damage, the reinforcement limit, extraction and restart. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks lightning timing, stereo weather samples, vampire shadow layers, world depth and weapon separation on both camera types, recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, the ossuary’s alternate passages, shadow detection, one-use resupply, seven complete patrol circuits, idle gestures, directional detection, noise investigation, pursuit and disengagement, melee shoves, hit markers, staggered waves, all 48 assignment and boss combinations, the two stairways, tomb defence, tower seals, weapon modifications, gadgets, three boss powers and a crossbow and stake escape. Both runs check one-hit thrall kills, directional impacts and falls at 30, 60 and 120 Hz, cover, crowd pressure, area damage, the reinforcement limit, extraction and restart. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
 

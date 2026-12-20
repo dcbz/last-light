@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=b8bb4e9b6187">
+<link rel="stylesheet" href="style.css?v=3e4b3e64fef7">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -38,7 +38,7 @@
 <div id="utility"><button id="audio" title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button><button id="fullscreen" data-full title="Toggle fullscreen" aria-label="Toggle fullscreen"><svg><use href="#full"/></svg><span>Fullscreen</span></button></div>
 <section id="brief" class="screen veil" hidden>
 <div class="plan-wrap">
-<header><div><div class="label red">St. Vesper Cathedral &nbsp; / &nbsp; 18:42</div><h2>Assault plan</h2></div><button class="close" data-back aria-label="Back to menu"><svg><use href="#close"/></svg></button></header>
+<header><div><div class="label red">St. Vesper Cathedral &nbsp; / &nbsp; 18:42</div><h2>Assault plan</h2></div><div id="assignment" aria-label="Complete three rites in any order, then hunt the boss"></div><button class="close" data-back aria-label="Back to menu"><svg><use href="#close"/></svg></button></header>
 <div class="columns">
 <div class="route">
 <div class="label">Quick plans <b>Gear, entry &amp; traps</b></div>
@@ -68,7 +68,7 @@
 <div id="order"><i></i><span id="objective"></span></div>
 <div id="waypoint"><b id="wayGlyph"></b><span id="wayDist"></span></div>
 <div id="boss" hidden><span id="bossName"></span><div><div id="bossBar"></div></div></div>
-<div id="rite" hidden>Restoring the font<div><div id="riteBar"></div></div></div>
+<div id="rite" hidden><span id="riteName">Restoring the font</span><div><div id="riteBar"></div></div></div>
 <button id="wide" data-full title="Fullscreen (M)"><svg><use href="#full"/></svg><span>Fullscreen</span></button>
 <div id="prey" hidden><span id="preyName"></span><div><div id="preyBar"></div></div></div>
 <button id="pause" aria-label="Pause">Ⅱ</button>
@@ -102,8 +102,10 @@
 <p>Line up a wall behind a vampire or shoot it against the ceiling to pin it with a crossbow. In open space a bolt only wounds and briefly staggers it.</p>
 <p>Watch where guards look. A single shot usually draws one investigator. Sustained fire can bring others. When a vampire breaks off, move behind cover and walk away from your last position.</p>
 <p>Ring the bell above the nave shrine with a shot or pull its rope with Stake. Each toll stuns the nave for three seconds. You can ring again after ten seconds.</p>
-<p>Stand beside the dead tree for three seconds or throw holy water at its roots. The font restores health and supplies, and slows the coven. With both rites complete, enter the crypt and hunt the crowned Cantor. Leave his red circle before it erupts, or soak him to stop the curse. Escape south through the nave. You can leave other vampires alive.</p>
-<p>Each rite wakes thralls in two groups. Gunfire brings the second group sooner. One hit kills a thrall. Jab to clear up to three at arm’s length. Holy water and UV mines clear groups. When the Cantor dies, the horde keeps coming until you reach the south doors.</p>
+<p>Stand beside the dead tree for three seconds or throw holy water at its roots. The font restores health and supplies, and slows the coven. The font, cache and bell also work when they are outside your assignment.</p>
+<p>Complete all three marked rites in any order. Shoot the red heart above the nave altar if it appears. Climb the south cloister stairs and shoot three red seals around the tower bell. For the lower crypt, go through the north ossuary door, turn left and descend. Stay inside the tomb circle for five seconds.</p>
+<p>Enter the upper crypt to wake your target. Dodge the Cantor’s circle, clear the Widow’s brood or sidestep the Warden’s blue beam. Holy water interrupts all three. Stake your target or use sunlight, then escape south through the nave.</p>
+<p>The bell and font wake thralls in two groups. Gunfire brings the second group sooner. One hit kills a thrall. Jab to clear up to three at arm’s length. Holy water and UV mines clear groups. When the boss dies, the horde keeps coming until you reach the south doors.</p>
 <p>Track the bats to see where a vampire reforms. Watch the rafters for flaring eyes. When you hear a shriek, sidestep the dive or draw it onto a UV trap. Headshots bring them down faster. Face a fallen vampire within two metres and stake it before it rises. Each hand stake restores up to 15 health. Use the stake against a standing enemy to jab it back if you run out of ammo.</p>
 <p>Throw holy water at a pack or a cloud of bats. The splash forces vampires back into flesh. Its glowing pool lasts seven seconds. Soaked vampires move slowly, cannot vanish and take 60% more damage.</p>
 <p>Vampires avoid open beams. Wait until one runs alongside the west wall, then shoot the shutters or cracked stone beside it. Sunlight stops at tombs, pillars and screens. Use the blue-lit doors to flank through the cloister, or slip behind the altar to reach the crypt. Pause to check your position.</p>
@@ -115,50 +117,52 @@
 <label>Graphics quality<select id="quality"><option value="0.75">Performance</option><option value="1">Balanced</option><option value="1.5">High</option></select></label>
 <label class="toggle">Camera motion<input type="checkbox" id="motion"></label>
 <label class="toggle">Lightning flashes<input type="checkbox" id="lightning"></label></div>
-<div id="mapView" hidden><h2>Field map</h2><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark objectives and supplies.</p><button data-panel="paused">Back to pause</button></div>
+<div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
 <div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
 <div id="end" hidden><h2></h2><p></p><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
 </div></section>
 <script type="importmap">
 {
   "imports": {
+    "./annex.js": "./annex.js?v=640aefa0cc75",
     "./atmosphere.js": "./atmosphere.js?v=41a093db4913",
     "./bats.js": "./bats.js?v=2bdc969cfb4e",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
-    "./coven.js": "./coven.js?v=5a235ee81049",
+    "./contracts.js": "./contracts.js?v=4c3ce6379d90",
+    "./coven.js": "./coven.js?v=34bc42b8eecf",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
     "./film.js": "./film.js?v=ec67c628d0d3",
     "./finish.js": "./finish.js?v=3f325615c5f3",
-    "./gadgets.js": "./gadgets.js?v=5e75323aba2c",
-    "./game.js": "./game.js?v=db976db4cc59",
-    "./gear.js": "./gear.js?v=fa8449725383",
+    "./gadgets.js": "./gadgets.js?v=23eb5630ad5e",
+    "./game.js": "./game.js?v=d62f39227ddc",
+    "./gear.js": "./gear.js?v=4a1245814b15",
     "./handling.js": "./handling.js?v=4390138dd9d1",
-    "./holy.js": "./holy.js?v=62621eebdab8",
-    "./hunt.js": "./hunt.js?v=35fe6107e575",
-    "./layout.js": "./layout.js?v=9825e9e75c19",
+    "./holy.js": "./holy.js?v=a3ead005318f",
+    "./hunt.js": "./hunt.js?v=11ee4ddd8016",
+    "./layout.js": "./layout.js?v=d459170b6cb8",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=94215322d1ec",
-    "./motion.js": "./motion.js?v=e4373af2b141",
-    "./ossuary.js": "./ossuary.js?v=54517373bfb3",
+    "./motion.js": "./motion.js?v=b06c43a075a6",
+    "./ossuary.js": "./ossuary.js?v=54768bcf3eff",
     "./patrol.js": "./patrol.js?v=5c1769fcedce",
-    "./plan.js": "./plan.js?v=b5e78cc69a9b",
+    "./plan.js": "./plan.js?v=013c18d09f08",
     "./report.js": "./report.js?v=47c94b10c6d8",
-    "./ritual.js": "./ritual.js?v=9b5689d159ef",
+    "./ritual.js": "./ritual.js?v=2fffc74504b1",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
-    "./scene.js": "./scene.js?v=60223651f5b4",
-    "./scenery.js": "./scenery.js?v=ca693eb055c2",
-    "./shove.js": "./shove.js?v=4c158f15025a",
+    "./scene.js": "./scene.js?v=2451674d2827",
+    "./scenery.js": "./scenery.js?v=3217aff69c87",
+    "./shove.js": "./shove.js?v=c49cc580d222",
     "./soundtrack.js": "./soundtrack.js?v=e4adac55783e",
     "./storm.js": "./storm.js?v=c90c4e6be1e2",
-    "./thrall-fall.js": "./thrall-fall.js?v=37fe5809145b",
-    "./thrall-model.js": "./thrall-model.js?v=9ade92310a32",
-    "./thralls.js": "./thralls.js?v=34c1cbc261c3",
+    "./thrall-fall.js": "./thrall-fall.js?v=ce6e7a734911",
+    "./thrall-model.js": "./thrall-model.js?v=fde0067df23e",
+    "./thralls.js": "./thralls.js?v=4272055affc3",
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=86d532aadf24",
     "./weather-audio.js": "./weather-audio.js?v=fb337dcccca2",
-    "./wings.js": "./wings.js?v=3b319a103b9f"
+    "./wings.js": "./wings.js?v=94814231dcef"
   }
 }
 </script>
-<script type="module" src="main.js?v=fbe1ecc88237"></script>
+<script type="module" src="main.js?v=ff776e8f2839"></script>
 </body></html>

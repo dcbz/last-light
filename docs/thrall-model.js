@@ -192,12 +192,12 @@ export function thrallModel(scene,capacity){
    else put(sleeves,arm,tint)
    put(arms,wrist,skin);put(pants,hip,linen);put(boots,knee,tints[1])
   }
-  shadow.position.setFromMatrixPosition(body.matrixWorld).setY(.021);shadow.rotation.x=-PI/2
+  shadow.position.setFromMatrixPosition(body.matrixWorld).setY(e.g.position.y+.021);shadow.rotation.x=-PI/2
   shadow.scale.set(1.57,1.18,1).multiplyScalar(1-ash);shadow.updateMatrixWorld();put(shadows,shadow)
   if(!e.live){
    shadow.position.setFromMatrixPosition(head.matrixWorld)
-   const width=1.28*(1-ash)*clamp(1-shadow.position.y,0,1)
-   shadow.position.y=.019;shadow.scale.set(width,width,1);shadow.updateMatrixWorld();put(shadows,shadow)
+   const width=1.28*(1-ash)*clamp(1+e.g.position.y-shadow.position.y,0,1)
+   shadow.position.y=e.g.position.y+.019;shadow.scale.set(width,width,1);shadow.updateMatrixWorld();put(shadows,shadow)
   }
   e.head.setFromMatrixPosition(head.matrixWorld)
   e.chest.set(0,.38,0).applyMatrix4(body.matrixWorld)

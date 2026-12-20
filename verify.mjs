@@ -1,8 +1,14 @@
+import {lords,rollContract} from './docs/contracts.js'
+import {kit as makeKit} from './docs/gear.js'
+import {floorY} from './docs/layout.js'
 import {entries,spots,spawns,inTorchlight,inLight,lightPath,sector} from './docs/layout.js'
 import {diagram} from './docs/plan.js'
 import {readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {report,attackSample,makeSoundBank} from './docs/report.js'
+// Stabilize patrol choices and shot dispersion so failures can be replayed.
+let simulationSeed=Number(process.env.LAST_LIGHT_SEED||917)
+Math.random=()=>((simulationSeed=Math.imul(1664525,simulationSeed)+1013904223|0)>>>0)/4294967296
 const mobile=process.argv.includes('--phone')
 const {execFileSync}=await import('node:child_process')
 execFileSync(process.execPath,['versions.mjs','--check'])
@@ -398,7 +404,7 @@ function solo(id=0,weapon=0){
 // Exercise all four facial rigs independently of the tactical director.
 {
  const atlas=new Set()
- for(const id of [0,1,2,7]){
+ for(const id of [0,1,2,3]){
   const e=solo(id),{mask}=e.face,uv=mask.geometry.attributes.uv
   atlas.add(Math.floor(uv.getX(0)*2)+2*Math.floor(uv.getY(0)*2))
   e.state='idle';e.g.rotation.set(0,0,0);e.resetMotion()
@@ -787,7 +793,7 @@ for(const [x,z] of [...entries,...spots,...spawns]){
 }
 assert(!g.open(10,0)&&g.open(10,5)&&g.open(10,-5))
 assert(!g.open(0,-15)&&g.open(4.5,-15)&&g.open(-4.5,-15)&&g.open(16,-15))
-assert(!g.open(-8,-20)&&!g.open(15,9))
+assert(!g.open(-8,-20)&&g.open(15,9)&&!g.open(12,9))
 const plan=diagram({entry:1,selected:new Set([0,1,2])})
 assert.equal(plan.match(/role="button"/g).length,spots.length+entries.length)
 assert.equal(plan.match(/aria-pressed="true"/g).length,4)
@@ -809,7 +815,7 @@ g.monsters[0].g.position.set(-5,0,0);g.monsters[1].g.position.set(-3,0,0)
 run(.4)
 assert.equal(g.monsters[0].hp,0);assert.equal(g.monsters[1].hp,100)
 assert(g.monsters.slice(4).every(e=>(e.hp===e.maxHp||e.sealed)&&!e.active))
-console.log('Connected floor plan, doors, 23 trap sites, bullet cover and all 63 simultaneous breaches passed')
+console.log('Connected floor plan, doors, 25 trap sites, bullet cover and all 63 simultaneous breaches passed')
 for(let ent of entries){
  g.start(ent,0,[]);result=null;run(75)
  console.log('Enemy pursuit from',ent,'ended at',result?.time,'health',g.params().hp)
@@ -841,11 +847,11 @@ console.log('Traversed nave → cloister → crypt → nave')
 // Traverse the torchlit flank through the side passages.
 // Exercise the alternate door in each vault, both exits and the one-use chest.
 {
- g.start(entries[3],0,spots.slice(-3))
+ g.start(entries[3],{...makeKit(0),contract:{required:['bell','font','supplied'],lord:0}},spots.slice(20,23))
  assert.equal(g.traps.filter(t=>t.active).length,3)
  assert(!inTorchlight(31.8,5.35)&&inTorchlight(29.25,4.4))
  assert.deepEqual([0,1,2,3].map(room=>g.monsters.filter(e=>e.hp>0&&e.home===room).length),[3,1,1,2])
- assert.equal(g.mission.goal()[1].x,22.3)
+ assert.equal(g.mission.goal()[1].x,31.8)
  for(const e of g.monsters){e.hp=0;e.g.visible=false}
  assert(g.open(23,4.5)&&g.open(19,-20)&&!g.open(23,0)&&!g.open(19,-17))
  assert(!g.hunters.visible(new V(28,1.6,-2),new V(28,1.6,-6)))
@@ -866,11 +872,11 @@ console.log('Traversed nave → cloister → crypt → nave')
  const refill=g.params().reserve[0]
  walk(31.8,-4);walk(31.8,-7.75);run(.2);assert.equal(g.params().reserve[0],refill)
  g.mission.ring();g.mission.splash(g.mission.font)
- assert.equal(g.mission.goal()[1].x,18.6)
+ assert.equal(g.mission.goal()[1].x,12.3)
  walk(36.65,-15);walk(27.75,-15);walk(17.55,-20);run(.1)
  assert(g.mission.state.awakened&&sector(g.hero.x,g.hero.z)===2)
  g.kill(g.monsters[7],'trap');walk(26.7,-20);run(.24)
- assert.equal(g.mission.goal()[1].x,22.3)
+ assert.equal(g.mission.goal()[1].z,14.42)
  assert(g.horde.crowd.some(e=>e.live&&sector(e.g.position.x,e.g.position.z)===3))
  g.start(entries[3],0,[]);assert(!g.mission.state.supplied)
  console.log('Ossuary flanking routes, cover, resupply, crypt approach and horde passed')
@@ -1053,10 +1059,75 @@ console.log('Traversed nave → cloister → crypt → nave')
  clearRoom();run(3);assert.equal(h.alive,0)
  console.log('Thrall one-hit weapons, cover, jab, traps, water, sunlight, both rites, bell stun, '+cap+' runners, reinforcement, extraction and reset passed')
 }
+// Exercise every draw and all three signature attacks without relying on
+// the random source or on the combat director's choice of approach.
+{
+ let previous,seed=917
+ const rng=()=>((seed=Math.imul(1664525,seed)+1013904223|0)>>>0)/4294967296
+ const draws=new Set()
+ for(let i=0;i<1000;i++){
+  const c=rollContract(previous,rng)
+  assert.equal(c.required.length,3);assert.equal(new Set(c.required).size,3)
+  assert(c.required.includes('tower')||c.required.includes('vault'))
+  assert.notDeepEqual(previous?.required,c.required);assert.notEqual(previous?.lord,c.lord)
+  previous=c;draws.add(c.required.join(',')+'/'+c.lord)
+ }
+ assert.equal(draws.size,48)
+ const begin=lord=>{
+  g.start([0,13],{...makeKit(0),tool:2,contract:{required:['tower','vault','heart'],lord}},[])
+  for(const e of g.monsters.slice(0,7)){e.hp=0;e.g.visible=false}
+  return g.mission.state
+ }
+ const m=begin(1)
+ const walker={}
+ function walk(x,z){
+  for(let i=0;i<1300&&Math.hypot(g.hero.x-x,g.hero.z-z)>.15;i++)g.navigate(g.hero,{x,z},.09,walker)
+  assert(Math.hypot(g.hero.x-x,g.hero.z-z)<.16,'Unreachable '+[x,z])
+  run(.04);assert(Math.abs(g.hero.y-1.65-floorY(x,z))<.1)
+ }
+ walk(16,11.5);walk(24,11.5);walk(31,11.5)
+ assert.equal(g.horde.alive,5)
+ for(const t of g.mission.targets.filter(t=>t.id==='tower')){
+  g.aim(...t.g.position.toArray());assert.equal(g.aimHit().target,t)
+  g.fire();run(.17)
+ }
+ assert(m.tower&&m.count===1)
+ g.useGear();run(.15)
+ assert.equal(g.gear.location.y,5.04)
+ walk(31.8,-31.8);walk(22,-32);walk(13.45,-32)
+ assert(m.defend&&m.hold>0&&!m.vault)
+ run(1.1);const before=m.hold
+ walk(16.5,-32);run(.6);assert(m.hold<before)
+ walk(13.3,-32);g.aim(13.4,-4.5,-33);g.cast();run(1.1)
+ assert(g.water.pools.some(a=>a.life&&a.g.position.y===-4.5))
+ run(4);assert(m.vault&&m.count===2)
+ walk(11.2,-20.7);assert(!m.awakened)
+ walk(0,-10);g.aim(0,2.58,-12.23);g.fire();run(.2);assert(m.heart)
+ walk(11.2,-20.7);assert(m.awakened&&m.count===3)
+ for(const [lord,definition] of lords.entries()){
+  const ms=begin(lord),boss=g.monsters[7]
+  assert(!ms.awakened&&ms.count===0&&ms.seals===0&&boss.sealed)
+  g.hero.set(11.2,1.65,-20.7)
+  Object.assign(ms,{heart:true,tower:true,vault:true,next:0})
+  const tick=dt=>g.mission.tick(dt,1)
+  tick(.01)
+  assert(ms.awakened&&ms.chant>0&&boss.hp===definition.hp&&boss.kind===definition.name)
+  boss.wet=1;tick(.1);assert.equal(ms.chant,0)
+  boss.wet=0;ms.next=0;tick(.01);tick(2.1)
+  if(lord===1)assert.equal(g.horde.alive,4)
+  else assert.equal(g.params().hp,lord===0?74:66)
+  if(lord===2){
+   ms.next=0;tick(.02);g.hero.set(16,1.65,-19);tick(2.1)
+   assert.equal(g.params().hp,66)
+  }
+  g.kill(boss,'trap');assert(ms.escape)
+ }
+ console.log('48 mission draws, both stairs, seal shots, tomb defence, holy water and three boss powers passed')
+}
 // Both orders work. A ranged splash saves the exposure of standing at
 // the tree, and ringing the bell is also possible with an empty weapon.
 {
- g.start(entries[2],0,[])
+ g.start(entries[2],{...makeKit(0),contract:{required:['bell','font','heart'],lord:0}},[])
  const ms=g.mission.state,boss=g.monsters[7]
  g.hero.set(16.7,1.65,.6);run(1)
  assert(ms.progress>0&&!ms.font)
@@ -1066,7 +1137,9 @@ console.log('Traversed nave → cloister → crypt → nave')
  g.hero.set(12,1.65,-20);run(.08);assert(boss.sealed&&!boss.g.visible)
  g.hero.set(.64,1.65,-3.3);g.stake();run(.1);assert(ms.bell&&ms.cool>9)
  assert(g.monsters[0].stun>2)
- g.hero.set(11,1.65,-20);run(.1);assert(ms.awakened&&boss.hp===260)
+ g.hero.set(11,1.65,-20);run(.1);assert(!ms.awakened&&ms.count===2)
+ g.hero.set(0,1.65,-10);run(.06);g.aim(0,2.58,-12.23);g.fire();run(.12);assert(ms.heart)
+ g.hero.set(11,1.65,-20);run(.1);assert(ms.awakened&&boss.hp===lords[0].hp)
  ms.next=0;run(.1);assert(ms.chant>0)
  boss.wet=2;run(.1);assert.equal(ms.chant,0)
  boss.wet=0;ms.next=0;run(.1)
@@ -1077,7 +1150,7 @@ console.log('Traversed nave → cloister → crypt → nave')
  g.hero.set(0,1.65,13.7);run(.1);assert(g.stats().escaped)
  console.log('Font first, ritual gate, curse cancellation, dodge and extraction passed')
 }
-g.start([0,13],1,[]);result=null
+g.start([0,13],{...makeKit(1),contract:{required:['bell','font','tower'],lord:0}},[]);result=null
 g.aim(0,5.58,-4.95);g.fire();run(.12)
 assert(g.mission.state.bell)
 const visited=new Set(),walker={}
@@ -1095,6 +1168,13 @@ for(let attempt=0;attempt<1000&&!result;attempt++){
  const next=down||live.find(e=>e.home===room)
  let goal=next?.g.position
  if(ms.escape)goal={x:0,z:13.5}
+ else if(!next&&!ms.tower){
+  goal={x:30.7,z:11.5}
+  if(g.hero.x>29&&g.hero.z>7){
+   const t=g.mission.targets.find(t=>t.g.visible)
+   if(t){g.aim(...t.g.position.toArray());g.fire()}
+  }
+ }
  else if(!next)goal=!ms.font?{x:16.7,z:.55}:!ms.awakened?{x:16,z:-17}:g.monsters[7].g.position
  if(goal&&(!target||down||ms.escape)){
   for(let i=0;i<9&&Math.hypot(g.hero.x-goal.x,g.hero.z-goal.z)>.86;i++)g.navigate(g.hero,goal,.077,walker)
@@ -1103,5 +1183,5 @@ for(let attempt=0;attempt<1000&&!result;attempt++){
 }
 // Pursuit can take a detour into the ossuary. All three objectives still matter.
 assert([0,1,2].every(room=>visited.has(room)))
-assert(result?.escaped&&result.cantor);console.log('Crossbow and stake extraction via the direct route',result)
+assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extraction via the direct route',result)
 }finally{unlinkSync('docs/test-module.mjs')}

@@ -204,7 +204,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   // flight. The shoulders and head absorb part of the vertical travel.
   const sway=.047*shift+.051*listen*curlSide-.027*inspect*curlSide-support*(.033*walk+.018*drive)+.011*breath+.016*rest+.044*lateral+.031*hand*slash
   const hip=.017*idle*breath-.034*abs(shift)-.036*listen-.022*lift+mix(standingHip,.58,crouch)-.082*walk+.044*walk*sin(stride)**2+drive*(.012-.041*impactWave+.022*cos(2*stride))+.005*breath-.082*air-.052*coil-.079*climb-.064*spring-.088*brace-.064*shield
-  const chanting=elder?grip:0
+  const chanting=id===7?grip:0
   const pitch=.11*listen+.114*scent+.042*idle*breath-.093*prayer+.076*inspect+.027+.076*feral-.037*elder+.57*crouch+(.109+.135*feral)*walk*stridePose+.29*air+.57*climb+.13*spring-.27*shock+track[6]-.105*chanting+.29*brace+.12*plunge+drive*(.076+.057*cos(stride*2-1.94))+.16*surge-.24*shield
   torso.position.set(sway+side*recoil*.048,hip,.038*idle*breath+.052*listen+.01+track[5]*extension-.095*recoil+.01*breath-.12*spring-.085*shield+.028*drive*sin(stride*2-.35))
   torso.rotation.set(pitch,.113*shift-.21*curlSide*inspect+.074*idle*breath-.165*front*walk-.113*drive*cos(stride+.12)+.34*evade+.23*carve+.032*breath+.082*rest+hand*slash-side*recoil*.21-.057*turnLag+.2*glance+.14*hand*brace,

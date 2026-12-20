@@ -302,8 +302,8 @@ function ashEffect(root){
  })
  return front
 }
-export function vampire(scene,id){
- const type=[0,1,2,3,2,1,0,3][id],feral=type===1,widow=type===2,elder=type===3
+export function vampire(scene,id,lord=0){
+ const type=id===7?[3,2,1][lord]:[0,1,2,3,2,1,0][id],feral=type===1,widow=type===2,elder=type===3
  const tile=elder?2:feral?1:0
  const g=group(scene),torso=group(g,0,.88,0),rig=group(torso),legs=[],arms=[],zones=[]
  const zone=(bone,x,y,z,r,part='body')=>zones.push({bone,center:new V(x,y,z),r,part})
@@ -316,7 +316,27 @@ export function vampire(scene,id){
  head.scale.set(.89,.87,.91)
  const face=portrait(head,type)
  if(id===0||id===3||id===4)hood(head,tile)
- if(id===7)regalia(head)
+ if(id===7){
+  regalia(head)
+  if(lord){
+   const crest=group(torso,0,.64,-.115),rune=new T.MeshBasicMaterial({color:lord===1?0xcd68ff:0x75eaff})
+   if(lord===1){
+    for(const r of [.336,.36])mesh(crest,new T.TorusGeometry(r,.009,5,42),rune,0,.14,-.04)
+    for(let i=0;i<17;i++){
+     const a=i*PI/16-PI/2
+     line(crest,gold,[.32*sin(a),.14+.32*cos(a),-.04],[.46*sin(a),.14+.46*cos(a),-.04],.009)
+    }
+   }else for(const s of [-1,1]){
+    oval(crest,iron,s*.265,-.09,.1,.182,.136,.182)
+    for(let i=0;i<4;i++){
+     const x=.14+.07*i
+     sweep(crest,steel,[[s*x,-.12,.1,.054],[s*(x+.062),.055,.09,.031],[s*(x+.112),.27-i*.044,.07,.001]],10,7)
+     oval(crest,rune,s*x,-.092,.257,.015,.042,.019)
+    }
+   }
+   compact(crest)
+  }
+ }
  const train=mantle(torso,tile)
  if(elder){
   // Weighted, embroidered ends of a liturgical stole frame the legs.

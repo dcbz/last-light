@@ -9,7 +9,7 @@ export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,flo
  const cold=lit(0x94c6eb),ember=lit(0xff8531),bone=std(0x918274),bark=wood.clone(),rust=std(0x41211f)
  bark.color.setHex(0x604636);bark.roughness=.96
  const coldGlow=(x,y,z,r)=>glow(fx,x,y,z,0x6d9ed3,r,r,.36)
- for(const [x,z,X,Z] of floors.slice(1))block(floor,(x+X)/2,-.13,(z+Z)/2,X-x+.12,.25,Z-z+.12)
+ for(const [x,z,X,Z] of floors.slice(1,6))block(floor,(x+X)/2,-.13,(z+Z)/2,X-x+.12,.25,Z-z+.12)
  // Wall sections share their exact bounds with the bullet and sight tests.
  for(const c of walls){
   const {x,z,w,d,h,base}=c

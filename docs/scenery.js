@@ -5,7 +5,7 @@ import {box,cyl,mesh,lit,PI,V} from './scene.js'
 // in their own unlit batch so they neither receive nor cast gameplay shadows.
 export function skyline(env){
  const slate=lit(0x161c29),lead=lit(0x272b35),lantern=lit(0xffb264)
- for(const [x,z,h,r] of [[12,-29,13,2.1],[23,-32,16,2.35],[27,-29,11,1.6],[25,15,10,1.7],[31,22,14,2.1],[-8,35,12,2],[11,38,16,2.2]]){
+ for(const [x,z,h,r] of [[12,-46,13,2.1],[23,-45,16,2.35],[27,-43,11,1.6],[25,29,10,1.7],[31,22,14,2.1],[-8,35,12,2],[11,38,16,2.2]]){
   box(env,slate,x,h*.5,z,2*r,h,r*2)
   for(const y of [h,h-.5,h-3.9])box(env,lead,x,y,z,r*2.24,.24,r*2.24)
   cyl(env,slate,x,h+2.1*r,z,.03,r*1.41,4.2*r,8)

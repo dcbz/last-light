@@ -1,3 +1,4 @@
+import {floorY} from './layout.js'
 import * as T from './three.js'
 import {tools} from './gear.js'
 import {V,group,compact,mesh,cyl,box,glow,pool,lit,std} from './scene.js'
@@ -64,9 +65,10 @@ export function gadgets({scene,hero,cam,monsters,horde,hunters,open,sound,say,he
   cam.getWorldDirection(aim)
   const flat=Math.hypot(aim.x,aim.z)
   if(flat<.05)return false
-  const range=Math.min(10,aim.y<0?-hero.y*flat/aim.y:10)
+  const range=Math.min(10,aim.y<0?-(hero.y-floorY(hero.x,hero.z))*flat/aim.y:10)
   for(let d=range;d>=1.15;d-=.24){
    point.set(hero.x+aim.x*d/flat,.22,hero.z+aim.z*d/flat)
+   point.y+=floorY(point.x,point.z)
    if(open(point.x,point.z,.22)&&hunters.visible(hero,point))return true
   }
   return false
@@ -80,8 +82,8 @@ export function gadgets({scene,hero,cam,monsters,horde,hunters,open,sound,say,he
    device.g.visible=true
    if(id===0){
     launch.copy(hero);launch.y-=.15;flight=.42
-    device.g.position.copy(launch);target.copy(point).setY(0)
-   }else device.g.position.copy(hero).setY(0)
+    device.g.position.copy(launch);target.copy(point).setY(point.y-.22)
+   }else device.g.position.copy(hero).setY(floorY(hero.x,hero.z))
   }
   if(id===3)heal(35)
   sound(['lure','scan','lantern','stim'][id])
@@ -154,7 +156,7 @@ export function gadgets({scene,hero,cam,monsters,horde,hunters,open,sound,say,he
    return
   }
   pulse=.12
-  origin.copy(lamp.g.position).setY(.52)
+  origin.copy(lamp.g.position).setY(lamp.g.position.y+.52)
   horde.purge(origin,3.5)
   for(const e of monsters){
    if(e.hp<=0||e.id===7||e.state==='down'||e.sealed)continue

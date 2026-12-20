@@ -1,3 +1,4 @@
+import {floorY} from './layout.js'
 import {fallRig} from './thrall-fall.js'
 import * as T from './three.js'
 import {sector,inLight,inTorchlight} from './layout.js'
@@ -63,10 +64,10 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   const e=crowd.find(f=>!f.live&&!f.fall)
   if(!e)return
   const p=e.g.position
-  p.set(x,0,z);e.trail.copy(hero);e.track=3.1
+  p.set(x,floorY(x,z),z);e.trail.copy(hero);e.track=3.1
   Object.assign(e,{live:true,age:0,pace:0,stun:0,swing:0,wait:0,angle:atan2(hero.x-x,hero.z-z),
    phase:serial*2.41,speed:3.13+.94*((serial*7%17)/16),bias:sin(serial*52.7)})
-  e.head.set(x,1.53,z);e.chest.set(x,1.18,z)
+  e.head.set(x,p.y+1.53,z);e.chest.set(x,p.y+1.18,z)
   alive++;serial++
   burst(p,4,4,.79)
   return e
@@ -90,11 +91,16 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
     if(!e)return
     // Before extraction, late arrivals know the ritual site, not the
     // player's location several seconds after leaving it.
-    if(!tide)e.trail.set(room===0?0:16.7,0,room===0?-3.6:.16)
+    if(!tide&&room<2)e.trail.set(room===0?0:16.7,0,room===0?-3.6:.16)
     leader??=e;count--
    }
   }
   if(leader)sound('horde',leader)
+ }
+ function brood(room,n){
+  flood(idx(hero.x,hero.z),walkable,field)
+  cell=idx(hero.x,hero.z)
+  pack(room,n,3.5)
  }
  function director(dt,ms){
   if(ms.escape){
@@ -202,15 +208,15 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   if(e.age<.54)return
   if(p.x< -3&&breaches.some(a=>inLight(a,e.chest)))return drop(e,'sun')
   for(const pool of water.pools)if(pool.life>0&&distance(p,pool.g.position)<2.3&&
-   visible(origin.copy(pool.g.position).setY(.34),e.chest))return drop(e,'holy')
+   visible(origin.copy(pool.g.position).setY(pool.g.position.y+.34),e.chest))return drop(e,'holy')
   for(const t of traps)if(t.active&&distance(p,t.g.position)<1.32&&
-   visible(origin.copy(t.g.position).setY(.28),e.chest)){
+   visible(origin.copy(t.g.position).setY(t.g.position.y+.28),e.chest)){
    trigger(t,e)
    if(!e.live)return
   }
   if(e.stun>0){e.stun=max(0,e.stun-dt);e.pace=0;return}
   if(lure&&!e.swing&&d>1.7&&distance(lure,p)<12&&sector(lure.x,lure.z)===sector(p.x,p.z)&&
-    visible(e.chest,origin.copy(lure).setY(.45))){
+    visible(e.chest,origin.copy(lure).setY(lure.y+.45))){
    e.trail.copy(lure);e.track=.45;sniff(e,dt);return
   }
   if(!tide){
@@ -272,7 +278,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
     if(e.fall>=2.05)e.fall=0
    }
   }
-  for(const e of crowd)if(e.live)separate(e)
+  for(const e of crowd)if(e.live){separate(e);const p=e.g.position;p.y=floorY(p.x,p.z)}
   draw(crowd)
  }
  function trace(ray,best){
@@ -287,9 +293,9 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    if(ray.distanceSqToPoint(e.chest)>2.56)continue
    const p=e.g.position
    const width=.29*e.size
-   box.min.set(p.x-width,.024,p.z-width)
+   box.min.set(p.x-width,p.y+.024,p.z-width)
    box.max.set(p.x+width,e.chest.y+.22,p.z+width)
-   if(box.max.y>0&&ray.intersectBox(box,hit)){
+   if(box.max.y>p.y&&ray.intersectBox(box,hit)){
     const d=hit.distanceTo(ray.origin)
     if(d<best){target=e;best=d;zone='body'}
    }
@@ -327,5 +333,5 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   return count
  }
  reset()
- return {crowd,reset,tick,hear,drop,purge,toll,trace,jab,stride,spawn,get near(){return near},get alive(){return alive}}
+ return {crowd,reset,tick,brood,hear,drop,purge,toll,trace,jab,stride,spawn,get near(){return near},get alive(){return alive}}
 }

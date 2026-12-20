@@ -30,16 +30,16 @@ export const mods=[
  {name:'Silver slug',label:'Slug shotgun',desc:'One accurate slug instead of ten pellets. Harder to hit a swarm, stronger at range.'}
 ]
 export const tools=[
- {name:'Blood lure',short:'Lure',count:2,time:8,desc:'Aim at the floor or a trap. Draw nearby guards and thralls for 8s. Close attackers and the Cantor resist.'},
+ {name:'Blood lure',short:'Lure',count:2,time:8,desc:'Aim at the floor or a trap. Draw nearby guards and thralls for 8s. Close attackers and the boss resist.'},
  {name:'Echo lens',short:'Scan',count:3,time:10,desc:'Track vampires through walls within 18 m for 10s. Check the field map for targets behind you.'},
- {name:'UV lantern',short:'Lamp',count:1,time:7,desc:'Hold a 3.5 m circle for 7s. Stuns exposed vampires, scatters bats and kills thralls. The Cantor resists.'},
+ {name:'UV lantern',short:'Lamp',count:1,time:7,desc:'Hold a 3.5 m circle for 7s. Stuns exposed vampires, scatters bats and kills thralls. The boss resists.'},
  {name:'Adrenaline',short:'Stim',count:2,time:5,desc:'Restore 35 health and move 25% faster for 5s. Slip through crowds on the way out.'}
 ]
 export const plans=[
  {name:'Ambush',entry:0,primary:1,secondary:2,modified:false,trap:0,tool:0,sites:[3,14],hint:'Lure guards onto a mine or into the west aisle. Break the shutters as they cross.'},
  {name:'Ghost',entry:3,primary:0,secondary:1,modified:true,trap:1,tool:1,sites:[21,11],hint:'Scan the dark passages. Bypass patrols, then weaken pursuers before they reach the stakes.'},
- {name:'Bulwark',entry:2,primary:2,secondary:0,modified:false,trap:0,tool:2,sites:[15,12],hint:'Hold the font with the lantern. Save the last mine for the south doors.'},
- {name:'Breakout',entry:1,primary:2,secondary:1,modified:true,trap:1,tool:3,sites:[9,12],hint:'Use slugs on the Cantor. Keep a stim for the sprint through the horde.'}
+ {name:'Bulwark',entry:2,primary:2,secondary:0,modified:false,trap:0,tool:2,sites:[15,12],hint:'Hold your ground with the lantern. Save the last mine for the south doors.'},
+ {name:'Breakout',entry:1,primary:2,secondary:1,modified:true,trap:1,tool:3,sites:[9,12],hint:'Use slugs on the boss. Keep a stim for the sprint through the horde.'}
 ]
 export function armory(load){
  const gunsForRun=guns.slice()

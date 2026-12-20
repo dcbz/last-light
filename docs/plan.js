@@ -1,8 +1,9 @@
-import {cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,relic,sconces} from './layout.js'
-const scale=9.6,X=x=>118+x*scale,Z=z=>264+z*scale
+import {rites,lords} from './contracts.js'
+import {boundaries,cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,sconces} from './layout.js'
+const scale=7.68,X=x=>135+x*scale,Z=z=>296+z*scale
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
-const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="15" letter-spacing="1.6" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width=".35">'+str+'</text>'
+const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="13" letter-spacing="1.6" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width=".35">'+str+'</text>'
 export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,gear}){
  let m=''
  for(const [x,z,r,b] of floors){
@@ -10,6 +11,9 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18'][i])
  }
  for(const c of walls)if(!c.base)m+=rect(c.x,c.z,2*c.w,2*c.d,'#aa9e89')
+ for(const [x,z,X,Z] of boundaries)m+=rect((x+X)/2,(z+Z)/2,X-x||.5,Z-z||.5,'#aa9e89')
+ for(let i=0;i<13;i++)for(const [x,z] of [[18.5,-32],[19.4,11.5]])m+=rect(x+i*.72,z,.14,3.6,'#70614d')
+ m+=label(12.5,-34.7,'LOWER CRYPT')+label(33.6,9.65,'TOWER')
  m+=rect(-10,0,.59,30,'#aa9e89')
  for(let s of [-1,1]){
   for(let z=-12.5;z<=12.5;z+=5)m+=circle(4*s,z,5.9,'#938771')
@@ -28,15 +32,23 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  for(const [x,z] of sconces)m+=circle(x,z,2.35,'#ff9038')
  for(const [i,[x,z]] of [[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]]]){
   const count=hero?enemies.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===i).length:0
-  const text=names[i].toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
-  const w=text.length*.84+1.48
+  const text=(i===2?'Upper crypt':names[i]).toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
+  const w=text.length*.96+1.48
   m+=rect(x,z-.55,w,1.74,'#111418d9')+label(x,z,text,hero&&!count?'#99d9b3':'#fff3de')
  }
- m+=label(.2,-11.98,'ALTAR')+'<path fill="#caaf88" d="M21 58l5-16 5 16-5-3z"/>'+label(-9.59,-23.7,'N')
- for(const [x,z,name,show] of [[0,-5,'Bell',!mission?.bell],[16.7,-2.4,'Font',!mission?.font],
-  [...relic,'Cache',!mission?.supplied],[12.3,-21.8,'Cantor',!mission?.escape],[0,14.75,'Exit',!mission||mission.escape]]){
+ m+='<path fill="#caaf88" d="M39 46l6-19 6 19-6-3z"/>'+label(-11.7,-30.3,'N')
+ const markers=(mission?.required||[]).map(id=>{
+  const {x,z,map}=rites[id]
+  return [x,z,map,!mission[id]]
+ })
+ if(mission?.count===3&&!mission.escape){
+  const target=mission.awakened?enemies[7].g.position:{x:12.3,z:-21.8}
+  markers.push([target.x,target.z,lords[mission.lord].name,true])
+ }
+ if(mission?.escape)markers.push([0,14.5,'Exit',true])
+ for(const [x,z,name,show] of markers){
   if(!show)continue
-  const u=X(x),v=Z(z),left=name==='Cache'
+  const u=X(x),v=Z(z),left=name==='Cache'||name==='Seals'
   m+='<g transform="translate('+u+' '+v+')"><path fill="#ffd78a" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="'+(left?-10:10)+'" text-anchor="'+(left?'end':'start')+'" y="4" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="#ffd78a" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
  }
  if(hero){

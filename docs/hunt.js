@@ -14,7 +14,7 @@ const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time}
 
 export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning}){
  const gaze=new V(),line=new T.Ray(),hit=new V()
- const obstacles=colliders.map(c=>new T.Box3(new V(c.x-c.w,c.base||0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
+ const obstacles=colliders.map(c=>new T.Box3(new V(c.x-c.w,c.low??c.base??0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
  const pillars=colliders.filter(c=>!c.kind&&c.h>6||c.kind==='pier'||c.kind==='screen')
  const barriers=colliders.filter(c=>c.h>1.7)
  function visible(a,b){
@@ -142,7 +142,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     tmp.lerpVectors(from,to,u).addScaledVector(across,w*amount)
     tmp.y+=arc*w
     if(sun.overhead(tmp.x,tmp.y+.78,tmp.z)||!inside(tmp.x,tmp.z)||barriers.some(c=>Math.abs(tmp.x-c.x)<c.w&&
-     Math.abs(tmp.z-c.z)<c.d&&tmp.y<c.h&&tmp.y+1.12>(c.base||0))){
+     Math.abs(tmp.z-c.z)<c.d&&tmp.y<c.h&&tmp.y+1.12>(c.low??c.base??0))){
      clear=false;break
     }
    }
@@ -207,7 +207,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    const x=hero.x+Math.sin(angle+offset)*.98,z=hero.z+Math.cos(angle+offset)*.98
    if(open(x,z,.33)&&!sun.unsafe(x,z,.47))return new V(x,0,z)
   }
-  if(!sun.unsafe(hero.x,hero.z,.47))return new V(hero.x,0,hero.z)
+  if(open(hero.x,hero.z,.25)&&!sun.unsafe(hero.x,hero.z,.47))return new V(hero.x,0,hero.z)
  }
  function pressure(e){
   return enemies.filter(f=>f!==e&&f.hp>0&&['warn','dive','strike'].includes(f.state)).length
@@ -386,7 +386,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   const toward=(head.x*(hero.x-p.x)+head.z*(hero.z-p.z))/Math.max(.01,d)
   const exposed=room!==3||d<5.5||inTorchlight(hero.x,hero.z)
   const same=room===sector(p.x,p.z)
-  const relentless=escape||e.kind==='The Cantor'
+  const relentless=escape||e.id===7
   const inView=sight&&exposed&&(toward>.43||d<2.65)
   // A guard can chase across a doorway if it saw the crossing. Losing
   // sight across that threshold cuts the pursuit short.
@@ -552,7 +552,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     }else if(d<2.3&&pressure(e)>=2&&!stalk){
      e.side*=-1;flank(e)
     }else if(d<1.49&&e.wait<=0&&!e.stun&&pressure(e)<2&&visible(hero,center)&&!sun.unsafe(p.x,p.z,.49)){
-     e.struck=false;sound('snarl',e);change(e,'strike',e.kind==='Ravager'?.48:e.kind==='The Cantor'?.73:.59)
+     e.struck=false;sound('snarl',e);change(e,'strike',e.kind==='Ravager'?.48:e.id===7?.73:.59)
     }else if(!e.stun){
      if(stalk&&flat(e.goal,p)<.55&&!e.hidden){e.hidden=true;e.clock=rand(.68,1.44)}
      if(!bound&&!press&&!e.escaped&&e.hp<e.maxHp*.46&&seen&&d>2.2){

@@ -1,3 +1,4 @@
+import {floorY} from './layout.js'
 import * as T from './three.js'
 
 const V=T.Vector3,step=1/60
@@ -57,7 +58,7 @@ export function fallRig(){
    const lift=how==='holy'?.87:how==='sun'?-.76:.12
    v.set(fx*push+fz*spread,upper?lift:-.94,fz*push-fx*spread).addScaledVector(dir,strength)
    if(i>=11)v.multiplyScalar(.39)
-   joint.y=Math.max(joint.y,radius[i]*size)
+   joint.y=Math.max(joint.y,floorY(joint.x,joint.z)+radius[i]*size)
    last[i].copy(joint).addScaledVector(v,-step)
   }
  }
@@ -79,7 +80,7 @@ export function fallRig(){
    }
    for(let i=0;i<p.length;i++){
     const pt=p[i],prev=last[i],r=radius[i]*size
-    let floor=r
+    let floor=r+floorY(pt.x,pt.z)
     if(pass===4)for(const c of barriers){
      if(pt.y>c.h+r)continue
      const dx=pt.x-c.x,dz=pt.z-c.z,x=c.w+r-Math.abs(dx),z=c.d+r-Math.abs(dz)

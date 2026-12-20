@@ -1,3 +1,4 @@
+import {floorY} from './layout.js'
 import * as T from './three.js'
 import {V,PI,group,mesh,cyl,box,oval,lit,std,glow,pool,compact} from './scene.js'
 
@@ -33,7 +34,7 @@ export function holyWater(scene,obstacles,splash){
   compact(ring)
   g.visible=false;pools.push({g,disc,outer,ring,life:0})
  }
- const solid=obstacles.map(c=>new T.Box3(new V(c.x-c.w,c.base||0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
+ const solid=obstacles.map(c=>new T.Box3(new V(c.x-c.w,c.low??c.base??0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
  const aim=new T.Ray(),point=new V(),v=new V(),next=new V()
  let flight=0,index=0
  function reset(){
@@ -68,10 +69,10 @@ export function holyWater(scene,obstacles,splash){
   }
   if(crowd?.some(e=>e.live&&next.distanceTo(e.chest)<.82))flight=0
   p.copy(next);bottle.rotation.z+=dt*14;bottle.rotation.x+=dt*9
-  if(p.y>.09&&p.x> -9.83&&flight>0)return
+  if(p.y>floorY(p.x,p.z)+.09&&p.x> -9.83&&flight>0)return
   flight=0;bottle.visible=false
   const a=pools[index++%pools.length];a.life=7;a.g.visible=true
-  a.g.position.copy(p).setY(0);a.g.scale.setScalar(.35)
+  a.g.position.copy(p).setY(floorY(p.x,p.z));a.g.scale.setScalar(.35)
   splash(p)
  }
  return {pools,bottle,reset,cast,tick}

@@ -1,9 +1,10 @@
+import {rollContract,lords,rites} from './contracts.js'
 import {shove} from './shove.js'
 import {thralls} from './thralls.js'
 import {ritual} from './ritual.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
-import {inside,spawns,sector,names,lightPath,inLight} from './layout.js'
+import {annex,floorY,inside,spawns,sector,names,lightPath,inLight} from './layout.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
 import {handling,effects} from './handling.js'
@@ -61,7 +62,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let firstDraw=true,contextLost=false,frameFailures=0
  let hurtAngle=0,muzzle=0,lastSector=-1,crackle=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
- const gridW=102,gridH=84,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
+ const gridW=102,gridH=112,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
  const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int16Array(total)
  const sun=daylight(breaches),shade=new Uint8Array(total)
  let cell=-1,revision=0
@@ -74,8 +75,8 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   }
   revision++;cell=-1
  }
- const idx=(x,z)=>clamp(Math.floor((x+11)*2),0,gridW-1)+gridW*clamp(Math.floor((z+26)*2),0,gridH-1)
- const cx=i=>i%gridW*.5-10.75,cz=i=>Math.floor(i/gridW)*.5-25.75
+ const idx=(x,z)=>clamp(Math.floor((x+11)*2),0,gridW-1)+gridW*clamp(Math.floor((z+39)*2),0,gridH-1)
+ const cx=i=>i%gridW*.5-10.75,cz=i=>Math.floor(i/gridW)*.5-38.75
  const groundCover=colliders.filter(c=>!c.base)
  function open(x,z,r=.31){
   if(x< -9.49+r||!inside(x,z))return false
@@ -94,6 +95,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  function moveBy(p,x,z,r){if(open(p.x+x,p.z,r))p.x+=x;if(open(p.x,p.z+z,r))p.z+=z}
  function moveHunter(p,x,z,r){
+  if(p!==hero&&floorY(p.x+x,p.z+z)!==0)return
   if(!breaches.length)return moveBy(p,x,z,r)
   if(open(p.x+x,p.z,r)&&sun.retreat(p.x,p.z,p.x+x,p.z))p.x+=x
   if(open(p.x,p.z+z,r)&&sun.retreat(p.x,p.z,p.x,p.z+z))p.z+=z
@@ -144,7 +146,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   hp=Math.max(0,hp-amount);sound('pain');damageTime=.58
   if(!hp)gameOver=.78
  }
- const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,warning:e=>{danger=e}})
+ const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open:(x,z,r)=>!floorY(x,z)&&open(x,z,r),moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,warning:e=>{danger=e}})
  const water=holyWater(scene,colliders,splash)
  const horde=thralls({scene,mobile:touch,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,visible:hunters.visible,damage,
   sound,burst,say,breaches,water,traps,trigger:triggerTrap,onKill(){
@@ -181,14 +183,16 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  pad?.resize()
  }
  addEventListener('resize',resize);resize()
- for(let i=0;i<8;i++){
-  const enemy=vampire(scene,i)
+ function makeEnemy(i,lord){
+  const enemy=vampire(scene,i,lord)
   enemy.g.traverse(o=>{
    if(o.castShadow)o.layers.enable(3)
    if(touch)o.castShadow=false
   })
-  monsters.push({...enemy,id:i})
+  return {...enemy,id:i}
  }
+ for(let i=0;i<8;i++)monsters.push(makeEnemy(i,0))
+ const bosses=[monsters[7]]
  const gear=gadgets({scene,hero,cam,monsters,horde,hunters,open,sound,say,heal(n){hp=Math.min(100,hp+n)}})
  for(let i=0;i<3;i++){
  let g=group(scene);cyl(g,barrelMat,0,.044,0,.195,.234,.082);cyl(g,uvMat,0,.091,0,.16,.16,.02);cyl(g,barrelMat,0,.106,0,.12,.12,.02)
@@ -209,7 +213,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  function trapAt(x,z){
  const a=traps.find(t=>!t.active);if(!a||!open(x,z,.15))return false
- a.g.position.set(x,0,z);a.g.visible=a.active=true;trapCount--;return true
+ a.g.position.set(x,floorY(x,z),z);a.g.visible=a.active=true;trapCount--;return true
  }
  function deploy(){
  if(gameOver||stab)return
@@ -237,7 +241,10 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  function stop(){playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
  function pause(){
   if(!playing)return
-  stop();$('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state,gear});onPause()
+  stop()
+  const ms=mission.state
+  $('#checklist').textContent=ms.required.map(id=>(ms[id]?'✓ ':'◇ ')+rites[id].label).join('   ·   ')+'   /   '+monsters[7].kind
+  $('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state,gear});onPause()
  }
  // Three restores its WebGL state before our restoration listener runs.
  // Keep the simulation stopped until the player explicitly resumes.
@@ -258,8 +265,8 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(contextLost){onPause();return}
  stop()
  fx.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
- streak=streakUntil=0
- stats={escaped:false,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
+ streak=streakUntil=0;markerCell=-1
+ stats={escaped:false,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
  cleared=gameOver=false;loadout=kit(load);guns=armory(loadout);gear.reset(loadout.tool)
  for(const [i,item] of arsenal.entries()){
   item.attachment.visible=loadout.modified&&loadout.primary===i
@@ -277,13 +284,18 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  for(let t of trails)t.o.visible=false;for(let a of particles){a.life=0;a.o.visible=false}
  for(let [x,z] of placed)trapAt(x,z)
 
+ const contract=load.contract||rollContract(mission.state.required?mission.state:null)
+ monsters[7].g.visible=false
+ if(monsters[7].flock)monsters[7].flock.cloud.visible=false
+ monsters[7]=bosses[contract.lord]??=makeEnemy(7,contract.lord)
+ const lord=lords[contract.lord]
  for(let [i,e] of monsters.entries()){
  let [x,z]=spawns[i];e.g.position.set(x,0,z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
- const elder=i===3||i===7,maxHp=i===7?260:elder?145:100
- Object.assign(e,{hp:maxHp,maxHp,kind:i===7?'The Cantor':elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
+ const elder=i===3||i===7,maxHp=i===7?lord.hp:elder?145:100
+ Object.assign(e,{hp:maxHp,maxHp,kind:i===7?lord.name:elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
- mission.reset();horde.reset();hunters.quiet()
+ mission.reset(contract);stats.boss=monsters[7].kind;horde.reset();hunters.quiet()
  $('#notice').textContent='';$('#marker').style.opacity='0';$('#hurt').style.opacity=0
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud();resume()
  }
@@ -306,7 +318,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  sound(e.burn.visible?'burn':'stake')
  sound(e.burn.visible?'sear':'death',e)
  say(({sun:'Sunlight',trap:'Stake trap',stake:'Staked'})[how]+'  ·  '+stats.kills+' / 8',1.1)
- if(e.id===7){stats.cantor=true;mission.escaped()}
+ if(e.id===7){stats.bossSlain=true;mission.escaped()}
  }
  function breach(a){
  if(!a.part.visible)return
@@ -320,7 +332,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  // piece of scenery wins, so furniture cannot act as a wall behind it.
  const pinRay=new T.Ray(),anchorHit=new V()
  const backing=colliders.map(c=>({
-  box:new T.Box3(new V(c.x-c.w,c.base||0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)),
+  box:new T.Box3(new V(c.x-c.w,c.low??c.base??0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)),
   solid:c.kind==='wall'
  }))
  for(const box of mounts)backing.push({box,solid:true})
@@ -373,9 +385,13 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  else if(v>q)normal.y=Math.sign(pt.y-y)
  else normal.z=Math.sign(pt.z-z)}}
  }
- for(const c of colliders){const low=c.base||0;test(c.x,(c.h+low)*.5,c.z,c.w,(c.h-low)*.5,c.d,null)}
+ for(const c of colliders){const low=c.low??c.base??0;test(c.x,(c.h+low)*.5,c.z,c.w,(c.h-low)*.5,c.d,null)}
  const b=mission.bell
  test(b.x,b.y,b.z,.78,.78,.79,mission)
+ for(const t of mission.targets)if(t.g.visible){
+  const p=t.g.position
+  test(p.x,p.y,p.z,.48,.53,.48,t)
+ }
  for(const e of monsters){
   if(e.hp<=0||e.state==='swarm')continue
   e.g.updateWorldMatrix(true,true)
@@ -392,9 +408,28 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   test(center.x,center.y,center.z,half.x,half.y,half.z,null)
   if(best<old)part=a
  }
- for(const [k,low,high] of [['x',-10,39],['z',-25,15],['y',0,13.5]]){
+ for(const [k,low,high] of [['x',-10,39],['z',-37,15.5],['y',-4.5,14]]){
  let t=((aimDir[k]>0?high:low)-hero[k])/aimDir[k]
  if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);wood=false}
+ }
+ // Intersect the stepped floor on each flight and the level landings.
+ // Aiming down must not leave a shot or a long trail below the paving.
+ if(aimDir.y<.53){
+  const ground=[0,-4.5,5.04]
+  if(Math.abs(aimDir.y)>.0001)for(const y of ground){
+   const t=(y-hero.y)/aimDir.y
+   if(t<=0||t>=best)continue
+   ray.at(t,pt)
+   if(floorY(pt.x,pt.z)!==y)continue
+   best=t;target=part=null;normal.set(0,1,0);wood=false
+  }
+  for(const [slope,start,low,minZ,maxZ] of [[.525,19,0,9.3,13.7],[.45,18,-4.5,-34,-30]]){
+   const t=(hero.y-low-(hero.x-start)*slope)/(aimDir.x*slope-aimDir.y)
+   if(!(t>0&&t<best))continue
+   ray.at(t,pt)
+   if(pt.z<minZ||pt.z>maxZ||Math.abs(pt.y-floorY(pt.x,pt.z))>.001)continue
+   best=t;target=part=null;normal.set(-slope,1,0).normalize();wood=false
+  }
  }
  const runner=horde.trace(ray,best)
  if(runner){target=runner.target;best=runner.best;zone=runner.zone;part=null}
@@ -494,6 +529,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  trace.o.visible=true;trace.ttl=bow?.114:.058;trace.o.material.color.setHex(bow?0xffebc5:0xffb14a)
  }
  if(e===mission){mission.ring();continue}
+ if(e?.seal){mission.shatter(e);hit=true;continue}
  if(e){
   if(e.state==='down')continue
   hit=true;head||=zone==='head'
@@ -507,7 +543,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   }
   wound(e,damageFor(weaponId,zone,point.distanceTo(hero),modified)*(e.wet>0?1.6:1),bow?.42:pump?.25:.084)
   finishHit||=e.state==='down'
-  if(!pellet&&!e.anchor&&e.g.position.y<.01&&e.state!=='down')moveBy(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
+  if(!pellet&&!e.anchor&&e.g.position.y<.01&&e.state!=='down')moveHunter(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
   burst(point,1,pump?3:12,1.6)
  }else if(part)breach(part)
  else if(pellet<4){
@@ -544,7 +580,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   }else{
    if(e.state==='down')return false
    t.active=t.g.visible=false;burst(t.g.position,2,42,2.5);sound('burn')
-   const origin=vTarget.copy(t.g.position).setY(.28)
+   const origin=vTarget.copy(t.g.position).setY(t.g.position.y+.28)
    const swept=horde.purge(origin,3.25)
    for(const f of monsters)if(f.hp>0&&f.state!=='swarm'&&f.state!=='down'&&
     f.g.position.distanceTo(t.g.position)<3.25&&hunters.visible(origin,f.torso.getWorldPosition(pt))){
@@ -584,7 +620,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
     }
    }
    for(let t of traps)if(t.active&&p.y<.48&&dist(t.g.position,p)<1.32){
-    const origin=vTarget.copy(t.g.position).setY(.28)
+    const origin=vTarget.copy(t.g.position).setY(t.g.position.y+.28)
     if(!hunters.visible(origin,e.torso.getWorldPosition(pt)))continue
     if(!triggerTrap(t,e))continue
     return
@@ -605,6 +641,35 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  const el=$(selector),text=String(value)
  if(el.textContent!==text)el.textContent=text
  }
+ // Follow the same walkable grid as the crowd, independently of sunlight.
+ // The marker leads around blind corners before pointing at the target.
+ const route=new Int16Array(total),navPoint=new V()
+ let markerCell=-1,markerGoal=-1,markerDirect=false
+ function guide(target){
+  const from=idx(hero.x,hero.z),goal=idx(target.x,target.z)
+  if(from===markerCell&&goal===markerGoal)return markerDirect?target:navPoint
+  markerCell=from;markerGoal=goal
+  markerDirect=hunters.visible(hero,target)
+  if(markerDirect)return target
+  let best=Infinity,end=goal
+  if(!walkable[goal])for(let i=0;i<total;i++)if(walkable[i]){
+   const distance=(cx(i)-target.x)**2+(cz(i)-target.z)**2+.003*((cx(i)-hero.x)**2+(cz(i)-hero.z)**2)
+   if(distance<best){best=distance;end=i}
+  }
+  flood(end,walkable,route)
+  let at=from
+  for(let j=0;j<12;j++){
+   let next=at
+   for(const k of dirs)if(walkable[at+k]&&route[at+k]<route[next])next=at+k
+   if(next===at)break
+   const x=cx(next),z=cz(next)
+   if(j>1&&!hunters.visible(hero,offsetGuide.set(x,1.25+floorY(x,z),z)))break
+   at=next
+  }
+  if(at===from){markerDirect=true;return target}
+  return navPoint.set(cx(at),1.25+floorY(cx(at),cz(at)),cz(at))
+ }
+ const offsetGuide=new V()
  function updateHud(){
  $('#hud').classList.toggle('finishing',!!victim)
  const area=sector(hero.x,hero.z)
@@ -616,8 +681,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   sound('weather',area)
   lastSector=area
  }
- writeHud('#area',names[area])
- const [objective,waypoint]=mission.goal(),ms=mission.state
+ writeHud('#area',({tower:'Bell tower',vault:'Lower crypt'})[annex(hero.x,hero.z)]||names[area])
+ const [objective,destination]=mission.goal(),ms=mission.state
+ const waypoint=guide(destination)
  writeHud('#objective',objective)
  const delta=Math.atan2(waypoint.x-hero.x,hero.z-waypoint.z)+yaw
  const v=vTarget.copy(waypoint).project(cam)
@@ -632,11 +698,13 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  const battle=ms.awakened&&!ms.escape&&sector(hero.x,hero.z)===sector(boss.g.position.x,boss.g.position.z)
  $('#boss').hidden=!battle
  if(battle){
-  writeHud('#bossName',ms.chant?'The Cantor  /  Break the curse':'The Cantor')
+  writeHud('#bossName',boss.kind+(ms.chant?'  /  '+ms.warning:''))
   $('#bossBar').style.width=100*boss.hp/boss.maxHp+'%'
  }
- $('#rite').hidden=!mission.nearFont()
- $('#riteBar').style.width=100*ms.progress+'%'
+ const defending=mission.nearTomb()
+ $('#rite').hidden=!mission.nearFont()&&!defending
+ writeHud('#riteName',defending?'Consecrating the tomb':'Restoring the font')
+ $('#riteBar').style.width=100*(defending?ms.hold:ms.progress)+'%'
 
  writeHud('#hp',hp);$('.meter div').style.width=hp+'%';writeHud('#remaining',ms.escape?horde.alive:8-stats.kills)
  writeHud('#enemyType',ms.escape?'THRALLS':'VAMPIRES')
@@ -678,7 +746,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let hint=''
  const alert=hunters.alertLevel()
  if(ready&&!stab)hint=touch?'Tap Stake to finish':'E   Stake  ·  Restore 15 health'
- else if(ms.chant>0)hint='Leave the red circle or soak the Cantor'
+ else if(ms.chant>0)hint=ms.warning+' or interrupt with holy water'
  else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':'E   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
  else if(danger?.hp>0)hint='Incoming dive  ·  Sidestep'
@@ -726,9 +794,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(moving)vel*=gear.stim?1.25:horde.stride(dx,dz)
  moveBy(hero,dx*vel,dz*vel,.34)
  if(moving){bob+=dt*(sprint?13:9);if((walkTime-=dt)<=0){sound('step');if(sprint){hunters.hear(hero,8);horde.hear(hero,8)}walkTime=sprint?.29:.43}}
- hero.y=1.65+(moving&&pref.motion?.027*Math.sin(bob):0)
+ hero.y=1.65+floorY(hero.x,hero.z)+(moving&&pref.motion?.027*Math.sin(bob):0)
  }else if(gameOver){
- gameOver-=dt;if(!cleared)hero.y=Math.max(.34,hero.y-2.5*dt)
+ gameOver-=dt;if(!cleared)hero.y=Math.max(floorY(hero.x,hero.z)+.34,hero.y-2.5*dt)
  if(gameOver<=0){stop();finish(stats);return}
  }
  weaponMotion.tick(dt,moving,!!sprint,x)
@@ -752,14 +820,14 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  focusTime-=worldDt;water.tick(worldDt,monsters,hunters.swarmCenter,horde.crowd)
  arsenal[2].pump=Math.max(0,arsenal[2].pump-dt)
  if(!gameOver){
-  gear.tick(worldDt);hunters.update(worldDt);mission.tick(worldDt,stats.time)
+  gear.tick(worldDt);hunters.update(worldDt);mission.tick(worldDt,stats.time);stats.rites=mission.state.count
   if(mission.atExit()&&!victim){
    stats.escaped=cleared=true;gameOver=1.1;sound('bless');say('Extracted')
   }
  }
  if(!gameOver)horde.tick(worldDt,mission.state,gear.lure)
  danger=null;for(let e of monsters)if(e!==victim)tickEnemy(e,worldDt)
- for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);a.o.scale.setScalar(Math.max(.001,a.size*a.life/a.max));if(a.life<=0||a.o.position.y<0){a.o.visible=false;a.life=0}}
+ for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);a.o.scale.setScalar(Math.max(.001,a.size*a.life/a.max));if(a.life<=0||a.o.position.y<floorY(a.o.position.x,a.o.position.z)){a.o.visible=false;a.life=0}}
  const progress=reload>0?1-reload/reloadLength:0
  const narrow=touch?clamp(cam.aspect,.57,1):1
  for(const [i,item] of arsenal.entries()){

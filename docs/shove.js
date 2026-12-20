@@ -1,3 +1,4 @@
+import {floorY} from './layout.js'
 import {V} from './scene.js'
 import {MathUtils} from './three.js'
 
@@ -23,7 +24,7 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
   if(e.thrall)center.copy(e.chest)
   else e.torso.getWorldPosition(center)
   if(!hunters.visible(hero,center))return
-  const boss=e.kind==='The Cantor'
+  const boss=!e.thrall&&e.id===7
   if(e.thrall){
    e.swing=0;e.wait=1.16;e.stun=Math.max(e.stun,.86)
    e.trail.copy(hero);e.track=2.7
@@ -52,7 +53,11 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
   for(const {e,x,z} of impulses){
    if(e.thrall?!e.live:e.hp<=0||e.state==='down'||e.anchor)continue
    const steps=Math.ceil(Math.hypot(x,z)*amount/.105)
-   for(let i=0;i<steps;i++)moveBy(e.g.position,x*amount/steps,z*amount/steps,e.thrall?.245:.29)
+   for(let i=0;i<steps;i++){
+    const p=e.g.position,dx=x*amount/steps,dz=z*amount/steps
+    if(!e.thrall&&floorY(p.x+dx,p.z+dz))break
+    moveBy(p,dx,dz,e.thrall?.245:.29)
+   }
   }
   if(age>=windup+.285)impulses.length=0
  }
