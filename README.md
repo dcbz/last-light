@@ -83,6 +83,10 @@ Vampires shield their eyes and retreat from a nearby beam. They can run around i
 
 ## Hunting the vampires
 
+[See the new walk, faces and blood effects](https://dcbz.github.io/last-light/blood-hunt.mp4). This silent seven-second clip uses a staged camera, a live character rig and a slowed rifle hit with the HUD hidden.
+
+Look for a heel strike and a push off the toes as a guard walks past. A bullet hit throws a short spray from a vampire or thrall. Wounds follow the vampire as it moves, and droplets leave marks on stone. New marks replace the oldest ones during a long fight.
+
 Watch the shoulders. A raised claw signals a downward rake. If the vampire dips one shoulder and draws its other hand back low, expect a rising hook. Back out of reach during the wind-up. The crowned Cantor lifts both arms when he calls down a curse.
 
 [Watch the guards on patrol](https://dcbz.github.io/last-light/patrol.mp4). This ten-second preview uses the game’s patrols with a staged camera and the HUD hidden.

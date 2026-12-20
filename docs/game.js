@@ -1,3 +1,4 @@
+import {bloodEffects} from './blood.js'
 import {profile,inputCode,keyName} from './controls.js'
 import {solidBox,hitSolid} from './solids.js'
 import {rollContract,lords,rites} from './contracts.js'
@@ -61,6 +62,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  const weaponLight=new T.DirectionalLight(0xffdfb1,2.45)
  weaponLight.position.set(-3,1,1);rig.add(weaponLight)
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
+ const blood=bloodEffects(scene,touch,hero)
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
  let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,held=false,aiming=false,pad,hadLock=false,cleared,gameOver,baseFov=71
  let guns,loadout,flasks,stab,victim,focus,focusTime
@@ -164,7 +166,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,warning:e=>{danger=e}})
  const water=holyWater(scene,colliders,splash)
  const horde=thralls({scene,mobile:touch,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
-  sound,burst,say,breaches,water,traps,trigger:triggerTrap,onKill(){
+  sound,burst,blood,say,breaches,water,traps,trigger:triggerTrap,onKill(){
    stats.thralls++
    streak=stats.time<streakUntil?streak+1:1
    streakUntil=stats.time+1.35
@@ -285,7 +287,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  function start(entry,load,placed){
  if(contextLost){onPause();return}
  stop()
- fx.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
+ fx.reset();blood.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
  streak=streakUntil=0;markerCell=-1
  stats={escaped:false,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
  cleared=gameOver=false;loadout=kit(load);guns=armory(loadout);gear.reset(loadout.tool)
@@ -335,6 +337,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  e.lastPose=e.g.quaternion.clone();e.lastHeight=e.g.position.y
  const p=how==='stake'?blade.heart:e.torso.getWorldPosition(new V())
  burst(p,how==='sun'?3:1,42,1.6)
+ if(how!=='sun')blood.hit(p,vTarget.subVectors(p,hero),1.52)
  if(how==='stake'){burst(p,3,12,.75);fx.smoke(p,.53,0x7d2c1e,.48)}
  sound(e.burn.visible?'burn':'stake')
  sound(e.burn.visible?'sear':'death',e)
@@ -397,7 +400,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   aimDir.add(new V(r*Math.cos(angle),r*Math.sin(angle),0).applyQuaternion(cam.quaternion)).normalize()
  }
  ray.set(hero,aimDir)
- let best=60,target=null,part=null,zone=null,wood=false,normal=new V(0,1,0)
+ let best=60,target=null,part=null,zone=null,bone=null,wood=false,normal=new V(0,1,0)
  function test(x,y,z,w,h,d,e){
  hitBox.min.set(x-w,y-h,z-d);hitBox.max.set(x+w,y+h,z+d)
  if(ray.intersectBox(hitBox,pt)){let l=hero.distanceTo(pt);if(l<best){best=l;target=e;part=null;wood=h<.6&&w>1
@@ -427,7 +430,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
    sphere.center.copy(area.center).applyMatrix4(area.bone.matrixWorld);sphere.radius=area.r
    if(!ray.intersectSphere(sphere,pt))continue
    const l=hero.distanceTo(pt)
-   if(l<best){best=l;target=e;zone=area.part;part=null}
+   if(l<best){best=l;target=e;zone=area.part;bone=area.bone;part=null}
   }
  }
  for(let a of shutters)if(a.part.visible)testPanel(a)
@@ -461,7 +464,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  }
  const runner=horde.trace(ray,best)
  if(runner){target=runner.target;best=runner.best;zone=runner.zone;part=null}
- return {target,part,zone,normal,wood,point:ray.at(best,new V())}
+ return {target,part,zone,bone,normal,wood,point:ray.at(best,new V())}
  }
  function wound(e,amount,stun){
   if(e.hp<=0||e.state==='down')return
@@ -556,7 +559,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  let hit=false,head=false,finishHit=false,impact,reactions=0
  const count=buckshot()?10:1
  for(let pellet=0;pellet<count;pellet++){
- const {target:e,part,point,normal,wood,zone}=aimHit(shotSpread(pellet>0))
+ const {target:e,part,point,normal,wood,zone,bone}=aimHit(shotSpread(pellet>0))
  let trace=trails.find(t=>!t.o.visible)
  if(trace){
  let a=new V(.085*(1-ads),-.16+.039*ads,-1.22).applyQuaternion(cam.quaternion).add(hero)
@@ -574,6 +577,9 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
    if(anchor){e.anchor=anchor;e.pin=3.6}
   }
   if(!(reactions&(1<<e.id))){
+   const force=pump?1.48:zone==='head'?1.24:bow?.85:1
+   blood.hit(point,aimDir,force)
+   e.ash.wound(bone,point,aimDir,force)
    reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)
   }
   wound(e,damageFor(weaponId,zone,point.distanceTo(hero),modified)*(e.wet>0?1.6:1),bow?.42:pump?.25:.084)
@@ -882,7 +888,8 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   }
   push.pose(item.g)
  }
- fx.update(dt)
+ fx.update(dt);blood.update(dt)
+ for(const e of monsters)if(e.g.visible)e.ash.track()
  blast.position.copy(renderCam.position).addScaledVector(renderCam.getWorldDirection(pt),muzzle?.74:.05)
  blast.color.setHex(victim&&victim.hp<=0?0xff9c5b:muzzle?0xffae55:0xc6d4ed)
  blast.intensity=victim?1.78:muzzle?muzzle*510:1.18;highlight.intensity=muzzle*31

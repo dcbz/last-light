@@ -16,7 +16,7 @@ const graves=[
 // The eight vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
 export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,
- sound,burst,say,breaches,water,traps,trigger,onKill}){
+ sound,burst,blood,say,breaches,water,traps,trigger,onKill}){
  const capacity=mobile?56:80,{draw,drop:collapse}=thrallModel(scene,capacity)
  const crowd=Array.from({length:capacity},(_,id)=>({
   id,thrall:true,live:false,rag:fallRig(),fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
@@ -44,7 +44,10 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   collapse(e,dir,point,how,force,groundCover)
   e.live=false;e.fall=.001;alive--;onKill()
   burst(point,how==='sun'?3:how==='holy'?2:1,7,1.38)
-  if(how==='hit'||how==='stake')sound('thrallHit',e)
+  if(how==='hit'||how==='stake'){
+   blood.hit(point,dir,force>4?1.65:1.28)
+   sound('thrallHit',e)
+  }
  }
  function purge(point,radius,how='holy'){
   let count=0

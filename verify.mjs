@@ -182,7 +182,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,aimDir,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -717,6 +717,7 @@ function pointAt(bone){
  e.g.position.set(0,0,9);e.stun=3;e.g.rotation.y=0
  pointAt(e.torso);g.fire();run(.05)
  assert.equal(marker['data-hit'],'body');assert.equal(marker.style.opacity,'1')
+ assert.equal(g.blood.spray.count,1);assert(g.blood.drops.count>=10)
  run(.09);pointAt(e.head);g.fire();run(.03)
  assert.equal(marker['data-hit'],'head');assert.equal(marker.style.opacity,'1')
  run(.27);assert.equal(marker.style.opacity,'0')
@@ -726,10 +727,14 @@ function pointAt(bone){
  assert.equal(marker['data-hit'],'down');assert.equal(e.state,'down')
  run(.4);pointAt(e.torso);g.fire();run(.05)
  assert.equal(marker.style.opacity,'0');assert.equal(g.stats().hits,3)
+ assert(g.blood.stains.count>0)
  solo(0);g.monsters[0].hp=0
+ assert.equal(g.blood.stains.count+g.blood.spray.count+g.blood.drops.count,0)
  const runner=g.horde.spawn(0,10);runner.age=1;runner.stun=2
  run(.04);g.aim(...runner.chest.toArray());g.fire();run(.04)
  assert.equal(marker['data-hit'],'down');assert.equal(marker.style.opacity,'1');assert(!runner.live)
+ assert.equal(g.blood.spray.count,1)
+ assert(g.blood.drops.count>=14)
  console.log('Body, head, knockdown, thrall, miss and repeated hit markers passed')
 }
 // Fire actual bolts through the weapon and hit-zone code. A nearby
@@ -1485,5 +1490,52 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
  assert(pump.initial>gap()*2)
  console.log('Five-shot rifle climb in degrees, hip / aimed',...[hip,aimed].map(b=>(b.lift*180/Math.PI).toFixed(1)))
  console.log('Shot direction, camera climb, recovery, buckshot and silver slug reticles passed')
+}
+// Test slow patrols separately from the sprint. Feet should alternate
+// support and push off, with the opposite arm passing the advancing leg.
+for(const hz of [30,60,120]){
+ const e=solo(6),dt=1/hz
+ e.g.position.set(0,0,0);e.g.rotation.set(0,0,0);e.resetMotion()
+ let steps=0,contacts=0,swings=0,opposed=0
+ const p=new V(),q=new V()
+ for(let i=0;i<3*hz;i++){
+  e.g.position.z+=1.22*dt
+  e.pose(i*dt,1.22/2.24,0,0,.042,0,0,0,dt)
+  if(i<hz/2)continue
+  if(e.footfall)steps++
+  for(let j=0;j<2;j++){
+   const leg=e.legs[j],foot=leg.foot.getWorldPosition(p).sub(e.g.position)
+   if(leg.planted&&Math.abs(foot.z)<.08){
+    assert(Math.abs(foot.y-.094)<.018)
+    contacts++
+   }
+   if(!leg.planted&&foot.y>.139)swings++
+   if(foot.z>.21&&e.arms[1-j].wrist.getWorldPosition(q).z>e.g.position.z+.12)opposed++
+  }
+ }
+ assert(steps>=4&&steps<=7)
+ assert(contacts>hz*.32&&swings>hz*.32&&opposed>hz*.19)
+}
+{
+ const {Matrix4}=await import('./docs/three.js')
+ const {spray,drops,stains,hit,update,reset}=g.blood
+ const p=new V(23,0,11),d=new V(0,0,-1)
+ p.y=floorY(p.x,p.z)+1.42
+ // A dense swarm can recycle airborne droplets before they land.
+ for(let i=0;i<90;i++){hit(p,d,1.4);update(1/30)}
+ // Follow with full-auto rifle fire so enough drops reach the slope
+ // to exercise wraparound in the persistent stain pool.
+ for(let i=0;i<60;i++){hit(p,d);for(let j=0;j<6;j++)update(1/60)}
+ assert(spray.count<=spray.instanceMatrix.count&&drops.count<=drops.instanceMatrix.count)
+ for(let i=0;i<60;i++)update(1/30)
+ assert.equal(spray.count+drops.count,0)
+ assert.equal(stains.count,stains.instanceMatrix.count)
+ for(let i=0;i<stains.count;i++){
+  const m=new Matrix4();stains.getMatrixAt(i,m)
+  const at=new V().setFromMatrixPosition(m)
+  assert(Math.abs(at.y-floorY(at.x,at.z)-.021)<.001)
+ }
+ reset()
+ console.log('Patrol support, arm swing, spray, bounded droplets, stair stains and cleanup passed')
 }
 }finally{unlinkSync('docs/test-module.mjs')}

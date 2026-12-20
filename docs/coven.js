@@ -4,8 +4,8 @@ import {handheld} from './touch.js'
 import {performanceRig} from './motion.js'
 
 const {sin,cos,abs,pow,sqrt,max,min}=Math, smooth=T.MathUtils.smoothstep,fit=T.MathUtils.clamp
-const gold=std(0xae8549,.68,.35),iron=std(0x373333,.52,.41),tooth=std(0xb49876,.035,.35)
-const garnet=std(0x630810,.4,.19),horn=std(0x1f1315,.11,.46),hair=std(0x1c1519,.08,.66)
+const gold=std(0xae8549,.68,.35),iron=std(0x373333,.52,.41),tooth=std(0xa58a71,.015,.28)
+const garnet=std(0x630810,.4,.19),horn=std(0x1f1315,.11,.46),hair=std(0x251c1a,.025,.73)
 const hide=std(0x463336,.09,.72),steel=std(0x958884,.6,.37)
 const skin=std(0xfff3ee,.01,.57),fabric=std(0xffffff,.09,.82)
 skin.map=skin.bumpMap=tex('coven.webp');skin.bumpScale=.0025
@@ -76,44 +76,44 @@ faceSkin.onBeforeCompile=shader=>{
  shader.fragmentShader=data+shader.fragmentShader.replace('#include <map_fragment>',
   'diffuseColor *= mix(texture2D(map,vMapUv),texture2D(map,skinUV.xy),skinUV.z);')
 }
-faceSkin.bumpScale=.0012
-const eyeshell=[0x9e9c84,0xa1440b,0x707d79,0x8f1d13].map(color=>{
- const m=std(color,.015,.22);m.emissive.setHex(color).multiplyScalar(.24);return m
-})
+faceSkin.bumpScale=.00064
 function portrait(head,type){
  const [eyes,spacing,gum,fang,gap,nose]=faces[type],feral=type===1,widow=type===2
- const width=widow?.095:feral?.115:.104,span=width*1.88
+ const width=widow?.094:feral?.109:.101,span=width*1.64
  const gauss=(a,b)=>Math.exp(-a*a-b*b)
  const yAt=v=>.087-.229*v
  function depth(x,v){
   const u=abs(x)/span
   return .112*sqrt(max(0,1-(x/width)**2))-.015*(v-.31)**2
-    +.025*gauss((u-.24)/.21,(v-eyes+.089)/.068)
-    -.017*gauss((u-spacing)/.129,(v-eyes)/.065)
-    +.024*gauss((u-.345)/.125,(v-.366)/.104)
+    +.016*gauss((u-.23)/.21,(v-eyes+.081+.038*(u-.21))/.073)
+    +.005*gauss((u-spacing)/.087,(v-eyes)/.035)
+    -.012*gauss((u-spacing)/.129,(v-eyes)/.065)
+    +.017*gauss((u-.351)/.157,(v-.366)/.104)
     -.015*gauss((u-.338)/.127,(v-.59)/.139)
-    +.026*gauss(u/.072,(v-.302)/.205)
-    +.037*gauss(u/.092,(v-nose)/.076)
-    +.021*gauss((u-.094)/.054,(v-nose-.015)/.05)
+    +.018*gauss(u/.079,(v-.302)/.205)
+    +.027*gauss(u/.092,(v-nose)/.076)
+    +.013*gauss((u-.094)/.054,(v-nose-.015)/.05)
+    -.006*gauss((u-.077)/.03,(v-nose-.045)/.022)
+    -.006*gauss((u-.132-.36*(v-nose))/.031,(v-nose-.092)/.109)
     +.014*gauss(u/.227,(v-gum+.031)/.075)
-    -.022*gauss(u/.196,(v-gap)/.044)
-    +.017*gauss(u/.18,(v-.936)/.082)
+    -.012*gauss(u/.162,(v-gap)/.052)
+    +.013*gauss(u/.21,(v-.927)/.108)
  }
  const temple=[]
- const mask=patch(head,faceSkin,handheld?56:80,handheld?44:60,type,(u,t)=>{
+ const mask=patch(head,faceSkin,handheld?68:100,handheld?46:70,type,(u,t)=>{
   const a=(u-.5)*tau,v=(t-.32)/.68
-  const shape=pow(max(0,1-(2*t-1)**2),.39)
-  const x=width*sin(a)*shape*(1-.16*smooth(v,.48,.92))
-  const front=smooth(cos(a),-.02,.64)
+  const shape=pow(max(0,1-(2*t-1)**2),.42)
+  const x=width*sin(a)*shape*(1-.13*smooth(v,.42,.97))
+  const front=smooth(cos(a),-.05,.53)
   const skull=.133*shape*cos(a)-.026
   const round=smooth(v,-.46,-.055)*(1-smooth(v,.89,1)*.32)
   const z=T.MathUtils.lerp(skull,depth(x,v),front*round)
-  const seam=max(1-smooth(v,-.19,.005),1-smooth(cos(a),.29,.67))
-  const u2=.025+.171*(.5+.485*sin(4*a+.36*cos(t*8)))
-  const v2=.312+.321*(.5+.475*cos(t*8+sin(a)))
+  const seam=max(1-smooth(v,-.28,-.02),1-smooth(cos(a),.35,.73))
+  const u2=.032+.157*(.5+.487*sin(7*a+1.3*cos(t*16)))
+  const v2=.316+.316*(.5+.478*cos(t*17+1.52*sin(a*2)))
   temple.push((type%2+u2)/2,1-(Math.floor(type/2)+v2)/2,seam)
-  const su=.5+fit(x/span,-.492,.492)
-  return [x,yAt(v),z,cos(a)>0?su:.05+.051*(1+sin(a)),v<0?.01-v*.13:v]
+  const su=.5+Math.sign(x)*min(.492,abs(x)/span*(1.035-.29*smooth(abs(x)/span,.35,.69)))
+  return [x,yAt(v),z,cos(a)>0?su:.05+.051*(1+sin(a)),v<0?.018-v*.49:(v-.018)/.964]
  })
  mask.geometry.setAttribute('temple',new T.Float32BufferAttribute(temple,3))
  // Only the mandible descends. Keep the upper lip and teeth in place.
@@ -135,57 +135,65 @@ function portrait(head,type){
  for(const s of [-1,1]){
   const x=s*span*spacing,y=yAt(eyes),z=depth(x,eyes)
   const color=[0xffdbaf,0xff740b,0xe0f6ff,0xff2d08][type]
-  const iris=oval(details,eyeshell[type],x,y,z+.003,.0104,.0065,.006)
-  iris.rotation.z=s*.235
-  if(type!==0)oval(details,horn,x,y,z+.0085,.0029,.005,.0016)
-  eyesFX.push(glow(head,x,y,z+.015,color,.048,.028,.46))
-  oval(details,tooth,x-.002,y+.002,z+.0097,.0014,.0013,.0013)
-  const c=s*span*fang,b=yAt(gum)-.003,f=depth(c,gum)+.0004
-  sweep(details,tooth,[[c,b,f,.0032],[c,b-.009,f+.002,.0046],[c-s*.001,b-.021,f+.003,.0034],[c-s*.004,b-(feral?.04:.033),f,.0002]],9,9)
-  // A folded pinna with an asymmetric ridge around its rim.
-  const length=feral?.153:.077
-  patch(details,skin,12,13,type,(u,v)=>{
-   const r=sin(v*PI)**.63*(.037-.012*v)
-   return [s*(.087+v*length*.61+r*(u-.3)),v*length*.75-.034,
-    -.011+(u-.5)*r*1.6+.011*sin(PI*u*2.4)*sin(PI*v),.036+.107*u,.3+.32*v]
-  })
+  // Keep the painted lids and irises on the sculpt, with a wet
+  // catchlight in the socket instead of a luminous sphere over the eye.
+  eyesFX.push(glow(head,x,y,z+.013,color,.041,.023,.33))
+  oval(details,tooth,x-.002,y+.002,z+.003,.00115,.001,.001)
+  const c=s*span*fang,b=yAt(gum)-.003,f=depth(c,gum)-.002
+  sweep(details,tooth,[[c,b+.005,f-.004,.0028],[c,b-.004,f+.0004,.0043],
+   [c-s*.001,b-.013,f+.002,.0035],[c-s*.003,b-(feral?.034:.028),f-.002,.00018]],10,10)
+  // Helix and inner ear share the same tilted, cupped cross section.
+  const ear=(angle,r)=>{
+   const high=sin(angle),wide=cos(angle),point=feral?.019:0
+   return [s*(width-.006+r*(.014+.013*wide+.008*high+point*max(0,high)**3)),
+    .007+r*high*(.038+point),-.011+.021*wide*r-.009*high+.006*sin(r*PI*2)]
+  }
+  patch(details,skin,20,7,type,(u,v)=>[...ear(u*tau,v),.092+.07*cos(u*tau)*v,.48+.12*sin(u*tau)*v])
+  const rim=[]
+  for(let j=0;j<=12;j++)rim.push([...ear((j/12-.21)*tau,.95),.0046-.002*j/12])
+  sweep(details,skin,rim,18,6,type)
  }
  if(!feral){
-  const mane=group(head),count=handheld?(widow?39:23):(widow?55:32)
-  // Start at a recessed hairline, then descend behind the cheek bones.
-  // Keeping the center clear also leaves the eyelids free to animate.
-  patch(mane,hair,64,14,0,(u,v)=>{
-   const a=tau*(u-.5),arc=v*(1.937-.925*cos(a)+.025*cos(a*5)+.056*cos(a*19))
-   const r=.004*sin(21*a+v*5)
-   return [sin(a)*(.125+r)*sin(arc),.012+(.206+r)*cos(arc),-.012+(.168+r)*cos(a)*sin(arc)]
-  })
-  for(let s of [-1,1])for(let j=0;j<11;j++){
-   const f=j/11
-   sweep(mane,hair,[[.002*s,.136+.071*f,.067-.086*f,.002],[s*.066,.126+.069*f,.094-.113*f,.01],
-    [s*.107,.091+.046*f,.076-.121*f,.014],[s*.121,.023,-.01-.098*f,.013],[s*.109,-.07-.1*f,-.072,.003]],10,5)
+  const mane=group(head),count=handheld?35:54
+  // Grow the crown from a receding hairline. Overlapping tapered
+  // ribbons follow the skull before falling free of the neck.
+  const scalp=(a,v,r=0)=>{
+   const arc=v*(1.98-1.00*cos(a)+.041*cos(3*a)+.035*sin(15*a)+.016*cos(37*a))
+   return [(.106+r)*sin(a)*sin(arc),.011+(.189+r)*cos(arc),
+    -.02+(.16+r)*cos(a)*sin(arc)]
   }
-  // Break up the widow's peak with individual loose, swept strands.
-  for(let s of [-1,1])for(let i=0;i<12;i++){
-   const v=i/12,b=.015*cos(8*i+s)
-   sweep(mane,hair,[[s*(.005+.02*v),.18,.069,.002],[s*(.017+.026*v),.118+v*.031,.131,.0045],
-    [s*(.053+.032*v),.095+v*.04+b,.131-.017*v,.003],[s*(.086+.026*v),.044+b,.091,.0018],
-    [s*(.091+.029*v),-.025+b-.069*v,.087-.053*v,.0001]],10,4)
+  patch(mane,hair,72,18,0,(u,v)=>scalp(tau*(u-.5),v,.002*sin(29*tau*u+v)))
+  function lock(points,w,angle,seed){
+   const spline=new T.CatmullRomCurve3(points.map(p=>new V(...p)))
+   const path=spline.getPoints(13)
+   patch(mane,hair,4,13,0,(u,v)=>{
+    const p=path[Math.round(v*13)],a=angle+.34*sin(4*v+seed)
+    const f=pow(1-v,.64)*(.63+.58*sin(v*PI))
+    const lateral=(2*u-1)*w*f,depth=.005*sin(u*PI)*f+.002*sin(13*v+seed)
+    return [p.x+lateral*cos(a)+depth*sin(a),p.y+.004*f*sin(u*PI),
+     p.z-lateral*sin(a)+depth*cos(a),.15*u+.22*(seed%3),v]
+   })
   }
-  for(let i=0;i<count;i++){
-   const a=.94+(tau-1.88)*i/(count-1),s=sin(a),c=cos(a),front=max(0,c)
-   const len=(widow?.464:.247)*(.77+.28*sin(i*7.2))
-   const part=s>0?1:-1,r=.014+.004*cos(i*4)
-   sweep(mane,hair,[[s*.026,.188,-.015,.009],[s*.086,.148,c*.107-.018,r],
-    [s*.117,.081,c*.139-.018,r],[s*.122,-.012,c*.142-.018,r*.74],
-    [s*(.14+.014*sin(i*4)),.034-len,c*.151-.061+.066*front,.0004]],9,5)
-   if(i%3===0)sweep(mane,hair,[[.018*part,.179,.045,.003],[s*.073,.142,c*.105+.024,.004],
-    [s*.118,.051,c*.155+.003,.0035],[s*.122,-.027-len*.58,c*.15-.009,.0003]],10,4)
+  for(let j=0;j<count;j++){
+   const a=.83+(tau-1.66)*(j+.5)/count,k=sin(a),c=cos(a),d=sin(j*7.71)
+   const len=(widow?.39:type===3?.146:.21)*(.79+.21*d)
+   lock([scalp(a,.19,.001),scalp(a,.55,.006),scalp(a,.83,.009),
+    [k*.109,.022,.145*c-.013],[k*(.103+.008*d),-.065,.156*c-.025],
+    [k*(.122+.018*d),-len,.129*c-.071+.027*sin(j*4)]],.021+.007*d,a,j)
   }
-  if(widow||type===0)for(let j=0;j<16;j++){
-   const shift=j*.0017,s=j<11?1:-1,low=sin(j*9.47)
-   sweep(mane,hair,[[.016*s,.151,.104,.0014],[(.024+shift)*s,.112,.135,.0024],
-    [(.032+shift)*s,.081,.147,.0019],[(.045+shift)*s,.052+.01*low,.143,.001],
-    [(.056+shift)*s,.02+.035*low,.122,.00005]],9,4)
+  for(const s of [-1,1])for(let j=0;j<18;j++){
+   const v=j/18,d=sin(5.42*j),h=widow?.046:0
+   lock([[s*(.006+.021*v),.125+.052*v,.089-.096*v],
+    [s*.055,.139+.041*v,.098-.067*v],[s*.094,.103+.027*v,.063-.078*v],
+    [s*.108,.046,.031-.098*v],[s*(.11+.007*d),-.038-.056*v,.016-.133*v],
+    [s*(.104+.009*d),-.1-.108*v-h,-.027-.093*v]],.013+.004*d,s*1.22,j)
+  }
+  // Fine, asymmetric flyaways break up the hairline without masking the eyes.
+  for(let j=0;j<(widow?16:8);j++){
+   const s=j%3?1:-1,d=sin(j*4.76),u=j/16
+   lock([[s*.018,.159,.071],[s*(.047+.014*u),.113+.016*d,.114],
+    [s*(.076+.008*d),.065,.101],[s*(.083+.009*d),.02-.04*u,.089],
+    [s*(.097+.015*d),-.047-.13*u,.064-.021*d]],.0026+.0014*d,s*.68,j)
   }
   compact(mane)
   locks=mane.children[0]
@@ -200,22 +208,22 @@ function portrait(head,type){
 }
 function hood(head,tile){
  const veil=group(head)
- // The top section wraps over the skull, then breaks into vertical folds
- // that fall beside the cheeks. An open front keeps the jaw unobstructed.
- patch(veil,fabric,44,19,3,(u,v)=>{
-  const a=(u-.5)*PI*1.54,front=-cos(a),r=.86+.15*sin(PI*v)
-  const fold=.013*sin(23*a+v*4)*v
-  const x=sin(a)*(.163*r+.073*v*v+fold)
-  return [x,.119-.456*v+.041*front-.04*abs(sin(a))*v,front*(.192+.099*v+fold)-.021+.075*v,u,v]
- })
- patch(veil,fabric,40,22,3,(u,v)=>{
-  const a=(u-.5)*PI*1.08,back=.159-.354*v,r=.93+.07*sin(v*PI)
-  return [sin(a)*.162*r,.071+(.155+.009*sin(a*13+v))*cos(a)-.098*v*v-.031*abs(a)*v,
-    back-.029*abs(a)**1.6*(1-v),u,v]
- })
+ // A single cowl follows the brow, then widens onto the clavicles.
+ const edge=(a,v)=>{
+  const side=sin(a),top=cos(a),drape=smooth(abs(a),1.18,2.38)
+  const r=.135+.008*sin(11*a+3*v)+.004*sin(23*a-v*4)+.081*drape*drape
+  return [side*r*(1+.29*drape+.12*v),.013+.198*top-.115*drape-.12*v*v-.017*v,
+   .124-.309*v+.04*drape+.013*cos(5*a+v*6)-.017*abs(side)]
+ }
+ patch(veil,fabric,54,17,3,(u,v)=>edge((u-.5)*4.76,v))
  for(let s of [-1,1]){
-  sweep(veil,tile===2?gold:hide,[[0,.221,.16,.004],[s*.089,.195,.151,.005],
-   [s*.146,.083,.062,.005],[s*.137,-.064,.143,.007],[s*.172,-.32,.26,.001]],15,6)
+  patch(veil,fabric,20,12,3,(u,v)=>{
+   const [x,y,z]=edge(s*(1.19+1.19*u),.32)
+   return [x*(1-.83*v),y-.167*v-.021*sin(PI*v),z-.134*v+.009*cos(29*u)]
+  })
+  const rim=[]
+  for(let j=0;j<=21;j++)rim.push([...edge(s*j*2.38/21,0),.0045])
+  sweep(veil,tile===2?gold:hide,rim,32,6)
  }
  compact(veil)
 }
@@ -272,20 +280,57 @@ function mantle(torso,style){
 // A single shared program per material type, with a separate burn front
 // for each actor. Dissolve in world space across all the moving joints.
 function ashEffect(root){
- const materials=new Map(),front={value:-100}
+ // Store entry points in bone space. The three most recent wounds stay
+ // attached to the moving body even during a leap or a knockdown.
+ const marks=Array.from({length:3},()=>new T.Vector4(0,0,0,0))
+ const sites=marks.map(()=>({bone:null,p:new V()})),point=new V()
+ let next=0
+ const materials=new Map(),front={value:-100,
+  clear(){for(const m of marks)m.w=0;next=0},
+  wound(bone,p,dir,force){
+   const i=next++%sites.length,site=sites[i]
+   site.bone=bone;site.p.copy(p).addScaledVector(dir,.048)
+   bone.worldToLocal(site.p)
+   marks[i].w=.116*force
+  },
+  track(){
+   for(let i=0;i<marks.length;i++)if(marks[i].w){
+    const {bone,p}=sites[i]
+    point.copy(p);bone.localToWorld(point)
+    marks[i].set(point.x,point.y,point.z,marks[i].w)
+   }
+  }
+ }
  root.traverse(o=>{
   if(!o.isMesh||o.material.isMeshBasicMaterial)return
   const base=o.material
   if(!materials.has(base)){
    const m=base.clone(),key=base.customProgramCacheKey()
-   m.customProgramCacheKey=()=>key+'-ash'
+   m.customProgramCacheKey=()=>key+'-ash-wounds'
    m.onBeforeCompile=(shader,renderer)=>{
     base.onBeforeCompile(shader,renderer)
     shader.uniforms.ashLine=front
-    const varying='varying vec3 emberPos;\n'
+    shader.uniforms.wounds={value:marks}
+    const varying='varying vec3 emberPos,clothPos;\n'
     shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',
-     '#include <project_vertex>\n emberPos=(modelMatrix*vec4(transformed,1.)).xyz;')
-    shader.fragmentShader=varying+'uniform float ashLine;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     '#include <project_vertex>\n emberPos=(modelMatrix*vec4(transformed,1.)).xyz;clothPos=position;')
+    shader.fragmentShader=varying+'uniform float ashLine;uniform vec4 wounds[3];\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     if(wounds[0].w>0.){
+      float wet=-1.;
+      for(int i=0;i<3;i++){
+       if(wounds[i].w<=0.)continue;
+       vec3 d=emberPos-wounds[i].xyz;
+       d.y*=d.y<0.?.65:1.;
+       wet=max(wet,wounds[i].w-length(d));
+      }
+      if(wet>-.022){
+       vec3 t=clothPos*171.;
+       float fray=sin(t.x+cos(t.z))*sin(t.y*.52+t.z)+.52*sin(2.3*t.x+.64*t.y+2.1*t.z);
+       float stain=smoothstep(.001,.035,wet+.034*fray);
+       vec3 red=vec3(.061,.0007,.002)+outgoingLight*vec3(1.31,.018,.037);
+       outgoingLight=mix(outgoingLight,red*(.8+.4*fray),stain);
+      }
+     }
      if(ashLine>-100.){
       vec3 p=emberPos*36.;
       float breakUp=sin(p.x+cos(p.y*1.7))*cos(p.z*1.1)+.5*sin(dot(p,vec3(3.7,2.1,-1.7)));
@@ -313,7 +358,7 @@ export function vampire(scene,id,lord=0){
  const shoulders=feral?.243:widow?.184:.211
  const thigh=feral?.47:.48,shin=feral?.455:.466
  const head=group(torso,0,.752,.052)
- head.scale.set(.89,.87,.91)
+ head.scale.set(.85,.785,.84)
  const face=portrait(head,type)
  if(id===0||id===3||id===4)hood(head,tile)
  if(id===7){
@@ -350,8 +395,8 @@ export function vampire(scene,id,lord=0){
   }
  }
  if(feral)train.cloth.scale.set(.72,.58,.66)
- const middle=widow?.12:feral?.164:.148
- loft(rig,fabric,tile,[[.615,.083,.08,.008],[.58,.137,.108],[.567,shoulders-.015,.116],
+ const middle=widow?.124:feral?.15:.142
+ loft(rig,fabric,tile,[[.636,.074,.076,.008],[.604,.098,.089],[.577,.144,.109],[.558,shoulders-.015,.116],
   [.542,shoulders+.018,.129],[.51,shoulders+.021,.146],[.453,shoulders-.001,.166,.01],
   [.397,shoulders-.006,.178,.014],[.32,shoulders-.019,.158,.009],
   [.24,middle+.015,.14],[.13,middle,.135],[.07,middle+.012,.14],[-.027,middle+.038,.15],[-.107,middle+.023,.147]],.004,44)
@@ -360,13 +405,23 @@ export function vampire(scene,id,lord=0){
   const a=(u-.5)*(tau-.38-1.02*v),r=middle+.026+v*.117+sin(a*12+v)*.017
   return [r*sin(a),.051-v*(feral?.3:.512)-.091*v**5*cos(a*19),-r*cos(a)*.85-.123*v,u,v]
  })
- const collar=loft(rig,skin,type,[[.786,.062,.065,.059],[.679,.062,.075,.037],[.604,.078,.076,.014],[.551,.129,.096,.006]],.001)
+ const collar=loft(rig,skin,type,[[.764,.055,.062,.049],[.678,.054,.061,.028],[.61,.069,.071,.012],[.557,.117,.087,.006]],.001)
  const uv=collar.geometry.attributes.uv
  for(let i=0;i<uv.count;i++)uv.setXY(i,(type%2)*.5+.022+.131*(uv.getX(i)% .5),1-Math.floor(type/2)*.5-.211-.22*(uv.getY(i)% .5))
  loft(rig,hide,0,[[.095,middle+.015,.148],[.084,middle+.041,.166],[.053,middle+.047,.174],[-.009,middle+.056,.191],[-.027,middle+.038,.151]],.001)
  for(let i=0;i<11;i++){
   const a=(i-5)*.245
   oval(rig,elder?gold:steel,sin(a)*(middle+.047),.04,.178*cos(a),.006,.006,.006)
+ }
+ // A high, folded collar closes the join between the coat and neck.
+ loft(rig,fabric,3,[[.669,.085,.094,.021],[.655,.089,.096,.019],[.615,.091,.096,.016],[.579,.131,.116,.009]],.002,36)
+ for(const s of [-1,1]){
+  sweep(rig,hide,[[s*.07,.663,.07,.008],[s*.053,.605,.116,.012],
+   [s*.042,.52,.156,.011],[s*.031,.404,.199,.009],[s*.024,.21,.157,.005]],16,6)
+ }
+ for(let j=0;j<5;j++){
+  const y=.512-.081*j,z=.153+.041*sin((.55-y)*9)
+  oval(rig,elder?gold:iron,0,y,z,.009,.009,.006)
  }
  const buckle=mesh(rig,new T.TorusGeometry(.043,.006,7,20),elder?gold:steel,0,.038,.182)
  buckle.scale.x=1.24
@@ -388,13 +443,16 @@ export function vampire(scene,id,lord=0){
   loft(a,fabric,3,[[.036,.088,.092],[-.062,.113,.132],[-.153,.109,.114],[-.29,.091,.091],[-.38,.081,.092],[-.448,.07,.073]],.004)
   loft(k,hide,0,[[.063,.069,.077],[.008,.086,.091],[-.063,.073,.079],[-.149,.082,.093,-.021],[-.23,.071,.079,-.025],[-.328,.054,.061],[-.41,.066,.071],[-.452,.063,.068]])
   for(const y of [-.112,-.31])loft(k,iron,0,[[y,.085+y*.06,.089+y*.06,-.015],[y-.029,.086+y*.06,.096+y*.06,-.012]])
-  oval(foot,horn,0,-.024,.058,.079,.067,.157)
-  oval(foot,horn,0,-.073,.062,.078,.026,.159)
+  // A fitted instep, flattened toe box and separate welt replace the round shoe.
+  loft(foot,hide,0,[[.037,.053,.057],[-.003,.064,.087,.017],[-.031,.07,.137,.052],
+   [-.051,.069,.151,.061],[-.073,.067,.149,.061]],.001,24)
+  loft(foot,horn,0,[[-.067,.07,.15,.061],[-.076,.072,.154,.062],[-.094,.069,.15,.062]],0,24)
+  compact(foot)
   const b=group(torso,s*shoulders,.486,0),el=group(b,0,-.349,.001),wrist=group(el,0,-.322,.008)
-  loft(b,fabric,feral?1:3,[[.075,.047,.054],[.062,.071,.076],[.028,.086,.087],[-.033,.088,.096],[-.096,.079,.089],[-.177,.073,.079,.008],[-.264,.061,.069],[-.32,.056,.061],[-.37,.052,.055]],.006)
+  loft(b,fabric,feral?1:3,[[.078,.032,.045],[.063,.059,.064],[.028,.082,.085],[-.033,.088,.096],[-.096,.079,.089],[-.177,.073,.079,.008],[-.264,.061,.069],[-.32,.056,.061],[-.37,.052,.055]],.006)
   loft(el,fabric,3,[[.049,.05,.051],[.003,.06,.062],[-.073,.067,.071],[-.127,.062,.067],[-.218,.048,.057],[-.292,.039,.042],[-.339,.039,.041]],.003)
   for(let j=0;j<3;j++){
-   const y=-.14-j*.056,r=.071-j*.009
+   const y=-.159-j*.054,r=.063-j*.008
    loft(el,j===2&&elder?gold:hide,0,[[y+.009,r-.013,r-.014],[y,r,r+.004],[y-.024,r+.002,r+.004],[y-.044,r-.002,r],[y-.053,r-.016,r-.019]],.002,14)
    for(const a of [-1.42,0,1.42])oval(el,elder?gold:steel,(r+.004)*sin(a),y-.023,(r+.004)*cos(a),.006,.006,.007)
   }
