@@ -136,7 +136,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    turnLag=mix(turnLag,onWall||airborne?0:clamp(turn/dt,-4,4),1-Math.exp(-dt*9))
    previousForward.set(0,0,1).applyQuaternion(g.quaternion)
    breathing+=dt*(2.4+.12*(id%3)+1.35*velocityBlend)
-   const waiting=state==='idle'||state==='search'||state==='recover'||state==='stalk'&&e.hidden||onWall&&!warn
+   const waiting=state==='idle'||state==='withdraw'||state==='search'||state==='recover'||state==='stalk'&&e.hidden||onWall&&!warn
    quiet=mix(quiet,waiting&&!stun&&!shield?1:0,1-Math.exp(-dt*8))
    scan=mix(scan,+(state==='idle'||state==='search')*(1-ease(low,.6,.98)),blend)
    alert=mix(alert,+(state==='stalk'||state==='search'),blend)

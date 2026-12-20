@@ -54,7 +54,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','thud','claw','recoil','strideL','strideR','paceL','paceR','torch']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -346,7 +346,7 @@ for(const hz of [30,60,120]){
  }
 }
 console.log('Planted soles, mirrored claw arcs, close reach and recovery at 30, 60 and 120 Hz passed')
-function until(e,state,max=12){
+function until(e,state,max=19){
  for(let n=0;n<60*max&&e.state!==state&&g.params().playing;n++)run(1/60)
  assert.equal(e.state,state)
 }
@@ -517,6 +517,66 @@ function pointAt(bone){
  assert.equal(e.state,'down')
  g.stake();run(.46);assert.equal(g.stats().stake,1)
  console.log('Recovery, water, staking, falls, spring traps, shotgun and weapon slots passed')
+}
+// One shove, one contact beat. Test the actual keyboard and touch bindings,
+// including overlap with a swipe and a runner coming from behind.
+{
+ function shove(){
+  if(mobile){
+   elements['#push'].pointer('down',48,5,5)
+   elements['#push'].pointer('up',48,5,5)
+  }else{
+   events.keydown({code:'Space',preventDefault(){}})
+   events.keyup({code:'Space'})
+  }
+ }
+ const e=solo(1)
+ e.g.position.set(0,0,11.58);e.active=true;e.state='strike'
+ e.clock=e.duration=.48;e.struck=false
+ const front=g.horde.spawn(.64,11.64),rear=g.horde.spawn(0,14.25)
+ front.age=rear.age=1;front.swing=.56;rear.wait=1.5
+ g.aim(0,1.65,7);shove();run(.05)
+ assert.equal(g.stats().shots,0)
+ assert.equal(e.state,'strike')
+ run(.31)
+ assert(e.stun>0&&e.g.position.z<10.5&&e.state==='rush'&&e.hp===100)
+ assert(front.live&&front.stun>0&&front.swing===0&&front.g.position.z<10.5)
+ assert(!rear.stun&&rear.live&&g.params().hp===100)
+ assert.equal(g.params().ammo[0],30)
+ run(.16);shove();run(.2)
+ assert(e.stun<.14&&g.stats().shots===0)
+ const wall=solo(1)
+ wall.g.position.set(9.12,0,-1);wall.stun=1
+ g.hero.set(7.54,1.65,-1);g.aim(10,1.65,-1)
+ shove();run(.41);assert(g.open(wall.g.position.x,wall.g.position.z,.28))
+ const blocked=solo(1)
+ blocked.g.position.set(10.76,0,-1);blocked.stun=1.4
+ g.hero.set(9.12,1.65,-1);g.aim(12,1.65,-1)
+ shove();run(.41);assert.equal(blocked.g.position.x,10.76)
+ console.log('Shove input, attack interruption, front arc, no ammo use, recovery and solid cover passed')
+}
+// Impacts use this shot's result, including ADS fire and one-hit thralls.
+// A miss or a round fired into an already downed vampire gives no credit.
+{
+ const marker=elements['#marker']
+ const e=solo(1)
+ e.g.position.set(0,0,9);e.stun=3;e.g.rotation.y=0
+ pointAt(e.torso);g.fire();run(.05)
+ assert.equal(marker['data-hit'],'body');assert.equal(marker.style.opacity,'1')
+ run(.09);pointAt(e.head);g.fire();run(.03)
+ assert.equal(marker['data-hit'],'head');assert.equal(marker.style.opacity,'1')
+ run(.27);assert.equal(marker.style.opacity,'0')
+ g.aim(3,4,12);g.fire();run(.21)
+ assert.equal(marker.style.opacity,'0');assert.equal(g.stats().hits,2)
+ e.hp=1;pointAt(e.torso);g.fire();run(.04)
+ assert.equal(marker['data-hit'],'down');assert.equal(e.state,'down')
+ run(.4);pointAt(e.torso);g.fire();run(.05)
+ assert.equal(marker.style.opacity,'0');assert.equal(g.stats().hits,3)
+ solo(0);g.monsters[0].hp=0
+ const runner=g.horde.spawn(0,10);runner.age=1;runner.stun=2
+ run(.04);g.aim(...runner.chest.toArray());g.fire();run(.04)
+ assert.equal(marker['data-hit'],'down');assert.equal(marker.style.opacity,'1');assert(!runner.live)
+ console.log('Body, head, knockdown, thrall, miss and repeated hit markers passed')
 }
 // Fire actual bolts through the weapon and hit-zone code. A nearby
 // wall only counts on the far side of the body along the shot.
@@ -696,6 +756,8 @@ console.log('Traversed nave → cloister → crypt → nave')
  run(.8)
  assert(!guard.active&&guard.awaken===0,'The kneeling guard saw behind its back')
  run(4)
+ assert(!guard.active,'Distant guard attacked before approaching')
+ run(5)
  assert(guard.active,'The guard failed to notice the player after turning around')
  console.log('Seven patrol circuits, hand gestures, head turns and directional detection passed')
 }
@@ -711,6 +773,37 @@ console.log('Traversed nave → cloister → crypt → nave')
  const p=guard.g.position.clone();run(1.18)
  assert(guard.g.position.distanceTo(p)>.25)
  console.log('Off-screen patrols and last-known-position search passed')
+}
+// A noisy burst escalates the response. Both listeners lose the trail
+// behind masonry, and a quiet player gets a window to reposition.
+{
+ g.start([0,13],0,[])
+ run(4);assert.equal(g.hunters.alertLevel(),0)
+ run(4.2);assert.equal(g.monsters.filter(e=>e.active).length,1)
+ g.start([0,13],0,[]);g.mission.ring();run(1.2)
+ assert(!g.monsters.some(e=>e.active),'Bell disclosed the player to every guard')
+ g.start([0,13],0,[])
+ const [a,b]=g.monsters
+ for(const f of g.monsters.slice(2))f.hp=0
+ a.g.position.set(11.38,0,0);b.g.position.set(11.56,0,-1.63)
+ g.hero.set(8,1.65,0);g.hunters.hear(g.hero,17)
+ run(.8);assert.equal(a.state,'search');assert(!b.active)
+ for(let i=0;i<4;i++)g.hunters.hear(g.hero,17)
+ g.hero.set(-7.4,1.65,12.6);run(.84)
+ assert(a.active&&b.active&&g.hunters.alertLevel()===2)
+ assert(a.memory.x===8&&b.memory.x===8)
+ run(5.1)
+ assert(!a.active&&!b.active&&g.hunters.noise===0)
+ const runner=g.horde.spawn(11.48,0)
+ runner.age=1;g.horde.hear(new V(8,1.65,0),17);run(3.2)
+ assert.equal(runner.track,0);assert.equal(runner.trail.x,8)
+ const guard=solo(1)
+ guard.g.position.set(0,0,11.3);guard.state='recover';guard.active=true
+ guard.g.rotation.y=0;guard.clock=guard.duration=.1;guard.landed=false;guard.connected=true
+ run(.25);assert.equal(guard.state,'withdraw')
+ g.hero.set(17.62,1.65,5.94);run(10)
+ assert(!guard.active&&guard.state==='idle')
+ console.log('Quiet opening, single investigator, burst response, withdrawal, lost trail and return to patrol passed')
 }
 // Use the real scene, aim ray and weapon code, isolating runners from the
 // eight vampires so we can attribute hits and damage to the right enemy.
@@ -786,12 +879,16 @@ console.log('Traversed nave → cloister → crypt → nave')
  assert.equal(g.stats().thralls,1)
  clearRoom()
  g.mission.ring();run(2.5)
- assert.equal(h.alive,7)
+ assert.equal(h.alive,4)
  g.mission.state.cool=0;g.mission.ring()
  assert(h.crowd.filter(e=>e.live).every(e=>e.stun>3))
- run(2.5);assert.equal(h.alive,7)
+ run(2.5);assert.equal(h.alive,4)
+ // Local gunfire advances the next group. A sprint alone doesn't.
+ h.hear(g.hero,8);run(.8);assert.equal(h.alive,4)
+ h.hear(g.hero,22);run(.8);assert.equal(h.alive,7)
  g.mission.splash(g.mission.font);run(2.9)
- assert.equal(h.alive,18)
+ assert.equal(h.alive,14)
+ run(4.95);assert.equal(h.alive,18)
  clearRoom()
  const boss=g.monsters[7];boss.hp=1;g.kill(boss,'trap')
  run(.2);assert.equal(h.alive,33)
@@ -858,6 +955,7 @@ for(let attempt=0;attempt<1000&&!result;attempt++){
  }
  run(.15)
 }
-assert.equal(visited.size,3)
+// Pursuit can take a detour into the ossuary. All three objectives still matter.
+assert([0,1,2].every(room=>visited.has(room)))
 assert(result?.escaped&&result.cantor);console.log('Crossbow and stake extraction via the direct route',result)
 }finally{unlinkSync('docs/test-module.mjs')}

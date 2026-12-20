@@ -1,3 +1,4 @@
+import {shove} from './shove.js'
 import {thralls} from './thralls.js'
 import {ritual} from './ritual.js'
 import {execution,duration} from './finish.js'
@@ -150,6 +151,11 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    streakUntil=stats.time+1.35
    stats.bestStreak=Math.max(stats.bestStreak,streak)
   }})
+ const push=shove({hero,cam,enemies:monsters,horde,hunters,moveBy,sound})
+ function bash(){
+  if(gameOver||stab||!push.start())return
+  aiming=false;syncAim()
+ }
  const mission=ritual({scene,hero,enemies:monsters,sound,say,burst,fx,damage,hunters,horde,restore(){
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
@@ -246,7 +252,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  stats={escaped:false,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
  cleared=gameOver=false;loadout=kit(load)
  ammo=guns.map(g=>g.cap);reserve=guns.map(g=>g.stock);weaponId=loadout.primary;trapCount=3
- blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
+ push.reset();blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
  ads=bob=fireWait=reload=swapTime=hitTime=damageTime=messageTime=walkTime=muzzle=0
  if(touch)renderer.shadowMap.needsUpdate=true
  for(let a of shutters)setPanel(a,true)
@@ -262,8 +268,8 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  Object.assign(e,{hp:maxHp,maxHp,kind:i===7?'The Cantor':elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
- mission.reset();horde.reset()
- $('#notice').textContent='';$('#marker').classList.remove('impact');$('#hurt').style.opacity=0
+ mission.reset();horde.reset();hunters.quiet()
+ $('#notice').textContent='';$('#marker').style.opacity='0';$('#hurt').style.opacity=0
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud();resume()
  }
  function swap(){change(weaponId===loadout.primary?loadout.secondary:loadout.primary)}
@@ -381,7 +387,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  function wound(e,amount,stun){
   if(e.hp<=0||e.state==='down')return
-  focus=e;focusTime=2.8;e.active=true
+  focus=e;focusTime=2.8;e.active=true;e.memory.copy(hero);e.lost=0
   e.stun=Math.max(stun,e.stun)
   e.hp-=amount
   if(e.hp<=0){
@@ -407,7 +413,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   return target
  }
  function stake(){
-  if(stab>0||gameOver)return
+  if(stab>0||gameOver||push.busy)return
   victim=closeTarget()
   if(!victim){
    if(mission.nearCord()){mission.ring();return}
@@ -449,15 +455,15 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   mission.splash(p)
  }
  function fire(){
- if(fireWait>0||reload>0||gameOver||!playing||stab)return
+ if(fireWait>0||reload>0||gameOver||!playing||stab||push.busy)return
  if(!ammo[weaponId]){if(reserve[weaponId])reloadNow();else say('Empty  ·  switch weapons');return}
  ammo[weaponId]--;stats.shots++
  const bow=weaponId===1,pump=weaponId===2
  fireWait=guns[weaponId].delay+(held?Math.max(-.032,fireWait):0)
  muzzle=bow?0:.044
- sound(bow?'bow':pump?'shotgun':'shot');if(!bow){hunters.hear(hero,pump?22:17)}
+ sound(bow?'bow':pump?'shotgun':'shot');if(!bow){hunters.hear(hero,pump?22:17);horde.hear(hero,pump?22:17)}
  cam.rotation.set(pitch+weaponMotion.lift,yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
- let hit=false,head=false,impact,reactions=0
+ let hit=false,head=false,finishHit=false,impact,reactions=0
  for(let pellet=0;pellet<(pump?10:1);pellet++){
  const {target:e,part,point,normal,wood,zone}=aimHit(weaponMotion.cone(ads,bow)+(pellet?.062-.019*ads:0))
  let trace=trails.find(t=>!t.o.visible)
@@ -468,8 +474,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  if(e===mission){mission.ring();continue}
  if(e){
+  if(e.state==='down')continue
   hit=true;head||=zone==='head'
-  if(e.thrall){horde.drop(e,'hit',point,aimDir,pump?4.3:bow?2.8:3.45);continue}
+  if(e.thrall){finishHit=true;horde.drop(e,'hit',point,aimDir,pump?4.3:bow?2.8:3.45);continue}
   if(bow&&e.state!=='down'){
    const anchor=boltAnchor(e,point)
    if(anchor){e.anchor=anchor;e.pin=3.6}
@@ -478,6 +485,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)
   }
   wound(e,damageFor(weaponId,zone,point.distanceTo(hero))*(e.wet>0?1.6:1),bow?.42:pump?.25:.084)
+  finishHit||=e.state==='down'
   if(!pellet&&!e.anchor&&e.g.position.y<.01&&e.state!=='down')moveBy(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
   burst(point,1,pump?3:12,1.6)
  }else if(part)breach(part)
@@ -488,8 +496,14 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  if(hit){
   stats.hits++;if(head){stats.heads++;sound('confirm')}
-  sound('hit');hitTime=.16;$('#marker').classList.add('impact')
-  $('#marker').style.color=focus?.state==='down'?'#ff5837':'white'
+  sound('hit')
+  // Retrigger on each landed round, including a burst under ADS. Derive
+  // the result from this shot, independent of the HUD's previous target.
+  hitTime=.24
+  const marker=$('#marker')
+  marker.setAttribute('data-hit',finishHit?'down':head?'head':'body')
+  marker.style.opacity='1'
+  marker.style.transform='translate(-50%,-50%) scale(1.32)'
  }else if(impact)sound(impact)
  weaponMotion.impulse(bow,ads,pump)
  if(pump)arsenal[2].pump=.51
@@ -615,6 +629,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   $('#preyBar').style.background=ready?'#ffe4a3':target.wet?'#90edff':'#ef5842'
  }
  if(touch){
+  $('#push').setAttribute('aria-disabled',String(!push.ready||stab>0))
   writeHud('#water','Water '+flasks)
   writeHud('#stake',!ready&&mission.nearCord()?'Pull':!ready&&horde.near?'Jab':'Stake')
   $('#stake').setAttribute('aria-pressed',String(!!ready))
@@ -625,8 +640,11 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let angle=(-yaw*180/PI%360+360)%360
  writeHud('#compass',compass[Math.round(angle/45)%8]+'  '+String(Math.floor(angle)).padStart(3,'0')+'°')
  $('#reticle').style.transform='translate(-50%,-50%) scale('+(1+weaponMotion.cone(ads,weaponId===1)*31+(weaponId===2?.8:0)+weaponMotion.kick*.27)+')'
- $('#marker').style.opacity=Math.max(0,Math.min(1,hitTime*12))
- $('#marker').style.transform='translate(-50%,-50%) scale('+(1+Math.max(0,hitTime)*2.6)+')'
+ if(hitTime>0){
+  const m=$('#marker')
+  m.style.opacity=String(Math.min(1,hitTime*9))
+  m.style.transform='translate(-50%,-50%) scale('+(.86+.46*T.MathUtils.smoothstep(hitTime,.148,.24))+')'
+ }
  $('#direction').style.transform='translate(-50%,-50%) rotate('+(hurtAngle+yaw)+'rad)';$('#direction').style.opacity=damageTime*2;$('#reticle').style.opacity=1-ads;$('#hurt').style.opacity=Math.max(damageTime*1.5,hp<26?.3:0)
  const warning=$('#warning')
  warning.style.opacity=danger?.hp>0?'1':'0'
@@ -636,11 +654,15 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   warning.style.transform='translate(-50%,-50%) rotate('+angle+'rad)'
  }
  let hint=''
+ const alert=hunters.alertLevel()
  if(ready&&!stab)hint=touch?'Tap Stake to finish':'E   Stake  ·  Restore 15 health'
  else if(ms.chant>0)hint='Leave the red circle or soak the Cantor'
  else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':'E   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
  else if(danger?.hp>0)hint='Incoming dive  ·  Sidestep'
+ else if(!ms.escape&&hunters.noise>=3.1)hint='Gunfire is drawing the coven'
+ else if(!ms.escape&&!horde.near&&alert===2)hint='Searching  ·  Move quietly'
+ else if(!ms.escape&&alert===1)hint='Suspicious  ·  Stay out of sight'
  else if(streak>1&&stats.time<streakUntil)hint=streak+' thralls in a row'
  else if(reload>0)hint=weaponId===1?'Loading bolt':'Reloading'
  else if(!ammo[weaponId])hint='Empty · switch weapons'
@@ -671,7 +693,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  function updateFrame(now){
  let dt=clamp((now-last)*.001,0,.05);last=now;stats.time+=dt
  fireWait=held?Math.max(-dt,fireWait-dt):Math.max(0,fireWait-dt);swapTime=Math.max(0,swapTime-dt);muzzle=Math.max(0,muzzle-dt);damageTime=Math.max(0,damageTime-dt)
- if(hitTime>0&&(hitTime-=dt)<=0)$('#marker').classList.remove('impact')
+ if(hitTime>0&&(hitTime-=dt)<=0)$('#marker').style.opacity='0'
  if(messageTime>0&&(messageTime-=dt)<=0)$('#notice').textContent=''
  if(reload>0&&(reload-=dt)<=0){let n=Math.min(reserve[weaponId],guns[weaponId].cap-ammo[weaponId]);ammo[weaponId]+=n;reserve[weaponId]-=n;reload=0}
  let x=+!!keys.KeyD-!!keys.KeyA+move.x,z=+!!keys.KeyS-!!keys.KeyW+move.z
@@ -681,7 +703,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  const dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=z*Math.cos(yaw)-x*Math.sin(yaw)
  if(moving)vel*=horde.stride(dx,dz)
  moveBy(hero,dx*vel,dz*vel,.34)
- if(moving){bob+=dt*(sprint?13:9);if((walkTime-=dt)<=0){sound('step');if(sprint)hunters.hear(hero,8);walkTime=sprint?.29:.43}}
+ if(moving){bob+=dt*(sprint?13:9);if((walkTime-=dt)<=0){sound('step');if(sprint){hunters.hear(hero,8);horde.hear(hero,8)}walkTime=sprint?.29:.43}}
  hero.y=1.65+(moving&&pref.motion?.027*Math.sin(bob):0)
  }else if(gameOver){
  gameOver-=dt;if(!cleared)hero.y=Math.max(.34,hero.y-2.5*dt)
@@ -702,12 +724,13 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   if(!stab){blade.release(victim);victim.savePose();victim=null;renderCam=cam}
  }
  jab.pose(!victim&&stab?1-stab/.64:0)
+ if(!gameOver)push.tick(dt)
  if(held)fire()
  const worldDt=victim?dt*.24:dt
  focusTime-=worldDt;water.tick(worldDt,monsters,hunters.swarmCenter,horde.crowd)
  arsenal[2].pump=Math.max(0,arsenal[2].pump-dt)
  if(!gameOver){
-  mission.tick(worldDt,stats.time)
+  hunters.update(worldDt);mission.tick(worldDt,stats.time)
   if(mission.atExit()&&!victim){
    stats.escaped=cleared=true;gameOver=1.1;sound('bless');say('Extracted')
   }
@@ -721,7 +744,8 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   item.g.visible=i===weaponId&&!stab
   if(!item.g.visible)continue
   item.flash.visible=muzzle>0&&i!==1;item.flash.rotation.z=now
-  weaponMotion.pose(item,ads,bob,stats.time,pref.motion,progress,swapTime,narrow,ammo[i]>0)
+  weaponMotion.pose(item,ads,bob,stats.time,pref.motion,push.busy?0:progress,swapTime,narrow,ammo[i]>0)
+  push.pose(item.g)
  }
  fx.update(dt)
  blast.position.copy(renderCam.position).addScaledVector(renderCam.getWorldDirection(pt),muzzle?.74:.05)
@@ -756,21 +780,24 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  function look(dx,dy){if(victim)return;let v=(touch?pref.sense/43*2.55/clamp(Math.min(innerWidth,innerHeight),300,570):pref.sense*.000051)*(1-ads*.52);weaponMotion.turn(dx*v,dy*v);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.557,1.557)}
  addEventListener('keydown',e=>{
- if(!playing||e.repeat)return;keys[e.code]=true
+ if(!playing)return
+ if(e.code==='Space')e.preventDefault()
+ if(e.repeat)return
+ keys[e.code]=true
  if(e.code==='KeyR')reloadNow();if(e.code==='KeyF')deploy();if(e.code==='KeyE')stake();if(e.code==='KeyG')cast()
  if(e.code==='Digit1')change(loadout.primary);if(e.code==='Digit2')change(loadout.secondary)
- if(e.code==='Space'){held=true;fire();e.preventDefault()}
+ if(e.code==='Space')bash()
  })
- addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')held=false})
+ addEventListener('keyup',e=>{keys[e.code]=false})
  addEventListener('wheel',e=>{if(playing&&swapTime<=0)swap()})
  addEventListener('blur',pause)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)hadLock=true;else if(hadLock&&playing)pause()})
  if(touch){
-  const controls=Object.fromEntries(['stick','fire','swap','trap','reload','aim','stake','water'].map(id=>[id,$('#'+id)]))
+  const controls=Object.fromEntries(['stick','fire','swap','trap','reload','aim','stake','water','push'].map(id=>[id,$('#'+id)]))
   pad=bindTouch({canvas,controls,pad:$('#touch'),move,look,active:()=>playing&&!gameOver,
    shoot(pressed){held=pressed;if(pressed)fire()},
-   actions:{swap,water:cast,stake,trap:deploy,reload:reloadNow,
+   actions:{swap,push:bash,water:cast,stake,trap:deploy,reload:reloadNow,
     aim(){aiming=!aiming;syncAim()}}
   })
   // iOS can change the visible canvas as the address bar expands or collapses.

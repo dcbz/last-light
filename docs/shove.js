@@ -1,0 +1,72 @@
+import {V} from './scene.js'
+import {MathUtils} from './three.js'
+
+const {smoothstep}=MathUtils
+const windup=.115,duration=.49,recovery=1.32
+
+// One contact beat for the weapon animation, sound and crowd impulse.
+// Each displacement is swept in small steps through the movement map.
+export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
+ const forward=new V(),offset=new V(),center=new V(),impulses=[]
+ let age=recovery
+ function reset(){age=recovery;impulses.length=0}
+ function start(){
+  if(age<recovery)return false
+  age=0;sound('push')
+  return true
+ }
+ function contact(e){
+  if(e.thrall?!e.live||e.age<.53:e.hp<=0||e.anchor||e.state==='down'||e.state==='swarm'||e.state==='jump'||e.state==='dive'||e.state==='drop'||e.g.position.y>.32)return
+  offset.subVectors(e.g.position,hero).setY(0)
+  const distance=offset.length()
+  if(distance>2.35||offset.normalize().dot(forward)<.48)return
+  if(e.thrall)center.copy(e.chest)
+  else e.torso.getWorldPosition(center)
+  if(!hunters.visible(hero,center))return
+  const boss=e.kind==='The Cantor'
+  if(e.thrall){
+   e.swing=0;e.wait=1.16;e.stun=Math.max(e.stun,.86)
+   e.trail.copy(hero);e.track=2.7
+  }else{
+   e.react(center,'body',1.2)
+   e.active=true;e.memory.copy(hero);e.lost=e.sideStep=e.fear=0
+   e.state='rush';e.clock=e.duration=2.4;e.flinch=false
+   e.stun=Math.max(e.stun,boss?.29:.71)
+   e.wait=Math.max(e.wait,boss?.54:.99);e.cooldown=Math.max(e.cooldown,1.2)
+  }
+  const power=(e.thrall?2.65:boss?.58:1.68)*(1-.15*distance)
+  impulses.push({e,x:offset.x*power,z:offset.z*power})
+ }
+ function tick(dt){
+  if(age>=recovery)return
+  const before=age
+  age=Math.min(recovery,age+dt)
+  if(before<windup&&age>=windup){
+   cam.getWorldDirection(forward).setY(0).normalize()
+   for(const e of enemies)contact(e)
+   for(const e of horde.crowd)contact(e)
+   if(impulses.length)sound('thud')
+  }
+  const ease=t=>1-(1-MathUtils.clamp((t-windup)/.285,0,1))**3
+  const amount=ease(age)-ease(before)
+  for(const {e,x,z} of impulses){
+   if(e.thrall?!e.live:e.hp<=0||e.state==='down'||e.anchor)continue
+   const steps=Math.ceil(Math.hypot(x,z)*amount/.105)
+   for(let i=0;i<steps;i++)moveBy(e.g.position,x*amount/steps,z*amount/steps,e.thrall?.245:.29)
+  }
+  if(age>=windup+.285)impulses.length=0
+ }
+ function pose(g){
+  if(age>=duration)return
+  const wind=smoothstep(age,0,.067)*(1-smoothstep(age,.067,.15))
+  const drive=smoothstep(age,.044,.138)*(1-smoothstep(age,.164,duration))
+  // Turn the weapon across the chest, then drive the fore-end forward.
+  g.rotation.y-=.84*drive+.21*wind
+  g.rotation.z+=.36*drive+.14*wind
+  g.rotation.x+=.095*drive-.08*wind
+  g.position.x-=.46*drive+.072*wind
+  g.position.y+=.155*drive+.045*wind
+  g.position.z+=.07*wind-.23*drive
+ }
+ return {start,reset,tick,pose,get busy(){return age<duration},get ready(){return age>=recovery}}
+}

@@ -23,10 +23,10 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   line.direction.normalize()
   return !obstacles.some(box=>line.intersectBox(box,hit)&&a.distanceTo(hit)<len-.025)
  }
- function turn(e,normal,dt){
+ function turn(e,normal,dt,target=hero){
   // Local +Y always points away from the surface. Projecting the target
   // into its tangent plane keeps the feet planted, including upside down.
-  forward.subVectors(hero,e.g.position).projectOnPlane(normal)
+  forward.subVectors(target,e.g.position).projectOnPlane(normal)
   if(forward.lengthSq()<.001)forward.set(0,0,1)
   forward.normalize()
   side.crossVectors(normal,forward).normalize()
@@ -34,7 +34,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
  }
  function reset(e){
-  e.lastBeam=null;e.glareSide=-1;e.glance=0
+  e.investigate=false;e.settle=0;e.connected=false;e.lastBeam=null;e.glareSide=-1;e.glance=0
   e.fear=e.fearDelay=e.awayX=e.awayZ=e.drive=0
   e.rising=0;e.landed=false;e.reachLimit=1.25;e.resetMotion()
   e.flock??=bats(scene,mobile)
@@ -45,9 +45,17 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    wait:0})
   change(e,'idle');resetPatrol(e);e.crouch=e.id===0?1:0;e.pose(e.anim,0,0,0,e.crouch)
  }
+ function release(e){
+  e.active=e.investigate=e.hidden=e.flinch=false
+  e.awaken=e.heard=e.rest=e.travel=e.blocked=e.sideStep=e.guard=0
+  e.settle=4.2
+  change(e,'idle')
+ }
  function search(e){
+  e.hidden=e.investigate=false
+  e.flinch=false;e.sideStep=0
   e.sweep=2*Math.atan2(e.g.quaternion.y,e.g.quaternion.w)
-  change(e,'search',4.6)
+  change(e,'search',3.1+.43*(e.id%4))
  }
  function flank(e){
   // Seek a pillar that hides the approach, on this hunter's preferred
@@ -68,6 +76,13 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   if(!goal){change(e,'rush',3);return}
   e.goal=goal;e.hidden=false;e.stalled=0
   change(e,'stalk',rand(3.1,5.5))
+ }
+ // A failed lunge or a completed melee pass breaks the attack. Give the
+ // player time to reload or slip away while the hunter circles to cover.
+ function breakAway(e){
+  e.side*=-1;e.cooldown=4.4;e.wait=1.7
+  flank(e)
+  if(e.state==='stalk')change(e,'withdraw',rand(3.2,4.7))
  }
  function perch(e,type){
   const p=e.g.position,s=e.side
@@ -215,7 +230,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    if(!corridor(e.to,e.crawl,0))e.crawl.copy(e.to)
   }else{
    e.shadow.visible=true
-   if(e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(1.05)))damage(e,e.kind==='Elder'?26:22)
+   e.connected=e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(1.05))
+   if(e.connected)damage(e,e.kind==='Elder'?26:22)
    e.landed=true;e.wait=1.45;change(e,'recover',.82)
    if(flat(e.g.position,hero)<7)sound('land')
   }
@@ -293,16 +309,39 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    change(e,'rush',2.4);sound('growl',e)
   }
  }
- // A report draws nearby hunters to the firing position. If the player
- // breaks line of sight they must search that location before retargeting.
+ // A single report sends one scout. Sustained fire can pull in more
+ // listeners, including guards in adjoining rooms. Footsteps stay local.
+ let noise=0
  function hear(point,radius){
+  const shot=radius>8,room=sector(point.x,point.z)
+  if(shot)noise=Math.min(8,noise+(radius>18?2.4:1.1))
+  let nearest=null,best=Infinity
   for(const e of enemies){
-   if(e.hp<=0||e.state==='down')continue
-   const range=sector(point.x,point.z)===sector(e.g.position.x,e.g.position.z)?radius:radius*.44
-   if(flat(point,e.g.position)>range)continue
-   e.memory.copy(point);e.heard=2.1;e.lost=0
-   if(e.state==='search')e.clock=3
+   if(e.hp<=0||e.state==='down'||e.sealed)continue
+   const p=e.g.position,same=sector(p.x,p.z)===room,d=flat(point,p)
+   if(d>radius*(same?1:shot?.44:0))continue
+   if(e.active){
+    e.memory.copy(point)
+    if(e.state==='search')e.clock=Math.max(e.clock,2.6)
+    continue
+   }
+   e.memory.copy(point);e.heard=shot?1.48:.72;e.settle=0
+   if(shot&&noise>=3.1||d<3.2)e.investigate=true
+   const score=d+(same?0:4)
+   if(score<best){nearest=e;best=score}
   }
+  if(nearest&&(shot||best<5.5))nearest.investigate=true
+ }
+ function update(dt){noise=Math.max(0,noise-1.55*dt)}
+ function alertLevel(){
+  let level=0
+  for(const e of enemies){
+   if(e.hp<=0||e.state==='down'||e.sealed)continue
+   if(e.active&&e.state!=='search'&&e.state!=='withdraw')return 3
+   if(e.state==='search'||e.state==='withdraw')level=2
+   else if(e.heard||e.awaken>.18)level=Math.max(1,level)
+  }
+  return level
  }
  function evade(e,p){
   const len=flat(hero,p)||1
@@ -345,35 +384,43 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   const head=e.head.getWorldDirection(side)
   const toward=(head.x*(hero.x-p.x)+head.z*(hero.z-p.z))/Math.max(.01,d)
   const exposed=room!==3||d<5.5||inTorchlight(hero.x,hero.z)
-  const inView=sight&&exposed&&(toward>.21||d<3.4)
-  const tracking=escape||e.kind==='The Cantor'||(e.state==='search'?inView:sight)
-  e.heard=Math.max(0,e.heard-dt);e.dodge-=dt
+  const same=room===sector(p.x,p.z)
+  const relentless=escape||e.kind==='The Cantor'
+  const inView=sight&&exposed&&(toward>.43||d<2.65)
+  // A guard can chase across a doorway if it saw the crossing. Losing
+  // sight across that threshold cuts the pursuit short.
+  const following=e.active&&e.state!=='search'
+  const tracking=relentless||sight&&exposed&&d<(same?14:6.5)&&
+   (following&&(toward>-.32||d<3.5||surface(e.state)||airborne(e.state)||e.state==='warn')||
+    inView&&d<(same?9:4))
+  e.heard=Math.max(0,e.heard-dt);e.dodge-=dt;e.settle=Math.max(0,e.settle-dt)
+  if(!e.heard)e.investigate=false
   if(tracking&&e.active){e.memory.copy(hero);e.lost=0}
   else e.lost+=dt
   if(!e.active){
-   // Only accumulate visual recognition while the hunter can actually
-   // see the player. A glance around a corner can reveal a quiet hunter.
-   const spotted=room===e.home&&inView
-   if(spotted&&!e.heard)e.memory.copy(hero)
-   e.awaken=Math.max(0,e.awaken+dt*(spotted||e.heard?1:-1.75))
-   const alerted=e.heard&&e.awaken>.26+(e.id%3)*.21
-   if(alerted||spotted&&(d<3.4||e.awaken>(d<6?.58:1.18+(e.id%3)*.31))){
+   const engaged=enemies.some(f=>f!==e&&f.hp>0&&f.active&&f.state!=='down'&&f.state!=='search'&&flat(f.g.position,hero)<11)
+   const radius=e.settle>0?3.8:noise>=3.1?12:engaged?4.25:room===3?8.5:7.25
+   const spotted=same&&inView&&d<radius
+   if(spotted)e.memory.copy(hero)
+   const listen=e.heard>0&&e.investigate
+   e.awaken=Math.max(0,e.awaken+dt*(spotted||listen?1:-1.8))
+   const confirmed=spotted&&(d<2.65||e.awaken>(d<4.6?.57:1.38+(e.id%3)*.25))
+   if(confirmed||listen&&e.awaken>.26+(e.id%3)*.21){
     e.active=true;e.lost=0
+    if(!confirmed)search(e)
    }
   }
-  if(e.active&&!tracking&&!bound&&e.guard<=0&&e.lost>1.2&&
-   (e.state==='rush'||e.state==='stalk'&&!e.hidden&&e.clock<1)){
-   search(e)
-  }
+  if(e.active&&!tracking&&!relentless&&e.lost>(same?.93:.42)&&
+    (e.state==='rush'||e.state==='stalk'||e.state==='idle'&&!e.stun))search(e)
   let moving=0,low=0,attack=0,warned=0,glance=0
   e.fearDelay=Math.max(0,e.fearDelay-dt);e.fear=Math.max(0,e.fear-dt)
-  const grounded=e.state==='rush'||e.state==='stalk'||e.state==='search'||e.state==='idle'
+  const grounded=e.state==='rush'||e.state==='stalk'||e.state==='search'||e.state==='withdraw'||e.state==='idle'
   if(grounded&&!e.stun&&sun.scare(e)){
    if(d<9)sound('recoil',e)
    e.wait=Math.max(e.wait,.68)
   }
   if(e.state==='idle'&&e.active&&!e.stun&&!e.fear){
-   if(!tracking&&e.heard&&!bound)search(e)
+   if(!tracking&&!relentless&&e.heard)search(e)
    else if(bound||d<3.4)change(e,'rush',3)
    else if(e.id===0||e.id===4||e.id===7)vanish(e)
    else if(e.id===1||e.id===5){e.round++;travel(e,perch(e,'wall'),'jump')}
@@ -392,12 +439,28 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    flight(e,t)
    if(e.state==='dive'){attack=.64;warning(e)}
   }else{
-   const pursuing=e.state==='rush'||e.state==='stalk'
-   if(e.state!=='search'&&(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden))turn(e,e.normal,dt)
-   if(e.state==='search'){
+   const pursuing=e.state==='rush'||e.state==='stalk'||e.state==='withdraw'
+   if(e.state!=='search'&&(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden))turn(e,e.normal,dt,tracking?hero:e.memory)
+   if(e.state==='withdraw'){
+    low=.44
+    const leave=e.clock<=0||relentless||bound||e.stun||e.guard>0||noise>=3.1||
+     d<2.15&&tracking&&e.duration-e.clock>1.1
+    if(leave){
+     if(tracking)change(e,'rush',2.35)
+     else search(e)
+    }else if(flat(e.goal,p)>.55){
+     const x=p.x,z=p.z
+     navigate(p,e.goal,dt*e.speed*2.1,e)
+     moving=clamp(Math.hypot(p.x-x,p.z-z)/(dt*3+.0001),0,1)
+     if(moving>.03)faceHeading(e,Math.atan2(p.x-x,p.z-z),dt,7)
+    }else{
+     faceHeading(e,Math.atan2(e.memory.x-p.x,e.memory.z-p.z),dt,3)
+     glance=.48*Math.sin(e.anim*.71)
+    }
+   }else if(e.state==='search'){
     low=.32
-    if(tracking||e.guard>0){change(e,'rush',3);sound('growl',e)}
-    else if(e.clock<=0){e.active=false;e.awaken=0;e.hidden=false;e.rest=e.travel=e.blocked=0;change(e,'idle')}
+    if(tracking&&!e.stun){change(e,'rush',3);sound('growl',e)}
+    else if(e.clock<=0)release(e)
     else if(flat(e.memory,p)>.67&&!e.stun){
      const x=p.x,z=p.z
      navigate(p,e.memory,dt*e.speed*1.52,e)
@@ -418,7 +481,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     moving=travelTime<.72?.65:.38*Math.abs(Math.sin(wait*2.6))
     glance=.37*Math.sin(e.anim*.73)
     if(e.clock<=0&&!e.stun){
-     if(room!==sector(p.x,p.z)){drop(e)}
+     if(!tracking||room!==sector(p.x,p.z)){drop(e)}
      else if(e.state==='wall'&&!e.chain&&(e.id%2===0||d>8||seen&&Math.random()<.52)){
       e.chain++;travel(e,perch(e,'ceiling'),'jump')
      }else if(e.state==='ceiling'&&d>9&&e.chain<2){
@@ -430,7 +493,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    }else if(e.state==='warn'){
     low=1;warned=1;warning(e)
     if(e.clock<=0&&!e.stun){
-     if(room!==sector(p.x,p.z)||sun.unsafe(e.goal.x,e.goal.z,.47))drop(e)
+     if(!tracking||room!==sector(p.x,p.z)||sun.unsafe(e.goal.x,e.goal.z,.47))drop(e)
      else travel(e,{point:e.goal,normal:ground,type:'ground'},'dive')
     }
    }else if(e.state==='recover'){
@@ -445,7 +508,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      moving=clamp(Math.hypot(p.x-beforeX,p.z-beforeZ)/(dt*2+.0001),0,.62)
     }
     if(e.clock<=0){
-     if(e.cooldown<=0&&d<4){e.side*=-1;vanish(e)}
+     if(!tracking&&!relentless)search(e)
+     else if(!relentless&&!bound&&noise<3.1&&(!e.landed||!e.connected))breakAway(e)
+     else if(!bound&&e.cooldown<=0&&d<4){e.side*=-1;vanish(e)}
      else if(d>4&&e.id%2)flank(e)
      else change(e,'rush',rand(2,4))
     }
@@ -454,17 +519,18 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     if(e.clock<=e.duration*(1-contact)&&!e.struck){
      e.struck=true
      if(d<3&&!e.stun)sound('claw')
-     if(d<1.85&&!e.stun&&visible(hero,center))damage(e,e.kind==='Ravager'?20:17)
+     e.connected=d<1.85&&!e.stun&&visible(hero,center)
+     if(e.connected)damage(e,e.kind==='Ravager'?20:17)
     }
     if(e.clock<=0){e.landed=false;e.wait=e.kind==='Ravager'?.94:1.16;change(e,'recover',.69)}
    }else if(e.state==='stalk'||e.state==='rush'){
     const press=e.guard>0||reloading&&d<8&&sight||escape
     const partner=!press&&enemies.some(f=>f!==e&&f.hp>0&&f.active&&
      ['rush','strike','dive'].includes(f.state)&&flat(hero,f.g.position)<Math.min(5,d-.45))
-    if(partner&&e.state==='rush'&&e.ambush<t&&!bound&&d>3.6){
+    if(tracking&&partner&&e.state==='rush'&&e.ambush<t&&!bound&&d>3.6){
      e.side*=-1;e.ambush=t+5;flank(e)
     }
-    if(!bound&&!press&&!e.stun&&focused&&d>2.5&&d<10&&e.watch>.24&&!e.sideStep&&e.dodge<=0)evade(e,p)
+    if(tracking&&!bound&&!press&&!e.stun&&focused&&d>2.5&&d<10&&e.watch>.24&&!e.sideStep&&e.dodge<=0)evade(e,p)
     if(press&&e.state==='stalk'&&!bound)change(e,'rush',2.5)
     const stalk=e.state==='stalk'
     low=stalk?.52:.19
@@ -480,7 +546,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      if(stalk&&flat(e.goal,p)<.55&&!e.hidden){e.hidden=true;e.clock=rand(.68,1.44)}
      if(!bound&&!press&&!e.escaped&&e.hp<e.maxHp*.46&&seen&&d>2.2){
       e.escaped=true;e.cooldown=3.1;e.flinch=false;e.side*=-1;flank(e)
-     }else if(!press&&e.cooldown<=0&&(e.flinch||e.watch>.73&&d>2||e.stalled>.7||!stalk&&e.clock<0)){
+     }else if(tracking&&!bound&&!press&&e.cooldown<=0&&(e.flinch||e.watch>.73&&d>2||e.stalled>.7||!stalk&&e.clock<0)){
       vanish(e)
      }else if(stalk&&(e.clock<0||e.hidden&&!seen&&e.clock<.53||d<3)){
       if(e.hidden&&e.escaped&&!seen&&!bound&&e.hp<e.maxHp*.46){e.hp+=Math.ceil(e.maxHp*.14);e.escaped=false}
@@ -542,5 +608,5 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.position.copy(point);e.g.position.y=Math.max(0,point.y-.82)
   drop(e)
  }
- return {reset,step,visible,down,swarmCenter,reform,hear}
+ return {reset,step,visible,down,swarmCenter,reform,hear,update,alertLevel,quiet(){noise=0},get noise(){return noise}}
 }

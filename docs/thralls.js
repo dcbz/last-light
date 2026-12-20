@@ -1,6 +1,6 @@
 import {fallRig} from './thrall-fall.js'
 import * as T from './three.js'
-import {sector,inLight} from './layout.js'
+import {sector,inLight,inTorchlight} from './layout.js'
 import {thrallModel} from './thrall-model.js'
 
 const {sin,cos,atan2,hypot,min,max}=Math
@@ -20,7 +20,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  const capacity=mobile?56:80,{draw,drop:collapse}=thrallModel(scene,capacity)
  const crowd=Array.from({length:capacity},(_,id)=>({
   id,thrall:true,live:false,rag:fallRig(),fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
-  g:{position:new V()},head:new V(),chest:new V(),
+  g:{position:new V()},head:new V(),chest:new V(),trail:new V(),
   limbs:[0,1].map(()=>({shoulder:new V(),elbow:new V(),hand:new V(),knee:new V(),foot:new V()})),
   size:.95+.11*((id*7%13)/12)
  }))
@@ -63,7 +63,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   const e=crowd.find(f=>!f.live&&!f.fall)
   if(!e)return
   const p=e.g.position
-  p.set(x,0,z)
+  p.set(x,0,z);e.trail.copy(hero);e.track=3.1
   Object.assign(e,{live:true,age:0,pace:0,stun:0,swing:0,wait:0,angle:atan2(hero.x-x,hero.z-z),
    phase:serial*2.41,speed:3.13+.94*((serial*7%17)/16),bias:sin(serial*52.7)})
   e.head.set(x,1.53,z);e.chest.set(x,1.18,z)
@@ -88,6 +88,9 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
     if(crowd.some(e=>e.live&&hypot(X-e.g.position.x,Z-e.g.position.z)<.67))continue
     const e=spawn(X,Z)
     if(!e)return
+    // Before extraction, late arrivals know the ritual site, not the
+    // player's location several seconds after leaving it.
+    if(!tide)e.trail.set(room===0?0:16.7,0,room===0?-3.6:.16)
     leader??=e;count--
    }
   }
@@ -111,16 +114,43 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   }
   for(const [flag,bit,room] of [['bell',1,0],['font',2,1]]){
    if(!ms[flag]||events&bit)continue
-   pending.push({room,wait:events?2.6:2.1,count:events?11:7})
+   pending.push({room,wait:events?2.6:2.1,count:events?7:4,second:false})
+   pending.push({room,wait:events?4.9:5.6,count:events?4:3,second:true})
    events|=bit
   }
   const next=pending[0]
   if(next&&(next.wait-=dt)<=0){
    pending.shift()
-   pack(next.room,Math.ceil(next.count*.61))
-   pack(next.room,Math.floor(next.count*.39))
-   say(next.count===7?'Thralls rising  ·  One hit kills':'Thralls rising  ·  Use holy water',2)
+   pack(next.room,next.count)
+   if(!next.second)say(next.count===4?'Thralls rising  ·  One hit kills':'Thralls rising  ·  Use holy water',2)
   }
+ }
+ function hear(point,radius){
+  if(tide)return
+  const room=sector(point.x,point.z),next=pending[0]
+  if(radius>8&&next?.second&&next.room===room&&next.wait>.55){
+   next.wait=max(.55,next.wait-(radius>18?1.65:.92))
+  }
+  for(const e of crowd)if(e.live){
+   const p=e.g.position
+   if(distance(p,point)<radius*(room===sector(p.x,p.z)?1:.35)){
+    e.trail.copy(point);e.track=2.8
+   }
+  }
+ }
+ // A scattered pack searches where it last heard or saw the player.
+ // Don't give it the live player flow field until contact is restored.
+ function sniff(e,dt){
+  const p=e.g.position,dx=e.trail.x-p.x,dz=e.trail.z-p.z
+  const close=hypot(dx,dz)<.82
+  const facing=atan2(dx,dz)+(close||e.track<=0?1.72*sin(e.age*1.83+e.id):.16*e.side)
+  e.angle+=atan2(sin(facing-e.angle),cos(facing-e.angle))*min(1,dt*5)
+  const speed=e.track>0&&!close?e.speed*.81:.21+.24*(1+sin(e.age*2+e.id))
+  const x=p.x,z=p.z
+  moveBy(p,dt*speed*sin(e.angle),dt*speed*cos(e.angle),.245)
+  const moved=hypot(p.x-x,p.z-z)
+  e.pace+=(min(1,moved/max(.0001,dt*e.speed))-e.pace)*min(1,dt*10)
+  e.phase+=moved*3.13+dt*.51
  }
  function pursue(e,dt,d){
   const p=e.g.position,at=idx(p.x,p.z)
@@ -179,6 +209,13 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    if(!e.live)return
   }
   if(e.stun>0){e.stun=max(0,e.stun-dt);e.pace=0;return}
+  if(!tide){
+   e.track=max(0,e.track-dt)
+   const room=sector(hero.x,hero.z)
+   const reach=room!==sector(p.x,p.z)?4:room===3&&!inTorchlight(hero.x,hero.z)?5.5:11
+   if(d<reach&&visible(e.chest,hero)){e.track=2.6;e.trail.copy(hero)}
+   else if(!e.swing){sniff(e,dt);return}
+  }
   if(d<7){
    near=true
    if(callDelay<=0){sound('thrall',e);callDelay=tide?.62:1.29}
@@ -286,5 +323,5 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   return count
  }
  reset()
- return {crowd,reset,tick,drop,purge,toll,trace,jab,stride,spawn,get near(){return near},get alive(){return alive}}
+ return {crowd,reset,tick,hear,drop,purge,toll,trace,jab,stride,spawn,get near(){return near},get alive(){return alive}}
 }

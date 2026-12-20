@@ -92,7 +92,8 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   sound('bell');burst(bell,0,24,2.6);say('The bell tolls  ·  The nave is stunned',2)
   for(const e of enemies)if(e.hp>0&&e.state!=='down'&&sector(e.g.position.x,e.g.position.z)===0){
    if(e.state==='swarm'){const p=new V();hunters.swarmCenter(e,p);hunters.reform(e,p)}
-   e.active=true;e.pin=4.4;e.stun=3.3
+   // The bell stuns the nave without identifying who rang it.
+   e.pin=4.4;e.stun=3.3
   }
  }
  function bless(){
@@ -161,8 +162,8 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   e.chant=state.chant
   if((state.beat-=dt)<=0){
    const chase=state.escape||state.awakened&&room===2
-   const near=horde.near||enemies.some(f=>f.hp>0&&f.active&&flat(hero,f.g.position)<6)
-   state.beat=chase?.68:near?1.05:4.25
+   const near=horde.near||enemies.some(f=>f.hp>0&&f.active&&f.state!=='search'&&f.state!=='withdraw'&&flat(hero,f.g.position)<9)
+   state.beat=chase?.68:near?1.05:1.45
    sound(chase?'pursuit':near?'pulse':'choir')
   }
  }
