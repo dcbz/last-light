@@ -286,7 +286,7 @@ function ashEffect(root){
     shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',
      '#include <project_vertex>\n emberPos=(modelMatrix*vec4(transformed,1.)).xyz;')
     shader.fragmentShader=varying+'uniform float ashLine;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-     if(ashLine>-2.){
+     if(ashLine>-100.){
       vec3 p=emberPos*36.;
       float breakUp=sin(p.x+cos(p.y*1.7))*cos(p.z*1.1)+.5*sin(dot(p,vec3(3.7,2.1,-1.7)));
       float d=emberPos.y+.091*breakUp-ashLine;

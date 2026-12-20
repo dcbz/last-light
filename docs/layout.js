@@ -124,6 +124,7 @@ export function inLight(a,p){
 export const annex=(x,z)=>z< -25?'vault':x>12&&z>7?'tower':null
 const grade=t=>Math.max(0,Math.min(1,t))
 export const floorY=(x,z)=>z< -25?-4.5*grade((28-x)/10):x>12&&z>7?5.04*grade((x-19)/9.6):0
+export const heightAboveFloor=p=>p.y-floorY(p.x,p.z)
 export const extensions=[
  [13.5,7,19,13.7],[19,9.3,28.6,13.7],[28.6,7.5,38.5,15.5],
  [28,-34,34,-25],[18,-34,28,-30],[7,-37,18,-27]

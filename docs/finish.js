@@ -63,8 +63,8 @@ export function execution(scene){
   // Avoid putting the temporary eye inside a pillar when the player
   // starts almost on top of the target.
   for(let i=0;i<6;i++){
-   eye.copy(p).addScaledVector(direction,distance).setY(1.34)
-   if(visible(cam.position,eye)&&visible(eye,target.copy(p).setY(1)))break
+   eye.copy(p).addScaledVector(direction,distance).setY(p.y+1.34)
+   if(visible(cam.position,eye)&&visible(eye,target.copy(p).setY(p.y+1)))break
    distance-=.1
   }
  }
@@ -89,9 +89,9 @@ export function execution(scene){
   heart.set(.062,.365,.203).applyMatrix4(body.matrixWorld)
   const punch=motion?.046*Math.sin(Math.PI*ease(t,contact,.57)):0
   eye.copy(e.g.position).addScaledVector(direction,distance-.088*drive+punch)
-    .addScaledVector(right,motion?.065-.065*drive:0).setY(1.36-.095*drive+.25*slump)
+    .addScaledVector(right,motion?.065-.065*drive:0).setY(e.g.position.y+1.36-.095*drive+.25*slump)
   camera.position.lerpVectors(cam.position,eye,blend)
-  target.copy(e.g.position).setY(1.092-.053*drive-.24*slump)
+  target.copy(e.g.position).setY(e.g.position.y+1.092-.053*drive-.24*slump)
   camera.lookAt(target);lock.copy(camera.quaternion)
   camera.quaternion.copy(cam.quaternion).slerp(lock,blend)
   if(motion)camera.rotateZ(blend*(.034-.059*drive+.037*shock))

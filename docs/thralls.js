@@ -1,7 +1,6 @@
-import {floorY} from './layout.js'
 import {fallRig} from './thrall-fall.js'
 import * as T from './three.js'
-import {sector,inLight,inTorchlight} from './layout.js'
+import {annex,floorY,sector,inLight,inTorchlight} from './layout.js'
 import {thrallModel} from './thrall-model.js'
 
 const {sin,cos,atan2,hypot,min,max}=Math
@@ -16,7 +15,7 @@ const graves=[
 
 // The eight vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
-export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,visible,damage,
+export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,
  sound,burst,say,breaches,water,traps,trigger,onKill}){
  const capacity=mobile?56:80,{draw,drop:collapse}=thrallModel(scene,capacity)
  const crowd=Array.from({length:capacity},(_,id)=>({
@@ -60,13 +59,22 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    e.stun=3.3;e.swing=0;e.wait=.38
   }
  }
+ // A last sighting beyond a landing needs a route around the corner.
+ // Budget the trip once per sighting so a lost trail still expires.
+ function remember(e,point,seconds){
+  const p=e.g.position
+  e.trail.copy(point)
+  const crossing=annex(p.x,p.z)||annex(point.x,point.z)
+  e.track=crossing?max(seconds,min(9,(distance(p,point)+4)/(e.speed*.81))):seconds
+ }
  function spawn(x,z){
   const e=crowd.find(f=>!f.live&&!f.fall)
   if(!e)return
   const p=e.g.position
-  p.set(x,floorY(x,z),z);e.trail.copy(hero);e.track=3.1
+  p.set(x,floorY(x,z),z)
   Object.assign(e,{live:true,age:0,pace:0,stun:0,swing:0,wait:0,angle:atan2(hero.x-x,hero.z-z),
    phase:serial*2.41,speed:3.13+.94*((serial*7%17)/16),bias:sin(serial*52.7)})
+  remember(e,hero,3.1)
   e.head.set(x,p.y+1.53,z);e.chest.set(x,p.y+1.18,z)
   alive++;serial++
   burst(p,4,4,.79)
@@ -91,7 +99,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
     if(!e)return
     // Before extraction, late arrivals know the ritual site, not the
     // player's location several seconds after leaving it.
-    if(!tide&&room<2)e.trail.set(room===0?0:16.7,0,room===0?-3.6:.16)
+    if(!tide&&room<2)remember(e,origin.set(room===0?0:16.7,0,room===0?-3.6:.16),3.1)
     leader??=e;count--
    }
   }
@@ -140,7 +148,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   for(const e of crowd)if(e.live){
    const p=e.g.position
    if(distance(p,point)<radius*(room===sector(p.x,p.z)?1:.35)){
-    e.trail.copy(point);e.track=2.8
+    remember(e,point,2.8)
    }
   }
  }
@@ -149,11 +157,16 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  function sniff(e,dt){
   const p=e.g.position,dx=e.trail.x-p.x,dz=e.trail.z-p.z
   const close=hypot(dx,dz)<.82
-  const facing=atan2(dx,dz)+(close||e.track<=0?1.72*sin(e.age*1.83+e.id):.16*e.side)
-  e.angle+=atan2(sin(facing-e.angle),cos(facing-e.angle))*min(1,dt*5)
+  let facing=atan2(dx,dz)+(close||e.track<=0?1.72*sin(e.age*1.83+e.id):.16*e.side)
   const speed=e.track>0&&!close?e.speed*.81:.21+.24*(1+sin(e.age*2+e.id))
   const x=p.x,z=p.z
-  moveBy(p,dt*speed*sin(e.angle),dt*speed*cos(e.angle),.245)
+  const routing=e.track>0&&!close&&(annex(p.x,p.z)||annex(e.trail.x,e.trail.z))
+  if(routing){
+   navigate(p,e.trail,dt*speed,e)
+   facing=atan2(p.x-x,p.z-z)
+  }
+  e.angle+=atan2(sin(facing-e.angle),cos(facing-e.angle))*min(1,dt*5)
+  if(!routing)moveBy(p,dt*speed*sin(e.angle),dt*speed*cos(e.angle),.245)
   const moved=hypot(p.x-x,p.z-z)
   e.pace+=(min(1,moved/max(.0001,dt*e.speed))-e.pace)*min(1,dt*10)
   e.phase+=moved*3.13+dt*.51
@@ -223,7 +236,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    e.track=max(0,e.track-dt)
    const room=sector(hero.x,hero.z)
    const reach=room!==sector(p.x,p.z)?4:room===3&&!inTorchlight(hero.x,hero.z)?5.5:11
-   if(d<reach&&visible(e.chest,hero)){e.track=2.6;e.trail.copy(hero)}
+   if(d<reach&&visible(e.chest,hero)){remember(e,hero,2.6)}
    else if(!e.swing){sniff(e,dt);return}
   }
   if(d<7){

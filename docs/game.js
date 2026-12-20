@@ -5,7 +5,7 @@ import {thralls} from './thralls.js'
 import {ritual} from './ritual.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
-import {annex,floorY,inside,spawns,sector,names,lightPath,inLight} from './layout.js'
+import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLight} from './layout.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
 import {handling,effects} from './handling.js'
@@ -99,10 +99,14 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  function moveBy(p,x,z,r){if(open(p.x+x,p.z,r))p.x+=x;if(open(p.x,p.z+z,r))p.z+=z}
  function moveHunter(p,x,z,r){
-  if(p!==hero&&floorY(p.x+x,p.z+z)!==0)return
-  if(!breaches.length)return moveBy(p,x,z,r)
-  if(open(p.x+x,p.z,r)&&sun.retreat(p.x,p.z,p.x+x,p.z))p.x+=x
-  if(open(p.x,p.z+z,r)&&sun.retreat(p.x,p.z,p.x,p.z+z))p.z+=z
+  if(!breaches.length)moveBy(p,x,z,r)
+  else{
+   if(open(p.x+x,p.z,r)&&sun.retreat(p.x,p.z,p.x+x,p.z))p.x+=x
+   if(open(p.x,p.z+z,r)&&sun.retreat(p.x,p.z,p.x,p.z+z))p.z+=z
+  }
+  // The grid describes both flights in plan. Sample the grade at the
+  // accepted step, including when the actor slid along a railing.
+  if(p!==hero)p.y=floorY(p.x,p.z)
  }
  function darkGoal(start,p){
   if(shade[start])return start
@@ -140,7 +144,10 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    dx=cx(to)-p.x;dz=cz(to)-p.z;break
   }
   const step=Math.min(1,distance/Math.max(.001,Math.hypot(dx,dz)))
-  moveHunter(p,dx*step,dz*step,.28)
+  // Crowd separation can press a thrall closer to a corner than a
+  // vampire fits. Keep its normal radius when following a saved trail.
+  if(e.thrall)moveBy(p,dx*step,dz*step,.245)
+  else moveHunter(p,dx*step,dz*step,.28)
  }
  let danger=null,streak=0,streakUntil=0
  function damage(e,amount){
@@ -150,9 +157,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   hp=Math.max(0,hp-amount);sound('pain');damageTime=.58
   if(!hp)gameOver=.78
  }
- const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open:(x,z,r)=>!floorY(x,z)&&open(x,z,r),moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,warning:e=>{danger=e}})
+ const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,warning:e=>{danger=e}})
  const water=holyWater(scene,colliders,splash)
- const horde=thralls({scene,mobile:touch,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,visible:hunters.visible,damage,
+ const horde=thralls({scene,mobile:touch,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
   sound,burst,say,breaches,water,traps,trigger:triggerTrap,onKill(){
    stats.thralls++
    streak=stats.time<streakUntil?streak+1:1
@@ -464,7 +471,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   cam.getWorldDirection(facing);facing.y=0;facing.normalize()
   let nearest=fallen?2.25:1.7,target=null
   for(const e of monsters){
-   if(e.hp<=0||e.state==='swarm'||e.g.position.y>.45)continue
+   if(e.hp<=0||e.state==='swarm'||heightAboveFloor(e.g.position)>.45)continue
    if(fallen?e.state!=='down'||e.clock>0:e.state==='down')continue
    const p=e.g.position,d=dist(hero,p)
    if(d>=nearest||d>.86&&vTarget.subVectors(p,hero).setY(0).normalize().dot(facing)<.24)continue
@@ -487,7 +494,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    wound(live,16,.21);sound('hit')
    const p=live.g.position
    vTarget.subVectors(p,hero).setY(0).normalize().multiplyScalar(.31)
-   if(live.state!=='down')moveBy(p,vTarget.x,vTarget.z,.28)
+   if(live.state!=='down'){moveBy(p,vTarget.x,vTarget.z,.28);p.y=floorY(p.x,p.z)}
   }else{
    blade.begin(victim,cam,hunters.visible)
    victim.down=Math.max(duration,victim.down);sound('draw')
@@ -554,7 +561,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   }
   wound(e,damageFor(weaponId,zone,point.distanceTo(hero),modified)*(e.wet>0?1.6:1),bow?.42:pump?.25:.084)
   finishHit||=e.state==='down'
-  if(!pellet&&!e.anchor&&e.g.position.y<.01&&e.state!=='down')moveHunter(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
+  if(!pellet&&!e.anchor&&heightAboveFloor(e.g.position)<.01&&e.state!=='down')moveHunter(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
   burst(point,1,pump?3:12,1.6)
  }else if(part)breach(part)
  else if(pellet<4){
@@ -610,7 +617,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    const fall=1-Math.max(0,e.death/1.06)
    e.g.quaternion.copy(e.lastPose)
    e.g.rotateX(-.29*fall*fall);e.g.rotateZ(Math.sin(e.id*21)*fall*.28)
-   p.y=Math.max(0,e.lastHeight-7.6*fall*fall)
+   p.y=Math.max(floorY(p.x,p.z),e.lastHeight-7.6*fall*fall)
    e.collapse(fall,e.state!=='down')
    blade.consume(e)
    if(e.ash.value>p.y&&e.ash.value<p.y+1.8){
@@ -625,12 +632,13 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   if(e.anchor?.panel&&!e.anchor.panel.part.visible)e.pin=0
   if(!e.pin)e.anchor=null
   if(e.state!=='swarm'){
-   if(p.y<.55)for(const a of water.pools){
-    if(a.life>0&&dist(a.g.position,p)<2.3&&hunters.visible(vTarget.copy(a.g.position).setY(.35),e.torso.getWorldPosition(pt))){
+   const height=heightAboveFloor(p)
+   if(height<.55)for(const a of water.pools){
+    if(a.life>0&&dist(a.g.position,p)<2.3&&hunters.visible(vTarget.copy(a.g.position).setY(a.g.position.y+.35),e.torso.getWorldPosition(pt))){
      e.wet=Math.max(e.wet,1.6)
     }
    }
-   for(let t of traps)if(t.active&&p.y<.48&&dist(t.g.position,p)<1.32){
+   for(let t of traps)if(t.active&&height<.48&&dist(t.g.position,p)<1.32){
     const origin=vTarget.copy(t.g.position).setY(t.g.position.y+.28)
     if(!hunters.visible(origin,e.torso.getWorldPosition(pt)))continue
     if(!triggerTrap(t,e))continue

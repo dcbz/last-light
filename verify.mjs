@@ -1213,4 +1213,63 @@ for(let attempt=0;attempt<1000&&!result;attempt++){
 // Pursuit can take a detour into the ossuary. All three objectives still matter.
 assert([0,1,2].every(room=>visited.has(room)))
 assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extraction via the direct route',result)
+// A connected grid alone doesn't prove actors can use a flight. Run the
+// chase around each bend in both directions and require an actual hit.
+{
+ const routes=[
+  [16,5,31,11.5],[31,11.5,16,5],
+  [31.8,-23.9,16,-32],[16,-32,31.8,-23.9]
+ ]
+ for(const [x,z,X,Z] of routes)for(const kind of ['guard','escape','thrall']){
+  const e=solo(4),runner=kind==='thrall'
+  g.hero.set(X,1.65+floorY(X,Z),Z)
+  if(runner)e.hp=0
+  const p=runner?g.horde.spawn(x,z).g.position:e.g.position
+  p.set(x,floorY(x,z),z)
+  e.active=true;e.state='rush';e.clock=2;e.memory.copy(g.hero)
+  e.g.rotation.y=Math.atan2(X-x,Z-z)
+  const dt=mobile?1/30:1/60
+  for(let t=0;t<13&&g.params().hp===100;t+=dt){
+   if(runner)g.horde.tick(dt,{})
+   else g.hunters.step(e,dt,t,false,kind==='escape')
+   assert(Math.abs(p.y-floorY(p.x,p.z))<1e-6,'Off the stairs '+[kind,p.x,p.y,p.z])
+  }
+  assert(g.params().hp<100,'Failed stair pursuit '+[kind,x,z,X,Z,p.x,p.z])
+ }
+ // The lead runner can be pushed into the inside corner of the tower
+ // landing. Check every pack member, including the rear rank.
+ solo(4).hp=0;g.hero.set(31,1.65+floorY(31,11.5),11.5)
+ const pack=[[16,5],[15,5],[17,5],[15,4],[16,4],[17,4]].map(([x,z])=>g.horde.spawn(x,z))
+ const arrived=new Set(),dt=mobile?1/30:1/60
+ for(let t=0;t<14&&arrived.size<pack.length;t+=dt){
+  g.horde.tick(dt,{})
+  for(const e of pack)if(e.swing)arrived.add(e)
+ }
+ assert.equal(arrived.size,pack.length,'Crowded tower landing blocked a runner')
+ for(const [x,z,dir] of [[21,11.5,1],[26,-32,-1]]){
+  const e=solo(1),p=e.g.position
+  e.stun=2
+  p.set(x,floorY(x,z),z)
+  const start=x-dir*1.36
+  g.hero.set(start,1.65+floorY(start,z),z);g.aim(x,p.y+1,z)
+  if(mobile){
+   elements['#push'].pointer('down',48,5,5)
+   elements['#push'].pointer('up',48,5,5)
+  }else{
+   events.keydown({code:'Space',preventDefault(){}});events.keyup({code:'Space'})
+  }
+  run(.55)
+  assert((p.x-x)*dir>1&&p.y===floorY(p.x,p.z))
+  const level=p.y
+  g.wound(e,200,.2);run(.44)
+  assert(e.clock<=0&&p.y===level)
+  g.hero.set(x,1.65+floorY(x,z),z);g.aim(p.x,level+.8,z);run(.04)
+  assert.equal(g.closeTarget()?.id,e.id)
+  g.stake();run(.46)
+  assert.equal(g.stats().stake,1)
+  assert(Math.abs(g.blade.camera.position.y-level-1.27)<.18)
+  run(1.04);assert.equal(p.y,level)
+ }
+ console.log('Tower and crypt pursuit, return trips, shoves, knockdowns and stake contact passed')
+}
 }finally{unlinkSync('docs/test-module.mjs')}
