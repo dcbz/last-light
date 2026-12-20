@@ -187,6 +187,11 @@ export function makeSoundBank(ac,master,noise){
    hiss(520,145,.49,.062)
    for(let i=0;i<3;i++)hiss(2400+Math.random()*2800,360,.023+Math.random()*.036,.052+Math.random()*.058,Math.random()*.31)
   }
+  if(type==='softStep')hiss(320,70,.14,.064)
+  if(type==='slide'){
+   tone(107,41,.23,.15);hiss(830,110,.41,.34)
+   hiss(3600,510,.68,.21,.028);hiss(1580,195,.45,.13,.22)
+  }
   if(type==='step')hiss(470,80,.19,.29,0)
  }
 }

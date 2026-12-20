@@ -1,7 +1,7 @@
 import * as T from './three.js'
 import {V,PI,mesh,cyl,line,box,oval,group,lit,std,glow,pool,compact,tex} from './scene.js'
 import {rites,lords} from './contracts.js'
-import {sector,relic,annex} from './layout.js'
+import {sector,relic,annex,floorY} from './layout.js'
 
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const bell=new V(0,5.58,-4.95),font=new V(16.7,1.34,-2.4),gate=new V(0,1.3,14.42)
@@ -233,7 +233,8 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
     }
    }else if((state.next-=dt)<=0){
     state.chant=rage?1.48:2
-    curse.position.copy(state.lord===1?e.g.position:hero).setY(hero.y-1.65)
+    curse.position.copy(state.lord===1?e.g.position:hero)
+    curse.position.y=floorY(curse.position.x,curse.position.z)
     if(state.lord===2){
      lane.visible=true;lane.position.copy(curse.position)
      axis.subVectors(hero,e.g.position).setY(0).normalize()

@@ -20,6 +20,7 @@ export function layout(width,height){
   trap:right(51,181,54),
   stake:right(117,197,54),
   push:right(183,100,54),
+  crouch:right(183,37,54),
   gadget:{x:121*scale,y:height-bottom-189*scale,size:55*scale},
   water:{x:60*scale,y:height-bottom-189*scale,size:55*scale}
  }
@@ -64,7 +65,6 @@ export function bindTouch({canvas,pad,controls,move,active,look,shoot,actions}){
   const speed=clamp((d-5)/(radius-5),0,1)
   move.x=dx/Math.max(1,d)*speed;move.z=dy/Math.max(1,d)*speed
   move.sprint=d>radius*1.38 && move.z<-.55
-  stick.classList.toggle('running',move.sprint)
   knob.style.transform='translate('+move.x*radius+'px,'+move.z*radius+'px)'
  }
  function begin(e,kind,el){

@@ -87,6 +87,8 @@ Watch the shoulders. A raised claw signals a downward rake. If the vampire dips 
 
 Seven guards walk separate routes through the nave, cloister, crypt and ossuary. They pause to kneel, listen, examine their claws or scent the air. Listen for their footsteps behind cover and watch which way their heads turn. You can slip past a guard facing away, but within 2.65 metres it can spot you from any direction if it has a clear line of sight.
 
+Crouching lowers your view behind tombs. Enemies can hear a crouched footstep within 1.2 metres, a walking step within 3.5 metres and a sprint within 8 metres. Sliding makes a loud scrape. A clear slide carries you about 4.4 metres in your starting direction while you turn, aim or fire. You finish crouched.
+
 A lone shot usually draws one investigator. Keep firing and more guards join the hunt. Sprinting carries less far than a gunshot. Pulling the bell rope stuns the nave without giving away your position.
 
 Vampires and thralls can chase you up and down both stairways. The bends break sight, but pursuers can still round the corner to check your last known position. You can shove an attacker back down the steps or stake a fallen vampire on the stairs.
@@ -132,6 +134,7 @@ Balanced and High add bloom. On supported desktops they also add HDR lighting an
 Open the game link in a WebGL 2 browser. Portrait and landscape both work. Turn sideways for a wider view.
 
 - Drag on the left to move. Push the stick farther forward to sprint.
+- Tap **Crouch** below Push to move quietly. During a sprint, the button changes to **Slide**. Tap **Stand** to get back up.
 - Drag on the right to look. Hold and drag **Fire** to steer while shooting.
 - Tap **Aim** to toggle the sights, **Swap** to change weapons and **Reload** to reload.
 - Tap blue circles on the map to pre-place traps. Use **Trap** in combat to deploy one on clear ground.
@@ -144,6 +147,7 @@ Open the game link in a WebGL 2 browser. Portrait and landscape both work. Turn 
 From this directory, run `python3 -m http.server 8031 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8031/ in a WebGL 2 browser. All assets are bundled. Desktop controls are listed below.
 
 - WASD to move and Shift to sprint
+- C to toggle crouch, or C while sprinting to slide
 - Mouse to look, left click to fire, right click to aim
 - 1 and 2 to select your weapons, R to reload
 - E to stake or jab, G to throw holy water, F to deploy a trap, Q to use your gadget

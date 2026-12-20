@@ -60,7 +60,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -1271,5 +1271,73 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
   run(1.04);assert.equal(p.y,level)
  }
  console.log('Tower and crypt pursuit, return trips, shoves, knockdowns and stake contact passed')
+}
+// Use the actual keyboard or a second touch while the stick is captured.
+{
+ const surface=elements['#world'].child
+ const press=code=>events.keydown({code,preventDefault(){}})
+ const release=code=>events.keyup({code})
+ const toggle=()=>{
+  if(mobile){
+   const button=elements['#crouch']
+   button.pointer('down',14,0,0);button.pointer('up',14,0,0)
+  }else{press('KeyC');release('KeyC')}
+ }
+ function sprint(){
+  if(mobile){surface.pointer('down',12,95,210);surface.pointer('move',12,95,135)}
+  else{press('KeyW');press('ShiftLeft')}
+ }
+ function halt(){
+  if(mobile)surface.pointer('up',12,95,135)
+  else{release('KeyW');release('ShiftLeft')}
+ }
+ for(const low of [false,true]){
+  const sentry=solo(1)
+  sentry.g.position.set(0,0,9.9);sentry.stun=2;run(.05)
+  if(low)toggle()
+  press('KeyW');run(.1)
+  assert.equal(sentry.heard>0,!low,'Footstep heard at three metres')
+  run(.4);release('KeyW')
+  assert(Math.abs(13-g.hero.z-(low?1.025:2.1))<.04)
+  assert(Math.abs(g.hero.y-(low?1.03:1.65))<.035)
+  if(mobile)assert.equal(elements['#crouch']['aria-pressed'],String(low))
+ }
+ solo().hp=0
+ g.hero.set(12.76,1.65,-8.62)
+ const gaze=new V(12.76,1.55,-11.1)
+ assert(g.hunters.visible(gaze,g.hero))
+ toggle();run(.42);assert(!g.hunters.visible(gaze,g.hero))
+ toggle();run(.4);assert(g.hunters.visible(gaze,g.hero))
+ solo().hp=0
+ sprint();run(.24)
+ const start=g.hero.clone()
+ if(mobile)assert.equal(elements['#crouch'].textContent,'Slide')
+ toggle();halt();run(.15)
+ assert(g.hero.y<.8&&start.z-g.hero.z>1.3)
+ g.aim(5,g.hero.y,g.hero.z)
+ g.fire();run(.65)
+ assert.equal(g.params().ammo[0],29)
+ assert(Math.abs(start.z-g.hero.z-4.44)<.005&&Math.abs(g.hero.x)<.001)
+ run(.3);assert(Math.abs(g.hero.y-1.03)<.002)
+ toggle();run(.4);assert(Math.abs(g.hero.y-1.65)<.003)
+ // Slide into the shrine, then across the change of grade on both flights.
+ for(const [x,z,dx,dz] of [[0,0,0,-1],[18,11.5,1,0],[29,-32,-1,0]]){
+  solo().hp=0
+  g.hero.set(x,1.65+floorY(x,z),z);g.aim(x+dx,g.hero.y,z+dz)
+  sprint();run(.17);toggle();halt()
+  for(let i=0;i<60;i++){
+   run(1/60)
+   assert(g.open(g.hero.x,g.hero.z,.34))
+   assert(g.hero.y-floorY(g.hero.x,g.hero.z)>.70)
+  }
+  assert(Math.abs(g.hero.y-floorY(g.hero.x,g.hero.z)-1.03)<.015)
+  if(!dx)assert(g.hero.z> -3.8&&g.hero.z< -3.6)
+  else assert(Math.abs(g.hero.x-x)>5.4)
+ }
+ solo().hp=0;sprint();run(.2);toggle();run(.18)
+ const z=g.hero.z;g.pause();g.resume();run(.4)
+ assert.equal(g.hero.z,z)
+ solo().hp=0;run(.1);assert.equal(g.hero.y,1.65)
+ console.log('Quiet crouch, cover, sprint slide, independent aim, firing, collision, grades and reset passed')
 }
 }finally{unlinkSync('docs/test-module.mjs')}

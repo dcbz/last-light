@@ -26,6 +26,7 @@ button.primary{background:linear-gradient(100deg,#dc4428,#ae2919);min-height:3.0
 #marker[data-hit=head]{color:#ffcf52}
 #marker[data-hit=down]{color:#ff482e;width:48px;height:48px}
 #marker[data-hit=down] path+path{stroke-width:4.5}
+#stance:not(:empty){display:block;margin-bottom:5px;color:#ffd392;letter-spacing:.085em}
 #touch #push[aria-disabled=true]{opacity:.42}#touch{display:none}
 @media(max-aspect-ratio:1/1){#art{background-position:62% center}#art:after{background:linear-gradient(90deg,#070606df,transparent 95%),linear-gradient(0deg,#050405bb,transparent 40%)}.hero{left:7vw;width:min(49vw,33vh);top:48%}.location{bottom:4%}.columns{display:flex;flex-direction:column;gap:20px}.map-frame{height:clamp(278px,43vh,480px)}.orders{gap:10px}.label{font-size:12px}.objective,p{font-size:16px}.plan-wrap{max-width:520px}}
 @media(max-height:620px) and (orientation:landscape){.hero{width:37vh;top:50%}nav button{font-size:clamp(13px,3.7vh,17px);min-height:2.3em}nav button.primary{min-height:2.5em}h1{margin-bottom:8%}.insignia{margin-bottom:3%}.map-frame{height:330px}.location{font-size:15px}#utility button{width:36px;height:36px}.orders .label{margin-top:0}.choices button{font-size:15px}.objective,p{font-size:15px}}
@@ -94,7 +95,7 @@ body{touch-action:auto}
 #touch button>* ,#stick div{pointer-events:none}
 #touch #fire{background:#a72e1ac9;border-color:#ffad87;flex-direction:column;font-size:13px;letter-spacing:.1em}
 #touch #fire svg{width:43%;height:43%;stroke-width:2}
-#touch button.pressed,#touch #fire.pressed,#touch #aim[aria-pressed=true]{background:#e44728eb;border-color:#fff4db;box-shadow:0 0 15px #ff6a304d}
+#touch button.pressed,#touch #fire.pressed,#touch #crouch[aria-pressed=true],#touch #aim[aria-pressed=true]{background:#e44728eb;border-color:#fff4db;box-shadow:0 0 15px #ff6a304d}
 #stick{background:radial-gradient(#0b0b09a1,#1b19164a);border-color:#fff4dc75;box-shadow:inset 0 0 0 6px #09090752}
 #stick:before{content:'';position:absolute;width:12px;height:12px;top:9px;border-top:2px solid #eee9deaa;border-left:2px solid #eee9deaa;transform:rotate(45deg)}
 #stick.running{border-color:#ff905c;background:#a341214a}
@@ -179,6 +180,11 @@ body{touch-action:auto}
 #prey>div{background:#130d0cbd;box-shadow:0 0 4px #0009;margin-top:4px}
 #preyBar{height:3px}
 #touch #stake[aria-pressed=true]{background:#eb5329dc;box-shadow:0 0 20px #eb532990;border-color:#fff1da}
+#touch #crouch{font-size:12px;letter-spacing:.005em}
+@media(orientation:landscape){
+ .handheld #tip{left:calc(50% - 40px + (var(--safe-l) - var(--safe-r)) * .5);max-width:calc(100% - 397px - var(--safe-l) - var(--safe-r))}
+}
+@media(orientation:landscape) and (max-width:530px){.handheld #tip{display:none}}
 #touch #water{color:#c4f1ff;border-color:#9cdfffc9;white-space:normal;font-size:12px;line-height:1.12}
 #traps{white-space:pre}
 .handheld #prey{font-size:13px;width:121px;top:34%}
