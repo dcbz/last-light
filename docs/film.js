@@ -47,8 +47,8 @@ export function film(renderer,pref){
    c+=(light(uv0+direction*3.231)+light(uv0-direction*3.231))*.0705;
    gl_FragColor=vec4(c,1.);
   }`)
- const grade=pass({frame:{value:combined.texture},glowTex:{value:bloom[1].texture},strength:{value:0}},`
-  uniform sampler2D frame,glowTex;uniform float strength;
+ const grade=pass({frame:{value:combined.texture},glowTex:{value:bloom[1].texture},strength:{value:0},dark:{value:0}},`
+  uniform sampler2D frame,glowTex;uniform float strength,dark;
   float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
   void main(){
    vec3 c=texture2D(frame,uv0).rgb;
@@ -65,7 +65,8 @@ export function film(renderer,pref){
    c=mix(vec3(lum(c)),c,.86);
    c=max(c,vec3(0.));
    c=c*(2.36*c+.17)/(c*(2.26*c+.83)+.178);
-   c+=vec3(.002,.0037,.0057)*(1.-smoothstep(0.,.14,lum(c)));
+   c=max(c-vec3(.0023*dark),vec3(0.));
+   c+=vec3(.002,.0037,.0057)*(1.-dark)*(1.-smoothstep(0.,.14,lum(c)));
    gl_FragColor=vec4(c,1.);
    #include <colorspace_fragment>
    float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))+floor(time*24.)*.139));
@@ -81,7 +82,8 @@ export function film(renderer,pref){
    combined.setSize(x,y);world?.setSize(x,y)
    for(let b of bloom)b.setSize(Math.max(1,x>>2),Math.max(1,y>>2))
   },
-  render(scene,cam,rig,view,t){
+  render(scene,cam,rig,view,t,dark=0){
+   grade.uniforms.dark.value=dark
    time.value=t
    const detailed=full&&pref.quality>=1
    renderer.setRenderTarget(detailed?world:combined);renderer.clear();renderer.render(scene,cam)

@@ -1,13 +1,14 @@
 import * as T from './three.js'
 import {V,PI,mesh,cyl,line,box,oval,group,lit,std,glow,pool,compact,tex} from './scene.js'
-import {sector} from './layout.js'
+import {sector,relic} from './layout.js'
 
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const bell=new V(0,5.58,-4.95),font=new V(16.7,1.34,-2.4),gate=new V(0,1.3,14.42)
 const crypt=new V(12.3,1.25,-21.8)
 const door=(x,z)=>new V(x,1.65,z)
 const north=[door(-4.5,-15.5),door(4.5,-15.5)],east=[door(10,5),door(10,-5)]
-const passage=door(16,-14)
+const passage=door(16,-14),sideDoor=door(22.3,4.5),cryptLink=door(18.6,-20)
+const cache=new V(relic[0],1.63,relic[1])
 const closest=(p,list)=>flat(p,list[0])<flat(p,list[1])?list[0]:list[1]
 export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hunters,horde}){
  const state={},brass=std(0xb6773e,.54,.44),iron=std(0x30252a,.63,.38)
@@ -36,6 +37,22 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  const surface=lit(0x970d10),light=glow(scene,font.x,1.65,font.z,0xff2408,5,3,.6)
  cyl(scene,surface,font.x,1.297,font.z,1.53,1.53,.017,36)
  const court=pool(scene,font.x,font.z,9,9,0xff3422,.81,.032)
+ // A one-use supply chest on the centre sarcophagus. The cross and
+ // vials disappear when collected, leaving the tomb in place for cover.
+ const chest=group(scene,cache.x,1.36,cache.z),glass=lit(0x8adaff)
+ box(chest,iron,0,.172,0,.95,.344,.57)
+ for(const s of [-1,1]){
+  box(chest,brass,.383*s,.178,0,.07,.36,.59)
+  box(chest,runes,0,.16,.293*s,.055,.245,.018)
+  box(chest,runes,0,.2,.293*s,.174,.045,.018)
+  box(chest,brass,0,.28,.292*s,.95,.022,.017)
+ }
+ for(let i=-1;i<=1;i++){
+  cyl(chest,glass,i*.176,.46,0,.065,.063,.236,8)
+  cyl(chest,brass,i*.176,.59,0,.045,.046,.058,8)
+ }
+ compact(chest)
+ const gleam=glow(chest,0,.45,0,0x87dfff,2.2,1.2,.66)
  const escape=group(scene,0,0,14.5)
  for(let s of [-1,1]){
   box(escape,runes,s*2.84,2,0,.046,4,.06)
@@ -62,7 +79,8 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  const flare=glow(scene,crypt.x,1.64,crypt.z,0xeb1900,5,4,.9)
  const boss=()=>enemies[7]
  function reset(){
-  Object.assign(state,{bell:false,font:false,progress:0,cool:0,awakened:false,escape:false,chant:0,next:3.8,beat:3})
+  chest.visible=true
+  Object.assign(state,{supplied:false,bell:false,font:false,progress:0,cool:0,awakened:false,escape:false,chant:0,next:3.8,beat:3})
   wave.visible=curse.visible=escape.visible=flare.visible=false
   assembly.rotation.x=0
   surface.color.setHex(0x970d10);light.material.color.setHex(0xff2408);court.material.color.setHex(0xff3422)
@@ -98,6 +116,13 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  }
  function tick(dt,time){
   const room=sector(hero.x,hero.z),e=boss()
+  if(!state.supplied&&room===3){
+   gleam.material.opacity=.58+.14*Math.sin(time*3.6)
+   if(flat(hero,cache)<2.55){
+    state.supplied=true;chest.visible=false;restore()
+    sound('bless');burst(cache,2,15,1.6);say('Ossuary cache  ·  Health, water and ammunition',2.3)
+   }
+  }
   state.cool=Math.max(0,state.cool-dt)
   const age=10-state.cool
   assembly.rotation.x=Math.sin(age*5.6)*.76*Math.exp(-age*.51)
@@ -143,6 +168,12 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  }
  function goal(){
   const room=sector(hero.x,hero.z)
+  if(room===3){
+   if(state.escape)return ['Escape via cloister',sideDoor]
+   if(state.bell&&state.font)return state.awakened?['Slay the Cantor',boss().g.position]:['Enter the crypt',cryptLink]
+   if(!state.font)return ['Cleanse the font',sideDoor]
+   return ['Shoot the bell',hero.z< -14?cryptLink:sideDoor]
+  }
   const approach=room===1?passage:closest(hero,north)
   if(state.escape)return ['Escape south',room===2?closest(hero,north):room===1?closest(hero,east):gate]
   if(state.bell&&state.font){

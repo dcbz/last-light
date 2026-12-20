@@ -43,7 +43,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  cam.rotation.order='YXZ'
  const {colliders,shutters,animate}=cathedral(scene)
  const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=[weapon(rig,false),weapon(rig,true),weapon(rig,false,true)],jab=stakeRig(rig),blade=execution(scene)
- rig.add(new T.HemisphereLight(0xffedde,0x9b9aaa,1.7))
+ const sky=new T.HemisphereLight(0xffedde,0x9b9aaa,1.7);rig.add(sky)
  let rim=new T.DirectionalLight(0xffd5a2,3.9);rim.position.set(-4,6,-4);rig.add(rim)
  let front=new T.DirectionalLight(0xcbd7f3,2.4);front.position.set(3,1,4);rig.add(front)
  const blast=new T.PointLight(0xffae55,0,6),highlight=new T.PointLight(0xff932a,0,4)
@@ -56,9 +56,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,bob,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,walkTime,held=false,aiming=false,pad,hadLock=false,cleared,gameOver,baseFov=71
  let loadout,flasks,stab,victim,focus,focusTime
  let firstDraw=true,contextLost=false,frameFailures=0
- let hurtAngle=0,muzzle=0,lastSector=-1
+ let hurtAngle=0,muzzle=0,lastSector=-1,crackle=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
- const gridW=70,gridH=84,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
+ const gridW=102,gridH=84,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
  const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int16Array(total)
  const sun=daylight(breaches),shade=new Uint8Array(total)
  let cell=-1,revision=0
@@ -241,9 +241,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  function start(entry,load,placed){
  if(contextLost){onPause();return}
  stop()
- fx.reset();weaponMotion.reset();danger=null;lastSector=-1
+ fx.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
  streak=streakUntil=0
- stats={escaped:false,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
+ stats={escaped:false,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
  cleared=gameOver=false;loadout=kit(load)
  ammo=guns.map(g=>g.cap);reserve=guns.map(g=>g.stock);weaponId=loadout.primary;trapCount=3
  blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
@@ -682,14 +682,25 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  weaponLight.intensity=1.75+Math.max(0,Math.cos(yaw))*.91
  weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
  for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
- animate(stats.time,mission.state.escape,dt);cam.updateMatrixWorld();updateHud()
+ const dark=animate(stats.time,mission.state.escape,dt,renderCam.position)
+ if(dark>0&&(crackle-=dt)<=0){
+  sound('torch');crackle=rand(.34,1.14)
+ }
+ sky.intensity=1.7-1.58*dark;front.intensity=2.4-2.21*dark;rim.intensity=3.9-3.62*dark
+ weaponLight.intensity*=1-.81*dark
+ weaponLight.color.setRGB(1,.717-.41*dark,.45-.39*dark)
+ if(!muzzle&&!victim){
+  blast.intensity=1.18-1.051*dark
+  blast.color.setRGB(.565+.435*dark,.658-.37*dark,.847-.79*dark)
+ }
+ cam.updateMatrixWorld();updateHud()
  // Upload the empty flock buffers and compile their material with the
  // opening scene. All wing vertices are coincident until the first flight.
  if(firstDraw){
   fx.prepare?.(renderer)
   for(const e of monsters)e.flock.cloud.visible=true
  }
- lens.render(scene,renderCam,rig,view,stats.time)
+ lens.render(scene,renderCam,rig,view,stats.time,dark)
  if(firstDraw){
   for(const e of monsters)e.flock.cloud.visible=false
   firstDraw=false

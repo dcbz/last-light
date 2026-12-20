@@ -40,9 +40,9 @@
 <div class="plan-wrap">
 <header><div><div class="label red">St. Vesper Cathedral &nbsp; / &nbsp; 18:42</div><h2>Assault plan</h2></div><button class="close" data-back aria-label="Back to menu"><svg><use href="#close"/></svg></button></header>
 <div class="columns">
-<div class="map-panel"><div class="map-frame"><svg id="map" viewBox="0 0 360 430"></svg></div><div class="legend"><span>Entry</span><span>Trap site</span><span>Weak wall</span></div></div>
+<div class="map-panel"><div class="map-frame"><svg id="map" viewBox="0 0 512 430"></svg></div><div class="legend"><span>Entry</span><span>Trap site</span><span>Weak wall</span></div></div>
 <div class="orders">
-<div class="objective">Shoot the nave bell and cleanse the cloister font in either order. Slay the Cantor in the crypt. Outrun the horde to the south doors.</div>
+<div class="objective">Shoot the nave bell and cleanse the cloister font in either order. The torchlit ossuary holds spare supplies. Slay the Cantor in the crypt. Outrun the horde to the south doors.</div>
 <div class="label">Entry point</div><div id="entry" class="choices"></div>
 <div class="label">01 &nbsp; Primary</div><div id="load" class="choices"></div>
 <div class="label">02 &nbsp; Secondary</div><div id="second" class="choices"></div>
@@ -85,6 +85,7 @@
 <div id="manual" hidden><h2>Field manual</h2>
 <div class="keys desktop-keys"><span>Move / Sprint</span><b>W A S D &nbsp; / &nbsp; SHIFT</b><span>Look / Fire</span><b>Mouse &nbsp; / &nbsp; Left click</b><span>Aim</span><b>Right click</b><span>Primary / Secondary</span><b>1 &nbsp; / &nbsp; 2</b><span>Reload</span><b>R</b><span>Place trap</span><b>F</b><span>Stake / Holy water</span><b>E &nbsp; / &nbsp; G</b><span>Fullscreen</span><b>M</b><span>Pause</span><b>Esc &nbsp; / &nbsp; P</b></div>
 <div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Zoom</span><b>Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
+<p>The ossuary links the east side of the cloister to the crypt. Follow the torches and look for blue vials on the middle tomb. Walk up to refill health, holy water and ammunition once. Stay in the shadows to slip past distant guards. Torchlight exposes you but won’t burn them.</p>
 <p>Watch where guards look. Walk behind them while they turn away and give them space. Sprinting and gunfire draw them to the sound.</p>
 <p>Ring the bell above the nave shrine with a shot or pull its rope with Stake. Each toll stuns the nave for three seconds. You can ring again after ten seconds.</p>
 <p>Stand beside the dead tree for three seconds or throw holy water at its roots. The font restores health and supplies, and slows the coven. With both rites complete, enter the crypt and hunt the crowned Cantor. Leave his red circle before it erupts, or soak him to stop the curse. Escape south through the nave. You can leave other vampires alive.</p>
@@ -99,7 +100,7 @@
 <label>Look sensitivity <output id="senseOut"></output><input type="range" min="10" max="100" id="sense"></label>
 <label>Graphics quality<select id="quality"><option value="0.75">Performance</option><option value="1">Balanced</option><option value="1.5">High</option></select></label>
 <label class="toggle">Camera motion<input type="checkbox" id="motion"></label></div>
-<div id="mapView" hidden><h2>Field map</h2><svg id="fieldMap" viewBox="0 0 360 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show traps, gold lines show sunlight, and diamonds mark objectives.</p><button data-panel="paused">Back to pause</button></div>
+<div id="mapView" hidden><h2>Field map</h2><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark objectives and supplies.</p><button data-panel="paused">Back to pause</button></div>
 <div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
 <div id="end" hidden><h2></h2><p></p><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
 </div></section>
@@ -110,30 +111,31 @@
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
     "./coven.js": "./coven.js?v=5a235ee81049",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
-    "./film.js": "./film.js?v=e1eab2b8e8f9",
+    "./film.js": "./film.js?v=d3c43baddc4c",
     "./finish.js": "./finish.js?v=3f325615c5f3",
-    "./game.js": "./game.js?v=4d23f953d119",
+    "./game.js": "./game.js?v=d7524c5b590f",
     "./gear.js": "./gear.js?v=6ba59d8bdc49",
     "./handling.js": "./handling.js?v=4390138dd9d1",
     "./holy.js": "./holy.js?v=62621eebdab8",
-    "./hunt.js": "./hunt.js?v=8e2a50799d7d",
-    "./layout.js": "./layout.js?v=32f33541751c",
+    "./hunt.js": "./hunt.js?v=c98288eed447",
+    "./layout.js": "./layout.js?v=9825e9e75c19",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=c79a115add3a",
     "./motion.js": "./motion.js?v=8565f7dab50e",
-    "./patrol.js": "./patrol.js?v=9abafa3fdade",
-    "./plan.js": "./plan.js?v=467f4e19a1ff",
-    "./report.js": "./report.js?v=bc1a68d7983f",
-    "./ritual.js": "./ritual.js?v=84deed6f7dd2",
+    "./ossuary.js": "./ossuary.js?v=2b152a68d078",
+    "./patrol.js": "./patrol.js?v=5c1769fcedce",
+    "./plan.js": "./plan.js?v=278b030dffc8",
+    "./report.js": "./report.js?v=1afc3148e875",
+    "./ritual.js": "./ritual.js?v=0bf52eb0020a",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
-    "./scene.js": "./scene.js?v=ac31e4228dec",
+    "./scene.js": "./scene.js?v=431a3cb6a110",
     "./soundtrack.js": "./soundtrack.js?v=e4adac55783e",
     "./thrall-fall.js": "./thrall-fall.js?v=37fe5809145b",
     "./thrall-model.js": "./thrall-model.js?v=9ade92310a32",
-    "./thralls.js": "./thralls.js?v=2448f84bf19d",
+    "./thralls.js": "./thralls.js?v=0fab508a459e",
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=4cb32cef4a0a",
-    "./wings.js": "./wings.js?v=1877ba0332bc"
+    "./wings.js": "./wings.js?v=6401ceecb97b"
   }
 }
 </script>

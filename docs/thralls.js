@@ -9,7 +9,8 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const graves=[
  [[-7.7,12.6],[2,10.4],[7.7,6.1],[-7.6,-2.8],[.2,-9.1],[7.4,-11.5],[-6.4,-12.7],[.4,3.7]],
  [[14.8,4.8],[21.3,4.7],[11.2,-4.9],[16.3,-9.9],[21,-9.9]],
- [[-5,-23.4],[.1,-17],[3.2,-22],[8.2,-19.3],[12.3,-23.5],[17.4,-17.3]]
+ [[-5,-23.4],[.1,-17],[3.2,-22],[8.2,-19.3],[12.3,-23.5],[17.4,-17.3]],
+ [[25.5,4.8],[32.7,1.1],[37,-5.8],[26.8,-12.5],[30,-21.1],[37.5,-17]]
 ].map(room=>room.map(([x,z])=>new V(x,0,z)))
 
 // The eight vampires keep their individual tactics. The much larger
@@ -98,7 +99,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    if(escapeDelay>0)return
    if(!tide){
     pending.length=0
-    pack(2,12);pack(0,14);pack(1,7)
+    pack(2,12);pack(0,14);pack(1,4);pack(3,3)
    }else{
     // Keep feeding the nave ahead of a sprinting player as well as
     // pursuing through the crypt doors. Cleared lanes stay clear briefly.

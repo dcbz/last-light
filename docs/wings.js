@@ -23,11 +23,12 @@ export function wings({env,fx,block,stone,rock,wood,cloth,brass,iron,floor,arch,
  colliders.push(...walls,...cover)
  for(const {x,z,across,width,h} of portals){
   const piece=(u,y,offset,w,H,d,m)=>block(m,x+(across?u:offset),y,z+(across?offset:u),across?w:d,H,across?d:w)
+  const dark=x>=19
   for(const s of [-1,1]){
    const a=s*(width/2+.07)
    piece(a,h/2,0,.31,h,.96,rock)
    for(let y of [.26,h-.19])piece(a,y,0,.48,.35,1.17,rock)
-   for(let side of [-1,1]){
+   if(!dark)for(let side of [-1,1]){
     const u=a+s*.41,X=x+(across?u:side*.64),Z=z+(across?side*.64:u)
     cyl(env,iron,X,2.02,Z,.124,.096,.7,8)
     for(const y of [2.35,2.75])cyl(env,brass,X,y,Z,.129,.134,.062,8)
@@ -159,9 +160,10 @@ export function wings({env,fx,block,stone,rock,wood,cloth,brass,iron,floor,arch,
  }
  for(let i=0;i<7;i++){
   const Z=-10.1+2.54*i,h=rand(6.9,9.54)
+  if(Z>2.6)continue
   block(rock,22.67,h/2,Z,.72,h,.68)
   cyl(env,rock,22.67,h+.73,Z,.03,.48,1.66,6)
-  if(i%2===1){cross(22.48,1.76,Z+1.28,2.05,brass);coldGlow(22.14,3.13,Z+1.28,2.7)}
+  if(i%2===1&&Z<1.2){cross(22.48,1.76,Z+1.28,2.05,brass);coldGlow(22.14,3.13,Z+1.28,2.7)}
  }
  for(let i=0;i<105;i++){
   const X=rand(10.5,22.6),Z=rand(-11.6,6.56),r=rand(.024,.177)

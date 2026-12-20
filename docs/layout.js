@@ -1,14 +1,16 @@
 // World metres. The same walls drive the floor plan, movement, shooting,
 // visibility and the limits of each shaft of sunlight.
-export const entries=[[-8,8],[0,13],[17.62,5.94]]
-export const entryNames=['West aisle','Nave','Cloister']
+export const entries=[[-8,8],[0,13],[17.62,5.94],[31.8,5.35]]
+export const entryNames=['West aisle','Nave','Cloister','Ossuary']
 export const spots=[[-7,-10.5],[0,-9],[7,-10],[-7,-4],[0,-1],[7,-1],[-7,4],[0,5],[7,5],
- [0,9.5],[-4.5,-17.4],[3,-20.6],[11,-18],[16,-13.6],[18.9,-9.1],[12.8,-4],[13.47,4.6]]
-export const spawns=[[0,2.1],[-7.6,-1.8],[6.6,-2.8],[2.1,-9.4],
- [13.1,-7.3],[20.3,-3.7],[-2.9,-22.6],[12.3,-21.8]]
-export const names=['Nave','Cloister','Crypt']
-export const sector=(x,z)=>z< -15?2:x>10?1:0
-export const floors=[[-10,-15,10,15],[10,-12,23,7],[-7.5,-25,19,-15],[14,-15,18,-12]]
+ [0,9.5],[-4.5,-17.4],[3,-20.6],[11,-18],[16,-13.6],[18.9,-9.1],[12.8,-4],[13.47,4.6],
+ [26,4.6],[31.8,-3.9],[34.8,-9.3],[27.75,-15],[31.8,-22.5],[21.74,-20]]
+export const spawns=[[0,2.1],[-7.6,-1.8],[7.85,-11.6],[37.55,-22.6],
+ [13.1,-7.3],[25.3,-7.4],[-2.9,-22.6],[12.3,-21.8]]
+export const names=['Nave','Cloister','Crypt','Ossuary']
+export const sector=(x,z)=>x>23||x>19&&z< -15?3:z< -15?2:x>10?1:0
+export const floors=[[-10,-15,10,15],[10,-12,23,7],[-7.5,-25,19,-15],[14,-15,18,-12],
+ [23,-25,39,7],[19,-22,23,-18]]
 export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
 export const walls=[],portals=[],cover=[]
 function strip(x,z,X,Z,h,base=0){
@@ -25,13 +27,24 @@ for(const z of [-5,5])gate(10,z-1.7,10,z+1.7,3.45,14)
 for(const [a,b] of [[-10,-5.9],[-3.1,3.1],[5.9,10]])strip(a,-15,b,-15,14)
 for(const x of [-4.5,4.5])gate(x-1.4,-15,x+1.4,-15,3.65,14)
 // The three northern passages make a loop behind the sanctuary.
-strip(-7.5,-25,-7.5,-15,6.1);strip(-7.5,-25,19,-25,6.1);strip(19,-25,19,-15,6.1)
+strip(-7.5,-25,-7.5,-15,6.1);strip(-7.5,-25,19,-25,6.1)
+strip(19,-25,19,-22,6.1);gate(19,-22,19,-18,3.55,6.1);strip(19,-18,19,-15,6.1)
 strip(10,-15,14,-15,6.1);strip(18,-15,19,-15,6.1)
 gate(14,-15,18,-15,3.6,6.1)
 strip(14,-15,14,-12,5.4);strip(18,-15,18,-12,5.4)
 strip(10,-12,14,-12,7);strip(18,-12,23,-12,7)
 gate(14,-12,18,-12,3.6,7)
-strip(23,-12,23,7,7);strip(10,7,23,7,6.4)
+strip(23,-12,23,3,7);gate(23,3,23,6,3.48,7);strip(23,6,23,7,7)
+strip(10,7,23,7,6.4)
+// The ossuary joins the two original wings. A pair of offset openings
+// in each cross wall lets a hunter flank a guard or loop back under fire.
+strip(19,-22,23,-22,5.7);strip(19,-18,23,-18,5.7)
+strip(23,-25,23,-22,5.7);strip(23,-18,23,-12,5.7)
+strip(23,-25,39,-25,5.7);strip(39,-25,39,7,5.7);strip(23,7,39,7,5.7)
+for(const [z,a,b,c,d] of [[-4,24.1,26.6,29.85,33.75],[-15,25.95,29.55,35.35,37.95]]){
+ strip(23,z,a,z,5.7);gate(a,z,b,z,3.55,5.7);strip(b,z,c,z,5.7)
+ gate(c,z,d,z,3.55,5.7);strip(d,z,39,z,5.7)
+}
 function add(kind,x,z,w,d,h){cover.push({kind,x,z,w:w/2,d:d/2,h})}
 // Broken choir screens shelter the side chapels. The central shrine splits
 // the sightline to the altar without closing the two flanking routes.
@@ -57,6 +70,34 @@ add('screen',9.52,-22.65,1.18,4.37,4.65)
 add('tomb',12.38,-18.64,1.48,3.11,1.4)
 add('shrine',16.29,-22.2,2.48,2.25,3.54)
 
+for(const x of [28.35,35.25])for(const z of [2.1,-7.3,-12.25,-19.7])add('pier',x,z,1.05,1.05,5.36)
+add('grave',26.04,-.64,3.43,1.39,1.32)
+add('grave',36.9,4.2,1.5,3.2,1.38)
+add('screen',35.36,-1.3,1.05,3.65,3.82)
+add('grave',25.31,-10.44,1.53,3.26,1.43)
+add('tomb',31.8,-9.82,3.96,1.84,1.31)
+add('grave',36.9,-10.1,1.37,3.12,1.48)
+add('screen',31.46,-17.5,1.12,4.63,4.02)
+add('grave',26.42,-22.78,3.43,1.39,1.51)
+add('grave',34.67,-22.45,3.46,1.51,1.34)
+// Each bracket is inset from the walking lane. The last two numbers
+// point away from the face of the masonry.
+export const sconces=[
+ [22.57,2.55,-1,0],[23.36,2.36,1,0],[28.35,2.68,0,1],[35.25,2.68,0,1],
+ [29.25,-3.61,0,1],[34.24,-4.39,0,-1],[23.37,-8,1,0],
+ [28.35,-11.66,0,1],[38.63,-12.74,-1,0],[30.3,-14.62,0,1],
+ [35.25,-19.12,0,1],[23.42,-17.48,1,0],[30.77,-24.64,0,1],
+ [38.63,-22.4,-1,0],[20.85,-21.64,0,1]
+]
+// Only the near pool exposes a quiet player across the vault. The flames
+// are ordinary fire and never enter the sunlight damage calculations.
+export function inTorchlight(x,z){
+ return sconces.some(([a,b,dx,dz])=>{
+  const u=x-a,v=z-b
+  return u*dx+v*dz>0&&(u-dx*.62)**2+(v-dz*.62)**2<10.24
+ })
+}
+export const relic=[31.8,-9.82]
 export function lightPath(y,z,colliders){
  const start=-9.91,fall=.128
  // A low hole reaches the paving first. Higher ones die out in the dust.

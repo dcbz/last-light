@@ -1,4 +1,4 @@
-import {entries,spots,spawns,inLight,lightPath,sector} from './docs/layout.js'
+import {entries,spots,spawns,inTorchlight,inLight,lightPath,sector} from './docs/layout.js'
 import {diagram} from './docs/plan.js'
 import {readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -54,7 +54,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','thud','claw','recoil','strideL','strideR','paceL','paceR']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','thud','claw','recoil','strideL','strideR','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -553,7 +553,7 @@ g.monsters[0].g.position.set(-5,0,0);g.monsters[1].g.position.set(-3,0,0)
 run(.4)
 assert.equal(g.monsters[0].hp,0);assert.equal(g.monsters[1].hp,100)
 assert(g.monsters.slice(4).every(e=>(e.hp===e.maxHp||e.sealed)&&!e.active))
-console.log('Connected floor plan, doors, 17 trap sites, bullet cover and all 63 simultaneous breaches passed')
+console.log('Connected floor plan, doors, 23 trap sites, bullet cover and all 63 simultaneous breaches passed')
 for(let ent of entries){
  g.start(ent,0,[]);result=null;run(75)
  console.log('Enemy pursuit from',ent,'ended at',result?.time,'health',g.params().hp)
@@ -573,6 +573,52 @@ for(const goal of path){
  assert(Math.hypot(g.hero.x-goal.x,g.hero.z-goal.z)<.16,'Unreachable '+JSON.stringify(goal)+' from '+g.hero.toArray())
 }
 console.log('Traversed nave → cloister → crypt → nave')
+// Keep the same sightline, first in the black aisle, then in firelight.
+{
+ const guard=solo(5)
+ guard.g.position.set(31.8,0,-2.25);guard.g.rotation.y=0;guard.patrol=2
+ g.hero.set(31.8,1.65,5.35)
+ run(.35);assert.equal(guard.awaken,0)
+ g.hero.set(29.25,1.65,4.4)
+ run(.35);assert(guard.awaken>.2,'A torch should expose a player beyond close range')
+}
+// Traverse the torchlit flank through the side passages.
+// Exercise the alternate door in each vault, both exits and the one-use chest.
+{
+ g.start(entries[3],0,spots.slice(-3))
+ assert.equal(g.traps.filter(t=>t.active).length,3)
+ assert(!inTorchlight(31.8,5.35)&&inTorchlight(29.25,4.4))
+ assert.deepEqual([0,1,2,3].map(room=>g.monsters.filter(e=>e.hp>0&&e.home===room).length),[3,1,1,2])
+ assert.equal(g.mission.goal()[1].x,22.3)
+ for(const e of g.monsters){e.hp=0;e.g.visible=false}
+ assert(g.open(23,4.5)&&g.open(19,-20)&&!g.open(23,0)&&!g.open(19,-17))
+ assert(!g.hunters.visible(new V(28,1.6,-2),new V(28,1.6,-6)))
+ assert(g.hunters.visible(new V(31.8,1.6,-2),new V(31.8,1.6,-6)))
+ const walker={}
+ function walk(x,z){
+  const target={x,z}
+  for(let j=0;j<750&&Math.hypot(g.hero.x-x,g.hero.z-z)>.14;j++){
+   g.navigate(g.hero,target,.075,walker)
+   assert(g.open(g.hero.x,g.hero.z,.275))
+  }
+  assert(Math.hypot(g.hero.x-x,g.hero.z-z)<.15,'No route to '+[x,z])
+ }
+ walk(21,4.5);walk(25.35,-4);walk(31.8,-7.67)
+ const stock=g.params().reserve[0]
+ run(.2)
+ assert(g.mission.state.supplied&&g.params().reserve[0]>stock)
+ const refill=g.params().reserve[0]
+ walk(31.8,-4);walk(31.8,-7.75);run(.2);assert.equal(g.params().reserve[0],refill)
+ g.mission.ring();g.mission.splash(g.mission.font)
+ assert.equal(g.mission.goal()[1].x,18.6)
+ walk(36.65,-15);walk(27.75,-15);walk(17.55,-20);run(.1)
+ assert(g.mission.state.awakened&&sector(g.hero.x,g.hero.z)===2)
+ g.kill(g.monsters[7],'trap');walk(26.7,-20);run(.24)
+ assert.equal(g.mission.goal()[1].x,22.3)
+ assert(g.horde.crowd.some(e=>e.live&&sector(e.g.position.x,e.g.position.z)===3))
+ g.start(entries[3],0,[]);assert(!g.mission.state.supplied)
+ console.log('Ossuary flanking routes, cover, resupply, crypt approach and horde passed')
+}
 // Leave the player in a different room. Each guard should still make
 // a full round on the map and perform three distinct actions en route.
 {
@@ -581,7 +627,7 @@ console.log('Traversed nave → cloister → crypt → nave')
   g.hero.set(e.home===0?16:0,1.65,5)
   const last=e.g.position.clone(),actions=new Set(),head=new V(),hand=new V()
   let distance=0,raised=false,scanned=false
-  for(let i=0;i<1080;i++){
+  for(let i=0;i<1620;i++){
    g.hunters.step(e,1/30,i/30,false,false)
    const p=e.g.position,step=p.distanceTo(last)
    assert(!e.active&&sector(p.x,p.z)===e.home&&g.open(p.x,p.z,.276))
@@ -763,5 +809,5 @@ for(let attempt=0;attempt<1000&&!result;attempt++){
  run(.15)
 }
 assert.equal(visited.size,3)
-assert(result?.escaped&&result.cantor);console.log('Crossbow and stake extraction through all three areas',result)
+assert(result?.escaped&&result.cantor);console.log('Crossbow and stake extraction via the direct route',result)
 }finally{unlinkSync('docs/test-module.mjs')}

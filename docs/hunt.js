@@ -1,5 +1,5 @@
 import {resetPatrol,patrol,faceHeading,gestureWeights} from './patrol.js'
-import {inside,sector} from './layout.js'
+import {inside,sector,inTorchlight} from './layout.js'
 import * as T from './three.js'
 import {V,rand} from './scene.js'
 import {bats} from './bats.js'
@@ -72,6 +72,14 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  function perch(e,type){
   const p=e.g.position,s=e.side
   const room=sector(p.x,p.z)
+  if(room===3){
+   // Stay in the same vault. The cross walls go right up to the roof.
+   const [lo,hi]=p.z< -15?[-23.4,-16.6]:p.z< -4?[-13.4,-5.6]:[-2.4,5.5]
+   const z=clamp(hero.z+(p.z>hero.z?3:-3),lo,hi)
+   if(type==='ceiling')return {point:new V(clamp(p.x,24.4,37.7),5.18,z),normal:roof,type}
+   const right=p.x>31
+   return {point:new V(right?38.27:23.74,3.47,z),normal:new V(right?-1:1,0,0),type}
+  }
   if(room===1){
    if(type==='ceiling'){
     const x=hero.x>16.7?20.7:12.65
@@ -153,7 +161,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.launch=e.g.quaternion.clone()
   const length=e.from.distanceTo(e.to)
   e.arc=mode==='drop'?.12:mode==='swarm'?1.24:mode==='dive'?.5:target.type==='ceiling'?.72:1.55
-  if(sector(e.from.x,e.from.z)===2)e.arc=Math.min(e.arc,.27)
+  if(sector(e.from.x,e.from.z)>=2)e.arc=Math.min(e.arc,.27)
   e.bend=target.bend??corridor(e.from,e.to,e.arc)
   if(!e.bend){
    if(e.from.y>.1){drop(e);return}
@@ -327,7 +335,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   }
   const head=e.head.getWorldDirection(side)
   const toward=(head.x*(hero.x-p.x)+head.z*(hero.z-p.z))/Math.max(.01,d)
-  const inView=sight&&(toward>.21||d<3.4)
+  const exposed=room!==3||d<5.5||inTorchlight(hero.x,hero.z)
+  const inView=sight&&exposed&&(toward>.21||d<3.4)
   const tracking=escape||e.kind==='The Cantor'||(e.state==='search'?inView:sight)
   e.heard=Math.max(0,e.heard-dt);e.dodge-=dt
   if(tracking&&e.active){e.memory.copy(hero);e.lost=0}

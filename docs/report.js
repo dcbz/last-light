@@ -176,6 +176,10 @@ export function makeSoundBank(ac,master,noise){
   if(type==='strideL'||type==='strideR'){
    tone(type==='strideL'?103:94,48,.135,.095);hiss(1260,235,.146,.105,.008)
   }
+  if(type==='torch'){
+   hiss(520,145,.49,.062)
+   for(let i=0;i<3;i++)hiss(2400+Math.random()*2800,360,.023+Math.random()*.036,.052+Math.random()*.058,Math.random()*.31)
+  }
   if(type==='step')hiss(470,80,.19,.29,0)
  }
 }

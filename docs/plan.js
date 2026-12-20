@@ -1,4 +1,4 @@
-import {cover,entries,entryNames,floors,lightPath,names,sector,spots,walls} from './layout.js'
+import {cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,relic,sconces} from './layout.js'
 const scale=9.6,X=x=>118+x*scale,Z=z=>264+z*scale
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
@@ -7,7 +7,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission}
  let m=''
  for(const [x,z,r,b] of floors){
   const i=sector((x+r)/2,(z+b)/2)
-  m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f'][i])
+  m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18'][i])
  }
  for(const c of walls)if(!c.base)m+=rect(c.x,c.z,2*c.w,2*c.d,'#aa9e89')
  m+=rect(-10,0,.59,30,'#aa9e89')
@@ -25,7 +25,8 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission}
   m+=rect(-10,z,.68,3.1,'#ffae51')
   if(!hero)m+='<path stroke="#f6ac59" stroke-opacity=".68" stroke-dasharray="3 3" d="M'+X(-9.7)+' '+Z(z)+'H'+X(beam.end)+'"/>'
  }
- for(const [i,[x,z]] of [[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]]]){
+ for(const [x,z] of sconces)m+=circle(x,z,2.35,'#ff9038')
+ for(const [i,[x,z]] of [[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]]]){
   const count=hero?enemies.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===i).length:0
   const text=names[i].toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
   const w=text.length*.84+1.48
@@ -33,10 +34,10 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission}
  }
  m+=label(.2,-11.98,'ALTAR')+'<path fill="#caaf88" d="M21 58l5-16 5 16-5-3z"/>'+label(-9.59,-23.7,'N')
  for(const [x,z,name,show] of [[0,-5,'Bell',!mission?.bell],[16.7,-2.4,'Font',!mission?.font],
-  [12.3,-21.8,'Cantor',!mission?.escape],[0,14.75,'Exit',!mission||mission.escape]]){
+  [...relic,'Cache',!mission?.supplied],[12.3,-21.8,'Cantor',!mission?.escape],[0,14.75,'Exit',!mission||mission.escape]]){
   if(!show)continue
-  const u=X(x),v=Z(z)
-  m+='<g transform="translate('+u+' '+v+')"><path fill="#ffd78a" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="10" y="4" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="#ffd78a" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
+  const u=X(x),v=Z(z),left=name==='Cache'
+  m+='<g transform="translate('+u+' '+v+')"><path fill="#ffd78a" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="'+(left?-10:10)+'" text-anchor="'+(left?'end':'start')+'" y="4" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="#ffd78a" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
  }
  if(hero){
   for(const t of traps)if(t.active)m+=circle(t.g.position.x,t.g.position.z,5,'#82dfff')

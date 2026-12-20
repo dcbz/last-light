@@ -1,3 +1,4 @@
+import {ossuary,darkness} from './ossuary.js'
 import {wings} from './wings.js'
 import * as T from './three.js'
 import {handheld} from './touch.js'
@@ -329,28 +330,61 @@ export function cathedral(scene){
  }
  for(let i=0;i<40;i++){let x=rand(-9,9),z=rand(-14,14);pool(fx,x,z,rand(.6,3),rand(.5,4),0,.33)}
  wings({env,fx,block,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
+ const fire=ossuary({env,fx,block,stone,rock,wood,brass,iron,arch,lights})
  compact(env)
  batchPanels(scene,shutters)
  const ambient=new T.HemisphereLight(0xb3cadc,0x534d51,1.06);scene.add(ambient)
  const sun=new T.DirectionalLight(0xffce93,3.1);sun.position.set(-23,11,1.6);sun.target.position.set(5,0,-5);scene.add(sun.target);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-25,right:25,top:22,bottom:-22,near:.1,far:61});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
  for(let [x,y,z,p] of [[0,2.6,-11,38],[-8,3,5,30],[7,1.8,1,13],[0,4,11,9],[-8,3,-5,27]]){
- let l=new T.PointLight(0xff9b50,p,10,2);l.position.set(x,y,z);scene.add(l);lights.push([l,p])
+  lights.push({x,y,z,p,r:10,color:0xff9b50})
  }
  for(const [x,y,z,p,c] of [[16.6,5,-2,57,0x83baff],[16,2,-13.9,16,0xff7425],[-3.5,2.95,-20,29,0xff953c],[4,3.4,-20,27,0xe26a31],[13.7,2.85,-20.3,44,0xff6032]]){
-  const lamp=new T.PointLight(c,p,11,2);lamp.position.set(x,y,z);scene.add(lamp);lights.push([lamp,p])
+  lights.push({x,y,z,p,r:11,color:c})
  }
  const fill=new T.DirectionalLight(0x9ebdd6,.88);fill.position.set(1,4,-5);scene.add(fill)
  let dustGeo=new T.BufferGeometry(),dust=[]
  for(let i=0;i<(handheld?600:1900);i++)dust.push(rand(-10,10),rand(.01,10),rand(-15,15))
  dustGeo.setAttribute('position',new T.Float32BufferAttribute(dust,3))
  let motes=new T.Points(dustGeo,new T.PointsMaterial({map:soft,color:0xffce88,size:.032,transparent:true,opacity:.39,blending:T.AdditiveBlending,depthWrite:false}));scene.add(motes)
- return {colliders,shutters,animate(t,escaped,dt){
+ // Keep the number of GPU lights fixed, including on the phone. Torches
+ // beyond the nearest ten still draw flames, embers and spill on the floor.
+ const lamps=Array.from({length:10},()=>{
+  const l=new T.PointLight(0,0,10,2);scene.add(l);return l
+ })
+ for(const [i,l] of lights.entries())l.phase=i*7.33
+ const dayFog=scene.fog.color.clone(),nightFog=new T.Color(0x020101)
+ return {colliders,shutters,animate(t,escaped,dt,eye){
+  const dark=darkness(eye.x,eye.z)
+  skyMesh.position.copy(eye)
+  fire(t)
+  scene.fog.color.copy(dayFog).lerp(nightFog,dark)
+  scene.fog.density=.031+.063*dark
+  sun.intensity=3.1*(1-dark)
+  fill.intensity=.88*(1-dark)
   swing=escaped?Math.min(1,swing+dt*.74):0
   const reveal=T.MathUtils.smoothstep(swing,0,1)
   for(const {leaf,s} of doors)leaf.rotation.y=s*reveal*1.47
   yard.visible=spill.visible=opening.visible=reveal>0
   opening.material.opacity=.51*reveal
   horizon.material.opacity=.9*reveal
-  ambient.intensity=1.06-.35*reveal
-  motes.position.y=.17*Math.sin(t*.55);motes.position.x=.22*Math.sin(t*.4);for(let [l,p] of lights)l.intensity=p*(.98+.04*Math.sin(t*9+p)+.03*Math.sin(t*18+p))}}
+  ambient.intensity=(1.06-.35*reveal)*(1-dark)+.002*dark
+  motes.position.y=.17*Math.sin(t*.55);motes.position.x=.22*Math.sin(t*.4)
+  for(const l of lights){
+   const phase=l.phase
+   const flutter=.96+.108*Math.sin(t*9+phase)+.07*Math.sin(t*17.8-phase)+.057*Math.cos(t*26.4+phase)
+   l.power=l.p*(l.halo?flutter:.98+.04*Math.sin(t*9+phase)+.03*Math.sin(t*18+phase))
+   if(l.halo)l.halo.material.opacity=.6*flutter
+   l.range=Math.hypot(l.x-eye.x,l.z-eye.z)
+  }
+  lights.sort((a,b)=>a.range-b.range)
+  // Fade out lights before a slot is reassigned at the edge of the budget.
+  const cutoff=lights[10].range
+  for(const [i,lamp] of lamps.entries()){
+   const l=lights[i]
+   lamp.position.set(l.x,l.y,l.z)
+   lamp.color.setHex(l.color);lamp.distance=l.r
+   lamp.intensity=l.power*T.MathUtils.smoothstep(cutoff-l.range,0,1.55)
+  }
+  return dark
+ }}
 }

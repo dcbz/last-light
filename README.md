@@ -29,7 +29,17 @@ Look for empty eye slits in a stitched linen sack, rope bindings and ragged work
 
 The first rite wakes seven thralls. The second wakes eleven more. Any bullet, pellet or bolt kills a thrall. A stake jab can sweep up to three in front of you. Ring the bell again to stun the nave, or lead the pack into sunlight, a UV mine or the pool left by a flask of holy water.
 
-When the Cantor dies, 33 more thralls rush in from all three areas. Reinforcements keep coming, up to 80 active thralls on desktop or 56 on handheld devices. The HUD switches to the live thrall count during extraction. A crowd in your path slows you down, so open a gap and sprint through. You can escape with enemies still alive.
+When the Cantor dies, 33 more thralls rush in from all four areas. Reinforcements keep coming, up to 80 active thralls on desktop or 56 on handheld devices. The HUD switches to the live thrall count during extraction. A crowd in your path slows you down, so open a gap and sprint through. You can escape with enemies still alive.
+
+## The ossuary
+
+[Watch the nine-second in-game preview](https://dcbz.github.io/last-light/ossuary.mp4). It uses a scripted camera, the game’s score and three views of the new wing with the HUD hidden.
+
+Choose **Ossuary** in the assault plan or take the east passage near the south end of the cloister. The three vaulted halls add 528 square metres. Follow the orange torch marks on the map to the northwest passage into the crypt. Two guards patrol opposite ends of the wing. Three more patrol the nave, one guards the cloister and one watches the crypt while the Cantor sleeps.
+
+- Walk up to the blue vials on the central tomb for 45 health, a holy water refill and extra ammunition once per run.
+- Unalerted guards lose sight of a quiet player in the dark beyond 5.5 metres. Stepping into torchlight exposes you. Sprinting and gunshots still carry in the dark.
+- Torch flames flicker and throw sparks. Only sunlight from a breach burns vampires.
 
 ## Routes and sunlight
 
@@ -44,7 +54,7 @@ Vampires shield their eyes and retreat from a nearby beam. They can run around i
 - Pass through either blue-lit east door to reach the roofless cloister. Use its central stone font and arcades for cover.
 - Go behind the altar through the amber-lit passages, or come in through the north end of the cloister to flank the crypt.
 - In the west aisle, shoot the wooden shutters or glowing cracks. Sunlight reaches at most 6.83 metres and stops at masonry, tombs and other solid cover. The crypt and cloister stay dark even if you open all 63 panels.
-- Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 17 trap sites.
+- Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 23 trap sites.
 
 ![A Ravager winding up for a claw strike in the nave](docs/ambush.webp)
 
@@ -54,7 +64,7 @@ Watch the shoulders. A raised claw signals a downward rake. If the vampire dips 
 
 [Watch the guards on patrol](https://dcbz.github.io/last-light/patrol.mp4). This ten-second preview uses the game’s patrols with a staged camera and the HUD hidden.
 
-Seven guards walk separate routes through the nave, cloister and crypt. They pause to kneel, listen, examine their claws or scent the air. Listen for their footsteps behind cover and watch which way their heads turn. You can slip past a guard facing away, but within 3.4 metres it can spot you from any direction if it has a clear line of sight.
+Seven guards walk separate routes through the nave, cloister, crypt and ossuary. They pause to kneel, listen, examine their claws or scent the air. Listen for their footsteps behind cover and watch which way their heads turn. You can slip past a guard facing away, but within 3.4 metres it can spot you from any direction if it has a clear line of sight.
 
 Guards investigate rifle and shotgun fire and track sprinting footsteps. Break sight and move quietly to leave them searching the wrong corner. A hunter can sidestep your aim while its partner closes in. Keep track of any that scatter into bats. The flock evades gunfire until it reforms on the masonry or rafters. You can shoot a vampire while it crawls upside down or leaps between surfaces.
 
@@ -102,7 +112,7 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, seven complete patrol circuits, idle gestures, directional detection, noise investigation, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. Both runs check one-hit thrall kills, directional impacts and falls at 30, 60 and 120 Hz, cover, crowd pressure, area damage, the reinforcement limit, extraction and restart. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, the ossuary’s alternate passages, shadow detection, one-use resupply, seven complete patrol circuits, idle gestures, directional detection, noise investigation, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. Both runs check one-hit thrall kills, directional impacts and falls at 30, 60 and 120 Hz, cover, crowd pressure, area damage, the reinforcement limit, extraction and restart. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
 
