@@ -46,7 +46,45 @@ export function createSoundtrack(ac,master,initialScreen,level){
   balance()
  }).catch(error=>console.warn('Score unavailable',error))
  const calls=load('coven').then(buffer=>{bank=buffer})
- function cue(type,{distance=0,pan=0,kind}={}){
+ // Spoken lines go to the effects bus, independent of music volume.
+ // Reserve one source. Moving the listener never retriggers the sample.
+ let dialogue,voice
+ const whispers=load('whispers').then(buffer=>{dialogue=buffer})
+ function silence(){
+  if(!voice)return
+  const {source,volume}=voice
+  voice=null
+  fade(volume.gain,0,.025)
+  source.stop(ac.currentTime+.12)
+  fade(duck.gain,1,.21)
+ }
+ function speech(type,line,distance,pan){
+  if(type==='silence'){silence();return true}
+  const gain=1.175/(1+.081*Math.max(0,distance-2))
+  if(type==='whisperMove'){
+   if(voice){
+    fade(voice.volume.gain,gain,.045)
+    if(voice.stereo)fade(voice.stereo.pan,.91*pan,.035)
+   }
+   return true
+  }
+  const offset=line*3
+  if(!dialogue||screen!=='play'||!Number.isInteger(line)||line<0||offset+2.97>dialogue.duration)return true
+  silence()
+  const source=ac.createBufferSource(),volume=ac.createGain(),stereo=ac.createStereoPanner?.()
+  source.buffer=dialogue
+  source.connect(volume);volume.gain.value=gain
+  if(stereo){stereo.pan.value=.91*pan;volume.connect(stereo).connect(master)}
+  else volume.connect(master)
+  source.onended=()=>{if(voice?.source===source)voice=null}
+  source.start(ac.currentTime,offset,2.97)
+  voice={source,volume,stereo}
+  fade(duck.gain,.43,.064)
+  duck.gain.setTargetAtTime(1,ac.currentTime+2.22,.32)
+  return true
+ }
+ function cue(type,{distance=0,pan=0,kind,line}={}){
+  if(type==='whisper'||type==='whisperMove'||type==='silence')return speech(type,line,distance,pan)
   if(Object.hasOwn(intensity,type)){
    if(drive!==intensity[type]){drive=intensity[type];balance()}
    return playing
@@ -72,15 +110,17 @@ export function createSoundtrack(ac,master,initialScreen,level){
   source.start(now,offset,1.95)
   active.add(source);last.set(type,now+cooldown);take.set(type,variation)
   if(warning){
+   if(voice)silence()
    fade(duck.gain,.42,.032)
    duck.gain.setTargetAtTime(1,now+.31,.23)
   }
   return true
  }
  return {
-  ready:Promise.all([music,calls]),cue,
+  ready:Promise.all([music,calls,whispers]),cue,
   volume(value){level=value;balance()},
   screen(value){
+   if(value!=='play')silence()
    screen=value
    if(value==='home'||value==='brief')drive=intensity.choir
    balance()

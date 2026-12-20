@@ -1,0 +1,87 @@
+import {floorY,sector,inTorchlight,annex} from './layout.js'
+import {Vector3} from './three.js'
+
+// Two takes per situation, in the order of the three-second slots in
+// whispers.mp3. The second speaker has the same lines in the same order.
+export const lines=[
+ 'I can hear your heart.', 'You came here alone?',
+ 'Where did you go?', 'Hold your breath. Go on.',
+ 'Look up, little one.', 'Don’t look up.',
+ 'Your blood is warm.', 'You’re shaking.',
+ 'Empty already?', 'Quickly. Reload.',
+ 'That almost hurt.', 'You’ll need a stake.',
+ 'The bells won’t save you.', 'There’s room in the crypt.'
+]
+const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const pairs={cover:0,search:2,high:4,retreat:6,reload:8,wound:10,lord:12}
+
+export function ambushes({enemies,hero,open,sun,visible,colliders,sound}){
+ const cover=colliders.filter(c=>!c.base&&c.h>=1.36&&c.kind!=='wall'&&c.kind!=='tree')
+ const candidate=new Vector3(),edge=new Vector3(),takes=new Map()
+ let delay=0
+ function speak(e,situation){
+  if(delay>0||e.hush>0||e.stun||e.pin||e.wet||e.fear||!e.g.visible)return false
+  const p=e.g.position
+  if(sector(p.x,p.z)!==sector(hero.x,hero.z)||range(p,hero)>11.5)return false
+  const first=pairs[situation]
+  let take=takes.has(first)?1-takes.get(first):Math.floor(Math.random()*2)
+  if(situation==='retreat'&&!e.connected)take=1
+  takes.set(first,take)
+  const second=e.id===2||e.id===4||e.kind==='The Widow'
+  e.line=first+take+(second?lines.length:0)
+  delay=7.8+take*1.1;e.hush=14+e.id%4;e.breath=4.1
+  sound('whisper',e)
+  return true
+ }
+ // Evaluate hiding places only at a decision point. A guard needs
+ // actual masonry between its crouched torso and the last sighting.
+ function sheltered(h,p){
+  const d=range(h,p)||1,x=(p.z-h.z)*.16/d,z=(h.x-p.x)*.16/d
+  const y=floorY(p.x,p.z)+.99
+  return !visible(h,edge.set(p.x+x,y,p.z+z))&&!visible(h,edge.set(p.x-x,y,p.z-z))
+ }
+ function hide(e){
+  const p=e.g.position,h=e.memory,room=sector(p.x,p.z)
+  const d=range(p,h)||1,dx=(p.x-h.x)/d,dz=(p.z-h.z)/d
+  let best=-Infinity,goal
+  for(const c of cover){
+   if(sector(c.x,c.z)!==room||range(c,p)>6.4)continue
+   const r=range(c,h)
+   if(r<1.85||r>11.7)continue
+   const x=(c.x-h.x)/r,z=(c.z-h.z)/r
+   const width=c.radius||Math.min(c.w/Math.max(.01,Math.abs(x)),c.d/Math.max(.01,Math.abs(z)))
+   for(const n of [0,.46,-.46]){
+    const X=c.x+x*(width+.83)+n*z,Z=c.z+z*(width+.83)-n*x
+    if(annex(X,Z)||sector(X,Z)!==room||!open(X,Z,.36)||sun.unsafe(X,Z,.52))continue
+    candidate.set(X,floorY(X,Z)+1.1,Z)
+    const route=range(candidate,p),distance=range(candidate,h)
+    if(route>6.9||distance<3||distance>d+3.2||visible(h,candidate)||!sheltered(h,candidate))continue
+    if(enemies.some(f=>f!==e&&f.hp>0&&f.goal&&['stalk','withdraw'].includes(f.state)&&range(f.goal,candidate)<1.9))continue
+    const lateral=(X-p.x)*dz-(Z-p.z)*dx
+    const score=-.83*route-.43*Math.abs(distance-5.5)+.55*Math.min(3,Math.abs(lateral))+
+     .69*Math.sign(lateral)*e.side-(inTorchlight(X,Z)?2.1:0)
+    if(score>best){best=score;goal=candidate.clone()}
+   }
+  }
+  return goal
+ }
+ // Curve across the last known bearing. Do not steer toward the
+ // player's current position through a screen or after a silent escape.
+ function circle(e){
+  const p=e.g.position,h=e.memory,d=range(p,h)||1
+  const dx=(p.x-h.x)/d,dz=(p.z-h.z)/d
+  const r=Math.max(2.7,Math.min(d-.75,5.8))
+  let best=-Infinity,goal
+  for(const s of [e.side,-e.side])for(const angle of [.83,.56,.34]){
+   const x=h.x+r*(dx*Math.cos(angle)+s*dz*Math.sin(angle))
+   const z=h.z+r*(dz*Math.cos(angle)-s*dx*Math.sin(angle))
+   if(annex(x,z)||sector(x,z)!==sector(p.x,p.z)||!open(x,z,.4)||sun.unsafe(x,z,.52))continue
+   candidate.set(x,floorY(x,z)+1.2,z)
+   if(range(p,candidate)>6.2||range(p,candidate)<1.1)continue
+   const score=(visible(h,candidate)?2:0)+angle+(s===e.side?.38:0)-.12*range(candidate,p)
+   if(score>best){best=score;goal=candidate.clone()}
+  }
+  return goal
+ }
+ return {hide,circle,sheltered,speak,update(dt){delay=Math.max(0,delay-dt)},reset(){delay=0}}
+}

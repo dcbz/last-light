@@ -187,8 +187,8 @@ writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
 let result,pauses=0
-const controls=profile(mobile)
-let g=createGame({controls,pref:{quality:1,motion:true,sense:43},sound(type,location){if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type,location)},finish:r=>result=r,onPause(){pauses++}})
+const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43}
+let g=createGame({controls,pref:settings,sound(type,location){if(type.startsWith('whisper')||type==='silence')calls.push({type,...location});if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type,location)},finish:r=>result=r,onPause(){pauses++}})
 function run(t){for(let i=0;i<Math.ceil(t*60)&&g.params().playing;i++)cb(now+=1000/60)}
 if(mobile){
  const {layout}=await import('./docs/touch.js')
@@ -540,11 +540,12 @@ function pointAt(bone){
  until(e,'dive');until(e,'recover')
  assert(e.g.position.distanceTo(locked)<.001)
  assert.equal(g.params().hp,100)
- e=solo();until(e,'warn');until(e,'recover');assert.equal(g.params().hp,78)
+ // From spawn, allow for the new detour and the pause in cover.
+ e=solo();until(e,'warn',23);until(e,'recover');assert.equal(g.params().hp,78)
  run(.14);assert(e.arms.some(a=>a.wrist.getWorldPosition(new V()).y<.32))
  // Move through an exit during a wind-up. The hunter must find a safe
  // landing instead of locking up or following us through the wall.
- e=solo();until(e,'warn');g.hero.set(13.72,1.65,4.6)
+ e=solo();until(e,'warn',23);g.hero.set(13.72,1.65,4.6)
  until(e,'drop',2.5);until(e,'recover',1.4)
  assert.equal(g.params().hp,100)
  assert.equal(sector(e.g.position.x,e.g.position.z),0)
@@ -601,7 +602,7 @@ function pointAt(bone){
  e=solo();until(e,'wall');run(.35)
  assert.equal(pointAt(e.head).zone,'head');g.fire();run(.1)
  assert.equal(g.stats().heads,1);assert.equal(g.stats().kills,0);assert.equal(e.hp,76)
- e=solo();until(e,'warn')
+ e=solo();until(e,'warn',23)
  trap.g.position.copy(e.goal);trap.active=trap.g.visible=true
  run(2.4);assert.equal(g.stats().downs,1);assert.equal(g.params().hp,100)
  e=solo(2);e.active=true;until(e,'stalk')
@@ -1537,5 +1538,41 @@ for(const hz of [30,60,120]){
  }
  reset()
  console.log('Patrol support, arm swing, spray, bounded droplets, stair stains and cleanup passed')
+}
+// The first watcher can slip behind the nave screen, speak and emerge
+// at a different bearing. Turning the camera moves the same spoken line.
+{
+ const {lines}=await import('./docs/ambush.js')
+ const e=solo(0)
+ calls.length=0
+ for(let i=0;i<60*15&&e.prowl!=='listen';i++)run(1/60)
+ assert.equal(e.prowl,'listen')
+ const source=e.g.position.clone()
+ assert(Math.abs(source.x)>2&&!g.hunters.visible(g.hero,e.torso.getWorldPosition(new V())))
+ const [heard]=calls
+ assert(heard.type==='whisper'&&heard.line<2&&Math.abs(heard.pan)>.28)
+ assert.equal(elements['#whisper'].textContent,'“'+lines[heard.line]+'”')
+ g.aim(0,1.65,20);run(.38)
+ assert(calls.at(-1).pan*heard.pan<0)
+ assert(e.g.position.distanceTo(source)<.05&&e.speech>0)
+ run(1.05)
+ assert.equal(e.prowl,'listen')
+ run(1.55)
+ assert(e.g.position.distanceTo(source)>.45)
+ assert.equal(calls.filter(c=>c.type==='whisper').length,1)
+ assert.equal(elements['#whisper'].textContent,'')
+ // A visible reload breaks the approach and is audible even with
+ // subtitles disabled. Wet, decoyed and distant enemies stay quiet.
+ settings.subtitles=false
+ const f=solo(2)
+ f.g.position.set(0,0,7);f.g.rotation.set(0,0,0);f.active=true;f.state='rush';f.clock=3
+ calls.length=0
+ f.wet=1;g.hunters.step(f,1/60,0,true,false)
+ assert.equal(calls.length,0)
+ f.wet=0;g.hunters.step(f,1/60,.1,true,false)
+ assert(calls[0].line===22||calls[0].line===23)
+ assert.equal(elements['#whisper'].textContent,'')
+ g.pause();assert.equal(calls.at(-1).type,'silence')
+ console.log('Hidden approach, ambush pause, stereo tracking, reload taunts, subtitles and pause passed')
 }
 }finally{unlinkSync('docs/test-module.mjs')}

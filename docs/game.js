@@ -1,3 +1,4 @@
+import {lines} from './ambush.js'
 import {bloodEffects} from './blood.js'
 import {profile,inputCode,keyName} from './controls.js'
 import {solidBox,hitSolid} from './solids.js'
@@ -28,15 +29,35 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  const walkKeys=()=>['forward','left','back','right'].map(key).join(' ')
  // Audio can be interrupted by a phone call or route change independently
  // of rendering. A failed audio node must never cancel an attack or frame.
+ let speaker=null,spoken=0,panTime=0
+ function stopSpeech(){
+  if(!speaker)return
+  speaker.speech=0;speaker=null;$('#whisper').textContent=''
+  sound('silence')
+ }
+ function followSpeech(dt){
+  if(!speaker)return
+  spoken+=dt;panTime-=dt
+  if(spoken>=2.97||gameOver||speaker.hp<=0||speaker.state==='down'||!speaker.g.visible||victim){
+   stopSpeech();return
+  }
+  speaker.speech=spoken<2.06?.12+.08*Math.sin(spoken*23)+.058*Math.cos(spoken*37):0
+  if(panTime<=0){sound('whisperMove',speaker);panTime=.047}
+ }
  let audioWarning=false
  function sound(type,e){
+  if(type==='whisper'){
+   if(victim||gameOver)return
+   speaker=e;spoken=panTime=0
+   if(pref.subtitles!==false)$('#whisper').textContent='“'+lines[e.line%lines.length]+'”'
+  }else if(type==='shriek'||type==='snarl'||type==='cantor')stopSpeech()
   try{
    if(type==='weather')return playSound(type,{area:e})
    if(!e)return playSound(type)
    const p=e.g.position,dx=p.x-hero.x,dz=p.z-hero.z,right=cam.matrixWorld.elements
    const distance=Math.hypot(dx,dz)
    const pan=clamp((dx*right[0]+dz*right[8])/Math.max(.1,distance),-1,1)
-   playSound(type,{distance,pan,kind:e.kind})
+   playSound(type,{distance,pan,kind:e.kind,line:e.line})
   }catch(error){
    if(!audioWarning)console.warn('Game audio unavailable',error)
    audioWarning=true
@@ -261,7 +282,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   if(contextLost)return
   pauseMessage('');frameFailures=0;audioWarning=false
   resetInput();gear.hud();playing=true;last=performance.now();resize();lock();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop)}
- function stop(){playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
+ function stop(){stopSpeech();playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
  function pause(){
   if(!playing)return
   stop()
@@ -908,7 +929,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   blast.intensity=1.18-1.051*dark
   blast.color.setRGB(.565+.435*dark,.658-.37*dark,.847-.79*dark)
  }
- cam.updateMatrixWorld();updateHud();gear.readouts()
+ cam.updateMatrixWorld();followSpeech(dt);updateHud();gear.readouts()
  // Upload the empty flock buffers and compile their material with the
  // opening scene. All wing vertices are coincident until the first flight.
  if(firstDraw){

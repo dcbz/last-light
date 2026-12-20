@@ -1,3 +1,4 @@
+import {ambushes} from './ambush.js'
 import {solidBox,hitSolid} from './solids.js'
 import {resetPatrol,patrol,faceHeading,gestureWeights} from './patrol.js'
 import {annex,floorY,heightAboveFloor,inside,sector,inTorchlight} from './layout.js'
@@ -14,9 +15,10 @@ const tmp=new V(),forward=new V(),side=new V(),basis=new T.Matrix4(),facing=new 
 const inAnnex=p=>annex(p.x,p.z)
 const surface=s=>s==='wall'||s==='ceiling'
 const airborne=s=>s==='jump'||s==='dive'||s==='swarm'||s==='drop'
-const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time}
+const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time;e.prowl='';e.hidden=false}
 
 export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning}){
+ const tactics=ambushes({enemies,hero,open,sun,visible,colliders,sound})
  const gaze=new V(),line=new T.Ray(),hit=new V()
  const obstacles=colliders.map(solidBox)
  const pillars=colliders.filter(c=>!c.kind&&c.h>6||c.kind==='pier'||c.kind==='screen')
@@ -38,7 +40,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
  }
  function reset(e){
-  e.ignoreLure=0;e.investigate=false;e.settle=0;e.connected=false;e.lastBeam=null;e.glareSide=-1;e.glance=0
+  e.speech=e.hush=e.rethink=0;e.ignoreLure=0;e.investigate=false;e.settle=0;e.connected=false;e.lastBeam=null;e.glareSide=-1;e.glance=0
   e.fear=e.fearDelay=e.awayX=e.awayZ=e.drive=0
   e.rising=0;e.landed=false;e.reachLimit=1.25;e.resetMotion()
   e.flock??=bats(scene,mobile)
@@ -64,6 +66,16 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   // Allow time to round the landing and check the last known position.
   const travel=crossing?Math.min(9,(flat(p,e.memory)+4)/(1.52*e.speed)):0
   change(e,'search',Math.max(travel,3.1+.43*(e.id%4)))
+ }
+ // Commit to a short detour, then re-evaluate from the new angle.
+ // Cover is optional. In an open aisle the hunter can still arc wide.
+ function prowl(e){
+  const cover=tactics.hide(e),goal=cover||tactics.circle(e)
+  e.rethink=11+e.id%4
+  if(!goal)return false
+  change(e,'stalk',cover?3.7:2.1)
+  e.prowl=cover?'hide':'circle';e.goal=goal;e.stalled=e.watch=e.sideStep=0
+  return true
  }
  function flank(e){
   // Seek a pillar that hides the approach, on this hunter's preferred
@@ -341,7 +353,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   }
   if(nearest&&(shot||best<5.5))nearest.investigate=true
  }
- function update(dt){noise=Math.max(0,noise-1.55*dt)}
+ function update(dt){tactics.update(dt);noise=Math.max(0,noise-1.55*dt)}
  function alertLevel(){
   let level=0
   for(const e of enemies){
@@ -362,6 +374,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.dodge=.75
  }
  function step(e,dt,t,reloading,escape,lure){
+  if(e.prowl&&e.state!=='stalk'){e.prowl='';e.hidden=false}
+  e.hush=Math.max(0,e.hush-dt);e.rethink=Math.max(0,e.rethink-dt)
   e.ignoreLure=Math.max(0,e.ignoreLure-dt)
   if(e.state==='down'){recover(e,dt);return}
   if(e.anchor&&e.pin>0){
@@ -432,7 +446,16 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     if(!confirmed)search(e)
    }
   }
-  if(e.active&&!tracking&&!relentless&&e.lost>(same?.93:.42)&&
+  // Breaking sight deliberately is different from losing the trail.
+  // Only the timed detour may continue without visual contact.
+  const press=e.guard>0||reloading&&d<8&&sight||escape
+  const canCircle=tracking&&same&&!stairs&&!bound&&!press&&!relentless&&!e.rethink&&
+   !e.stun&&!e.fear&&!e.flinch&&noise<3.1&&d>3.65&&d<11.5
+  if(e.prowl&&(bound||!same||stairs||press||e.flinch||e.fear||d<2.65||sun.unsafe(e.goal.x,e.goal.z,.42))){
+   if(tracking)change(e,'rush',2.65)
+   else search(e)
+  }
+  if(e.active&&!tracking&&!relentless&&!e.prowl&&e.lost>(same?.93:.42)&&
     (e.state==='rush'||e.state==='stalk'||e.state==='idle'&&!e.stun))search(e)
   let moving=0,low=0,attack=0,warned=0,glance=0
   e.fearDelay=Math.max(0,e.fearDelay-dt);e.fear=Math.max(0,e.fear-dt)
@@ -442,11 +465,29 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    e.wait=Math.max(e.wait,.68)
   }
   if(e.state==='idle'&&e.active&&!e.stun&&!e.fear){
-   if(!tracking&&!relentless&&e.heard)search(e)
+   if(canCircle&&prowl(e))e.memory.copy(hero)
+   else if(!tracking&&!relentless&&e.heard)search(e)
    else if(stairs||bound||d<3.4)change(e,'rush',3)
    else if(e.id===0||e.id===4||e.id===7)vanish(e)
    else if(e.id===1||e.id===5){e.round++;travel(e,perch(e,'wall'),'jump')}
    else flank(e)
+  }
+  // Taunts never disclose a silent player to an enemy. Only a hunter
+  // already in the encounter can speak, and the whole pack shares a gap.
+  if(e.active&&same&&!distracted&&!escape&&d>2.3&&!e.stun&&!e.hush&&!e.fear&&(grounded||surface(e.state))){
+   if(reloading&&tracking&&sight&&d<8)tactics.speak(e,'reload')
+   else if(e.id===7&&tracking&&d<10)tactics.speak(e,'lord')
+   else if(e.flinch&&tracking){
+    if(tactics.speak(e,'wound'))e.cooldown=Math.max(e.cooldown,1.94)
+   }
+   else if(surface(e.state)&&!seen&&e.clock>1){
+    if(tactics.speak(e,'high')){
+     const hold=Math.max(0,2.08-e.clock)
+     e.clock+=hold;e.duration+=hold
+    }
+   }
+   else if(e.state==='search'&&!sight&&e.lost>1.35&&e.clock>1.15)tactics.speak(e,'search')
+   else if(e.state==='withdraw'&&!seen&&e.duration-e.clock>.5)tactics.speak(e,'retreat')
   }
   if(grounded&&e.fear>0){
    const recoil=e.fear/.56,speed=bound?.31:1.94
@@ -481,7 +522,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     }
    }else if(e.state==='search'){
     low=.32
-    if(tracking&&!e.stun){change(e,'rush',3);sound('growl',e)}
+    if(tracking&&!e.stun){
+     if(!canCircle||!prowl(e)){change(e,'rush',3);sound('growl',e)}
+    }
     else if(e.clock<=0)release(e)
     else if(flat(e.memory,p)>.67&&!e.stun){
      const x=p.x,z=p.z
@@ -545,8 +588,44 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      if(e.connected)damage(e,e.kind==='Ravager'?20:17)
     }
     if(e.clock<=0){e.landed=false;e.wait=e.kind==='Ravager'?.94:1.16;change(e,'recover',.69)}
+   }else if(e.prowl){
+    low=e.hidden?.56:.27
+    const remaining=flat(p,e.goal)
+    if(e.prowl==='hide'&&remaining<.86){
+     if(!sight&&tactics.sheltered(hero,p)){
+      e.prowl='listen';e.hidden=true;e.clock=2.42+.18*(e.id%3)
+      tactics.speak(e,'cover')
+     }else if(remaining<.08)e.clock=0
+    }
+    // Let the player flush a watcher out early. Otherwise it waits,
+    // then skirts the edge of cover toward the last known position.
+    // A glimpse of a shoulder during a turn is not a discovery.
+    if(e.hidden&&focused&&e.watch>.21)e.clock=Math.min(e.clock,.24)
+    if(e.clock<=0||e.stalled>.58||e.prowl==='circle'&&remaining<.39){
+     const exit=e.prowl!=='circle'&&tactics.circle(e)
+     if(exit){
+      e.prowl='circle';e.hidden=false;e.goal=exit;e.clock=2.18;e.stalled=0
+     }else if(!tracking)search(e)
+     else if(e.id===0&&!e.round&&d>3.3)vanish(e)
+     else if((e.id===1||e.id===5)&&!e.round&&d>4){
+      e.round++;travel(e,perch(e,'wall'),'jump')
+     }else{
+      change(e,'rush',2.65);e.watch=0;e.stalled=0
+     }
+    }else if(!e.hidden&&!e.stun){
+     const x=p.x,z=p.z
+     const speed=e.speed*(e.prowl==='circle'?1.73:seen?1.52:1.11)
+     navigate(p,e.goal,dt*speed,e)
+     moving=clamp(Math.hypot(p.x-x,p.z-z)/(dt*2.5),0,1)
+     e.stalled=moving<.09?e.stalled+dt:0
+     if(moving>.05){
+      const yaw=Math.atan2(p.x-x,p.z-z)
+      faceHeading(e,yaw,dt,6.2)
+      const offset=Math.atan2(e.memory.x-p.x,e.memory.z-p.z)-yaw
+      glance=clamp(Math.atan2(Math.sin(offset),Math.cos(offset)),-.92,.92)
+     }
+    }else if(e.hidden)glance=.32*Math.sin(2.8*e.clock)
    }else if(e.state==='stalk'||e.state==='rush'){
-    const press=e.guard>0||reloading&&d<8&&sight||escape
     const partner=!press&&enemies.some(f=>f!==e&&f.hp>0&&f.active&&
      ['rush','strike','dive'].includes(f.state)&&flat(hero,f.g.position)<Math.min(5,d-.45))
     if(tracking&&partner&&e.state==='rush'&&e.ambush<t&&!bound&&d>3.6){
@@ -630,5 +709,5 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.position.copy(point);e.g.position.y=Math.max(floorY(point.x,point.z),point.y-.82)
   drop(e)
  }
- return {reset,step,visible,down,swarmCenter,reform,hear,update,alertLevel,quiet(){noise=0},get noise(){return noise}}
+ return {reset,step,visible,down,swarmCenter,reform,hear,update,alertLevel,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
 }

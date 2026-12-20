@@ -21,7 +21,7 @@ const ac={
   return stereo
  },
  createBufferSource(){
-  return {...node(),playbackRate:param(),start(at,offset,duration){
+  return {...node(),playbackRate:param(),stop(at){this.stopped=at},start(at,offset,duration){
    assert(at>=ac.currentTime&&Number.isFinite(offset))
    assert(this.loop?this.loopEnd<=this.buffer.duration:offset+duration<=this.buffer.duration)
    sources.push(Object.assign(this,{at,offset,duration}))
@@ -31,7 +31,7 @@ const ac={
 }
 const original=globalThis.fetch
 try{
- const durations={'totentanz.mp3':81,'werk.mp3':27+2/3,'coven.mp3':40}
+ const durations={'totentanz.mp3':81,'werk.mp3':27+2/3,'coven.mp3':40,'whispers.mp3':84}
  globalThis.fetch=async url=>{
   const file=url.pathname.split('/').pop()
   assert((await readFile(url)).length>100000)
@@ -82,6 +82,20 @@ try{
  assert.equal(sources.length,count+5)
  for(const name of ['shriek','snarl','cantor'])score.cue(name)
  assert.equal(sources.length,count+7)
+ // A turn repans a single sample. A pause cancels it even when
+ // the music is already at zero.
+ for(let line=0;line<28;line++){
+  ac.currentTime+=4
+  assert(score.cue('whisper',{line,distance:4,pan:-.7}))
+  const voice=sources.at(-1),pan=pans.at(-1),gain=voice.bus.gain.value
+  assert.equal(voice.offset,3*line)
+  assert(pan.pan.value<0&&voice.bus.bus===pan&&pan.bus===master)
+  score.cue('whisperMove',{pan:.68,distance:9})
+  assert(pan.pan.value>0&&voice.bus.gain.value<gain&&sources.at(-1)===voice)
+  score.screen('paused');assert(voice.stopped>ac.currentTime)
+  voice.onended();score.screen('play')
+ }
+ console.log('28 spoken takes, live pan, distance falloff and pause passed')
  const warn=console.warn
  try{
   console.warn=()=>{}
@@ -90,6 +104,9 @@ try{
   await offline.ready
   assert.equal(offline.cue('shriek'),false)
   assert.equal(offline.cue('pulse'),false)
+  const prior=sources.length
+  assert(offline.cue('whisper',{line:2}))
+  assert.equal(sources.length,prior)
  }finally{console.warn=warn}
  console.log('Music sync, transitions, independent volume, 20 spatial calls, voice limits and fallback passed')
 }finally{globalThis.fetch=original}

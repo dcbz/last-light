@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=fcf3b81bc378">
+<link rel="stylesheet" href="style.css?v=a2ef02fe5a32">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -75,7 +75,7 @@
 <div id="prey" hidden><span id="preyName"></span><div><div id="preyBar"></div></div></div>
 <button id="pause" aria-label="Pause">Ⅱ</button>
 <div id="reticle"><i></i><i></i><i></i><i></i></div><svg id="marker" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 5L16 16M32 16L43 5M32 32L43 43M5 43L16 32"/><path d="M5 5L16 16M32 16L43 5M32 32L43 43M5 43L16 32"/></svg>
-<div id="readouts"></div><div id="notice"></div><div id="tip"></div>
+<div id="readouts"></div><div id="notice"></div><div id="whisper"></div><div id="tip"></div>
 <div class="health"><small id="stance"></small><span>✚</span> <strong id="hp"></strong><div class="meter"><div></div></div><small id="traps"></small><small id="gadgetStatus"></small></div>
 <div class="ammo"><div id="gun" class="label"></div><strong id="rounds"></strong> <small id="reserve"></small></div>
 <div id="touch">
@@ -129,6 +129,7 @@
 <label>Music volume <output id="musicOut"></output><input type="range" min="0" max="100" id="music"></label>
 <label>Look sensitivity <output id="senseOut"></output><input type="range" min="10" max="100" id="sense"></label>
 <label>Graphics quality<select id="quality"><option value="0.75">Performance</option><option value="1">Balanced</option><option value="1.5">High</option></select></label>
+<label class="toggle">Whisper subtitles<input type="checkbox" id="subtitles"></label>
 <label class="toggle">Camera motion<input type="checkbox" id="motion"></label>
 <label class="toggle">Lightning flashes<input type="checkbox" id="lightning"></label></div>
 <div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
@@ -145,6 +146,7 @@
 <script type="importmap">
 {
   "imports": {
+    "./ambush.js": "./ambush.js?v=de9b86256b1d",
     "./annex.js": "./annex.js?v=fb3d743ac4c0",
     "./atmosphere.js": "./atmosphere.js?v=41a093db4913",
     "./bats.js": "./bats.js?v=2bdc969cfb4e",
@@ -159,16 +161,16 @@
     "./film.js": "./film.js?v=ec67c628d0d3",
     "./finish.js": "./finish.js?v=9dd506f97502",
     "./gadgets.js": "./gadgets.js?v=b73a2019f095",
-    "./game.js": "./game.js?v=c199f994d81a",
+    "./game.js": "./game.js?v=50bc4693eaf8",
     "./gear.js": "./gear.js?v=7350678ad0b2",
     "./handling.js": "./handling.js?v=aa64caffe94e",
     "./holy.js": "./holy.js?v=e39e72a49a6f",
-    "./hunt.js": "./hunt.js?v=bc89e6e3f1d2",
+    "./hunt.js": "./hunt.js?v=af9831734db0",
     "./layout.js": "./layout.js?v=6e2f264600c4",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=94215322d1ec",
-    "./motion.js": "./motion.js?v=b97e48b56837",
+    "./motion.js": "./motion.js?v=b36d700d353f",
     "./movement.js": "./movement.js?v=172a7ba28db1",
     "./ossuary.js": "./ossuary.js?v=71b95def7f7c",
     "./patrol.js": "./patrol.js?v=5c1769fcedce",
@@ -180,7 +182,7 @@
     "./scenery.js": "./scenery.js?v=3217aff69c87",
     "./shove.js": "./shove.js?v=ebd388f8f8ba",
     "./solids.js": "./solids.js?v=19fea5fe4055",
-    "./soundtrack.js": "./soundtrack.js?v=e4adac55783e",
+    "./soundtrack.js": "./soundtrack.js?v=0513ed5ff344",
     "./storm.js": "./storm.js?v=c90c4e6be1e2",
     "./thrall-fall.js": "./thrall-fall.js?v=ce6e7a734911",
     "./thrall-model.js": "./thrall-model.js?v=fde0067df23e",
@@ -193,5 +195,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=445443ca91f1"></script>
+<script type="module" src="main.js?v=26ed3a493404"></script>
 </body></html>

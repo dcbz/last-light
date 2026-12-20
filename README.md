@@ -24,6 +24,8 @@ Start in the **Cloister** and look up past the yew for the moon. Walk around the
 
 [Listen to Totentanz](https://dcbz.github.io/last-light/totentanz.mp3), the original 144 BPM score for St. Vesper. Pipe organ, choral synths and bells ride over a distorted bass line. The industrial drums build as enemies close in and peak during the Cantor fight and escape.
 
+[Hear a vampire whisper from cover](https://dcbz.github.io/last-light/whisper-preview.mp3). In this ten-second stereo capture from the iPhone simulator, the voice comes from the right side of the nave. Listen for the bats after it moves.
+
 [Hear a 22-second in-game encounter](https://dcbz.github.io/last-light/encounter.mp3) recorded in the iPhone simulator. Listen for the first dive from the right and a second attacker on the left.
 
 Audio starts after your first tap or click. Use **Settings → Music volume** to change the score independently of weapons and voices. Headphones help you locate a vampire by its breathing. A short snarl warns of a claw strike, while a longer shriek gives you time to sidestep a dive. The score dips briefly during these warnings.
@@ -86,6 +88,10 @@ Vampires shield their eyes and retreat from a nearby beam. They can run around i
 [See the new walk, faces and blood effects](https://dcbz.github.io/last-light/blood-hunt.mp4). This silent seven-second clip uses a staged camera, a live character rig and a slowed rifle hit with the HUD hidden.
 
 Look for a heel strike and a push off the toes as a guard walks past. A bullet hit throws a short spray from a vampire or thrall. Wounds follow the vampire as it moves, and droplets leave marks on stone. New marks replace the oldest ones during a long fight.
+
+Listen before you give chase. A guard may slip behind a screen or tomb, whisper from cover and circle around the last place it saw you. You can move quietly during that pause or set a trap on the way out. In an open aisle, watch for a sideways approach. Reloading in sight of a hunter can provoke a taunt and an immediate rush.
+
+The voices move in stereo as you turn. A vampire above you can call down from the rafters. Only one vampire speaks at a time, and attack warnings interrupt dialogue. Toggle **Whisper subtitles** in Settings.
 
 Watch the shoulders. A raised claw signals a downward rake. If the vampire dips one shoulder and draws its other hand back low, expect a rising hook. Back out of reach during the wind-up. The crowned Cantor lifts both arms when he calls down a curse.
 
@@ -182,7 +188,9 @@ Run `node verify-audio.mjs` to check loop synchronization, mix transitions, ster
 
 ## Art and software
 
-The vampire voices combine pitch-shifted, layered recordings from [16 Monster Growls](https://opengameart.org/content/16-monster-growls) by [StarNinjas](https://opengameart.org/users/starninjas) and [Monster Sound Effects Pack](https://opengameart.org/content/monster-sound-effects-pack) by [Ogrebane](https://opengameart.org/users/ogrebane). Both packs are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+The whispered dialogue uses 14 original lines in two synthetic voices, rendered offline with Kokoro 82M through kokoro-onnx. The sound design layers breath noise shaped by the speech, a lower double and short cathedral reflections. The game plays the finished audio locally.
+
+The vampire growls combine pitch-shifted, layered recordings from [16 Monster Growls](https://opengameart.org/content/16-monster-growls) by [StarNinjas](https://opengameart.org/users/starninjas) and [Monster Sound Effects Pack](https://opengameart.org/content/monster-sound-effects-pack) by [Ogrebane](https://opengameart.org/users/ogrebane). Both packs are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 The cover, dusk sky, stained-glass window, face and costume textures, thrall shrouds and tapestry were generated for Last Light. The architecture, cloister yew, weapons and animated enemies are constructed in code.
 

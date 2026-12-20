@@ -353,3 +353,8 @@ body{touch-action:auto}
 @media(orientation:landscape) and (max-height:345px){
  .handheld #art:after{background:linear-gradient(90deg,#08050588,#08050599 62%,transparent 86%)}
 }
+
+#whisper{position:absolute;top:73%;left:50%;transform:translate(-50%,-50%);max-width:68%;width:max-content;padding:.3em .9em;font:italic clamp(17px,2.1vh,23px)/1.16 Georgia,serif;text-align:center;color:#ffe4db;background:linear-gradient(90deg,transparent,#12090add 12% 88%,transparent);text-shadow:0 1px 3px #000}
+#whisper:empty,#hud.finishing #whisper{display:none}
+.handheld #whisper{top:67%;max-width:54%;font-size:16px}
+@media(orientation:landscape) and (max-height:530px){.handheld #whisper{top:71%;font-size:15px;max-width:44%}}
