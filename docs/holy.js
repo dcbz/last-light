@@ -46,7 +46,7 @@ export function holyWater(scene,obstacles,splash){
   bottle.position.copy(origin);bottle.position.y-=.09
   v.copy(dir).multiplyScalar(13.5);v.y+=1.65
  }
- function tick(dt,enemies,swarmCenter){
+ function tick(dt,enemies,swarmCenter,crowd){
   for(const a of pools)if(a.life>0){
    a.life=Math.max(0,a.life-dt);a.g.visible=a.life>0
    a.g.scale.setScalar(Math.min(1,.32+(7-a.life)*6,a.life*3))
@@ -66,6 +66,7 @@ export function holyWater(scene,obstacles,splash){
    else {e.torso.getWorldPosition(point);point.y+=.23}
    if(next.distanceTo(point)<.88){flight=0;break}
   }
+  if(crowd?.some(e=>e.live&&next.distanceTo(e.chest)<.82))flight=0
   p.copy(next);bottle.rotation.z+=dt*14;bottle.rotation.x+=dt*9
   if(p.y>.09&&p.x> -9.83&&flight>0)return
   flight=0;bottle.visible=false

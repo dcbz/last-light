@@ -9,7 +9,7 @@ const door=(x,z)=>new V(x,1.65,z)
 const north=[door(-4.5,-15.5),door(4.5,-15.5)],east=[door(10,5),door(10,-5)]
 const passage=door(16,-14)
 const closest=(p,list)=>flat(p,list[0])<flat(p,list[1])?list[0]:list[1]
-export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hunters}){
+export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hunters,horde}){
  const state={},brass=std(0xb6773e,.54,.44),iron=std(0x30252a,.63,.38)
  brass.normalMap=tex('leather-n.webp',false)
  const assembly=group(scene,0,6.65,bell.z),bowl=group(assembly),runes=lit(0xffc36a)
@@ -70,7 +70,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  }
  function ring(){
   if(state.cool>0)return
-  state.bell=true;state.cool=10
+  state.bell=true;state.cool=10;horde.toll()
   sound('bell');burst(bell,0,24,2.6);say('The bell tolls  ·  The nave is stunned',2)
   for(const e of enemies)if(e.hp>0&&e.state!=='down'&&sector(e.g.position.x,e.g.position.z)===0){
    if(e.state==='swarm'){const p=new V();hunters.swarmCenter(e,p);hunters.reform(e,p)}
@@ -88,7 +88,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   state.escape=escape.visible=true;state.chant=0;curse.visible=false
   sound('bell');sound('escape')
   for(const e of enemies)if(e.hp>0){e.active=true;e.guard=9}
-  say('The Cantor is dead  ·  Run for the south doors',3.1)
+  say('Thrall horde  ·  Run for the south doors',3.1)
  }
  function wake(){
   const e=boss()
@@ -136,7 +136,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   e.chant=state.chant
   if((state.beat-=dt)<=0){
    const chase=state.escape||state.awakened&&room===2
-   const near=enemies.some(f=>f.hp>0&&f.active&&flat(hero,f.g.position)<6)
+   const near=horde.near||enemies.some(f=>f.hp>0&&f.active&&flat(hero,f.g.position)<6)
    state.beat=chase?.68:near?1.05:4.25
    sound(chase?'pursuit':near?'pulse':'choir')
   }

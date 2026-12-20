@@ -42,7 +42,7 @@
 <div class="columns">
 <div class="map-panel"><div class="map-frame"><svg id="map" viewBox="0 0 360 430"></svg></div><div class="legend"><span>Entry</span><span>Trap site</span><span>Weak wall</span></div></div>
 <div class="orders">
-<div class="objective">Shoot the nave bell and cleanse the cloister font in either order. Slay the Cantor in the crypt. Escape through the south doors.</div>
+<div class="objective">Shoot the nave bell and cleanse the cloister font in either order. Slay the Cantor in the crypt. Outrun the horde to the south doors.</div>
 <div class="label">Entry point</div><div id="entry" class="choices"></div>
 <div class="label">01 &nbsp; Primary</div><div id="load" class="choices"></div>
 <div class="label">02 &nbsp; Secondary</div><div id="second" class="choices"></div>
@@ -55,7 +55,7 @@
 <div id="world" hidden></div>
 <div id="hud" class="screen" hidden>
 <div id="shade"></div><div id="hurt"></div><div id="direction"></div><div id="warning"></div>
-<div class="mission"><div class="label" id="area">Nave</div><strong id="remaining"></strong> <small>ALIVE</small></div>
+<div class="mission"><div class="label" id="area">Nave</div><strong id="remaining"></strong> <small id="enemyType">VAMPIRES</small></div>
 <div id="compass"></div>
 <div id="order"><i></i><span id="objective"></span></div>
 <div id="waypoint"><b id="wayGlyph"></b><span id="wayDist"></span></div>
@@ -87,6 +87,7 @@
 <div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Zoom</span><b>Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
 <p>Ring the bell above the nave shrine with a shot or pull its rope with Stake. Each toll stuns the nave for three seconds. You can ring again after ten seconds.</p>
 <p>Stand beside the dead tree for three seconds or throw holy water at its roots. The font restores health and supplies, and slows the coven. With both rites complete, enter the crypt and hunt the crowned Cantor. Leave his red circle before it erupts, or soak him to stop the curse. Escape south through the nave. You can leave other vampires alive.</p>
+<p>Each rite wakes a pack of thralls. One hit kills a thrall. Jab to clear up to three at arm’s length. Holy water and UV mines clear groups. When the Cantor dies, the horde keeps coming until you reach the south doors.</p>
 <p>Track the bats to see where a vampire reforms. Watch the rafters for flaring eyes. When you hear a shriek, sidestep the dive or draw it onto a UV trap. Headshots bring them down faster. Face a fallen vampire within two metres and stake it before it rises. Each hand stake restores up to 15 health. Use the stake against a standing enemy to jab it back if you run out of ammo.</p>
 <p>Throw holy water at a pack or a cloud of bats. The splash forces vampires back into flesh. Its glowing pool lasts seven seconds. Soaked vampires move slowly, cannot vanish and take 60% more damage.</p>
 <p>Vampires avoid open beams. Wait until one runs alongside the west wall, then shoot the shutters or cracked stone beside it. Sunlight stops at tombs, pillars and screens. Use the blue-lit doors to flank through the cloister, or slip behind the altar to reach the crypt. Pause to check your position.</p>
@@ -110,10 +111,10 @@
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
     "./film.js": "./film.js?v=e1eab2b8e8f9",
     "./finish.js": "./finish.js?v=3f325615c5f3",
-    "./game.js": "./game.js?v=6d911d1ffcae",
+    "./game.js": "./game.js?v=47fe02917003",
     "./gear.js": "./gear.js?v=6ba59d8bdc49",
     "./handling.js": "./handling.js?v=4390138dd9d1",
-    "./holy.js": "./holy.js?v=c7ca0955576f",
+    "./holy.js": "./holy.js?v=62621eebdab8",
     "./hunt.js": "./hunt.js?v=82c0592ba96a",
     "./layout.js": "./layout.js?v=32f33541751c",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
@@ -121,15 +122,17 @@
     "./motion.js": "./motion.js?v=f8f244d7ad28",
     "./plan.js": "./plan.js?v=467f4e19a1ff",
     "./report.js": "./report.js?v=adb85562a812",
-    "./ritual.js": "./ritual.js?v=662fe7baa121",
+    "./ritual.js": "./ritual.js?v=84deed6f7dd2",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./scene.js": "./scene.js?v=ac31e4228dec",
-    "./soundtrack.js": "./soundtrack.js?v=48451ab1a84a",
+    "./soundtrack.js": "./soundtrack.js?v=e4adac55783e",
+    "./thrall-model.js": "./thrall-model.js?v=7e1b5a6dcf69",
+    "./thralls.js": "./thralls.js?v=4b1de241a448",
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=4cb32cef4a0a",
     "./wings.js": "./wings.js?v=1877ba0332bc"
   }
 }
 </script>
-<script type="module" src="main.js?v=f2e7f8546e4f"></script>
+<script type="module" src="main.js?v=5da5128ab450"></script>
 </body></html>

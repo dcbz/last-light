@@ -1,3 +1,4 @@
+import {thralls} from './thralls.js'
 import {ritual} from './ritual.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
@@ -81,9 +82,12 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  for(let i=0;i<total;i++)walkable[i]=+open(cx(i),cz(i),.32)
  function flow(goal,start=idx(goal.x,goal.z)){
  if(start===cell)return
- cell=start;field.fill(9999)
+ cell=start;flood(start,shade,field)
+ }
+ function flood(start,passable,field){
+ field.fill(9999)
  field[start]=0;let n=0,tail=1;queue[0]=start
- while(n<tail){let i=queue[n++];for(let j=0;j<4;j++){let k=i+dirs[j];if(shade[k]&&field[k]===9999){field[k]=field[i]+1;queue[tail++]=k}}}
+ while(n<tail){let i=queue[n++];for(let j=0;j<4;j++){let k=i+dirs[j];if(passable[k]&&field[k]===9999){field[k]=field[i]+1;queue[tail++]=k}}}
  }
  function moveBy(p,x,z,r){if(open(p.x+x,p.z,r))p.x+=x;if(open(p.x,p.z+z,r))p.z+=z}
  function moveHunter(p,x,z,r){
@@ -129,7 +133,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   const step=Math.min(1,distance/Math.max(.001,Math.hypot(dx,dz)))
   moveHunter(p,dx*step,dz*step,.28)
  }
- let danger=null
+ let danger=null,streak=0,streakUntil=0
  function damage(e,amount){
   if(gameOver||victim)return
   const p=e.g.position
@@ -138,11 +142,18 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   if(!hp)gameOver=.78
  }
  const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,warning:e=>{danger=e}})
- const mission=ritual({scene,hero,enemies:monsters,sound,say,burst,fx,damage,hunters,restore(){
+ const water=holyWater(scene,colliders,splash)
+ const horde=thralls({scene,mobile:touch,hero,walkable,idx,cx,cz,dirs,flood,moveBy,visible:hunters.visible,damage,
+  sound,burst,say,breaches,water,traps,trigger:triggerTrap,onKill(){
+   stats.thralls++
+   streak=stats.time<streakUntil?streak+1:1
+   streakUntil=stats.time+1.35
+   stats.bestStreak=Math.max(stats.bestStreak,streak)
+  }})
+ const mission=ritual({scene,hero,enemies:monsters,sound,say,burst,fx,damage,hunters,horde,restore(){
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
  }})
- const water=holyWater(scene,colliders,splash)
  function resize(){
  const bounds=$('#world').getBoundingClientRect()
  const w=bounds.width||innerWidth,h=bounds.height||innerHeight,aspect=w/h
@@ -231,7 +242,8 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(contextLost){onPause();return}
  stop()
  fx.reset();weaponMotion.reset();danger=null;lastSector=-1
- stats={escaped:false,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
+ streak=streakUntil=0
+ stats={escaped:false,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65,entry[1]);yaw=entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
  cleared=gameOver=false;loadout=kit(load)
  ammo=guns.map(g=>g.cap);reserve=guns.map(g=>g.stock);weaponId=loadout.primary;trapCount=3
  blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
@@ -250,7 +262,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  Object.assign(e,{hp:maxHp,maxHp,kind:i===7?'The Cantor':elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
- mission.reset()
+ mission.reset();horde.reset()
  $('#notice').textContent='';$('#marker').classList.remove('impact');$('#hurt').style.opacity=0
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud();resume()
  }
@@ -320,6 +332,8 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let t=((aimDir[k]>0?high:low)-hero[k])/aimDir[k]
  if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);wood=false}
  }
+ const runner=horde.trace(ray,best)
+ if(runner){target=runner.target;best=runner.best;zone=runner.zone;part=null}
  return {target,part,zone,normal,wood,point:ray.at(best,new V())}
  }
  function wound(e,amount,stun){
@@ -355,7 +369,10 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   if(!victim){
    if(mission.nearCord()){mission.ring();return}
    const live=closeTarget(false)
-   if(!live)return say('Face a vampire within 2 m')
+   if(horde.jab(facing)){
+    held=false;aiming=false;syncAim();stab=.64;sound('hit');return
+   }
+   if(!live)return say('Face an enemy within 2 m')
    // The butt of the stake can fend off a pursuer if both guns run dry.
    wound(live,16,.21);sound('hit')
    const p=live.g.position
@@ -374,6 +391,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  function splash(p){
   sound('glass');burst(p,2,36,2.05);fx.smoke(p,2.55,0x83d5f3,.5)
+  const swept=horde.purge(p,3.2)
   let caught=0
   for(const e of monsters){
    if(e.hp<=0||e.state==='down')continue
@@ -383,7 +401,8 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    if(e.state==='swarm')hunters.reform(e,vTarget)
    e.wet=5;wound(e,24,.53);caught++
   }
-  if(caught)say('Consecrated  ·  '+caught+' soaked')
+  if(swept)say('Holy water  ·  '+swept+' thralls slain')
+  else if(caught)say('Consecrated  ·  '+caught+' soaked')
   mission.splash(p)
  }
  function fire(){
@@ -407,6 +426,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(e===mission){mission.ring();continue}
  if(e){
   hit=true;head||=zone==='head'
+  if(e.thrall){horde.drop(e,'hit');continue}
   if(bow)e.pin=3.6
   if(!(reactions&(1<<e.id))){
    reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)
@@ -433,6 +453,26 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  if(bow)held=false
  if(!ammo[weaponId]&&reserve[weaponId])reloadNow()
+ }
+ function triggerTrap(t,e){
+  if(loadout.trap){
+   if(!e.thrall&&e.hp>e.maxHp*.5)return false
+   t.active=t.g.visible=false
+   if(e.thrall){horde.drop(e,'stake');sound('stake')}
+   else kill(e,'trap')
+  }else{
+   if(e.state==='down')return false
+   t.active=t.g.visible=false;burst(t.g.position,2,42,2.5);sound('burn')
+   const origin=vTarget.copy(t.g.position).setY(.28)
+   const swept=horde.purge(origin,3.25)
+   for(const f of monsters)if(f.hp>0&&f.state!=='swarm'&&f.state!=='down'&&
+    f.g.position.distanceTo(t.g.position)<3.25&&hunters.visible(origin,f.torso.getWorldPosition(pt))){
+    if(f.id===7&&f.hp>f.maxHp*.5){wound(f,75,1.6);f.pin=3;continue}
+    hunters.down(f,5);stats.downs++;focus=f;focusTime=5
+   }
+   say(swept?'UV burst  ·  '+swept+' thralls slain':'UV burst  ·  Stake them before they rise')
+  }
+  return true
  }
  function tickEnemy(e,dt){
   const p=e.g.position
@@ -463,19 +503,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    for(let t of traps)if(t.active&&p.y<.48&&dist(t.g.position,p)<1.32){
     const origin=vTarget.copy(t.g.position).setY(.28)
     if(!hunters.visible(origin,e.torso.getWorldPosition(pt)))continue
-    if(loadout.trap){
-     if(e.hp>e.maxHp*.5)continue
-     t.active=t.g.visible=false;kill(e,'trap')
-    }else{
-     if(e.state==='down')continue
-     t.active=t.g.visible=false;burst(t.g.position,2,42,2.5);sound('burn')
-     for(const f of monsters)if(f.hp>0&&f.state!=='swarm'&&f.state!=='down'&&
-      f.g.position.distanceTo(t.g.position)<3.25&&hunters.visible(origin,f.torso.getWorldPosition(pt))){
-      if(f.id===7&&f.hp>f.maxHp*.5){wound(f,75,1.6);f.pin=3;continue}
-      hunters.down(f,5);stats.downs++;focus=f;focusTime=5
-     }
-     say('UV burst  ·  Stake them before they rise')
-    }
+    if(!triggerTrap(t,e))continue
     return
    }
    const center=e.torso.getWorldPosition(pt)
@@ -498,9 +526,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  $('#hud').classList.toggle('finishing',!!victim)
  const area=sector(hero.x,hero.z)
  if(lastSector!==area){
-  if(lastSector!==-1&&!gameOver){
+  if(lastSector!==-1&&!gameOver&&!mission.state.escape){
    const n=monsters.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===area).length
-   say(names[area]+'  ·  '+(n?n+' remaining':'Clear'),1.34)
+   say(names[area]+'  ·  '+(n?n+' vampires':'No vampires'),1.34)
   }
   lastSector=area
  }
@@ -526,7 +554,8 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  $('#rite').hidden=!mission.nearFont()
  $('#riteBar').style.width=100*ms.progress+'%'
 
- writeHud('#hp',hp);$('.meter div').style.width=hp+'%';writeHud('#remaining',8-stats.kills)
+ writeHud('#hp',hp);$('.meter div').style.width=hp+'%';writeHud('#remaining',ms.escape?horde.alive:8-stats.kills)
+ writeHud('#enemyType',ms.escape?'THRALLS':'VAMPIRES')
  const ready=closeTarget()
  const target=ready||(focusTime>0&&focus?.hp>0?focus:null)
  $('#prey').hidden=!target||gameOver>0
@@ -539,7 +568,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  if(touch){
   writeHud('#water','Water '+flasks)
-  writeHud('#stake',!ready&&mission.nearCord()?'Pull':'Stake')
+  writeHud('#stake',!ready&&mission.nearCord()?'Pull':!ready&&horde.near?'Jab':'Stake')
   $('#stake').setAttribute('aria-pressed',String(!!ready))
  }
  writeHud('#traps',(touch?'':'F  /  ')+snares[loadout.trap].name.toUpperCase()+' × '+trapCount+(touch?'':'     G  /  HOLY WATER × '+flasks))
@@ -564,10 +593,11 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':'E   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
  else if(danger?.hp>0)hint='Incoming dive  ·  Sidestep'
+ else if(streak>1&&stats.time<streakUntil)hint=streak+' thralls in a row'
  else if(reload>0)hint=weaponId===1?'Loading bolt':'Reloading'
  else if(!ammo[weaponId])hint='Empty · switch weapons'
  else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?'WASD  Move    ·    1 / 2  Weapons    ·    F  Trap':'Click to aim  ·  Drag to look  ·  WASD to move'
- else if(ms.escape)hint='Reach the south doors of the nave'
+ else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the south doors of the nave'
  else if(ms.font&&ms.bell&&!ms.awakened)hint='Follow the amber lamps into the crypt'
  else if(!ms.font&&area===1)hint='Hold the tree or cleanse it with holy water'
  else if(ms.bell&&!ms.font)hint='Blue lamps mark the cloister doors'
@@ -600,7 +630,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let sprint=(keys.ShiftLeft||keys.ShiftRight||move.sprint)&&!aiming,vel=(sprint?6.5:aiming?2.35:4.2)*dt/Math.max(1,Math.hypot(x,z)),moving=Math.hypot(x,z)>.1
  if(!gameOver&&!victim){
  yaw+=dt*1.7*(+!!keys.ArrowLeft-!!keys.ArrowRight);pitch=clamp(pitch+dt*1.3*(+!!keys.ArrowUp-!!keys.ArrowDown),-1.557,1.557)
- moveBy(hero,(x*Math.cos(yaw)+z*Math.sin(yaw))*vel,(z*Math.cos(yaw)-x*Math.sin(yaw))*vel,.34)
+ const dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=z*Math.cos(yaw)-x*Math.sin(yaw)
+ if(moving)vel*=horde.stride(dx,dz)
+ moveBy(hero,dx*vel,dz*vel,.34)
  if(moving){bob+=dt*(sprint?13:9);if((walkTime-=dt)<=0){sound('step');if(sprint)hunters.hear(hero,8);walkTime=sprint?.29:.43}}
  hero.y=1.65+(moving&&pref.motion?.027*Math.sin(bob):0)
  }else if(gameOver){
@@ -624,7 +656,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  jab.pose(!victim&&stab?1-stab/.64:0)
  if(held)fire()
  const worldDt=victim?dt*.24:dt
- focusTime-=worldDt;water.tick(worldDt,monsters,hunters.swarmCenter)
+ focusTime-=worldDt;water.tick(worldDt,monsters,hunters.swarmCenter,horde.crowd)
  arsenal[2].pump=Math.max(0,arsenal[2].pump-dt)
  if(!gameOver){
   mission.tick(worldDt,stats.time)
@@ -632,6 +664,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    stats.escaped=cleared=true;gameOver=1.1;sound('bless');say('Extracted')
   }
  }
+ if(!gameOver)horde.tick(worldDt,mission.state)
  danger=null;for(let e of monsters)if(e!==victim)tickEnemy(e,worldDt)
  for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);a.o.scale.setScalar(Math.max(.001,a.size*a.life/a.max));if(a.life<=0||a.o.position.y<0){a.o.visible=false;a.life=0}}
  const progress=reload>0?1-reload/reloadLength:0

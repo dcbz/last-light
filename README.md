@@ -2,7 +2,7 @@
 
 **[Play Last Light on GitHub Pages](https://dcbz.github.io/last-light/)**
 
-A single-player WebGL 2 assault on St. Vesper Cathedral. Choose two weapons, pick a trap type, and decide which part of the ritual to tackle first. Eight vampires guard the grounds. Only the Cantor has to die.
+A single-player WebGL 2 assault on St. Vesper Cathedral. Choose two weapons, pick a trap type, and decide which part of the ritual to tackle first. Eight vampires guard the grounds and packs of thralls rise during the assault. Only the Cantor has to die.
 
 [Watch both claw attacks, a ceiling dive, the Cantor’s curse and a close-range stake](https://dcbz.github.io/last-light/finisher.mp4) in this 12-second in-engine preview. Enemy placements and aim are scripted. The preview has no HUD or audio.
 
@@ -19,7 +19,15 @@ Audio starts after your first tap or click. Use **Settings → Music volume** to
 - **Nave** — Shoot the bronze bell above the shrine or use the stake control beside its rope. The toll staggers nearby vampires. Ring it again after ten seconds to cover your retreat.
 - **Cloister** — Stay beside the blood-red font for three seconds or throw holy water into it. Restoring it replenishes health, water and ammunition. You can start here and visit the nave second.
 - **Crypt** — Once both rites are complete, enter the crypt to draw out the crowned Cantor. Step outside the red circle before it erupts, or interrupt his chant with holy water. A UV mine only wounds him while he is above half health.
-- **Extraction** — After the Cantor falls, the south doors swing open and the survivors give chase. Reach the lit churchyard entrance in the nave. The game records your fastest successful escape on this device.
+- **Extraction** — After the Cantor falls, the south doors swing open and the survivors give chase alongside a growing horde of thralls. Reach the lit churchyard entrance in the nave. The game records your fastest successful escape on this device.
+
+## The thrall horde
+
+[Watch a shotgun and holy water clear the front ranks](https://dcbz.github.io/last-light/horde.mp4) in an eight-second in-engine preview. The player starts in the nave with scripted aim and firing. The clip uses the game’s sound cues and omits the HUD.
+
+The first rite wakes seven thralls. The second wakes eleven more. Any bullet, pellet or bolt kills a thrall. A stake jab can sweep up to three in front of you. Ring the bell again to stun the nave, or lead the pack into sunlight, a UV mine or the pool left by a flask of holy water.
+
+When the Cantor dies, 33 more thralls rush in from all three areas. Reinforcements keep coming, up to 80 active thralls on desktop or 56 on handheld devices. The HUD switches to the live thrall count during extraction. A crowd in your path slows you down, so open a gap and sprint through. You can escape with enemies still alive.
 
 ## Routes and sunlight
 
@@ -88,7 +96,7 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 ## Verification
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, patrols, noise investigation, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, patrols, noise investigation, both ritual orders, interrupting and dodging the Cantor’s curse, and a complete crossbow and stake escape through all three areas. Both runs check one-hit thrall kills, cover, crowd pressure, area damage, the reinforcement limit, extraction and restart. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
 

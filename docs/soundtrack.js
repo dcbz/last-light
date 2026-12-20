@@ -1,6 +1,7 @@
 // Each pair in coven.mp3 occupies two consecutive two-second slots.
 // [first take, level, minimum seconds between calls, attack warning]
 const voices={
+ horde:[18,.86,1.15],thrall:[2,.29,.51],thrallClaw:[4,.26,.37],thrallHit:[6,.25,.19],
  stalk:[0,.28,2.7],growl:[2,.49,.52],snarl:[4,.46,.22,true],
  flinch:[6,.31,.35],downed:[8,.49,.29],shriek:[10,.66,.15,true],
  sear:[12,.58,.28],death:[14,.5,.3],recoil:[16,.39,.62],cantor:[18,.74,2,true]
@@ -59,7 +60,7 @@ export function createSoundtrack(ac,master,initialScreen,level){
   const offset=(first+variation)*2
   if(offset+1.95>bank.duration)return false
   source.buffer=bank
-  source.playbackRate.value=(kind==='The Cantor'?.77:kind==='Ravager'?.88:1)*(.95+Math.random()*.1)
+  source.playbackRate.value=(kind==='The Cantor'?.77:kind==='Ravager'?.88:kind==='Thrall'?1.18:1)*(.95+Math.random()*.1)
   volume.gain.value=gain/(1+Math.max(0,distance-2)*(warning?.086:.16))
   source.connect(volume)
   if(ac.createStereoPanner){

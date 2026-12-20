@@ -100,7 +100,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -580,6 +580,81 @@ console.log('Traversed nave → cloister → crypt → nave')
  const p=guard.g.position.clone();run(1.18)
  assert(guard.g.position.distanceTo(p)>.25)
  console.log('Off-screen patrols and last-known-position search passed')
+}
+// Use the real scene, aim ray and weapon code, isolating runners from the
+// eight vampires so we can attribute hits and damage to the right enemy.
+{
+ const h=g.horde
+ function clearRoom(weapon=0,trap=0,placed=[]){
+  g.start([0,10],{primary:weapon,secondary:weapon===0?1:0,trap},placed)
+  for(const f of g.monsters){f.hp=0;f.g.visible=false}
+  assert.equal(h.alive,0);assert.equal(g.stats().thralls,0);assert.equal(g.stats().bestStreak,0)
+ }
+ function stand(x,z){
+  const e=h.spawn(x,z)
+  e.age=1;e.stun=1.2
+  return e
+ }
+ for(const weapon of [0,1,2]){
+  clearRoom(weapon)
+  const e=stand(0,7);run(.05)
+  g.aim(...e.chest.toArray());assert.equal(g.aimHit().target,e)
+  g.fire()
+  assert(!e.live&&e.fall>0)
+  assert.equal(g.stats().thralls,1);assert.equal(g.stats().hits,1)
+  assert.equal(g.stats().kills,0);assert.equal(g.stats().downs,0)
+  run(.88);assert.equal(e.fall,0)
+ }
+ clearRoom()
+ const blocked=stand(5,5);run(.05)
+ g.hero.set(2,1.65,5)
+ g.aim(...blocked.chest.toArray());assert.notEqual(g.aimHit().target,blocked)
+ g.fire();assert(blocked.live)
+ clearRoom()
+ for(const x of [-.58,0,.58])stand(x,8.95)
+ run(.04);g.aim(0,1,9);g.stake()
+ assert.equal(g.stats().thralls,3);assert.equal(g.stats().bestStreak,3);assert.equal(h.alive,0)
+ for(const trap of [0,1]){
+  clearRoom(0,trap,[[0,5]])
+  stand(0,5);stand(1.64,5);stand(-1.68,5);run(.06)
+  assert.equal(g.stats().thralls,trap?1:3);assert(!g.traps[0].active)
+ }
+ clearRoom()
+ stand(0,6);stand(1.23,6);stand(-1.34,6)
+ run(.04);g.aim(0,1.1,6);g.cast();run(.63)
+ assert.equal(g.stats().thralls,3)
+ const pool=g.water.pools.find(a=>a.life>0)
+ assert(pool);stand(pool.g.position.x,pool.g.position.z);run(.04)
+ assert.equal(g.stats().thralls,4)
+ clearRoom()
+ g.hero.set(-8,1.65,8);g.aim(-9.95,1.95,5);g.fire()
+ stand(-5,5);run(.07)
+ assert.equal(g.stats().thralls,1)
+ clearRoom()
+ g.mission.ring();run(2.5)
+ assert.equal(h.alive,7)
+ g.mission.state.cool=0;g.mission.ring()
+ assert(h.crowd.filter(e=>e.live).every(e=>e.stun>3))
+ run(2.5);assert.equal(h.alive,7)
+ g.mission.splash(g.mission.font);run(2.9)
+ assert.equal(h.alive,18)
+ clearRoom()
+ const boss=g.monsters[7];boss.hp=1;g.kill(boss,'trap')
+ run(.2);assert.equal(h.alive,33)
+ run(4);const cap=mobile?56:80
+ assert.equal(h.alive,cap)
+ assert(h.crowd.every(e=>e.live&&g.open(e.g.position.x,e.g.position.z,.24)))
+ const before=g.params().hp
+ run(1.5);assert(g.params().hp<before&&g.params().hp>=before-24)
+ assert(h.crowd.some(e=>e.g.position.z>6))
+ assert(h.crowd.every(e=>Math.hypot(e.g.position.x-g.hero.x,e.g.position.z-g.hero.z)>.72))
+ for(const e of h.crowd.slice(0,9))h.drop(e,'hit')
+ assert.equal(h.alive,cap-9)
+ run(2.9);assert.equal(h.alive,cap)
+ assert.equal(g.stats().thralls,9);assert.equal(g.stats().kills,1)
+ g.hero.set(0,1.65,13.9);run(.12);assert(g.stats().escaped)
+ clearRoom();run(3);assert.equal(h.alive,0)
+ console.log('Thrall one-hit weapons, cover, jab, traps, water, sunlight, both rites, bell stun, '+cap+' runners, reinforcement, extraction and reset passed')
 }
 // Both orders work. A ranged splash saves the exposure of standing at
 // the tree, and ringing the bell is also possible with an empty weapon.

@@ -1,0 +1,268 @@
+import * as T from './three.js'
+import {sector,inLight} from './layout.js'
+import {thrallModel} from './thrall-model.js'
+
+const {sin,cos,atan2,hypot,min,max}=Math
+const V=T.Vector3
+const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
+const graves=[
+ [[-7.7,12.6],[2,10.4],[7.7,6.1],[-7.6,-2.8],[.2,-9.1],[7.4,-11.5],[-6.4,-12.7],[.4,3.7]],
+ [[14.8,4.8],[21.3,4.7],[11.2,-4.9],[16.3,-9.9],[21,-9.9]],
+ [[-5,-23.4],[.1,-17],[3.2,-22],[8.2,-19.3],[12.3,-23.5],[17.4,-17.3]]
+].map(room=>room.map(([x,z])=>new V(x,0,z)))
+
+// The eight vampires keep their individual tactics. The much larger
+// ground packs use one distance field and steer apart at close range.
+export function thralls({scene,mobile,hero,walkable,idx,cx,cz,dirs,flood,moveBy,visible,damage,
+ sound,burst,say,breaches,water,traps,trigger,onKill}){
+ const capacity=mobile?56:80,draw=thrallModel(scene,capacity)
+ const crowd=Array.from({length:capacity},(_,id)=>({
+  id,thrall:true,live:false,fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
+  g:{position:new V()},head:new V(),chest:new V(),
+  limbs:[0,1].map(()=>({shoulder:new V(),elbow:new V(),hand:new V(),knee:new V(),foot:new V()})),
+  size:.95+.11*((id*7%13)/12)
+ }))
+ const field=new Int16Array(walkable.length)
+ const origin=new V(),hit=new V(),sphere=new T.Sphere(),box=new T.Box3()
+ let cell,alive,serial,damageDelay,callDelay,escapeDelay,tide,events,near
+ const pending=[]
+ function reset(){
+  cell=-1;alive=serial=damageDelay=callDelay=escapeDelay=tide=events=0
+  near=false;pending.length=0
+  for(const e of crowd){e.live=false;e.fall=0}
+  draw(crowd)
+ }
+ function drop(e,how){
+  if(!e.live)return
+  e.live=false;e.fall=.001;alive--;onKill()
+  burst(e.chest,how==='sun'?3:how==='holy'?2:1,7,1.38)
+  if(how==='hit'||how==='stake')sound('thrallHit',e)
+ }
+ function purge(point,radius,how='holy'){
+  let count=0
+  for(const e of crowd)if(e.live&&point.distanceTo(e.chest)<radius&&visible(point,e.chest)){
+   drop(e,how);count++
+  }
+  return count
+ }
+ function toll(){
+  for(const e of crowd)if(e.live&&sector(e.g.position.x,e.g.position.z)===0){
+   e.stun=3.3;e.swing=0;e.wait=.38
+  }
+ }
+ function spawn(x,z){
+  const e=crowd.find(f=>!f.live&&!f.fall)
+  if(!e)return
+  const p=e.g.position
+  p.set(x,0,z)
+  Object.assign(e,{live:true,age:0,pace:0,stun:0,swing:0,wait:0,angle:atan2(hero.x-x,hero.z-z),
+   phase:serial*2.41,speed:3.13+.94*((serial*7%17)/16),bias:sin(serial*52.7)})
+  e.head.set(x,1.53,z);e.chest.set(x,1.18,z)
+  alive++;serial++
+  burst(p,4,4,.79)
+  return e
+ }
+ function pack(room,count,minRange=6){
+  const sites=graves[room],first=serial+tide
+  let leader=null
+  for(let j=0;j<sites.length&&count>0&&alive<capacity;j++){
+   const at=sites[(first+j)%sites.length]
+   if(distance(at,hero)<minRange-1)continue
+   const remaining=j===0&&count>=8?Math.floor(count*.45):0
+   for(let n=0;n<38&&count>remaining&&alive<capacity;n++){
+    const angle=n*2.4+first,r=.47*Math.sqrt(n)
+    const x=at.x+r*sin(angle),z=at.z+r*cos(angle),k=idx(x,z)
+    if(!walkable[k]||field[k]===9999||hypot(x-hero.x,z-hero.z)<minRange)continue
+    // Cell centres already have wall clearance. Never stack a fresh
+    // runner on a living body or put it inside solid scenery.
+    const X=cx(k),Z=cz(k)
+    if(crowd.some(e=>e.live&&hypot(X-e.g.position.x,Z-e.g.position.z)<.67))continue
+    const e=spawn(X,Z)
+    if(!e)return
+    leader??=e;count--
+   }
+  }
+  if(leader)sound('horde',leader)
+ }
+ function director(dt,ms){
+  if(ms.escape){
+   escapeDelay-=dt
+   if(escapeDelay>0)return
+   if(!tide){
+    pending.length=0
+    pack(2,12);pack(0,14);pack(1,7)
+   }else{
+    // Keep feeding the nave ahead of a sprinting player as well as
+    // pursuing through the crypt doors. Cleared lanes stay clear briefly.
+    pack(tide%2?0:sector(hero.x,hero.z),10,6.8)
+    pack(tide%2?sector(hero.x,hero.z):1,6,7)
+   }
+   tide++;escapeDelay=tide<4?1.24:2.1
+   return
+  }
+  for(const [flag,bit,room] of [['bell',1,0],['font',2,1]]){
+   if(!ms[flag]||events&bit)continue
+   pending.push({room,wait:events?2.6:2.1,count:events?11:7})
+   events|=bit
+  }
+  const next=pending[0]
+  if(next&&(next.wait-=dt)<=0){
+   pending.shift()
+   pack(next.room,Math.ceil(next.count*.61))
+   pack(next.room,Math.floor(next.count*.39))
+   say(next.count===7?'Thralls rising  ·  One hit kills':'Thralls rising  ·  Use holy water',2)
+  }
+ }
+ function pursue(e,dt,d){
+  const p=e.g.position,at=idx(p.x,p.z)
+  let x=hero.x-p.x,z=hero.z-p.z
+  if(d>1.42||!visible(e.chest,hero)){
+   let best=Infinity,to=at
+   for(let j=0;j<dirs.length;j++){
+    const off=dirs[j],k=at+off
+    if(!walkable[k]||field[k]===9999||field[k]>=field[at])continue
+    // A diagonal must fit past both corners of a screen or tomb.
+    if(j>=4){
+     const side=off===dirs[4]||off===dirs[7]?1:-1
+     if(!walkable[at+side]||!walkable[k-side])continue
+    }
+    const dx=cx(k)-hero.x,dz=cz(k)-hero.z
+    const cost=field[k]+(j>=4?.44:0)+hypot(dx,dz)*.24+e.bias*(dx*z-dz*x)*.005
+    if(cost<best){best=cost;to=k}
+   }
+   if(to!==at){x=cx(to)-p.x;z=cz(to)-p.z}
+  }
+  const length=hypot(x,z)||1,force=d<.82?-.5:d<1.06?0:1
+  let vx=force*x/length,vz=force*z/length
+  let blocked=0
+  for(const f of crowd)if(f!==e&&f.live){
+   const dx=p.x-f.g.position.x,dz=p.z-f.g.position.z,r2=dx*dx+dz*dz
+   if(r2>=.7*.7||!r2)continue
+   if(dx*x+dz*z<0)blocked=max(blocked,min(1,(.49-r2)*4))
+   const repel=2.3*(1/Math.sqrt(r2)-1/.7)
+   vx+=dx*repel;vz+=dz*repel
+  }
+  vx-=blocked*force*x/length;vz-=blocked*force*z/length
+  const speed=e.speed*(tide?1.18:1),step=dt*speed/max(1,hypot(vx,vz)),px=p.x,pz=p.z
+  moveBy(p,vx*step,vz*step,.245)
+  const moved=hypot(p.x-px,p.z-pz)
+  const facing=d<2.4?atan2(hero.x-p.x,hero.z-p.z):atan2(x,z)
+  e.angle+=atan2(sin(facing-e.angle),cos(facing-e.angle))*min(1,dt*12)
+  e.pace+=(min(1,moved/max(.0001,dt*speed))-e.pace)*min(1,dt*10)
+  e.phase+=moved*3.13+dt*.94
+ }
+ function step(e,dt){
+  const p=e.g.position,d=distance(hero,p)
+  e.age+=dt
+  if(e.age<.54)return
+  if(p.x< -3&&breaches.some(a=>inLight(a,e.chest)))return drop(e,'sun')
+  for(const pool of water.pools)if(pool.life>0&&distance(p,pool.g.position)<2.3&&
+   visible(origin.copy(pool.g.position).setY(.34),e.chest))return drop(e,'holy')
+  for(const t of traps)if(t.active&&distance(p,t.g.position)<1.32&&
+   visible(origin.copy(t.g.position).setY(.28),e.chest)){
+   trigger(t,e)
+   if(!e.live)return
+  }
+  if(e.stun>0){e.stun=max(0,e.stun-dt);e.pace=0;return}
+  if(d<7){
+   near=true
+   if(callDelay<=0){sound('thrall',e);callDelay=tide?.62:1.29}
+  }
+  e.wait-=dt
+  if(e.swing>0){
+   const before=e.swing
+   e.swing=max(0,before-dt);e.pace*=max(0,1-10*dt)
+   if(before>.26&&e.swing<=.26&&d<1.58&&damageDelay<=0&&visible(e.chest,hero)){
+    damage(e,tide?6:4);damageDelay=.46
+   }
+  }else if(d<1.34&&e.wait<=0&&visible(e.chest,hero)){
+   e.angle=atan2(hero.x-p.x,hero.z-p.z);e.swing=.62;e.wait=1.28
+   sound('thrallClaw',e)
+  }else pursue(e,dt,d)
+ }
+ // Resolve contact even during a swing. Charging through the front
+ // rank pushes runners aside without trapping the camera in a body.
+ function separate(e){
+  const p=e.g.position
+  let x=0,z=0
+  for(const f of crowd)if(f!==e&&f.live){
+   const dx=p.x-f.g.position.x,dz=p.z-f.g.position.z,r2=dx*dx+dz*dz
+   if(r2>=.58*.58||!r2)continue
+   const push=.42*(.58/Math.sqrt(r2)-1)
+   x+=dx*push;z+=dz*push
+  }
+  const dx=p.x+x-hero.x,dz=p.z+z-hero.z,d=hypot(dx,dz)
+  if(d<.86){
+   x+=.86*(d?dx/d:sin(e.angle))-dx
+   z+=.86*(d?dz/d:cos(e.angle))-dz
+  }
+  if(x||z)moveBy(p,x,z,.245)
+ }
+ function tick(dt,ms){
+  const start=idx(hero.x,hero.z)
+  if((alive||ms.bell||ms.font||ms.escape)&&cell!==start){
+   flood(start,walkable,field);cell=start
+  }
+  director(dt,ms)
+  damageDelay-=dt;callDelay-=dt;near=false
+  for(const e of crowd){
+   if(e.live)step(e,dt)
+   else if(e.fall>0){e.fall+=dt*1.42;if(e.fall>=1)e.fall=0}
+  }
+  for(const e of crowd)if(e.live)separate(e)
+  draw(crowd)
+ }
+ function trace(ray,best){
+  let target,zone
+  function limb(e,a,b,radius){
+   const d2=ray.distanceSqToSegment(a,b,hit)
+   if(d2>radius*radius)return
+   const d=max(0,hit.distanceTo(ray.origin)-Math.sqrt(radius*radius-d2))
+   if(d<best){target=e;best=d;zone='limb'}
+  }
+  for(const e of crowd)if(e.live){
+   if(ray.distanceSqToPoint(e.chest)>2.56)continue
+   const p=e.g.position
+   const width=.29*e.size
+   box.min.set(p.x-width,.024,p.z-width)
+   box.max.set(p.x+width,e.chest.y+.22,p.z+width)
+   if(box.max.y>0&&ray.intersectBox(box,hit)){
+    const d=hit.distanceTo(ray.origin)
+    if(d<best){target=e;best=d;zone='body'}
+   }
+   sphere.center.copy(e.head);sphere.radius=.175*e.size
+   if(ray.intersectSphere(sphere,hit)){
+    const d=hit.distanceTo(ray.origin)
+    if(d<best){target=e;best=d;zone='head'}
+   }
+   for(const l of e.limbs){
+    limb(e,l.shoulder,l.elbow,.092)
+    limb(e,l.elbow,l.hand,.065)
+    limb(e,l.knee,l.foot,.092)
+   }
+  }
+  if(target)return {target,zone,best}
+ }
+ // A dense front rank impedes a sprint. Backing away and moving
+ // through a gap always work, even when surrounded.
+ function stride(dx,dz){
+  if(!near)return 1
+  let pressure=0
+  const length=hypot(dx,dz)
+  for(const e of crowd)if(e.live&&e.age>.53&&e.stun<=0){
+   const x=e.g.position.x-hero.x,z=e.g.position.z-hero.z
+   if(x*x+z*z<1.62**2&&dx*x+dz*z>.39*length)pressure++
+  }
+  return max(.53,1-pressure*.17)
+ }
+ function jab(dir){
+  let count=0
+  for(const e of crowd)if(e.live&&distance(e.g.position,hero)<1.83&&
+    hit.subVectors(e.g.position,hero).setY(0).normalize().dot(dir)>.39&&visible(hero,e.chest)){
+   drop(e,'stake');if(++count===3)break
+  }
+  return count
+ }
+ reset()
+ return {crowd,reset,tick,drop,purge,toll,trace,jab,stride,spawn,get near(){return near},get alive(){return alive}}
+}
