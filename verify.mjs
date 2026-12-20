@@ -67,6 +67,39 @@ const {handling}=await import('./docs/handling.js')
 const {bats}=await import('./docs/bats.js')
 const {V}=await import('./docs/scene.js')
 {
+ const {lightning}=await import('./docs/storm.js')
+ const {weatherSamples,weatherRate}=await import('./docs/weather-audio.js')
+ const samples=weatherSamples()
+ for(const [channels,seconds] of [[samples.rain,6],[samples.thunder,4]]){
+  assert.equal(channels.length,2)
+  for(const c of channels){
+   assert.equal(c.length,seconds*weatherRate)
+   assert(c.every(v=>Number.isFinite(v)&&Math.abs(v)<=1))
+   assert(c.some(v=>Math.abs(v)>.1))
+  }
+ }
+ for(const hz of [20,60,120]){
+  const strike=lightning(),flashes=[],rolls=[]
+  let previous=0
+  for(let frame=0;frame<60*hz;frame++){
+   const t=frame/hz
+   const {intensity}=strike(t,true,kind=>{assert.equal(kind,'thunder');rolls.push(t)})
+   assert(intensity>=0&&intensity<=1)
+   if(intensity>0&&!previous)flashes.push(t)
+   previous=intensity
+  }
+  assert(flashes.length>=4)
+  for(const [i,t] of flashes.entries()){
+   if(i)assert(t-flashes[i-1]>8)
+   if(t<58)assert(rolls[i]-t>.5&&rolls[i]-t<1.8)
+  }
+  // Rewinding for a new assault cancels pending strikes and their echoes.
+  const silence=()=>assert.fail('Unexpected thunder on restart')
+  for(const t of [0,3.12,3.21,0,1])assert.equal(strike(t,false,silence).intensity,0)
+ }
+ console.log('Storm timing, restart, flash setting and stereo samples passed')
+}
+{
  // Exercise the real post-processing order with both cameras and quality tiers.
  // The weapon must never contribute to the depth buffer used for the mist.
  const {film}=await import('./docs/film.js')
@@ -206,6 +239,18 @@ if(!mobile){
  assert(g.arsenal[0].magazine.position.y<-.35)
  run(1);assert.equal(g.params().ammo[0],30);assert.equal(g.params().reserve[0],146)
  console.log('Dual mouse buttons, optic alignment through recoil and magazine exchange passed')
+}
+// Mobile uses cached sunlight, but opaque vampire meshes must still
+// participate in the lightning depth pass. Exclude the contact decal.
+for(const e of g.monsters){
+ let casters=0
+ e.g.traverse(o=>{
+  if(!o.isMesh||!o.layers.isEnabled(3))return
+  assert(!o.material.transparent)
+  assert.equal(o.castShadow,!mobile)
+  casters++
+ })
+ assert(casters>10&&!e.shadow.layers.isEnabled(3))
 }
 let stats={meshCount:0,triangles:0}
 for(let scene of [g.scene,g.rig])scene.traverse(o=>{if(!o.isMesh)return;stats.meshCount++;stats.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite))})

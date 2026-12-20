@@ -1,3 +1,4 @@
+import {storm} from './storm.js'
 import {glassLight} from './scenery.js'
 import {dusk,particles} from './atmosphere.js'
 import {ossuary,darkness} from './ossuary.js'
@@ -144,6 +145,9 @@ export function cathedral(scene){
  return o}
  // Capture the solid roof sections and west masonry before batching.
  // Empty space between rafters and broken panels cannot hold a bolt.
+ // Keep the columns and pews in their own batches so lightning can cast
+ // their silhouettes indoors without including the sealed exterior walls.
+ const furnishings=group(scene)
  const mounts=[]
  function support(...args){
   const o=block(...args)
@@ -178,6 +182,7 @@ export function cathedral(scene){
  }
 
  
+ const pillarStart=env.children.length
  let x=s*4;obstacle(x,z,1.35,1.35,9)
  pool(fx,x,z,4.6,4.6,0,.95)
  for(let [y,a,b,h] of [[.14,.85,.88,.28],[.37,.66,.8,.2],[.53,.61,.66,.13],[3.4,.49,.55,5.8],[6.3,.65,.54,.32],[6.55,.79,.67,.21],[6.73,.8,.8,.15],[10,.44,.5,6.4]]){
@@ -185,6 +190,7 @@ export function cathedral(scene){
  }
  for(let a=0;a<8;a++){let t=a*PI/4;cyl(env,stone,x+.5*Math.cos(t),3.41,z+.5*Math.sin(t),.1,.14,5.76,8)}
  for(let y of [.65,3.85,6.1,6.85])cyl(env,rock,x,y,z,.68,.68,.105)
+ furnishings.add(...env.children.slice(pillarStart))
  if(z<12.5)arch(x,6.7,z,x,6.7,z+5,3.05,.24)
  arch(x,6.7,z,s*10,6.7,z,3.6,.22)
  if(s===1)arch(-4,6.7,z,4,6.7,z,5.45,.29)
@@ -231,6 +237,7 @@ export function cathedral(scene){
  }
  }
  for(let z of [-7.5,-2.5,2.5,7.5]){
+ const pewStart=env.children.length
  let x=s*2.18;obstacle(x,z,2.28,.79,1)
  block(wood,x,.48,z,2.24,.14,.75);block(wood,x,.74,z+.34,2.24,.54,.12).rotation.x=.12
  block(wood,x,1.02,z+.38,2.34,.08,.17)
@@ -251,6 +258,7 @@ export function cathedral(scene){
   box(env,brass,xx,.834,z+.463,.076,.016,.008)
  }
  for(let k of [-1,1]){block(wood,x+k*1.05,.4,z,.14,.8,.83);block(wood,x+k*1.05,.85,z,.18,.1,.88)}
+ furnishings.add(...env.children.slice(pewStart))
  pool(fx,x,z,4.2,2.6,0,.95)
  }
  for(let z=-14;z<=14;z+=2)block(border,s*1.05,.001,z,.024,.01,1.96)
@@ -270,14 +278,17 @@ export function cathedral(scene){
   support(wood,x,11.64,0,.39,.38,29.9)
   for(let z=-12.5;z<15;z+=5)block(iron,x,11.636,z,.415,.408,.16)
  }
- // The shattered roof lets the sun reach the nave.
+ // The shattered roof lets the sun and rain reach the nave.
+ const gaps=Array.from({length:20},()=>[])
  for(let s of [-1,1])for(let i=0;i<20;i++){
  let w=rand(3.4,9.2),z=-14.25+1.5*i
+ gaps[i].push(s*(10-w))
  block(rock,s*(10-w/2),12.82,z,w,.42,1.49).rotation.z=-s*.094
  if(i%3===0)block(wood,s*5,12.38,z,10,.23,.28).rotation.z=-s*.1
  }
  const skyMesh=dusk(tex('vespers.webp'))
  scene.add(skyMesh)
+ const weather=storm(scene,gaps,skyMesh)
  for(let s of [-1,1])for(let i=0;i<22;i++){
  const len=rand(1,7),z=rand(-15,15)
  block(wood,s*(8-len*.46),12.24+rand(-.35,.24),z,len,.25,rand(.16,.38)).rotation.z=s*rand(-.35,.15)
@@ -337,6 +348,8 @@ export function cathedral(scene){
  for(let i=0;i<40;i++){let x=rand(-9,9),z=rand(-14,14);pool(fx,x,z,rand(.6,3),rand(.5,4),0,.33)}
  wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
  const fire=ossuary({env,fx,block,support,stone,rock,wood,brass,iron,arch,lights})
+ compact(furnishings)
+ for(const part of furnishings.children)part.layers.enable(3)
  compact(env)
  batchPanels(scene,shutters)
  const ambient=new T.HemisphereLight(0xa7c4e3,0x463c47,1.06);scene.add(ambient)
@@ -359,7 +372,7 @@ export function cathedral(scene){
  })
  for(const [i,l] of lights.entries())l.phase=i*7.33
  const dayFog=scene.fog.color.clone(),nightFog=new T.Color(0x020101)
- return {colliders,shutters,mounts,animate(t,escaped,dt,eye){
+ return {colliders,shutters,mounts,weather,animate(t,escaped,dt,eye){
   const dark=darkness(eye.x,eye.z)
   skyMesh.position.copy(eye)
   skyMesh.material.uniforms.clock.value=t

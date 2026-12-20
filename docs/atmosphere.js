@@ -30,7 +30,7 @@ export function dusk(clouds){
  clouds.wrapT=T.ClampToEdgeWrapping
  const sky=new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
-  uniforms:{skyPlate:{value:clouds},mist:{value:weather()},clock:{value:0}},
+  uniforms:{flash:{value:0},sideSign:{value:1},skyPlate:{value:clouds},mist:{value:weather()},clock:{value:0}},
   vertexShader:`varying vec3 ray;
    void main(){
     ray=position;
@@ -38,7 +38,7 @@ export function dusk(clouds){
    }`,
   fragmentShader:`varying vec3 ray;
    uniform sampler2D skyPlate,mist;
-   uniform float clock;
+   uniform float clock,flash,sideSign;
    void main(){
     vec3 d=normalize(ray);
     float alt=asin(clamp(d.y,-1.,1.));
@@ -84,6 +84,8 @@ export function dusk(clouds){
     // Thin moving foreground cloud occasionally veils the lunar limb.
     float veil=texture2D(mist,d.xz*1.3+wind*2.1).r;
     c=mix(c,vec3(.064,.10,.16),smoothstep(.55,.94,veil)*.68*exp(-dist*2.));
+    float fire=length(d-normalize(vec3(.21*sideSign,.73,-1.)));
+    c+=flash*vec3(.4,.61,1.)*(.065+.62*exp(-fire*3.))*(.58+veil);
     gl_FragColor=vec4(c,1.);
    }`
  })

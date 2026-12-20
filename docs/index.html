@@ -102,7 +102,8 @@
 <label>Music volume <output id="musicOut"></output><input type="range" min="0" max="100" id="music"></label>
 <label>Look sensitivity <output id="senseOut"></output><input type="range" min="10" max="100" id="sense"></label>
 <label>Graphics quality<select id="quality"><option value="0.75">Performance</option><option value="1">Balanced</option><option value="1.5">High</option></select></label>
-<label class="toggle">Camera motion<input type="checkbox" id="motion"></label></div>
+<label class="toggle">Camera motion<input type="checkbox" id="motion"></label>
+<label class="toggle">Lightning flashes<input type="checkbox" id="lightning"></label></div>
 <div id="mapView" hidden><h2>Field map</h2><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark objectives and supplies.</p><button data-panel="paused">Back to pause</button></div>
 <div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
 <div id="end" hidden><h2></h2><p></p><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
@@ -110,14 +111,14 @@
 <script type="importmap">
 {
   "imports": {
-    "./atmosphere.js": "./atmosphere.js?v=62966df2ee79",
+    "./atmosphere.js": "./atmosphere.js?v=41a093db4913",
     "./bats.js": "./bats.js?v=2bdc969cfb4e",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
     "./coven.js": "./coven.js?v=5a235ee81049",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
     "./film.js": "./film.js?v=ec67c628d0d3",
     "./finish.js": "./finish.js?v=3f325615c5f3",
-    "./game.js": "./game.js?v=29cb18720b52",
+    "./game.js": "./game.js?v=16ab9fc29042",
     "./gear.js": "./gear.js?v=3ec161de5f6f",
     "./handling.js": "./handling.js?v=4390138dd9d1",
     "./holy.js": "./holy.js?v=62621eebdab8",
@@ -132,18 +133,20 @@
     "./report.js": "./report.js?v=448a545cbbca",
     "./ritual.js": "./ritual.js?v=cecdee4adb9a",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
-    "./scene.js": "./scene.js?v=00867fe3a829",
+    "./scene.js": "./scene.js?v=60223651f5b4",
     "./scenery.js": "./scenery.js?v=ca693eb055c2",
     "./shove.js": "./shove.js?v=4c158f15025a",
     "./soundtrack.js": "./soundtrack.js?v=e4adac55783e",
+    "./storm.js": "./storm.js?v=c90c4e6be1e2",
     "./thrall-fall.js": "./thrall-fall.js?v=37fe5809145b",
     "./thrall-model.js": "./thrall-model.js?v=9ade92310a32",
     "./thralls.js": "./thralls.js?v=ed3f1ca43815",
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=74c6a7bbe490",
+    "./weather-audio.js": "./weather-audio.js?v=fb337dcccca2",
     "./wings.js": "./wings.js?v=3b319a103b9f"
   }
 }
 </script>
-<script type="module" src="main.js?v=8e4b430c5692"></script>
+<script type="module" src="main.js?v=f08c7260f771"></script>
 </body></html>

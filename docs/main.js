@@ -1,3 +1,4 @@
+import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots} from './layout.js'
 import {guns,snares} from './gear.js'
@@ -21,9 +22,9 @@ document.fonts.load("500px Anton").then(()=>{
  for(let i=0;i<150;i++){ctx.globalAlpha=rnd()*.7;let x=rnd()*960,y=rnd()*942;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rnd()*100,y-10-rnd()*120);ctx.lineWidth=rnd()*1.6;ctx.stroke()}
 })
 for(let i=0;i<(handheld?14:45);i++){let e=document.createElement('i');e.style.cssText='left:'+Math.random()*95+'%;bottom:'+Math.random()*50+'%;width:'+(1+Math.random()*2)+'px;height:'+Math.random()*4+'px;animation-delay:-'+Math.random()*16+'s;animation-duration:'+(6+Math.random()*10)+'s';$('#ash').append(e)}
-const pref={vol:65,music:65,sense:43,quality:1,motion:!handheld}
+const pref={vol:65,music:65,sense:43,quality:1,motion:!handheld,lightning:!matchMedia('(prefers-reduced-motion: reduce)').matches}
 try{Object.assign(pref,JSON.parse(localStorage.getItem('lastLightSettings')))}catch{}
-let ac,master,playCue,soundtrack,muted=false
+let ac,master,playCue,soundtrack,rain,muted=false
 function audioInit(){
  if(!window.AudioContext)return
  if(ac&&ac.state!=='closed'){if(ac.state!=='running')ac.resume().catch(()=>{});return}
@@ -34,14 +35,17 @@ function audioInit(){
  for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1
  playCue=makeSoundBank(ac,master,noise)
  soundtrack=createSoundtrack(ac,master,state,pref.music)
+ rain=weatherAudio(ac,master);rain.screen(state)
 }
 function sound(type,location){
+ if(type==='weather')return rain?.zone(location.area)
  if(!ac||muted||ac.state==='closed'||ac.state==='interrupted')return
+ if(type==='thunder')return rain?.thunder()
  if(!soundtrack?.cue(type,location))playCue?.(type,location)
 }
 function volume(){if(master)master.gain.value=muted?0:pref.vol*.007;$('#audio use').setAttribute('href',muted||!pref.vol?'#mute':'#sound')}
-for(let key in pref){let el=$('#'+key),out=$('#'+key+'Out');if(key==='motion')el.checked=pref[key];else el.value=pref[key];if(out)out.value=pref[key]+'%'
- el.oninput=()=>{pref[key]=key==='motion'?el.checked:+el.value;if(out)out.value=el.value+'%';try{localStorage.setItem('lastLightSettings',JSON.stringify(pref))}catch{}if(key==='vol'){muted=false;volume();sound('ui')}else if(key==='music')soundtrack?.volume(pref.music);else game?.resize()}}
+for(let key in pref){let el=$('#'+key),out=$('#'+key+'Out');if(el.type==='checkbox')el.checked=pref[key];else el.value=pref[key];if(out)out.value=pref[key]+'%'
+ el.oninput=()=>{pref[key]=el.type==='checkbox'?el.checked:+el.value;if(out)out.value=el.value+'%';try{localStorage.setItem('lastLightSettings',JSON.stringify(pref))}catch{}if(key==='vol'){muted=false;volume();sound('ui')}else if(key==='music')soundtrack?.volume(pref.music);else game?.resize()}}
 volume()
 document.addEventListener('pointerdown',audioInit,{capture:true})
 document.addEventListener('visibilitychange',()=>{
@@ -79,7 +83,7 @@ reflectFullscreen()
 window.addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat)fullscreen()})
 let state='home',game,sub,loading=false
 function screen(name){
- state=name;soundtrack?.screen(name);for(let id of ['home','brief','world','hud','utility','art','ash'])$('#'+id).hidden=!({home:['home','utility','art','ash'],brief:['brief','art'],play:['world','hud'],paused:['world'],end:['world']}[name].includes(id))
+ state=name;soundtrack?.screen(name);rain?.screen(name);for(let id of ['home','brief','world','hud','utility','art','ash'])$('#'+id).hidden=!({home:['home','utility','art','ash'],brief:['brief','art'],play:['world','hud'],paused:['world'],end:['world']}[name].includes(id))
  panel(['paused','end'].includes(name)?name:null)
 }
 function panel(name){

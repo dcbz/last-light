@@ -23,6 +23,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let audioWarning=false
  function sound(type,e){
   try{
+   if(type==='weather')return playSound(type,{area:e})
    if(!e)return playSound(type)
    const p=e.g.position,dx=p.x-hero.x,dz=p.z-hero.z,right=cam.matrixWorld.elements
    const distance=Math.hypot(dx,dz)
@@ -42,7 +43,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let scene=new T.Scene(),cam=new T.PerspectiveCamera(71,1,.04,65)
  scene.background=new T.Color(0x282e39);scene.fog=new T.FogExp2(0x344352,.031)
  cam.rotation.order='YXZ'
- const {colliders,shutters,mounts,animate}=cathedral(scene)
+ const {colliders,shutters,mounts,weather,animate}=cathedral(scene)
  const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=[weapon(rig,false),weapon(rig,true),weapon(rig,false,true)],jab=stakeRig(rig),blade=execution(scene)
  const sky=new T.HemisphereLight(0xffedde,0x9b9aaa,1.7);rig.add(sky)
  let rim=new T.DirectionalLight(0xffd5a2,3.9);rim.position.set(-4,6,-4);rig.add(rim)
@@ -177,7 +178,10 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  addEventListener('resize',resize);resize()
  for(let i=0;i<8;i++){
   const enemy=vampire(scene,i)
-  if(touch)enemy.g.traverse(o=>{o.castShadow=false})
+  enemy.g.traverse(o=>{
+   if(o.castShadow)o.layers.enable(3)
+   if(touch)o.castShadow=false
+  })
   monsters.push({...enemy,id:i})
  }
  for(let i=0;i<3;i++){
@@ -592,6 +596,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
    const n=monsters.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===area).length
    say(names[area]+'  ·  '+(n?n+' vampires':'No vampires'),1.34)
   }
+  sound('weather',area)
   lastSector=area
  }
  writeHud('#area',names[area])
@@ -755,10 +760,11 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
  for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
  const dark=animate(stats.time,mission.state.escape,dt,renderCam.position)
+ const flash=weather(renderer,stats.time,renderCam.position,pref.lightning!==false,sound)
  if(dark>0&&(crackle-=dt)<=0){
   sound('torch');crackle=rand(.34,1.14)
  }
- sky.intensity=1.7-1.58*dark;front.intensity=2.4-2.21*dark;rim.intensity=3.9-3.62*dark
+ sky.intensity=1.7-1.58*dark;front.intensity=2.4-2.21*dark+flash*4.3;rim.intensity=3.9-3.62*dark
  weaponLight.intensity*=1-.81*dark
  weaponLight.color.setRGB(1,.717-.41*dark,.45-.39*dark)
  if(!muzzle&&!victim){
