@@ -1,5 +1,5 @@
 export const guns=[
- {name:'Rifle',cap:30,stock:150,reload:1.65,delay:.092,desc:'Automatic fire. Short bursts keep the red dot steady.'},
+ {name:'Rifle',cap:30,stock:150,reload:1.65,delay:.092,desc:'Heavy hip recoil. Aim down sights for tight bursts at range.'},
  {name:'Crossbow',cap:1,stock:23,reload:1.06,delay:.61,desc:'Quiet bolts pin only against a nearby wall or ceiling.'},
  {name:'Shotgun',cap:6,stock:36,reload:2.25,delay:.79,desc:'Ten silver pellets per shell. Devastating within five metres.'}
 ]

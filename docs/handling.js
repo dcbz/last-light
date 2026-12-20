@@ -10,21 +10,34 @@ export function handling(){
   get lift(){return lift},get drift(){return drift},get kick(){return kick},
   get run(){return run},
   cone(ads,bow){
-   return (bow?.0025:.0055)*(1-ads)**2+(.009*pace+.014*run+.019*heat)*(1-.92*ads)
+   if(bow)return .0025*(1-ads)**2+(.009*pace+.014*run+.019*heat)*(1-.92*ads)
+   return .016*(1-ads)**2+(.016*pace+.024*run+.038*heat)*(1-.96*ads)
   },
   turn(x,y){pan=limit(pan+x*.13,-.055,.055);tilt=limit(tilt+y*.1,-.042,.042)},
   impulse(bow,ads,pump=false){
-   const power=bow?.4:(pump?3.25:1)*(1-.48*ads)
+   const hip=1-ads
    const pattern=[.18,-.22,-.53,-.26,.12,.39,.41,.31,.14,-.38,-.56,-.34]
    const side=pattern[burst%pattern.length]+rand(-.17,.17)
-   lift=Math.min(.136,lift+power*(.014+heat*.006))
-   drift=limit(drift+side*power*.014,-.054,.054)
-   kick=bow?.6:pump?1.6:1;twist=side;heat=Math.min(1,heat+(bow?.1:.176));burst++;wait=.116
+   if(bow){
+    lift=Math.min(.136,lift+.4*(.014+heat*.006))
+    drift=limit(drift+side*.0056,-.054,.054)
+    kick=.6
+   }else{
+    const climb=pump?.023+.053*hip:.0066+.0174*hip+heat*(.0028+.0092*hip)
+    const sway=pump?.022+.052*hip:.0055+.0225*hip
+    // Ease into the recoil limit. Raising the sights mid-burst preserves existing climb.
+    const ceiling=.112+.133*hip
+    lift+=Math.min(climb,Math.max(0,ceiling-lift)*.34)
+    drift=limit(drift+side*sway,-.077,.077)
+    kick=(pump?1.6:1)*(1+.31*hip)
+   }
+   twist=side;heat=Math.min(1,heat+(bow?.1:.176));burst++;wait=.116
   },
   tick(dt,moving,sprint,strafe){
    wait-=dt
    if(wait<0){
-    lift=damp(lift,0,10,dt);drift=damp(drift,0,9,dt);heat=damp(heat,0,7.8,dt)
+    const elapsed=Math.min(dt,-wait)
+    lift=damp(lift,0,10,elapsed);drift=damp(drift,0,9,elapsed);heat=damp(heat,0,7.8,elapsed)
     if(wait<-.18)burst=0
    }
    kick=damp(kick,0,21,dt);pan=damp(pan,0,12,dt);tilt=damp(tilt,0,12,dt)
@@ -41,7 +54,7 @@ export function handling(){
    const down=swap/.36, running=run*hip
    const dx=sway*(Math.sin(bob*.5)*pace*.012+Math.cos(time*1.65)*.002-pan*.37)
    const dy=sway*(Math.sin(bob)*pace*.01+Math.sin(time*2.01)*.002-tilt*.36)
-   const pitch=hip*.124+kick*(.053-.041*ads)+reload*.15-slap*.04-down*.47-running*.27+tilt*sway
+   const pitch=hip*.124+kick*(.012+(bow?.041:.063)*hip)+reload*.15-slap*.04-down*.47-running*.27+tilt*sway
    const yaw=hip*.141+reload*.39+running*.43+kick*twist*.014*hip+pan*sway
    const roll=hip*(-.042-.048*lean)-reload*.97-running*.64+twist*kick*.045*hip
    g.rotation.set(pitch,yaw,roll,'YXZ')

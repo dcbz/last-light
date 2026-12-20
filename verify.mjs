@@ -15,7 +15,7 @@ const {execFileSync}=await import('node:child_process')
 execFileSync(process.execPath,['versions.mjs','--check'])
 const elements={},events={},captures=new Map()
 class MockElement {
- style={};getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}}
+ style={setProperty(k,v){this[k]=v}};getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}}
  append(child){this.child=child}
  listeners={};firstElementChild={style:{}};classList={add(){},remove(){},toggle(){}}
  getBoundingClientRect(){return {left:0,top:0,width:innerWidth,height:innerHeight}}
@@ -182,7 +182,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,aimDir,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -1446,5 +1446,44 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
   assert(button['aria-pressed']==='false'&&Math.abs(normal-g.cam.fov)<.1)
  }
  console.log('Live key changes, swaps, saved controls, HUD prompts and hold / toggle aim passed')
+}
+// Compare actual shot rays with no player correction, at the same aim point.
+{
+ Object.assign(controls.keys,profile(mobile).keys)
+ controls.toggleAim=false
+ const gap=()=>parseFloat(elements['#reticle'].style['--gap'])
+ function burst(aimed,weapon=0){
+  solo(0,weapon).hp=0
+  if(aimed)elements['#world'].child.onmousedown({button:2})
+  run(.5)
+  g.aim(0,g.hero.y,0)
+  const initial=gap(),shots=weapon===0?5:1
+  let error=0
+  for(let i=0;i<shots;i++){
+   g.fire()
+   const {x,y,z}=g.aimDir
+   error+=10*Math.hypot(x,y)/-z
+   run(.1)
+  }
+  assert.equal(g.stats().shots,shots)
+  const lift=g.weaponMotion.lift,expanded=gap()
+  assert(Math.abs(g.cam.rotation.x-lift)<.001)
+  run(1)
+  assert(g.weaponMotion.lift<.0001&&Math.abs(g.weaponMotion.drift)<.0001)
+  assert.equal(gap(),initial)
+  return {lift,error,initial,expanded}
+ }
+ const hip=burst(false),aimed=burst(true)
+ assert(hip.lift>.13&&hip.lift<.16&&aimed.lift<.045)
+ assert(hip.lift>aimed.lift*3&&hip.error>aimed.error*2)
+ assert(hip.expanded>hip.initial*1.5)
+ const pump=burst(false,2),braced=burst(true,2)
+ assert(pump.lift>braced.lift*3)
+ solo(0,{primary:2,secondary:0,trap:0,modified:true}).hp=0
+ run(.1)
+ assert.equal(gap(),hip.initial)
+ assert(pump.initial>gap()*2)
+ console.log('Five-shot rifle climb in degrees, hip / aimed',...[hip,aimed].map(b=>(b.lift*180/Math.PI).toFixed(1)))
+ console.log('Shot direction, camera climb, recovery, buckshot and silver slug reticles passed')
 }
 }finally{unlinkSync('docs/test-module.mjs')}

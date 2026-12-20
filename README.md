@@ -127,7 +127,7 @@ Your primary can take a suppressor, a repeating bow mechanism or silver slugs. T
 
 The hit marker pulses on each shot that deals damage. White indicates a body or limb hit, gold a headshot, and red a vampire knockdown or thrall kill. A knockdown still needs a finisher.
 
-The rifle kicks upward and drifts sideways during sustained fire. Fire short bursts to let it settle. Moving and sprinting widen hip-fire spread. Use the red dot to tighten your group. The crossbow stays quiet, with a single silver bolt per reload. Check your accuracy and headshots in the debrief.
+Hip fire works best up close. The rifle climbs and pulls sideways as you hold the trigger. Watch the crosshair widen as you move or keep firing. Pause between bursts to let it settle. Aim down sights to steady the rifle or shotgun and tighten your grouping at range. The crossbow stays quiet, with a single silver bolt per reload. Check your accuracy and headshots in the debrief.
 
 Balanced and High add bloom. On supported desktops they also add HDR lighting and screen-space contact shadows. Performance skips those passes. Phones use lower-resolution textures and cached shadows.
 

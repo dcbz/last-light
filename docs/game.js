@@ -186,9 +186,11 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
  }})
+ let viewportHeight=0
  function resize(){
  const bounds=$('#world').getBoundingClientRect()
  const w=bounds.width||innerWidth,h=bounds.height||innerHeight,aspect=w/h
+ viewportHeight=h
  const cap=Math.sqrt((touch?850000:4300000)/(w*h))
  renderer.setPixelRatio(Math.min(devicePixelRatio,Number(pref.quality),cap))
  renderer.setSize(w,h,false)
@@ -530,6 +532,12 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   else if(caught)say('Consecrated  ·  '+caught+' soaked')
   mission.splash(p)
  }
+ function buckshot(){
+  return weaponId===2&&!(loadout.modified&&loadout.primary===2)
+ }
+ function shotSpread(outerPellet){
+  return weaponMotion.cone(ads,weaponId===1)+(outerPellet?.062-.019*ads:0)
+ }
  function fire(){
  if(fireWait>0||reload>0||gameOver||!playing||stab||push.busy)return
  if(!ammo[weaponId]){if(reserve[weaponId])reloadNow();else say('Empty  ·  switch weapons');return}
@@ -544,10 +552,11 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   const reach=suppressed?7:pump?22:17
   hunters.hear(hero,reach);horde.hear(hero,reach)
  }
- cam.rotation.set(pitch+weaponMotion.lift,yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
+ cam.rotation.set(clamp(pitch+weaponMotion.lift,-1.557,1.557),yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
  let hit=false,head=false,finishHit=false,impact,reactions=0
- for(let pellet=0;pellet<(pump&&!modified?10:1);pellet++){
- const {target:e,part,point,normal,wood,zone}=aimHit(weaponMotion.cone(ads,bow)+(pellet?.062-.019*ads:0))
+ const count=buckshot()?10:1
+ for(let pellet=0;pellet<count;pellet++){
+ const {target:e,part,point,normal,wood,zone}=aimHit(shotSpread(pellet>0))
  let trace=trails.find(t=>!t.o.visible)
  if(trace){
  let a=new V(.085*(1-ads),-.16+.039*ads,-1.22).applyQuaternion(cam.quaternion).add(hero)
@@ -760,7 +769,9 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  writeHud('#rounds',String(ammo[weaponId]).padStart(2,'0'));writeHud('#reserve','/ '+reserve[weaponId])
  let angle=(-yaw*180/PI%360+360)%360
  writeHud('#compass',compass[Math.round(angle/45)%8]+'  '+String(Math.floor(angle)).padStart(3,'0')+'°')
- $('#reticle').style.transform='translate(-50%,-50%) scale('+(1+weaponMotion.cone(ads,weaponId===1)*31+(weaponId===2?.8:0)+weaponMotion.kick*.27)+')'
+ // Project the shot cone into CSS pixels, keeping the dot and ticks a constant size.
+ const radius=.5*viewportHeight*cam.projectionMatrix.elements[5]*shotSpread(buckshot())
+ $('#reticle').style.setProperty('--gap',Math.round(Math.max(7,radius))+'px')
  if(hitTime>0){
   const m=$('#marker')
   m.style.opacity=String(Math.min(1,hitTime*9))
@@ -829,7 +840,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  ads+=((aiming&&reload<=0&&swapTime<=0?1:0)-ads)*(1-Math.exp(-dt*18))
  const slideLean=pref.motion?stride.lean*(1-ads):0
  cam.fov=baseFov-ads*24+(pref.motion?weaponMotion.run*4+slideLean*5:0);cam.updateProjectionMatrix()
- cam.rotation.set(pitch+weaponMotion.lift,yaw+weaponMotion.drift,pref.motion?-.015*x*(1-ads)-.065*slideLean:0,'YXZ')
+ cam.rotation.set(clamp(pitch+weaponMotion.lift,-1.557,1.557),yaw+weaponMotion.drift,pref.motion?-.015*x*(1-ads)-.065*slideLean:0,'YXZ')
  let renderCam=cam
  const before=stab
  stab=Math.max(0,stab-dt)
