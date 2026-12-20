@@ -1,5 +1,7 @@
+import {glassLight} from './scenery.js'
+import {dusk,particles} from './atmosphere.js'
 import {ossuary,darkness} from './ossuary.js'
-import {wings} from './wings.js'
+import {wings,braziers} from './wings.js'
 import * as T from './three.js'
 import {handheld} from './touch.js'
 import {mergeGeometries} from './merge.js'
@@ -224,7 +226,7 @@ export function cathedral(scene){
  for(let j of [-1,1])line(env,rock,[s*(s<0?9.82:9.54),8.1,zz+j*.5],[s*(s<0?9.82:9.54),8.88,zz],.13)
  }
  if(s<0){
- shaft(fx,-9.9,6.15,z,z===0||z===-10?5.6:11,2.25,3.52,.065,z===0||z===-10?1.34:2.64);glow(fx,-9.62,6,z,0xffb14f,5,7,.66)
+ glow(fx,-9.62,6,z,0xffb14f,5,7,.66)
  pool(fx,-6.7,z,6,3.2,0xf7943f,.11)
  }
  }
@@ -274,13 +276,8 @@ export function cathedral(scene){
  block(rock,s*(10-w/2),12.82,z,w,.42,1.49).rotation.z=-s*.094
  if(i%3===0)block(wood,s*5,12.38,z,10,.23,.28).rotation.z=-s*.1
  }
- const sky=new T.MeshBasicMaterial({map:tex('clouds.webp'),side:T.BackSide,fog:false})
- sky.color.setScalar(1.38)
- const dome=new T.SphereGeometry(44,36,24)
- const coords=dome.attributes.uv
- for(let i=0;i<coords.count;i++)coords.setY(i,.31+coords.getY(i)*.52)
- const skyMesh=mesh(scene,dome,sky)
- skyMesh.rotation.y=-1.2
+ const skyMesh=dusk(tex('vespers.webp'))
+ scene.add(skyMesh)
  for(let s of [-1,1])for(let i=0;i<22;i++){
  const len=rand(1,7),z=rand(-15,15)
  block(wood,s*(8-len*.46),12.24+rand(-.35,.24),z,len,.25,rand(.16,.38)).rotation.z=s*rand(-.35,.15)
@@ -293,6 +290,7 @@ export function cathedral(scene){
  glow(fx,0,y+.3,z,0xffb269,6,2,.4)
  }
  let rose=new T.MeshBasicMaterial({map:tex('rose.png'),fog:false});rose.color.multiplyScalar(1.08)
+ glassLight(fx,rose.map)
  mesh(env,new T.CircleGeometry(3.68,80),rose,0,8.6,-14.6)
  for(let [r,m] of [[3.75,brass],[3.97,rock],[4.17,stone]])mesh(env,new T.TorusGeometry(r,.12,10,72),m,0,8.6,-14.55)
  glow(fx,0,8.55,-14.45,0xff9c3c,13,13,.16)
@@ -341,19 +339,19 @@ export function cathedral(scene){
  const fire=ossuary({env,fx,block,support,stone,rock,wood,brass,iron,arch,lights})
  compact(env)
  batchPanels(scene,shutters)
- const ambient=new T.HemisphereLight(0xb3cadc,0x534d51,1.06);scene.add(ambient)
- const sun=new T.DirectionalLight(0xffce93,3.1);sun.position.set(-23,11,1.6);sun.target.position.set(5,0,-5);scene.add(sun.target);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-25,right:25,top:22,bottom:-22,near:.1,far:61});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
+ const ambient=new T.HemisphereLight(0xa7c4e3,0x463c47,1.06);scene.add(ambient)
+ const sun=new T.DirectionalLight(0xffbc79,3.1);sun.position.set(-.37,24,14.58);sun.target.position.set(5,0,-5);scene.add(sun.target);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-25,right:25,top:22,bottom:-22,near:.1,far:61});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
  for(let [x,y,z,p] of [[0,2.6,-11,38],[-8,3,5,30],[7,1.8,1,13],[0,4,11,9],[-8,3,-5,27]]){
   lights.push({x,y,z,p,r:10,color:0xff9b50})
  }
  for(const [x,y,z,p,c] of [[16.6,5,-2,57,0x83baff],[16,2,-13.9,16,0xff7425],[-3.5,2.95,-20,29,0xff953c],[4,3.4,-20,27,0xe26a31],[13.7,2.85,-20.3,44,0xff6032]]){
   lights.push({x,y,z,p,r:11,color:c})
  }
- const fill=new T.DirectionalLight(0x9ebdd6,.88);fill.position.set(1,4,-5);scene.add(fill)
- let dustGeo=new T.BufferGeometry(),dust=[]
+ const fill=new T.DirectionalLight(0x93b9ec,.88);fill.position.set(1,4,-5);scene.add(fill)
+ const dust=[]
  for(let i=0;i<(handheld?600:1900);i++)dust.push(rand(-10,10),rand(.01,10),rand(-15,15))
- dustGeo.setAttribute('position',new T.Float32BufferAttribute(dust,3))
- let motes=new T.Points(dustGeo,new T.PointsMaterial({map:soft,color:0xffce88,size:.032,transparent:true,opacity:.39,blending:T.AdditiveBlending,depthWrite:false}));scene.add(motes)
+ const motes=particles(dust,braziers)
+ scene.add(motes)
  // Keep the number of GPU lights fixed, including on the phone. Torches
  // beyond the nearest ten still draw flames, embers and spill on the floor.
  const lamps=Array.from({length:10},()=>{
@@ -364,10 +362,11 @@ export function cathedral(scene){
  return {colliders,shutters,mounts,animate(t,escaped,dt,eye){
   const dark=darkness(eye.x,eye.z)
   skyMesh.position.copy(eye)
+  skyMesh.material.uniforms.clock.value=t
   fire(t)
   scene.fog.color.copy(dayFog).lerp(nightFog,dark)
   scene.fog.density=.031+.063*dark
-  sun.intensity=3.1*(1-dark)
+  sun.intensity=3.5*(1-dark)
   fill.intensity=.88*(1-dark)
   swing=escaped?Math.min(1,swing+dt*.74):0
   const reveal=T.MathUtils.smoothstep(swing,0,1)
@@ -375,8 +374,8 @@ export function cathedral(scene){
   yard.visible=spill.visible=opening.visible=reveal>0
   opening.material.opacity=.51*reveal
   horizon.material.opacity=.9*reveal
-  ambient.intensity=(1.06-.35*reveal)*(1-dark)+.002*dark
-  motes.position.y=.17*Math.sin(t*.55);motes.position.x=.22*Math.sin(t*.4)
+  ambient.intensity=(.91-.35*reveal)*(1-dark)+.002*dark
+  motes.material.uniforms.clock.value=t
   for(const l of lights){
    const phase=l.phase
    const flutter=.96+.108*Math.sin(t*9+phase)+.07*Math.sin(t*17.8-phase)+.057*Math.cos(t*26.4+phase)

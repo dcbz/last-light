@@ -1,6 +1,9 @@
+import {garlands,skyline} from './scenery.js'
 import * as T from './three.js'
 import {V,PI,mesh,cyl,line,oval,pool,glow,lit,std,rand} from './scene.js'
 import {walls,portals,cover,floors} from './layout.js'
+
+export const braziers=[[-4,-18.6],[3.35,-20],[11.7,-20.62],[16,-16.8]]
 
 export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders}){
  const cold=lit(0x94c6eb),ember=lit(0xff8531),bone=std(0x918274),bark=wood.clone(),rust=std(0x41211f)
@@ -118,10 +121,11 @@ export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,flo
  cyl(env,bark,x,1.23,z,1.59,1.58,.12,12)
  colliders.push({x,z,w:.41,d:.41,h:8.7,kind:'trunk'})
  const trunk=[new V(x,1.18,z),new V(x+.19,2.86,z-.1),new V(x-.31,4.43,z+.14),new V(x+.21,5.96,z),new V(x-.13,7.42,z+.18),new V(x+.27,9.14,z+.49)]
+ const tips=[]
  function twig(a,dir,r,n){
   const b=a.clone().add(dir)
   line(env,bark,a.toArray(),b.toArray(),r,r*.64,6)
-  if(!n)return
+  if(!n){tips.push(b);return}
   for(let i of [-1,1]){
    const v=dir.clone().applyAxisAngle(new V(0,1,0),i*rand(.38,1.24)).multiplyScalar(rand(.47,.83))
    v.y+=rand(-.39,.57)
@@ -169,6 +173,8 @@ export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,flo
   const X=rand(10.5,22.6),Z=rand(-11.6,6.56),r=rand(.024,.177)
   let a=mesh(env,new T.IcosahedronGeometry(r,0),i%3?rock:rust,X,.031,Z);a.scale.y=.32;a.rotation.y=rand(-3,3)
  }
+ garlands(env,tips)
+ skyline(env)
  // Low rib vault, burial recesses and chains distinguish the crypt.
  support(rock,5.75,5.89,-20,26.51,.6,10.2);support(rock,16,5.26,-13.5,4.2,.29,3)
  for(const X of [-6.89,-1,7,14.65,18.5]){
@@ -206,7 +212,7 @@ export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,flo
   if(i%2===0)candles(X,-23.64,0,6)
  }
  colliders.push({x:5.75,z:-24.25,w:13.25,d:.39,h:5,kind:'niches'})
- for(const [X,Z] of [[-4,-18.6],[3.35,-20],[11.7,-20.62],[16,-16.8]]){
+ for(const [X,Z] of braziers){
   for(let k of [-1,1])line(env,iron,[X+.39*k,5.66,Z],[X,3.55,Z],.021)
   cyl(env,iron,X,3.42,Z,.37,.23,.23,9)
   cyl(env,ember,X,3.56,Z,.289,.23,.084,9);glow(fx,X,3.61,Z,0xff7119,3,2,.72)

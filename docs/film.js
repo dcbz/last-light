@@ -1,13 +1,14 @@
 import * as T from './three.js'
 import {handheld} from './touch.js'
+import {weather,air} from './atmosphere.js'
 
 // Render the cathedral and the close-focus weapon on separate depth layers.
-// The phone path combines both layers before grading and skips depth sampling.
+// All tiers use one world depth sample for the air. Only desktop adds AO.
 export function film(renderer,pref){
  const full=!handheld && renderer.extensions?.has('EXT_color_buffer_float')
  const format={type:full?T.HalfFloatType:T.UnsignedByteType}
  const combined=new T.WebGLRenderTarget(1,1,format)
- const world=full?new T.WebGLRenderTarget(1,1,{...format,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)}):null
+ const world=new T.WebGLRenderTarget(1,1,{...format,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
  const bloom=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{...format,depthBuffer:false}))
  const camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false
@@ -17,24 +18,36 @@ export function film(renderer,pref){
   vertexShader,depthTest:false,depthWrite:false,uniforms:{px,time,...uniforms},
   fragmentShader:'varying vec2 uv0;uniform vec2 px; uniform float time;\n'+code
  })
- const ao=full?pass({frame:{value:world.texture},depthMap:{value:world.depthTexture}},`
-  uniform sampler2D frame,depthMap;
-  float depth(vec2 uv){float z=texture2D(depthMap,uv).r;return 2.6/(65.-64.96*z);}
+ const aerial=pass({
+  frame:{value:world.texture},depthMap:{value:world.depthTexture},mist:{value:weather()},
+  inverseLens:{value:null},viewWorld:{value:null},darkness:{value:0},occlusion:{value:false}
+ },`
+  ${air}
+  uniform bool occlusion;
+  uniform sampler2D frame;
+  uniform highp sampler2D depthMap;
+  // The finisher camera and normal sight use different clip planes.
+  float depth(vec2 uv){
+   float z=texture2D(depthMap,uv).r*2.-1.;
+   return 1./(inverseLens[2][3]*z+inverseLens[3][3]);
+  }
   void main(){
    vec3 c=texture2D(frame,uv0).rgb;
    float d=depth(uv0);
    float occ=0.;
-   vec2 stepUV=px*clamp(72./max(d,.1),2.,20.);
-   vec2 axis=vec2(.71934,.69466);
-   for(int i=0;i<6;i++){
-    vec2 s=stepUV*axis*(.3+.13*float(i));
-    float a=d-depth(uv0+s),b=d-depth(uv0-s);
-    float nearEdge=smoothstep(.009,.14,min(a+b,.55))*(1.-smoothstep(.26,.85,max(abs(a),abs(b))));
-    occ+=nearEdge;
-    axis=mat2(.866,.5,-.5,.866)*axis;
+   if(occlusion){
+    vec2 stepUV=px*clamp(72./max(d,.1),2.,20.);
+    vec2 axis=vec2(.71934,.69466);
+    for(int i=0;i<6;i++){
+     vec2 s=stepUV*axis*(.3+.13*float(i));
+     float a=d-depth(uv0+s),b=d-depth(uv0-s);
+     float nearEdge=smoothstep(.009,.14,min(a+b,.55))*(1.-smoothstep(.26,.85,max(abs(a),abs(b))));
+     occ+=nearEdge;
+     axis=mat2(.866,.5,-.5,.866)*axis;
+    }
    }
-   gl_FragColor=vec4(c*max(.49,1.-occ*.102),1.);
-  }`):null
+   gl_FragColor=vec4(atmosphere(c*max(.49,1.-occ*.102),d),1.);
+  }`)
  const blur=pass({source:{value:combined.texture},direction,threshold:{value:1}},`
   uniform sampler2D source;uniform vec2 direction;uniform float threshold;
   vec3 light(vec2 uv){
@@ -79,15 +92,18 @@ export function film(renderer,pref){
   resize(w,h){
    const x=Math.max(1,Math.round(w)),y=Math.max(1,Math.round(h))
    px.value.set(1/x,1/y)
-   combined.setSize(x,y);world?.setSize(x,y)
+   combined.setSize(x,y);world.setSize(x,y)
    for(let b of bloom)b.setSize(Math.max(1,x>>2),Math.max(1,y>>2))
   },
   render(scene,cam,rig,view,t,dark=0){
    grade.uniforms.dark.value=dark
    time.value=t
-   const detailed=full&&pref.quality>=1
-   renderer.setRenderTarget(detailed?world:combined);renderer.clear();renderer.render(scene,cam)
-   if(detailed)draw(ao,combined)
+   renderer.setRenderTarget(world);renderer.clear();renderer.render(scene,cam)
+   aerial.uniforms.occlusion.value=!!full&&pref.quality>=1
+   aerial.uniforms.inverseLens.value=cam.projectionMatrixInverse
+   aerial.uniforms.viewWorld.value=cam.matrixWorld
+   aerial.uniforms.darkness.value=dark
+   draw(aerial,combined)
    renderer.clearDepth();renderer.render(rig,view)
    if(pref.quality>=1){
     direction.value.set(5*px.value.x,0);blur.uniforms.source.value=combined.texture;blur.uniforms.threshold.value=1

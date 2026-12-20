@@ -67,6 +67,43 @@ const {handling}=await import('./docs/handling.js')
 const {bats}=await import('./docs/bats.js')
 const {V}=await import('./docs/scene.js')
 {
+ // Exercise the real post-processing order with both cameras and quality tiers.
+ // The weapon must never contribute to the depth buffer used for the mist.
+ const {film}=await import('./docs/film.js')
+ const {PerspectiveCamera,Scene}=await import('./docs/three.js')
+ const world=new Scene(),rig=new Scene(),pref={quality:1},renderer=makeRenderer()
+ const order=[]
+ let target,worldDepth,air
+ renderer.extensions={has:()=>true}
+ renderer.setRenderTarget=t=>{target=t}
+ renderer.clearDepth=()=>order.push('clear')
+ renderer.render=o=>{
+  if(o===world){worldDepth=target.depthTexture;order.push('world')}
+  else if(o===rig)order.push('weapon')
+  else if(o.material.uniforms.depthMap){
+   air=o.material.uniforms
+   assert(worldDepth&&air.depthMap.value===worldDepth)
+   assert.notEqual(target.depthTexture,worldDepth)
+   order.push('mist')
+  }
+ }
+ const lens=film(renderer,pref)
+ for(const [quality,near,far,dark] of [[1,.04,65,0],[.75,.025,2000,1]]){
+  const eye=new PerspectiveCamera(71,16/9,near,far)
+  pref.quality=quality;order.length=0
+  lens.resize(960,540);lens.render(world,eye,rig,eye,12,dark)
+  assert.deepEqual(order,['world','mist','clear','weapon'])
+  assert.equal(air.occlusion.value,!mobile&&quality>=1)
+  assert.equal(air.darkness.value,dark)
+  assert.equal(air.viewWorld.value,eye.matrixWorld)
+  for(const depth of [.1,1.6,15,35]){
+   const z=new V(0,0,-depth).project(eye).z,m=air.inverseLens.value.elements
+   assert(Math.abs(1/(m[11]*z+m[15])-depth)<.00001)
+  }
+ }
+ console.log('World mist, camera depth, weapon separation and quality changes passed')
+}
+{
  // A previous release of the AI calls fly without the optional path bend.
  // Replaying that call used to throw on the first frame of every swarm.
  const flock=bats({add(){}},mobile)
