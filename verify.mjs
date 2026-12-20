@@ -791,6 +791,35 @@ for(const [x,z] of [...entries,...spots,...spawns]){
  assert(g.open(x,z,.32),'Blocked marker '+[x,z])
  assert(g.field[g.idx(x,z)]<9999,'Unreachable marker '+[x,z])
 }
+// Check the actual post faces, not just the centre of the room. Several
+// supports sit on the edge of a landing and must stop lateral movement
+// without cutting off the passage on the other side.
+{
+ const posts=g.colliders.filter(c=>c.kind==='pier'||c.kind==='jamb'||c.kind==='buttress'||c.radius)
+ for(const c of posts)assert(!g.open(c.x,c.z,.1),'Hollow support '+[c.x,c.z])
+ for(const [x,z] of [[28.39,-29.55],[33.61,-26.08],[18.71,13.05],[28.6,7.5],[38.5,15.5],
+  [8.84,-35.3],[16.16,-28.7],[18.6,-30.24],[19.6,9.55],[38.3,-5.68],[12,-36.55]]){
+  assert(!g.open(x,z,.1),'Missing masonry at '+[x,z])
+ }
+ for(const [x,z] of [[12.65,-5],[12.65,5],[20.7,4.5],[31,-32],[28,-32],[15,-34.25],[15,-29.75]]){
+  assert(g.open(x,z,.34),'Blocked lane '+[x,z])
+ }
+ for(const [x,z,dx,dz] of [[31,-29.55,-1,0],[31,-26.08,1,0],[12.65,-5,0,1],[12.65,-5,0,-1],[11,-35.3,-1,0]]){
+  const p=new V(x,0,z)
+  for(let i=0;i<18;i++)g.moveBy(p,.31*dx,.31*dz,.34)
+  assert(Math.hypot(p.x-x,p.z-z)<2.5,'Walked through pillar '+[x,z])
+ }
+ // At shoulder height the fluted shaft is narrower than the foot.
+ assert(!g.open(4.82,7.5,.03)&&g.open(4.72,8.22,.03))
+ assert(!g.hunters.visible(new V(5.6,1.65,7.5),new V(2.6,1.65,7.5)))
+ assert(g.hunters.visible(new V(5.6,1.65,8.25),new V(2.6,1.65,8.25)))
+ assert(!g.hunters.visible(new V(5.6,.14,8.25),new V(2.6,.14,8.25)))
+ g.hero.set(5.6,1.65,7.5);g.aim(4,1.65,7.5)
+ assert(Math.abs(g.aimHit().point.x-4.63)<.01)
+ const skulls=g.scene.children.filter(o=>o.isInstancedMesh&&o.name==='Burial shelf')
+ assert(skulls.length&&skulls.reduce((sum,o)=>sum+o.count,0)>300)
+ console.log('Column footprints, shaft clearance, wall niches, tunnel and stairs, textured skulls passed')
+}
 assert(!g.open(10,0)&&g.open(10,5)&&g.open(10,-5))
 assert(!g.open(0,-15)&&g.open(4.5,-15)&&g.open(-4.5,-15)&&g.open(16,-15))
 assert(!g.open(-8,-20)&&g.open(15,9)&&!g.open(12,9))

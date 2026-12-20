@@ -1,3 +1,5 @@
+import {archivolt} from './masonry.js'
+import {charnel} from './bone.js'
 import {storm} from './storm.js'
 import {glassLight} from './scenery.js'
 import {dusk,particles} from './atmosphere.js'
@@ -27,7 +29,7 @@ const loader=new T.TextureLoader()
 const textures=new Map()
 export function tex(file,col=true){
  if(textures.has(file))return textures.get(file)
- const path=handheld&&(!file.endsWith('.webp')||file.startsWith('flagstone'))?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
+ const path=handheld&&(!file.endsWith('.webp')||/^(flagstone|bone(?:-n)?\.|yew)/.test(file))?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
  const t=loader.load(path)
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=handheld?1:4
  if(col)t.colorSpace=T.SRGBColorSpace
@@ -42,7 +44,7 @@ function gradient(){
  for(let [i,a] of [[0,1],[.16,.7],[.45,.23],[1,0]])r.addColorStop(i,'rgba(255,255,255,'+a+')')
  ctx.fillStyle=r;ctx.fillRect(0,0,128,128);return new T.CanvasTexture(c)
 }
-const soft=gradient()
+export const soft=gradient()
 export function glow(g,x,y,z,color,w,h,opacity=.7){
  let o=new T.Sprite(new T.SpriteMaterial({map:soft,color,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity}))
  g.add(o);o.position.set(x,y,z);o.scale.set(w,h,1);return o
@@ -135,6 +137,7 @@ export function setPanel(panel,visible){
 export function cathedral(scene){
  let stone=surface('medieval_blocks_03',0xb0a8a0,4),rock=surface('rough_block_wall',0x978e83,3),floor=std(0xc6c9d0,.035,.58),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=std(0x292625,.62),brass=std(0xb4864a,.45,.34),cloth=std(0x671618),flame=lit(0xffedaa),wax=std(0xe1ceab),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
  floor.map=tex('flagstone.webp');floor.normalMap=tex('flagstone-n.webp',false);floor.roughnessMap=tex('flagstone-r.webp',false);floor.userData.tile=4.2;floor.normalScale.set(.66,.66)
+ cloth.normalMap=tex('weave-n.webp',false);cloth.normalScale.setScalar(.47)
  const tapestry=std(0xffffff);tapestry.map=tex('vestment.webp');tapestry.side=T.DoubleSide
  const border=std(0x937a54,.6,.43)
  const warmGlass=lit(0xffd994);warmGlass.color.multiplyScalar(2.7)
@@ -184,7 +187,9 @@ export function cathedral(scene){
 
  
  const pillarStart=env.children.length
- let x=s*4;obstacle(x,z,1.35,1.35,9)
+ const x=s*4
+ colliders.push({x,z,w:.66,d:.66,h:13.2,radius:.88,
+  sections:[[0,.28,.88],[.28,.6,.74],[.6,6.17,.63],[6.17,6.91,.79],[6.91,13.2,.49]]})
  pool(fx,x,z,4.6,4.6,0,.95)
  for(let [y,a,b,h] of [[.14,.85,.88,.28],[.37,.66,.8,.2],[.53,.61,.66,.13],[3.4,.49,.55,5.8],[6.3,.65,.54,.32],[6.55,.79,.67,.21],[6.73,.8,.8,.15],[10,.44,.5,6.4]]){
  let o=cyl(env,rock,x,y,z,a,b,h,12),uv=o.geometry.attributes.uv;for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*a*2.5,uv.getY(j)*h/2.5)
@@ -192,7 +197,10 @@ export function cathedral(scene){
  for(let a=0;a<8;a++){let t=a*PI/4;cyl(env,stone,x+.5*Math.cos(t),3.41,z+.5*Math.sin(t),.1,.14,5.76,8)}
  for(let y of [.65,3.85,6.1,6.85])cyl(env,rock,x,y,z,.68,.68,.105)
  furnishings.add(...env.children.slice(pillarStart))
- if(z<12.5)arch(x,6.7,z,x,6.7,z+5,3.05,.24)
+ if(z<12.5){
+  arch(x,6.7,z,x,6.7,z+5,3.05,.24)
+  archivolt(env,stone,x,6.7,z,x,z+5,3.05,.24)
+ }
  arch(x,6.7,z,s*10,6.7,z,3.6,.22)
  if(s===1)arch(-4,6.7,z,4,6.7,z,5.45,.29)
  if(z===-12.5||z===-2.5||z===7.5){
@@ -263,11 +271,24 @@ export function cathedral(scene){
  pool(fx,x,z,4.2,2.6,0,.95)
  }
  for(let z=-14;z<=14;z+=2)block(border,s*1.05,.001,z,.024,.01,1.96)
- for(let z of [-14.4,14.4]){block(rock,6.42*s,5,z,.98,10,.95);obstacle(6.42*s,z,.98,.95,10);arch(0,4,z,s*6.42,4,z,4.5,.28)}
+ // Frame each end wall with one arch carried by a pair of responds.
+ // A springing point on the centreline would hang above the exit.
+ for(const z of [-14.4,14.4]){
+  const x=6.42*s
+  block(rock,x,5,z,.98,10,.95);obstacle(x,z,.98,.95,10)
+  for(const y of [.21,5.44,5.72,9.86])block(stone,x,y,z,1.09,.21,1.04)
+  if(s>0){
+   arch(-6.42,5.6,z,6.42,5.6,z,7.75,.255)
+   archivolt(env,stone,-6.42,5.6,z,6.42,z,7.75,.255)
+  }
+ }
  }
  function arch(x,y,z,X,Y,Z,h,r){
  for(let k of [-1,1]){let pts=[];for(let i=0;i<=14;i++){let a=i/14,t=.5+k*.5*(1-a*a);pts.push(new V(x+(X-x)*t,y+h*a*(1.55-.55*a),z+(Z-z)*t))}
- mesh(env,new T.TubeGeometry(new T.CatmullRomCurve3(pts),14,r,8,false),rock)}
+ const curve=new T.CatmullRomCurve3(pts),rib=new T.TubeGeometry(curve,14,r,8,false)
+ const uv=rib.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*curve.getLength()/2.9,uv.getY(i)*PI*r*.68)
+ mesh(env,rib,rock)}
  }
  function candles(x,z,y,n){
  let high=0;for(let i=0;i<n;i++){let h=rand(.13,.47),a=x+rand(-.3,.3),b=z+rand(-.24,.24);high=Math.max(h,high);cyl(env,wax,a,y+h/2,b,.045,.05,h,8);oval(env,flame,a,y+h+.06,b,.029,.079,.029)}
@@ -347,9 +368,11 @@ export function cathedral(scene){
  let o=mesh(env,new T.DodecahedronGeometry(r,0),rock,x,.035,z);o.rotation.set(rand(0,3),rand(0,3),rand(0,3));o.scale.set(rand(.75,1.6),.42,rand(.55,1.4))
  }
  for(let i=0;i<40;i++){let x=rand(-9,9),z=rand(-14,14);pool(fx,x,z,rand(.6,3),rand(.5,4),0,.33)}
- wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
- buildAnnexes({env,fx,block,stone,rock,wood,brass,iron,floor,arch,candles,colliders,lights,cloth})
- const fire=ossuary({env,fx,block,support,stone,rock,wood,brass,iron,arch,lights})
+ const {skull,finish}=charnel(scene)
+ wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
+ buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floor,arch,candles,colliders,lights,cloth})
+ const fire=ossuary({skull,colliders,env,fx,block,support,stone,rock,wood,brass,iron,arch,lights})
+ const updateSkulls=finish()
  compact(furnishings)
  for(const part of furnishings.children)part.layers.enable(3)
  compact(env)
@@ -359,7 +382,7 @@ export function cathedral(scene){
  for(let [x,y,z,p] of [[0,2.6,-11,38],[-8,3,5,30],[7,1.8,1,13],[0,4,11,9],[-8,3,-5,27]]){
   lights.push({x,y,z,p,r:10,color:0xff9b50})
  }
- for(const [x,y,z,p,c] of [[16.6,5,-2,57,0x83baff],[16,2,-13.9,16,0xff7425],[-3.5,2.95,-20,29,0xff953c],[4,3.4,-20,27,0xe26a31],[13.7,2.85,-20.3,44,0xff6032]]){
+ for(const [x,y,z,p,c] of [[17.7,5.8,-.86,23,0x9fbce2],[16,2,-13.9,16,0xff7425],[-3.5,2.95,-20,29,0xff953c],[4,3.4,-20,27,0xe26a31],[13.7,2.85,-20.3,44,0xff6032]]){
   lights.push({x,y,z,p,r:11,color:c})
  }
  const fill=new T.DirectionalLight(0x93b9ec,.88);fill.position.set(1,4,-5);scene.add(fill)
@@ -378,7 +401,7 @@ export function cathedral(scene){
   const dark=darkness(eye.x,eye.z)
   skyMesh.position.copy(eye)
   skyMesh.material.uniforms.clock.value=t
-  fire(t)
+  fire(t);updateSkulls(eye)
   scene.fog.color.copy(dayFog).lerp(nightFog,dark)
   scene.fog.density=.031+.063*dark
   sun.intensity=3.5*(1-dark)

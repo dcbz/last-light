@@ -67,10 +67,11 @@ Choose **Ossuary** in the assault plan or take the east passage near the south e
 
 Vampires shield their eyes and retreat from a nearby beam. They can run around its end, climb, or land in shade. Open a shutter early to steer them toward a trap. To burn one, shoot the panel as it runs past. You can cross sunlight safely.
 
-| The cloister | The crypt |
-| --- | --- |
-| ![The tree and arcades in the cloister](docs/cloister.webp) | ![A vampire behind a tomb in the crypt](docs/crypt.webp) |
+| The cloister | The crypt | Burial niches |
+| --- | --- | --- |
+| ![The yew and stone arcades in the rain](docs/cloister.webp) | ![A vampire behind a tomb in the crypt](docs/crypt.webp) | ![A close view of skulls on the candlelit shelves](docs/charnel.webp) |
 
+- Use the round nave columns for cover. Their bases are wider than their shafts, so you can fire past the edge of a plinth at shoulder height.
 - Pass through either blue-lit east door to reach the roofless cloister. Use its central stone font and arcades for cover.
 - Go behind the altar through the amber-lit passages, or come in through the north end of the cloister to flank the crypt.
 - In the west aisle, shoot the wooden shutters or glowing cracks. Sunlight reaches at most 6.83 metres and stops at masonry, tombs and other solid cover. The crypt and cloister stay dark even if you open all 63 panels.
@@ -155,6 +156,8 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks lightning timing, stereo weather samples, vampire shadow layers, world depth and weapon separation on both camera types, recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, the ossuary’s alternate passages, shadow detection, one-use resupply, seven complete patrol circuits, idle gestures, directional detection, noise investigation, pursuit and disengagement, melee shoves, hit markers, staggered waves, all 48 assignment and boss combinations, the two stairways, tomb defence, tower seals, weapon modifications, gadgets, three boss powers and a crossbow and stake escape. Both runs check one-hit thrall kills, directional impacts and falls at 30, 60 and 120 Hz, cover, crowd pressure, area damage, the reinforcement limit, extraction and restart. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
+The geometry checks cover column footprints, shots past the shafts, clearance through the vaults and stairs, solid burial niches and textured skulls.
+
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
 
 Run `node verify-audio.mjs` to check loop synchronization, mix transitions, stereo calls, playback limits and missing-file fallback with a simulated Web Audio context.
@@ -163,4 +166,8 @@ Run `node verify-audio.mjs` to check loop synchronization, mix transitions, ster
 
 The vampire voices combine pitch-shifted, layered recordings from [16 Monster Growls](https://opengameart.org/content/16-monster-growls) by [StarNinjas](https://opengameart.org/users/starninjas) and [Monster Sound Effects Pack](https://opengameart.org/content/monster-sound-effects-pack) by [Ogrebane](https://opengameart.org/users/ogrebane). Both packs are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-The cover, dusk sky, stained-glass window, face and costume textures, thrall shrouds and tapestry were generated for Last Light. The 3D environment, weapons and animated enemies are constructed in code. Bundled texture sets from Poly Haven are medieval_blocks_03, rough_block_wall, castle_wall_slates wood_table_001, monastery_stone_floor, metal_plate_02, fabric_leather_02, quatrefoil_jacquard_fabric and belfast_sunset_puresky (CC0). Three.js and its geometry utilities use the MIT license. Anton and Barlow Condensed use the SIL Open Font License. License texts are in docs/assets.
+The cover, dusk sky, stained-glass window, face and costume textures, thrall shrouds and tapestry were generated for Last Light. The architecture, cloister yew, weapons and animated enemies are constructed in code.
+
+The yew uses the colour and normal maps from Poly Haven’s [Bark Willow](https://polyhaven.com/a/bark_willow). The crypt and ossuary use [Human Skull by Grab3D](https://grab3d.com/models/anatomy/human-skull/), simplified to 2,699 triangles up close and 469 at a distance, with surface detail baked into textures. Both sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Bundled texture sets from Poly Haven are medieval_blocks_03, rough_block_wall, castle_wall_slates, wood_table_001, monastery_stone_floor, metal_plate_02, fabric_leather_02, quatrefoil_jacquard_fabric and belfast_sunset_puresky (CC0). Three.js and its geometry utilities use the MIT license. Anton and Barlow Condensed use the SIL Open Font License. License texts are in docs/assets.

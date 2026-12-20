@@ -1,3 +1,4 @@
+import {solidBox,hitSolid} from './solids.js'
 import {floorY} from './layout.js'
 import * as T from './three.js'
 import {V,PI,group,mesh,cyl,box,oval,lit,std,glow,pool,compact} from './scene.js'
@@ -34,7 +35,7 @@ export function holyWater(scene,obstacles,splash){
   compact(ring)
   g.visible=false;pools.push({g,disc,outer,ring,life:0})
  }
- const solid=obstacles.map(c=>new T.Box3(new V(c.x-c.w,c.low??c.base??0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
+ const solid=obstacles.map(solidBox)
  const aim=new T.Ray(),point=new V(),v=new V(),next=new V()
  let flight=0,index=0
  function reset(){
@@ -59,7 +60,7 @@ export function holyWater(scene,obstacles,splash){
   flight=Math.max(0,flight-dt);v.y-=11.5*dt;next.copy(p).addScaledVector(v,dt)
   aim.origin.copy(p);aim.direction.copy(v).normalize()
   let len=next.distanceTo(p)
-  for(const b of solid)if(aim.intersectBox(b,point)&&p.distanceTo(point)<=len){
+  for(const b of solid)if(hitSolid(aim,b,point)&&p.distanceTo(point)<=len){
    len=Math.max(0,p.distanceTo(point)-.055);aim.at(len,next);flight=0
   }
   for(const e of enemies)if(e.hp>0){

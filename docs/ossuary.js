@@ -1,7 +1,7 @@
 import * as T from './three.js'
 import {mesh,line,glow,cyl,pool,std,lit,PI,group} from './scene.js'
 
-import {sconces} from './layout.js'
+import {sconces,ossuaryX,ossuaryZ} from './layout.js'
 const {smoothstep}=T.MathUtils
 export function darkness(x,z){
  if(z< -25)return 1-.12*smoothstep(28-x,0,11)
@@ -67,23 +67,25 @@ function flames(parent,places){
  return clock
 }
 
-export function ossuary({env,fx,block,support,stone,rock,iron,brass,wood,arch,lights}){
+export function ossuary({skull,colliders,env,fx,block,support,stone,rock,iron,brass,wood,arch,lights}){
  support(rock,31,5.66,-9,16.12,.48,32.1)
  support(stone,21,5.26,-20,4.12,.42,4.05)
  // Ribbed bays, transverse arches and a lower roof over the crypt link.
- for(const z of [2.1,-7.3,-12.25,-19.7]){
+ for(const z of ossuaryZ){
   for(const [a,b] of [[23.2,28.35],[28.35,35.25],[35.25,38.8]])
    arch(a,3.08,z,b,3.08,z,2.24,.21)
   block(rock,31,5.34,z,15.82,.32,.47)
-  for(const x of [23.44,38.56])block(rock,x,2.66,z,.23,5.32,.69)
+  for(const x of [23.44,38.56]){
+   block(rock,x,2.66,z,.23,5.32,.69)
+   colliders.push({x,z,w:.115,d:.345,h:5.32,kind:'buttress'})
+  }
  }
- for(const x of [28.35,35.25]){
+ for(const x of ossuaryX){
   for(const [a,b] of [[-24.7,-19.7],[-19.7,-15],[-15,-12.25],[-12.25,-7.3],[-7.3,-4],[-4,2.1],[2.1,6.72]])
    arch(x,3.07,a,x,3.07,b,2.24,.18)
  }
  // Sealed burial niches. Dirty bone catches the fire through the iron bars.
- const bone=std(0xb7a17b),dark=std(0x14100e),skull=new T.IcosahedronGeometry(.13,1)
- const socket=new T.IcosahedronGeometry(.039,0)
+ const dark=std(0x14100e)
  for(const z of [-21.6,-17.28,-9.7,-5.68,-1.08,4.93]){
   const x=38.64
   block(dark,x,1.88,z,.1,3.55,2.17)
@@ -93,22 +95,12 @@ export function ossuary({env,fx,block,support,stone,rock,iron,brass,wood,arch,li
    block(rock,x-.085,y,z,.39,.13,2.18)
    for(let j=0;j<6;j++){
     const v=z-.86+.34*j+.026*Math.sin(row+j)
-    const h=y+.219+.014*Math.sin(j*5+row)
-    const head=group(env,x-.156,h,v),a=row*31+j*1.7+z
-    head.rotation.set(.18*Math.cos(a),.52*Math.sin(a),.17*Math.cos(a*3))
-    mesh(head,skull,bone).scale.set(1.12,1,.91)
-    mesh(head,skull,bone,-.054,-.082,0).scale.set(.76,.69,.69)
-    for(const s of [-1,1]){
-     const eye=mesh(head,socket,dark,-.127,-.032,s*.05)
-     eye.scale.set(.62,1.16,1);eye.rotation.x=.29*s
-     mesh(head,socket,bone,-.099,-.078,s*.069).scale.set(.83,.6,.57)
-    }
-    mesh(head,socket,dark,-.138,-.084,0).scale.set(.47,.67,.37)
-    if(Math.sin(a)>.04)block(bone,-.073,-.172,0,.112,.041,.118,head)
-    for(let tooth=-2;tooth<=2;tooth++)block(bone,-.127+.004*tooth*tooth,-.13,.019*tooth,.019,.037,.016,head)
+    const phase=row*31+j*1.7+z
+    skull(x-.185+.022*Math.cos(phase),y+.065,v,-PI/2,phase)
    }
   }
-  for(const d of [-.69,0,.69])cyl(env,iron,x-.32,2,z+d,.024,.024,3.42,6)
+  colliders.push({x:x-.19,z,w:.22,d:1.24,h:3.72,kind:"niches"})
+  for(const d of [-.69,0,.69])cyl(env,iron,x-.395,2,z+d,.024,.024,3.42,6)
   arch(x,3.43,z-1.15,x,3.43,z+1.15,1.25,.156)
  }
  const places=[],coals=lit(0xff6920)

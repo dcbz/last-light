@@ -1,3 +1,4 @@
+import {solidBox,hitSolid} from './solids.js'
 import {resetPatrol,patrol,faceHeading,gestureWeights} from './patrol.js'
 import {inside,sector,inTorchlight} from './layout.js'
 import * as T from './three.js'
@@ -14,14 +15,14 @@ const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time}
 
 export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning}){
  const gaze=new V(),line=new T.Ray(),hit=new V()
- const obstacles=colliders.map(c=>new T.Box3(new V(c.x-c.w,c.low??c.base??0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)))
+ const obstacles=colliders.map(solidBox)
  const pillars=colliders.filter(c=>!c.kind&&c.h>6||c.kind==='pier'||c.kind==='screen')
  const barriers=colliders.filter(c=>c.h>1.7)
  function visible(a,b){
   line.origin.copy(a);line.direction.subVectors(b,a)
   const len=line.direction.length()
   line.direction.normalize()
-  return !obstacles.some(box=>line.intersectBox(box,hit)&&a.distanceTo(hit)<len-.025)
+  return !obstacles.some(box=>hitSolid(line,box,hit)&&a.distanceTo(hit)<len-.025)
  }
  function turn(e,normal,dt,target=hero){
   // Local +Y always points away from the surface. Projecting the target

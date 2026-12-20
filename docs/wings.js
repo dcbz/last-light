@@ -1,13 +1,14 @@
+import {yew} from './yew.js'
+import {pier,archivolt} from './masonry.js'
 import {garlands,skyline} from './scenery.js'
 import * as T from './three.js'
-import {V,PI,mesh,cyl,line,oval,pool,glow,lit,std,rand} from './scene.js'
-import {walls,portals,cover,floors} from './layout.js'
+import {PI,mesh,cyl,line,pool,glow,lit,std,rand} from './scene.js'
+import {walls,portals,cover,floors,courtX,courtBays,cryptX,cryptZ} from './layout.js'
 
 export const braziers=[[-4,-18.6],[3.35,-20],[11.7,-20.62],[16,-16.8]]
 
-export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders}){
- const cold=lit(0x94c6eb),ember=lit(0xff8531),bone=std(0x918274),bark=wood.clone(),rust=std(0x41211f)
- bark.color.setHex(0x604636);bark.roughness=.96
+export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders}){
+ const cold=lit(0x94c6eb),ember=lit(0xff8531),rust=std(0x41211f)
  const coldGlow=(x,y,z,r)=>glow(fx,x,y,z,0x6d9ed3,r,r,.36)
  for(const [x,z,X,Z] of floors.slice(1,6))block(floor,(x+X)/2,-.13,(z+Z)/2,X-x+.12,.25,Z-z+.12)
  // Wall sections share their exact bounds with the bullet and sight tests.
@@ -30,6 +31,7 @@ export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,flo
   for(const s of [-1,1]){
    const a=s*(width/2+.07)
    piece(a,h/2,0,.31,h,.96,rock)
+   colliders.push({kind:'jamb',x:x+(across?a:0),z:z+(across?0:a),w:across?.22:.56,d:across?.56:.22,h})
    for(let y of [.26,h-.19])piece(a,y,0,.48,.35,1.17,rock)
    if(!dark)for(let side of [-1,1]){
     const u=a+s*.41,X=x+(across?u:side*.64),Z=z+(across?side*.64:u)
@@ -76,13 +78,7 @@ export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,flo
   const {kind,x,z,w,d,h}=c
   pool(fx,x,z,2*w+2.4,2*d+2.4,0,.9)
   if(kind==='tomb'||kind==='grave')tomb(c)
-  if(kind==='pier'){
-   cyl(env,rock,x,h/2,z,w*.74,w*.86,h,10)
-   for(const [y,r,dy] of [[.18,1,.36],[.43,.94,.17],[1.5,.87,.12],[h-.53,.87,.21],[h-.19,1.12,.4]]){
-    block(rock,x,y,z,w*2*r,dy,d*2*r)
-   }
-   for(let i=0;i<6;i++)cyl(env,stone,x+w*.74*Math.cos(i*PI/3),h/2,z+w*.74*Math.sin(i*PI/3),.089,.11,h-.82,8)
-  }
+  if(kind==='pier')pier(env,block,stone,rock,c,x>23||z< -15?3.08:3.58)
   if(kind==='screen'){
    block(stone,x,h*.5,z,w*2,h,2*d)
    for(let y of [.22,.62,h-.26,h])block(rock,x,y,z,w*2+.24,.18,d*2+.22)
@@ -114,57 +110,33 @@ export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,flo
    for(let s of [-1,1])cyl(env,rock,x+s*w*.62,h+.34,z,.014,.172,.8,8)
   }
  }
- // A roofless court with a dead, forked yew in a ruined stone font.
- const x=16.7,z=-2.4
- for(const [y,r,H] of [[.145,2.04,.29],[.36,1.8,.18],[.76,1.51,.74],[1.1,1.72,.19]])
-  cyl(env,rock,x,y,z,r,r+.06,H,12)
- cyl(env,bark,x,1.23,z,1.59,1.58,.12,12)
- colliders.push({x,z,w:.41,d:.41,h:8.7,kind:'trunk'})
- const trunk=[new V(x,1.18,z),new V(x+.19,2.86,z-.1),new V(x-.31,4.43,z+.14),new V(x+.21,5.96,z),new V(x-.13,7.42,z+.18),new V(x+.27,9.14,z+.49)]
- const tips=[]
- function twig(a,dir,r,n){
-  const b=a.clone().add(dir)
-  line(env,bark,a.toArray(),b.toArray(),r,r*.64,6)
-  if(!n){tips.push(b);return}
-  for(let i of [-1,1]){
-   const v=dir.clone().applyAxisAngle(new V(0,1,0),i*rand(.38,1.24)).multiplyScalar(rand(.47,.83))
-   v.y+=rand(-.39,.57)
-   twig(b,v,r*.58,n-1)
-  }
- }
- for(let i=0;i<5;i++){
-  line(env,bark,trunk[i].toArray(),trunk[i+1].toArray(),.51-.093*i,.413-.092*i,9)
-  for(let j=0;j<3;j++){
-   const a=i*1.78+j*2.094,r=rand(1.18,1.91)
-   if(i)twig(trunk[i],new V(r*Math.cos(a),rand(.33,1.63),r*Math.sin(a)),.23-i*.036,3)
-   else line(env,bark,[x,1.98,z],[x+Math.cos(a)*1.46,1.24,z+Math.sin(a)*1.46],.32,.049)
-  }
- }
- for(let i=1;i<5;i++){
-  const r=.52-i*.092
-  oval(env,bark,...trunk[i].toArray(),r,r*1.14,r)
- }
- for(let i=0;i<21;i++){
-  const a=rand(0,PI*2),r=rand(1.12,1.55)
-  const X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r,h=rand(.095,.33)
-  cyl(env,bone,X,1.29+h*.5,Z,.044,.05,h,6)
-  oval(env,ember,X,1.326+h,Z,.025,.061,.026)
- }
- glow(fx,x,1.55,z,0xff621b,4.5,1.56,.41)
- for(let X of [12.65,20.7]){
+ const tips=yew({env,fx,rock,stone,brass,iron,colliders,lights})
+ for(const X of courtX){
   const s=X<16?-1:1
   support(rock,X+s*1.21,6.22,-2.45,3.31,.46,18.96)
   support(rock,X,5.93,-2.48,.68,.4,18.84)
-  for(const [a,b] of [[-11.9,-9],[-9,-.5],[-.5,2.3],[2.3,6.9]])
-   arch(X,3.58,a,X,3.58,b,2.37,.2)
+  const wall=X<16?10.33:22.66
+  for(const [i,z] of courtBays.entries()){
+   if(i){
+    const a=courtBays[i-1]
+    arch(X,3.58,a,X,3.58,z,2.37,.21)
+    archivolt(env,stone,X,3.58,a,X,z,2.37,.212)
+    for(const t of [.25,.5,.75])block(rock,X,6.58,a+t*(z-a),.47,.33,.59)
+   }
+   if(!i||i===courtBays.length-1)continue
+   arch(X,3.58,z,wall,3.58,z,1.96,.135)
+   block(rock,wall,3.53,z,.47,.37,.66)
+   block(stone,X,6.73,z,.67,.81,.67)
+   cyl(env,rock,X,7.4,z,.025,.48,.82,8)
+  }
  }
  for(const Z of [-10,4.5]){
   block(wood,16.7,6.24,Z,12.52,.44,.44)
   for(const X of [14.2,17.8,19.3])line(env,iron,[X,6.08,Z],[X,rand(3.12,5.13),Z],.019)
  }
- for(let i=0;i<7;i++){
-  const Z=-10.1+2.54*i,h=rand(6.9,9.54)
-  if(Z>2.6)continue
+ for(const [i,Z] of courtBays.slice(1,3).entries()){
+  const h=8.1+(i%2)*1.05
+  colliders.push({x:22.67,z:Z,w:.36,d:.34,h,kind:'buttress'})
   block(rock,22.67,h/2,Z,.72,h,.68)
   cyl(env,rock,22.67,h+.73,Z,.03,.48,1.66,6)
   if(i%2===1&&Z<1.2){cross(22.48,1.76,Z+1.28,2.05,brass);coldGlow(22.14,3.13,Z+1.28,2.7)}
@@ -177,36 +149,32 @@ export function wings({env,fx,block,support,stone,rock,wood,cloth,brass,iron,flo
  skyline(env)
  // Low rib vault, burial recesses and chains distinguish the crypt.
  support(rock,5.75,5.89,-20,26.51,.6,10.2);support(rock,16,5.26,-13.5,4.2,.29,3)
- for(const X of [-6.89,-1,7,14.65,18.5]){
-  arch(X,3.16,-22.64,X,3.16,-17.35,2.32,.224)
+ for(const X of cryptX){
+  arch(X,3.08,cryptZ[0],X,3.08,cryptZ[1],2.4,.224)
   block(rock,X,5.57,-20,.52,.39,9.81)
  }
- for(let Z of [-22.64,-17.35]){
-  for(let [a,b] of [[-7.2,-1],[-1,7],[7,14.65],[14.65,18.7]])arch(a,3.05,Z,b,3.05,Z,2.44,.237)
+ for(const Z of cryptZ)for(let i=1;i<cryptX.length;i++){
+  const a=cryptX[i-1],b=cryptX[i]
+  arch(a,3.08,Z,b,3.08,Z,2.4,.237)
+  arch(a,3.08,Z,b,3.08,Z===cryptZ[0]?cryptZ[1]:cryptZ[0],2.45,.108)
  }
  for(let i=0;i<10;i++){
   const X=-5.88+i*2.51
   block(rock,X,2.47,-24.49,2.33,4.94,.41)
   for(let j=0;j<4;j++){
    const y=.63+j*1.06
-   block(iron,X,y,-24.245,2.07,.82,.12)
-   block(rock,X,y-.434,-24.16,2.25,.16,.42)
+   block(stone,X,y,-24.245,2.07,.82,.12)
+   block(iron,X,y-.376,-23.837,2.24,.031,.028)
+   for(const side of [-1,1])block(rock,X+side*1.079,y,-24.074,.12,.87,.49)
+   block(rock,X,y-.434,-24.12,2.25,.16,.55)
    if((i+j)%4){
     block(wood,X,y-.045,-24.06,1.9,.55,.36)
     for(let k of [-1,1])block(iron,X+k*.64,y-.045,-23.87,.118,.57,.06)
     block(brass,X,y-.032,-23.858,.055,.36,.033)
     block(brass,X,y+.043,-23.858,.245,.05,.033)
    }else for(let j=0;j<6;j++){
-    const xx=X-.81+j*.31
-    const yy=y-.139+rand(-.022,.026)
-    const cranium=mesh(env,new T.IcosahedronGeometry(.123,1),bone,xx,yy,-24.015)
-    cranium.scale.set(.91,1.02,1.09)
-    cyl(env,bone,xx,yy-.108,-23.974,.085,.06,.128,7)
-    for(let k of [-1,1]){
-     const eye=mesh(env,new T.IcosahedronGeometry(.036,0),iron,xx+k*.046,yy-.016,-23.9)
-     eye.scale.y=1.16;eye.rotation.z=k*.26
-    }
-    cyl(env,iron,xx,yy-.069,-23.889,.006,.023,.04,4)
+    const phase=i*13+y*7+j*2.17
+    skull(X-.78+j*.31,y-.354,-24.036+.02*Math.cos(phase),0,phase)
    }
   }
   if(i%2===0)candles(X,-23.64,0,6)

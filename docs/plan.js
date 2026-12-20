@@ -1,5 +1,5 @@
 import {rites,lords} from './contracts.js'
-import {boundaries,cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,sconces} from './layout.js'
+import {boundaries,vaultPiers,cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,sconces} from './layout.js'
 const scale=7.68,X=x=>135+x*scale,Z=z=>296+z*scale
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
@@ -20,7 +20,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   for(const z of [-7.5,-2.5,2.5,7.5])m+=rect(s*2.18,z,2.28,.79,'#6b5843')
  }
  m+=rect(0,-12.3,6,2,'#88795e')
- for(const c of cover){
+ for(const c of [...cover,...vaultPiers]){
   if(c.kind==='tree'){m+=circle(c.x,c.z,17,'#675949')+circle(c.x,c.z,12,'#272527')+circle(c.x,c.z,5,'#948574');continue}
   m+=rect(c.x,c.z,c.w*2,c.d*2,c.kind==='screen'||c.kind==='pier'?'#a0927a':'#715f50')
  }

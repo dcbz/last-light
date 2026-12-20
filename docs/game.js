@@ -1,3 +1,4 @@
+import {solidBox,hitSolid} from './solids.js'
 import {rollContract,lords,rites} from './contracts.js'
 import {shove} from './shove.js'
 import {thralls} from './thralls.js'
@@ -80,7 +81,10 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  const groundCover=colliders.filter(c=>!c.base)
  function open(x,z,r=.31){
   if(x< -9.49+r||!inside(x,z))return false
-  for(const c of groundCover)if(Math.abs(x-c.x)<c.w+r&&Math.abs(z-c.z)<c.d+r)return false
+  for(const c of groundCover){
+   const dx=Math.abs(x-c.x),dz=Math.abs(z-c.z)
+   if(c.radius?dx*dx+dz*dz<(c.radius+r)**2:dx<c.w+r&&dz<c.d+r)return false
+  }
   return true
  }
  for(let i=0;i<total;i++)walkable[i]=+open(cx(i),cz(i),.32)
@@ -332,7 +336,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  // piece of scenery wins, so furniture cannot act as a wall behind it.
  const pinRay=new T.Ray(),anchorHit=new V()
  const backing=colliders.map(c=>({
-  box:new T.Box3(new V(c.x-c.w,c.low??c.base??0,c.z-c.d),new V(c.x+c.w,c.h,c.z+c.d)),
+  box:solidBox(c),
   solid:c.kind==='wall'
  }))
  for(const box of mounts)backing.push({box,solid:true})
@@ -349,7 +353,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   let anchor=null
   for(const c of backing){
    if(c.panel&&!c.panel.part.visible)continue
-   if(!pinRay.intersectBox(c.box,anchorHit))continue
+   if(!hitSolid(pinRay,c.box,anchorHit))continue
    const gap=origin.distanceTo(anchorHit)
    if(gap>reach)continue
    reach=gap
@@ -367,6 +371,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   }
   return supportBehind(point,aimDir,1)
  }
+ const columnNormal=new V()
  const sphere=new T.Sphere()
  function aimHit(dispersion=0){
  cam.getWorldDirection(aimDir)
@@ -385,7 +390,13 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  else if(v>q)normal.y=Math.sign(pt.y-y)
  else normal.z=Math.sign(pt.z-z)}}
  }
- for(const c of colliders){const low=c.low??c.base??0;test(c.x,(c.h+low)*.5,c.z,c.w,(c.h-low)*.5,c.d,null)}
+ for(let i=0;i<colliders.length;i++){
+  const c=colliders[i],low=c.low??c.base??0
+  if(!c.sections)test(c.x,(c.h+low)*.5,c.z,c.w,(c.h-low)*.5,c.d,null)
+  else if(hitSolid(ray,backing[i].box,pt,columnNormal)&&hero.distanceTo(pt)<best){
+   best=hero.distanceTo(pt);target=part=null;normal.copy(columnNormal);wood=false
+  }
+ }
  const b=mission.bell
  test(b.x,b.y,b.z,.78,.78,.79,mission)
  for(const t of mission.targets)if(t.g.visible){

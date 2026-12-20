@@ -1,8 +1,9 @@
+import {pier,archivolt} from './masonry.js'
 import * as T from './three.js'
 import {box,mesh,cyl,line,glow,pool,lit,PI,oval} from './scene.js'
-import {boundaries,extensions,floorY} from './layout.js'
+import {boundaries,vaultPiers,extensions,floorY} from './layout.js'
 
-export function buildAnnexes({env,fx,block,stone,rock,wood,brass,iron,floor,arch,candles,colliders,lights,cloth}){
+export function buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floor,arch,candles,colliders,lights,cloth}){
  const ice=lit(0x88faff)
  const lamp=(x,y,z,color,p,r=8)=>lights.push({x,y,z,color,p,r})
  const solid=(x,z,w,d,low,h)=>colliders.push({x,z,w:w/2,d:d/2,low,h,kind:'wall'})
@@ -31,13 +32,19 @@ export function buildAnnexes({env,fx,block,stone,rock,wood,brass,iron,floor,arch
    if(i%5===1){
     for(const side of [-1,1]){
      const v=z+side*(r-.18)
-     block(rock,x,y+(down?1.12:.49),v,.24,down?2.5:1.12,.31)
+     solid(x,v,.31,.31,y-.13,y+(down?2.37:1.16))
+     block(rock,x,y+(down?1.12:.49),v,.31,down?2.5:1.12,.31)
+     if(down)block(stone,x,y+1.93,v,.43,.19,.45)
      if(!down)cyl(env,brass,x,y+1.09,v,.14,.19,.13,8)
     }
     if(down)arch(x,y+2,z-r,x,y+2,z+r,1.47,.17)
    }
   }
-  if(!down)for(const side of [-1,1])line(env,brass,[19,.98,z+side*1.9],[28.6,6.02,z+side*1.9],.065)
+  if(!down)for(const side of [-1,1]){
+   const v=z+side*1.9
+   line(env,brass,[19,.98,v],[28.6,6.02,v],.065)
+   for(let i=0;i<24;i++)solid(19.2+i*.4,v,.4,.13,.8+.21*i,1.22+.21*i)
+  }
  }
  // The bell tower is open to the sky above a ring of paired lancets.
  for(const [x,z,X,Z] of boundaries.slice(6,9)){
@@ -51,10 +58,11 @@ export function buildAnnexes({env,fx,block,stone,rock,wood,brass,iron,floor,arch
   }
  }
  for(const x of [28.6,38.5])for(const z of [7.5,15.5]){
+  solid(x,z,1.27,1.27,4.8,12.06)
   block(stone,x,8.4,z,1,7.2,1)
   for(const y of [5.3,6.14,9.1,11.94])block(rock,x,y,z,1.27,.23,1.27)
   cyl(env,rock,x,13.38,z,.022,.76,3,8)
-  arch(x,9,z,67.1-x,9,23-z,4.46,.21)
+  if(x<30)arch(x,9,z,67.1-x,9,23-z,4.46,.21)
   block(cloth,x+(x<30?.54:-.54),8.77,z,.045,4.31,.71)
  }
  for(const z of [9.45,13.55])block(wood,33.55,11.58,z,10.1,.42,.37)
@@ -75,28 +83,40 @@ export function buildAnnexes({env,fx,block,stone,rock,wood,brass,iron,floor,arch
   const y=floorY(x,z)
   candles(x,z,y+.06,7);lamp(x,y+.85,z,0xff9736,12,5)
  }
- arch(13.7,2.3,12.97,18.8,2.3,12.97,1.77,.17)
+ for(const x of [13.83,18.71]){
+  solid(x,13.05,.52,.64,0,2.4)
+  block(rock,x,1.18,13.05,.48,2.36,.56)
+  block(stone,x,2.28,13.05,.61,.24,.64)
+ }
+ arch(13.83,2.3,13.05,18.71,2.3,13.05,1.77,.17)
  block(cloth,16.2,2.63,13.36,1.74,3,.05)
  block(brass,16.2,2.67,13.3,.13,1.91,.04)
  block(brass,16.2,3,13.3,1,.13,.04)
- // A low, firelit descent, with burial niches cut into the approach.
- for(const z of [-26.3,-29,-31.7,-33.25]){
-  arch(28,2,z,34,2,z,1.95,.21)
-  for(const x of [28.39,33.61])if(x>30||z> -30)block(rock,x,1,z,.55,2.31,.58)
+ // A transverse vault turns ninety degrees above the landing. Keep the
+ // western opening clear where the passage leads onto the down flight.
+ for(const z of [-26.08,-29.55,-33.52]){
+  arch(28.39,2.14,z,33.61,2.14,z,1.83,.21)
+  archivolt(env,stone,28.39,2.14,z,33.61,z,1.83,.21)
+  for(const x of [28.39,33.61]){
+   solid(x,z,.69,.7,0,2.29)
+   block(rock,x,1.04,z,.53,2.08,.53)
+   for(const y of [.16,2.1])block(stone,x,y,z,.69,.29,.7)
+  }
  }
+ for(const x of [28.39,33.61])arch(x,2.14,-29.55,x,2.14,-33.52,1.75,.19)
  for(const [x,z] of [[33.22,-27.5],[30.8,-33.18],[25,-30.58],[20.9,-33.37],[17,-29.4],[8,-32]]){
   const y=floorY(x,z)
   candles(x,z,y+.05,9)
   lamp(x,y+.84,z,0xff7625,21,6)
  }
  // Cross-vaulted burial chamber. Four piers leave two flanking aisles.
- for(const x of [9,15.9])for(const z of [-35.1,-28.9]){
-  solid(x,z,1.04,1.04,-4.5,.8)
-  cyl(env,stone,x,-2.2,z,.37,.44,4.6,10)
-  for(const y of [-4.3,-3.9,-1.72,-1.45])cyl(env,rock,x,y,z,.63,.64,.23,8)
-  if(x<12)arch(x,-1.48,z,15.9,-1.48,z,2.42,.18)
-  if(z< -32)arch(x,-1.48,z,x,-1.48,-28.9,2.42,.18)
-  arch(x,-1.48,z,12.45,-1.48,-32,2.54,.105)
+ for(const post of vaultPiers){
+  const {x,z}=post
+  colliders.push(post)
+  pier(env,block,stone,rock,post,3.02)
+  if(x<12)arch(x,-1.48,z,16.16,-1.48,z,2.42,.18)
+  if(z< -32)arch(x,-1.48,z,x,-1.48,-28.7,2.42,.18)
+  if(x<12)arch(x,-1.48,z,16.16,-1.48,-64-z,2.54,.105)
   lamp(x,-2.28,z,0x41a4fe,20)
   cyl(env,iron,x,-2.66,z+(z< -32?.58:-.58),.23,.09,.28,8)
   oval(env,ice,x,-2.4,z+(z< -32?.58:-.58),.096,.23,.096)
@@ -106,28 +126,28 @@ export function buildAnnexes({env,fx,block,stone,rock,wood,brass,iron,floor,arch
   const x=8.23+j*1.71
   for(let i=0;i<3;i++){
    const y=-4.1+i*.98
-   block(iron,x,y,z,1.52,.84,.21)
+   block(rock,x,y,z,1.52,.84,.21)
+   for(const side of [-1,1])block(stone,x+side*.798,y,z,.114,.88,.63)
    block(rock,x,y-.4,z,1.61,.14,.72)
-   for(let k=0;k<4;k++){
-    const u=x+(k-1.5)*.32,v=z+(z< -32?.19:-.19)
-    const s=z< -32?1:-1
-    oval(env,stone,u,y-.17,v,.12,.146,.14)
-    box(env,stone,u,y-.281,v+s*.061,.151,.134,.13)
-    box(env,iron,u,y-.286,v+s*.127,.142,.017,.018)
-    box(env,iron,u,y-.231,v+s*.134,.025,.043,.022)
-    for(const s of [-1,1])oval(env,iron,u+s*.051,y-.17,v+(z< -32?.12:-.12),.04,.05,.036)
+   for(let k=0;k<5;k++){
+    const phase=j*67+i*17+k*3.1+z
+    if(Math.cos(phase*.43)>.92)continue
+    const u=x+(k-2)*.281,v=z+(z< -32?1:-1)*(.19+.028*Math.sin(phase))
+    skull(u,y-.33,v,z< -32?0:PI,phase)
    }
   }
  }
+ for(const z of [-36.71,-27.29])solid(12.5,z,10.2,.72,-4.5,-1.5)
  // Gilded funerary wheel set into the western wall of the vault.
  const wheel=(y,z,r,m,w)=>mesh(env,new T.TorusGeometry(r,w,6,36),m,7.37,y,z).rotation.y=PI/2
  for(const s of [-1,1]){
-  block(rock,7.31,-2.79,-32+s*2.2,.53,3.51,.45)
+  solid(7.12,-32+s*2.2,.53,.45,-4.5,-1.03)
+  block(rock,7.12,-2.79,-32+s*2.2,.53,3.51,.45)
   block(cloth,7.42,-2.04,-32+s*3.3,.06,3.89,.94)
   block(brass,7.48,-1.85,-32+s*3.3,.04,1.62,.081)
   block(brass,7.48,-1.47,-32+s*3.3,.04,.083,.56)
  }
- arch(7.31,-1.27,-34.2,7.31,-1.27,-29.8,2.1,.19)
+ arch(7.23,-1.27,-34.2,7.23,-1.27,-29.8,2.1,.19)
  wheel(-1.63,-32,1.32,rock,.14);wheel(-1.63,-32,1.17,brass,.041)
  wheel(-1.63,-32,.47,brass,.038)
  for(let i=0;i<12;i++){
