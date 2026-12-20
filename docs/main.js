@@ -1,3 +1,4 @@
+import {setupControls,inputCode,keyName} from './controls.js'
 import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots} from './layout.js'
@@ -8,6 +9,7 @@ import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
 document.documentElement.classList.toggle('handheld', handheld)
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
+const controls=setupControls(handheld)
 const title=$('#title'),ctx=title.getContext('2d')
 document.fonts.load("500px Anton").then(()=>{
  ctx.font='500px Anton';ctx.fillStyle='#eee9dd';ctx.textBaseline='alphabetic'
@@ -81,7 +83,6 @@ for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEve
  reflectFullscreen();game?.resize()
 })
 reflectFullscreen()
-window.addEventListener('keydown',e=>{if(e.code==='KeyM'&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat)fullscreen()})
 let state='home',game,sub,loading=false
 function screen(name){
  state=name;soundtrack?.screen(name);rain?.screen(name);for(let id of ['home','brief','world','hud','utility','art','ash'])$('#'+id).hidden=!({home:['home','utility','art','ash'],brief:['brief','art'],play:['world','hud'],paused:['world'],end:['world']}[name].includes(id))
@@ -89,8 +90,14 @@ function screen(name){
 }
 function panel(name){
  sub=name;$('#overlay').hidden=!name;$('#dismiss').hidden=name==='end'
- for(let id of ['manual','settings','mapView','paused','end'])$('#'+id).hidden=name!==id
+ $('#overlay').classList.toggle('editing',name==='controls')
+ for(let id of ['controls','manual','settings','mapView','paused','end'])$('#'+id).hidden=name!==id
  $('#overlay').scrollTop=0
+ if(name==='controls'){
+  $('#controlsStatus').textContent=''
+  $('#dismiss').focus({preventScroll:true})
+ }
+ $('#home').inert=!!name;$('#utility').inert=!!name
 }
 all('[data-panel]').forEach(e=>e.onclick=()=>panel(e.dataset.panel))
 all('[data-back]').forEach(e=>e.onclick=()=>{game?.stop();screen('home')})
@@ -101,8 +108,17 @@ function back(){
  if(sub==='end'||state==='brief'){screen('home');return}
  panel(state==='paused'?'paused':null)
 }
-$('#dismiss').onclick=back
-window.addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Escape'||e.code==='KeyP'&&['play','paused'].includes(state))back();else if(e.code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)brief()})
+$('#dismiss').onclick=$('#controlsDone').onclick=back
+window.addEventListener('keydown',e=>{
+ if(e.repeat||e.defaultPrevented||e.metaKey)return
+ const code=inputCode(e.code)
+ if(code==='Escape'){back();return}
+ if(sub&&sub!=='paused')return
+ if(state!=='play'&&['Tab','Space','Enter'].includes(code)&&e.target.closest?.('button,select,input'))return
+ if(code===controls.keys.pause&&(state==='play'||state==='paused')){e.preventDefault();back();return}
+ if(code===controls.keys.fullscreen&&(!e.ctrlKey||code==='ControlLeft')&&(!e.altKey||code==='AltLeft')){e.preventDefault();fullscreen();return}
+ if(code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)brief()
+})
 let contract,entry=1,load=kit(0),selected=new Set()
 try{
  const saved=JSON.parse(localStorage.getItem('lastLightKit'))
@@ -157,7 +173,7 @@ function draw(){
  choices('tools',tools.map(t=>t.name),load.tool,i=>load.tool=i)
  choices('snare',snares.map(s=>s.name),load.trap,i=>load.trap=i)
  $('#weaponNote').textContent=load.modified?mod.desc:guns[load.primary].desc
- $('#uses').textContent=tool.count+(tool.count===1?' charge':' charges')+'  /  '+(handheld?'Tap '+tool.short:'Q')
+ $('#uses').textContent=tool.count+(tool.count===1?' charge':' charges')+'  /  '+(handheld?'Tap '+tool.short:keyName(controls.keys.gadget))
  $('#toolNote').textContent=tool.desc
  $('#trapNote').textContent=snares[load.trap].desc+' '+(handheld?'Tap':'Click')+' blue sites to place or remove traps.'
  $('#count').textContent=selected.size+' / 3 PLACED'
@@ -185,7 +201,7 @@ $('#deploy').onclick=async()=>{
  if(loading)return;loading=true;$('#deploy span').textContent='Entering cathedral…'
  $('#brief').inert=true
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
- try{if(!game)game=(await import('./game.js')).createGame({pref,sound,finish,onPause:()=>screen('paused')})
+ try{if(!game)game=(await import('./game.js')).createGame({pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
  screen('play');game.start(entries[entry],{...load,contract},[...selected].map(i=>spots[i]));sound('start')
  }catch(e){console.error(e);screen('brief');$('#weaponNote').textContent='Unable to start 3D rendering. Enable WebGL 2 or try another browser.'}
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}

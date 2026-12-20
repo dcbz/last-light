@@ -54,6 +54,7 @@ export function bindTouch({canvas,pad,controls,move,active,look,shoot,actions}){
    stick.classList.remove('running')
    if(home)place(stick,home)
   }
+  if(finger.el===controls.aim)actions.aim(false)
   if(id===tracking)tracking=null
   if(id===trigger){trigger=null;shoot(false)}
   if(finger.el.hasPointerCapture?.(id))finger.el.releasePointerCapture(id)
@@ -98,7 +99,7 @@ export function bindTouch({canvas,pad,controls,move,active,look,shoot,actions}){
   if(!p||!active())return
   const x=e.clientX,y=e.clientY
   if(e.pointerId===walking)steer(x,y)
-  if(e.pointerId===tracking||e.pointerId===trigger)look(x-p.x,y-p.y)
+  if(e.pointerId===tracking||e.pointerId===trigger||p.el===controls.aim)look(x-p.x,y-p.y)
   p.x=x;p.y=y
  }
  for(const [kind,el] of Object.entries({surface:canvas,...controls})){

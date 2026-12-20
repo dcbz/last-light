@@ -8,11 +8,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=598c16223d85">
+<link rel="stylesheet" href="style.css?v=5fb5113bd269">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v15q5-1 10 2 4-3 10-2V4q-6-1-10 2v15M5 8l4 .8M5 12l4 .8M15 9l4-1M15 13l4-1"/></symbol>
+<symbol id="keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5 9h.4m3.1 0h.4m3.1 0h.4m3.1 0h.4m3.1 0h.4M5 12h.4m3.1 0h.4m3.1 0h.4m3.1 0h.4m3.1 0h.4M8 15h8"/></symbol>
 <symbol id="gear" viewBox="0 0 24 24"><path d="M10 2h4l.65 2.6 2.25 1.2 2.4-.7 2 3.5-1.85 1.8v3l1.85 1.9-2 3.5-2.5-.7-2.15 1.3L14 22h-4l-.7-2.6-2.2-1.3-2.5.7-2-3.5 1.9-1.9v-3L2.6 8.6l2-3.5 2.5.7 2.2-1.2Z"/><circle cx="12" cy="12" r="3.6"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
 <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6M22 9l-6 6"/></symbol>
@@ -29,6 +30,7 @@
 <h1 aria-label="Last Light"><canvas id="title" width="960" height="942"></canvas></h1>
 <nav>
 <button id="plan" class="primary"><svg><use href="#play"/></svg>Plan assault<i></i></button>
+<button data-panel="controls"><svg><use href="#keyboard"/></svg>Controls</button>
 <button data-panel="manual"><svg><use href="#book"/></svg>Field manual</button>
 <button data-panel="settings"><svg><use href="#gear"/></svg>Settings</button>
 </nav>
@@ -93,9 +95,19 @@
 <section id="overlay" class="screen veil" hidden><div class="dialog">
 <button class="close" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
 <div class="label red">Last Light &nbsp; / &nbsp; St. Vesper</div>
+<section id="controls" aria-labelledby="controlsTitle" hidden>
+<h2 id="controlsTitle">Controls</h2>
+<div class="aimChoice">
+<div><strong>Aim down sights</strong><div id="aimHelp"></div></div>
+<div class="choices" role="group" aria-label="Aim down sights"><button id="aimHold">Hold</button><button id="aimToggle">Toggle</button></div>
+</div>
+<p class="bindHelp">Select an action, then press a key or mouse button. Assigning a used key swaps the two actions.</p>
+<div id="bindings"></div>
+<footer><button id="resetControls">Restore defaults</button><small id="controlsStatus" role="status"></small><button id="controlsDone" class="primary">Done<i></i></button></footer>
+</section>
 <div id="manual" hidden><h2>Field manual</h2>
-<div class="keys desktop-keys"><span>Move / Sprint</span><b>W A S D &nbsp; / &nbsp; SHIFT</b><span>Crouch / Slide</span><b>C</b><span>Look / Fire</span><b>Mouse &nbsp; / &nbsp; Left click</b><span>Aim</span><b>Right click</b><span>Primary / Secondary</span><b>1 &nbsp; / &nbsp; 2</b><span>Reload</span><b>R</b><span>Shove</span><b>Space</b><span>Use field gadget</span><b>Q</b><span>Place trap</span><b>F</b><span>Stake / Holy water</span><b>E &nbsp; / &nbsp; G</b><span>Fullscreen</span><b>M</b><span>Pause</span><b>Esc &nbsp; / &nbsp; P</b></div>
-<div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Crouch / Slide</span><b>Tap below Push</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b>Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
+<div class="keys desktop-keys" id="manualKeys"></div>
+<div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Crouch / Slide</span><b>Tap below Push</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b id="touchAimHelp">Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
 <p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Only your primary weapon can take a modification.</p>
 <p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
 <p>Crouch to move quietly behind cover. During a sprint, use the same control to slide. You can turn and fire while sliding. Downhill slides last to the bottom of the stairs. You stand automatically and resume sprinting if you keep moving.</p>
@@ -120,9 +132,16 @@
 <label class="toggle">Camera motion<input type="checkbox" id="motion"></label>
 <label class="toggle">Lightning flashes<input type="checkbox" id="lightning"></label></div>
 <div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
-<div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
+<div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
 <div id="end" hidden><h2></h2><p></p><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
 </div></section>
+<dialog id="captureKey" aria-labelledby="captureName" aria-describedby="captureHint">
+<div class="label red">Assign control</div>
+<h2 id="captureName"></h2>
+<p id="captureHint" role="status"></p>
+<select id="inputList" aria-label="Choose a key or mouse button" hidden><option value="" disabled selected>Choose a binding</option></select>
+<button id="cancelKey" autofocus>Cancel <kbd>Esc</kbd></button>
+</dialog>
 <script type="importmap">
 {
   "imports": {
@@ -133,12 +152,13 @@
     "./bone.js": "./bone.js?v=9a077d3672d3",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
     "./contracts.js": "./contracts.js?v=4c3ce6379d90",
+    "./controls.js": "./controls.js?v=2880ab10ebc7",
     "./coven.js": "./coven.js?v=8bf517329ada",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
     "./film.js": "./film.js?v=ec67c628d0d3",
     "./finish.js": "./finish.js?v=9dd506f97502",
-    "./gadgets.js": "./gadgets.js?v=23eb5630ad5e",
-    "./game.js": "./game.js?v=f17e1913ad2d",
+    "./gadgets.js": "./gadgets.js?v=b73a2019f095",
+    "./game.js": "./game.js?v=085b45507ed8",
     "./gear.js": "./gear.js?v=4a1245814b15",
     "./handling.js": "./handling.js?v=4390138dd9d1",
     "./holy.js": "./holy.js?v=e39e72a49a6f",
@@ -165,12 +185,12 @@
     "./thrall-model.js": "./thrall-model.js?v=fde0067df23e",
     "./thralls.js": "./thralls.js?v=d35dca8eacc8",
     "./three.js": "./three.js?v=f7cee3c75334",
-    "./touch.js": "./touch.js?v=2423ec811251",
+    "./touch.js": "./touch.js?v=93822c2a3962",
     "./weather-audio.js": "./weather-audio.js?v=fb337dcccca2",
     "./wings.js": "./wings.js?v=a1cc230de118",
     "./yew.js": "./yew.js?v=cb9306341de0"
   }
 }
 </script>
-<script type="module" src="main.js?v=ff776e8f2839"></script>
+<script type="module" src="main.js?v=445443ca91f1"></script>
 </body></html>

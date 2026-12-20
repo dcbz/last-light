@@ -1,3 +1,4 @@
+import {assign,profile,inputCode} from './docs/controls.js'
 import {lords,rollContract} from './docs/contracts.js'
 import {kit as makeKit} from './docs/gear.js'
 import {floorY} from './docs/layout.js'
@@ -186,7 +187,8 @@ writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
 let result,pauses=0
-let g=createGame({pref:{quality:1,motion:true,sense:43},sound(type,location){if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type,location)},finish:r=>result=r,onPause(){pauses++}})
+const controls=profile(mobile)
+let g=createGame({controls,pref:{quality:1,motion:true,sense:43},sound(type,location){if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type,location)},finish:r=>result=r,onPause(){pauses++}})
 function run(t){for(let i=0;i<Math.ceil(t*60)&&g.params().playing;i++)cb(now+=1000/60)}
 if(mobile){
  const {layout}=await import('./docs/touch.js')
@@ -1392,5 +1394,57 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
   assert(Math.abs(from-hero.z-7.7584)<.002&&motion.sprint&&!motion.low)
  }
  console.log('Crouch, momentum at 20–144 Hz, automatic sprint, both descents, landing and collision passed')
+}
+// Change settings on the same live profile the pause dialog edits.
+{
+ const {keys}=controls
+ assert.equal(controls.toggleAim,mobile)
+ assert.equal(inputCode('ShiftRight'),'ShiftLeft')
+ assert.equal(assign(keys,'water','Escape'),false)
+ assert.equal(assign(keys,'trap','KeyG'),'water')
+ assert.equal(keys.water,'KeyF')
+ assert.deepEqual(profile(mobile,JSON.parse(JSON.stringify(controls))),controls)
+ const corrupt=profile(mobile,{keys:{...keys,aim:'Mouse0'}})
+ assert.deepEqual(corrupt.keys,profile(mobile).keys)
+ const surface=elements['#world'].child
+ const down=code=>events.keydown({code,preventDefault(){}})
+ const up=code=>events.keyup({code})
+ const tap=code=>{down(code);up(code)}
+ solo().hp=0;run(.1)
+ const normal=g.cam.fov
+ controls.toggleAim=true
+ surface.onmousedown({button:2});events.mouseup({button:2});run(.37)
+ assert(g.cam.fov<normal-22)
+ surface.onmousedown({button:2});events.mouseup({button:2});run(.4)
+ assert(Math.abs(normal-g.cam.fov)<.1)
+ g.pause()
+ assign(keys,'fire','KeyB');assign(keys,'aim','KeyV')
+ assign(keys,'forward','KeyI');assign(keys,'gadget','KeyJ')
+ assign(keys,'crouch','KeyZ')
+ g.resume();run(.1)
+ const z=g.hero.z,rounds=g.params().ammo[0]
+ down('KeyW');tap('KeyC');surface.onmousedown({button:0});events.mouseup({button:0})
+ run(.25);assert.equal(z,g.hero.z);assert(!g.stride.low);assert.equal(g.params().ammo[0],rounds)
+ up('KeyW');down('KeyI');run(.2);up('KeyI');assert(g.hero.z<z-.75)
+ tap('KeyZ');run(.21);assert(g.stride.low)
+ tap('KeyV');run(.31);assert(g.cam.fov<normal-22)
+ tap('KeyB');run(.15);assert.equal(g.params().ammo[0],rounds-1)
+ if(!mobile){
+  assert(elements['#traps'].textContent.startsWith('G  /  '))
+  assert(elements['#gadgetStatus'].textContent.startsWith('J  /  '))
+  assert(elements['#stance'].textContent.includes('Z TO STAND'))
+ }
+ g.pause();controls.toggleAim=false;g.resume();run(.4)
+ assert(Math.abs(normal-g.cam.fov)<.1)
+ down('KeyV');run(.4);assert(g.cam.fov<normal-22)
+ up('KeyV');run(.4);assert(Math.abs(normal-g.cam.fov)<.1)
+ if(mobile){
+  const button=elements['#aim']
+  button.pointer('down',22,40,110);run(.4)
+  assert(g.cam.fov<normal-22&&button['aria-pressed']==='true')
+  button.pointer('cancel',22,40,110);run(.4)
+  assert(button['aria-pressed']==='false'&&Math.abs(normal-g.cam.fov)<.1)
+ }
+ console.log('Live key changes, swaps, saved controls, HUD prompts and hold / toggle aim passed')
 }
 }finally{unlinkSync('docs/test-module.mjs')}

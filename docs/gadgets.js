@@ -30,7 +30,7 @@ function beacon(scene,ward){
  return {g,halo,spill,ring}
 }
 
-export function gadgets({scene,hero,cam,monsters,horde,hunters,open,sound,say,heal}){
+export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,sound,say,heal}){
  const lure=beacon(scene,false),lamp=beacon(scene,true)
  const point=new V(),aim=new V(),origin=new V(),target=new V(),launch=new V()
  const markers=monsters.map(()=>{
@@ -48,12 +48,13 @@ export function gadgets({scene,hero,cam,monsters,horde,hunters,open,sound,say,he
   for(const m of markers)m.hidden=true
   hud()
  }
- function resupply(){charges=Math.min(tools[id].count,charges+1)}
+ function resupply(){charges=Math.min(tools[id].count,charges+1);hud()}
  function hud(){
   const tool=tools[id],value=left>0?Math.ceil(left)+'s':'×'+charges
-  if(ui===tool.short+value)return
-  ui=tool.short+value
-  status.textContent='Q  /  '+tool.name.toUpperCase()+'  '+value
+  const hint=keyHint()
+  if(ui===hint+tool.short+value)return
+  ui=hint+tool.short+value
+  status.textContent=hint+'  /  '+tool.name.toUpperCase()+'  '+value
   key.textContent=tool.short+' '+value
   key.setAttribute('aria-label',tool.name+' '+value)
   for(const el of [status,key])el.setAttribute('data-state',left>0?'active':charges?'ready':'spent')
@@ -170,7 +171,7 @@ export function gadgets({scene,hero,cam,monsters,horde,hunters,open,sound,say,he
    e.active=true
   }
  }
- return {reset,resupply,use,tick,readouts,scan,
+ return {reset,resupply,use,tick,readouts,scan,hud,
   get charges(){return charges},get left(){return left},
   get lure(){return id===0&&left>0&&!flight?target:null},
   get stim(){return id===3&&left>0},

@@ -1,3 +1,4 @@
+import {profile,inputCode,keyName} from './controls.js'
 import {solidBox,hitSolid} from './solids.js'
 import {rollContract,lords,rites} from './contracts.js'
 import {movement} from './movement.js'
@@ -21,7 +22,9 @@ import {weapon,stakeRig} from './models.js'
 const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 import {handheld as touch, bindTouch} from './touch.js'
 const compass=['N','NE','E','SE','S','SW','W','NW']
-export function createGame({pref,sound:playSound,onPause,finish}){
+export function createGame({pref,controls=profile(touch),sound:playSound,onPause,onFullscreen,finish}){
+ const binds=controls.keys,key=id=>keyName(binds[id])
+ const walkKeys=()=>['forward','left','back','right'].map(key).join(' ')
  // Audio can be interrupted by a phone call or route change independently
  // of rendering. A failed audio node must never cancel an attack or frame.
  let audioWarning=false
@@ -208,7 +211,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  for(let i=0;i<8;i++)monsters.push(makeEnemy(i,0))
  const bosses=[monsters[7]]
- const gear=gadgets({scene,hero,cam,monsters,horde,hunters,open,sound,say,heal(n){hp=Math.min(100,hp+n)}})
+ const gear=gadgets({scene,hero,cam,keyHint:()=>key('gadget'),monsters,horde,hunters,open,sound,say,heal(n){hp=Math.min(100,hp+n)}})
  const stride=movement({hero,moveBy,gear,horde,hunters,sound})
  for(let i=0;i<3;i++){
  let g=group(scene);cyl(g,barrelMat,0,.044,0,.195,.234,.082);cyl(g,uvMat,0,.091,0,.16,.16,.02);cyl(g,barrelMat,0,.106,0,.12,.12,.02)
@@ -253,7 +256,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  function resume(){
   if(contextLost)return
   pauseMessage('');frameFailures=0;audioWarning=false
-  resetInput();playing=true;last=performance.now();resize();lock();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop)}
+  resetInput();gear.hud();playing=true;last=performance.now();resize();lock();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop)}
  function stop(){playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
  function pause(){
   if(!playing)return
@@ -465,7 +468,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   e.ignoreLure=2.5;e.hp-=amount
   if(e.hp<=0){
    hunters.down(e,8);focusTime=8;stats.downs++;sound('downed',e)
-   say(touch?'Downed  ·  Move close and tap Stake':'Downed  ·  Move close and press E')
+   say(touch?'Downed  ·  Move close and tap Stake':'Downed  ·  Move close and press '+key('stake'))
   }else{
    sound('flinch',e)
    if(e.state==='rush'||e.state==='stalk')e.flinch=true
@@ -737,7 +740,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  $('#prey').hidden=!target||gameOver>0
  if(target){
   const down=target.state==='down'
-  const status=ready?(touch?'Tap Stake':'E  /  Stake'):down?'Close in':target.wet?'Soaked':target.pin?'Pinned':target.kind
+  const status=ready?(touch?'Tap Stake':key('stake')+'  /  Stake'):down?'Close in':target.wet?'Soaked':target.pin?'Pinned':target.kind
   writeHud('#preyName',status+(down?'  ·  '+Math.ceil(target.down)+'s':''))
   $('#preyBar').style.width=(down?target.down/8:target.hp/target.maxHp)*100+'%'
   $('#preyBar').style.background=ready?'#ffe4a3':target.wet?'#90edff':'#ef5842'
@@ -751,9 +754,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   writeHud('#water','Water '+flasks)
   writeHud('#stake',!ready&&mission.nearCord()?'Pull':!ready&&horde.near?'Jab':'Stake')
   $('#stake').setAttribute('aria-pressed',String(!!ready))
- }else writeHud('#stance',stride.sliding?'SLIDING':stride.low?'CROUCHED  ·  C TO STAND':stride.canSlide?'C  /  SLIDE':'')
- writeHud('#traps',(touch?'':'F  /  ')+snares[loadout.trap].name.toUpperCase()+' × '+trapCount+(touch?'':'     G  /  HOLY WATER × '+flasks))
- writeHud('#gun',(touch?'':weaponId===loadout.primary?'01  /  ':'02  /  ')+guns[weaponId].name.toUpperCase())
+ }else writeHud('#stance',stride.sliding?'SLIDING':stride.low?'CROUCHED  ·  '+key('crouch')+' TO STAND':stride.canSlide?key('crouch')+'  /  SLIDE':'')
+ writeHud('#traps',(touch?'':key('trap')+'  /  ')+snares[loadout.trap].name.toUpperCase()+' × '+trapCount+(touch?'':'     '+key('water')+'  /  HOLY WATER × '+flasks))
+ writeHud('#gun',(touch?'':key(weaponId===loadout.primary?'primary':'secondary')+'  /  ')+guns[weaponId].name.toUpperCase())
  writeHud('#rounds',String(ammo[weaponId]).padStart(2,'0'));writeHud('#reserve','/ '+reserve[weaponId])
  let angle=(-yaw*180/PI%360+360)%360
  writeHud('#compass',compass[Math.round(angle/45)%8]+'  '+String(Math.floor(angle)).padStart(3,'0')+'°')
@@ -773,9 +776,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  let hint=''
  const alert=hunters.alertLevel()
- if(ready&&!stab)hint=touch?'Tap Stake to finish':'E   Stake  ·  Restore 15 health'
+ if(ready&&!stab)hint=touch?'Tap Stake to finish':key('stake')+'   Stake  ·  Restore 15 health'
  else if(ms.chant>0)hint=ms.warning+' or interrupt with holy water'
- else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':'E   Pull the bell rope'
+ else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':key('stake')+'   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
  else if(danger?.hp>0)hint='Incoming dive  ·  Sidestep'
  else if(!ms.escape&&hunters.noise>=3.1)hint='Gunfire is drawing the coven'
@@ -784,14 +787,14 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  else if(streak>1&&stats.time<streakUntil)hint=streak+' thralls in a row'
  else if(reload>0)hint=weaponId===1?'Loading bolt':'Reloading'
  else if(!ammo[weaponId])hint='Empty · switch weapons'
- else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?'WASD  Move    ·    1 / 2  Weapons    ·    F  Trap':'Click to aim  ·  Drag to look  ·  WASD to move'
+ else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?walkKeys()+'  Move    ·    '+key('primary')+' / '+key('secondary')+'  Weapons    ·    '+key('trap')+'  Trap':key('aim')+' to aim  ·  Drag to look  ·  '+walkKeys()+' to move'
  else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the south doors of the nave'
  else if(ms.font&&ms.bell&&!ms.awakened)hint='Follow the amber lamps into the crypt'
  else if(!ms.font&&area===1)hint='Hold the tree or cleanse it with holy water'
  else if(ms.bell&&!ms.font)hint='Blue lamps mark the cloister doors'
- else if(flasks===4&&stats.time<10)hint=touch?'Tap Water to scatter bats':'G  ·  Throw holy water at bats or vampires'
+ else if(flasks===4&&stats.time<10)hint=touch?'Tap Water to scatter bats':key('water')+'  ·  Throw holy water at bats or vampires'
  else if(!stats.holes&&area===0&&stats.time<15)hint='Shoot the west wall as they pass'
- else if(ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':'R   Reload'
+ else if(ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':key('reload')+'   Reload'
  if($('#tip').textContent!==hint)$('#tip').textContent=hint
  }
  function loop(now){
@@ -814,10 +817,10 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(hitTime>0&&(hitTime-=dt)<=0)$('#marker').style.opacity='0'
  if(messageTime>0&&(messageTime-=dt)<=0)$('#notice').textContent=''
  if(reload>0&&(reload-=dt)<=0){let n=Math.min(reserve[weaponId],guns[weaponId].cap-ammo[weaponId]);ammo[weaponId]+=n;reserve[weaponId]-=n;reload=0}
- let x=+!!keys.KeyD-!!keys.KeyA+move.x,z=+!!keys.KeyS-!!keys.KeyW+move.z
+ let x=+!!keys[binds.right]-!!keys[binds.left]+move.x,z=+!!keys[binds.back]-!!keys[binds.forward]+move.z
  if(!gameOver&&!victim){
- yaw+=dt*1.7*(+!!keys.ArrowLeft-!!keys.ArrowRight);pitch=clamp(pitch+dt*1.3*(+!!keys.ArrowUp-!!keys.ArrowDown),-1.557,1.557)
- stride.tick(dt,x,z,yaw,!!(keys.ShiftLeft||keys.ShiftRight||move.sprint),aiming,pref.motion)
+ yaw+=dt*1.7*(+!!keys[binds.lookLeft]-!!keys[binds.lookRight]);pitch=clamp(pitch+dt*1.3*(+!!keys[binds.lookUp]-!!keys[binds.lookDown]),-1.557,1.557)
+ stride.tick(dt,x,z,yaw,!!(keys[binds.sprint]||move.sprint),aiming,pref.motion)
  }else if(gameOver){
  gameOver-=dt;if(!cleared)hero.y=Math.max(floorY(hero.x,hero.z)+.34,hero.y-2.5*dt)
  if(gameOver<=0){stop();finish(stats);return}
@@ -901,18 +904,43 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  }
  function look(dx,dy){if(victim)return;let v=(touch?pref.sense/43*2.55/clamp(Math.min(innerWidth,innerHeight),300,570):pref.sense*.000051)*(1-ads*.52);weaponMotion.turn(dx*v,dy*v);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.557,1.557)}
+ function aimInput(pressed=true){
+  if(controls.toggleAim){
+   if(!pressed)return
+   aiming=!aiming
+  }else aiming=pressed
+  syncAim()
+ }
+ function press(code){
+  keys[code]=true
+  switch(code){
+   case binds.fire:held=true;fire();break
+   case binds.aim:aimInput();break
+   case binds.reload:reloadNow();break
+   case binds.trap:deploy();break
+   case binds.stake:stake();break
+   case binds.water:cast();break
+   case binds.primary:change(loadout.primary);break
+   case binds.secondary:change(loadout.secondary);break
+   case binds.swap:swap();break
+   case binds.gadget:useGear();break
+   case binds.push:bash();break
+   case binds.crouch:crouch();break
+  }
+ }
+ function release(code){
+  keys[code]=false
+  if(code===binds.fire)held=false
+  if(code===binds.aim)aimInput(false)
+ }
  addEventListener('keydown',e=>{
- if(!playing)return
- if(e.code==='Space')e.preventDefault()
- if(e.repeat)return
- keys[e.code]=true
- if(e.code==='KeyR')reloadNow();if(e.code==='KeyF')deploy();if(e.code==='KeyE')stake();if(e.code==='KeyG')cast()
- if(e.code==='Digit1')change(loadout.primary);if(e.code==='Digit2')change(loadout.secondary)
- if(e.code==='KeyQ')useGear()
- if(e.code==='Space')bash()
- if(e.code==='KeyC'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)crouch()
+  if(!playing||e.defaultPrevented||e.metaKey)return
+  const code=inputCode(e.code)
+  if(!Object.values(binds).includes(code))return
+  e.preventDefault?.()
+  if(!e.repeat)press(code)
  })
- addEventListener('keyup',e=>{keys[e.code]=false})
+ addEventListener('keyup',e=>release(inputCode(e.code)))
  addEventListener('wheel',e=>{if(playing&&swapTime<=0)swap()})
  addEventListener('blur',pause)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
@@ -922,7 +950,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
   pad=bindTouch({canvas,controls,pad:$('#touch'),move,look,active:()=>playing&&!gameOver,
    shoot(pressed){held=pressed;if(pressed)fire()},
    actions:{swap,crouch,gadget:useGear,push:bash,water:cast,stake,trap:deploy,reload:reloadNow,
-    aim(){aiming=!aiming;syncAim()}}
+    aim:aimInput}
   })
   // iOS can change the visible canvas as the address bar expands or collapses.
   globalThis.visualViewport?.addEventListener('resize',resize)
@@ -930,15 +958,15 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onmousedown=e=>{
   if(!playing||e.sourceCapabilities?.firesTouchEvents)return
+  const code='Mouse'+e.button
+  e.preventDefault?.()
+  if(code===binds.pause)return pause()
+  if(code===binds.fullscreen)return onFullscreen?.()
   if(!document.pointerLockElement)lock()
-  if(e.button===0){held=true;fire()}if(e.button===2)aiming=true
+  press(code)
  }
  addEventListener('mousemove',e=>{if(playing&&(document.pointerLockElement===canvas||e.buttons||!canvas.requestPointerLock&&!touch))look(e.movementX,e.movementY)})
- function release(e){
-  if(e.pointerType&&e.pointerType!=='mouse')return
-  if(e.button===0)held=false
-  if(e.button===2)aiming=false
- }
- addEventListener('mouseup',release);addEventListener('pointercancel',release)
+ addEventListener('mouseup',e=>release('Mouse'+e.button))
+ addEventListener('pointercancel',e=>{if(e.pointerType==='mouse')resetInput()})
  return {start,pause,resume,stop,resize}
 }

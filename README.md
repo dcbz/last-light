@@ -129,6 +129,12 @@ The rifle kicks upward and drifts sideways during sustained fire. Fire short bur
 
 Balanced and High add bloom. On supported desktops they also add HDR lighting and screen-space contact shadows. Performance skips those passes. Phones use lower-resolution textures and cached shadows.
 
+## Customize controls
+
+Open **Controls** on the title or pause screen. Select an action, then press a key or mouse button. On a phone you can also choose the binding from a list. An occupied binding swaps the two actions. Escape cancels capture and remains available to pause. Changes take effect immediately and are saved in this browser. **Restore defaults** resets bindings and aim mode.
+
+Under **Aim down sights**, choose **Hold** to aim until you release the control or **Toggle** to stay aimed until the next press. Desktop defaults to Hold and touch defaults to Toggle.
+
 ## Play on a phone
 
 Open the game link in a WebGL 2 browser. Portrait and landscape both work. Turn sideways for a wider view.
@@ -136,7 +142,7 @@ Open the game link in a WebGL 2 browser. Portrait and landscape both work. Turn 
 - Drag on the left to move. Push the stick farther forward to sprint.
 - Tap **Crouch** below Push to move quietly. During a sprint, the button changes to **Slide**. Keep the stick forward to resume sprinting automatically. Tap **Rise** to end a slide early or **Stand** to leave a normal crouch.
 - Drag on the right to look. Hold and drag **Fire** to steer while shooting.
-- Tap **Aim** to toggle the sights, **Swap** to change weapons and **Reload** to reload.
+- Tap **Aim** to toggle the sights by default, **Swap** to change weapons and **Reload** to reload.
 - Tap blue circles on the map to pre-place traps. Use **Trap** in combat to deploy one on clear ground.
 - Tap **Push** to make room for a reload or force enemies into a trap.
 - Tap **Water** to throw a flask or **Stake** to finish a downed enemy. The Stake button lights up in reach.
@@ -144,12 +150,12 @@ Open the game link in a WebGL 2 browser. Portrait and landscape both work. Turn 
 
 ## Play locally
 
-From this directory, run `python3 -m http.server 8031 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8031/ in a WebGL 2 browser. All assets are bundled. Desktop controls are listed below.
+From this directory, run `python3 -m http.server 8031 --directory docs --bind 127.0.0.1` and open http://127.0.0.1:8031/ in a WebGL 2 browser. All assets are bundled. Default desktop controls are listed below.
 
 - WASD to move and Shift to sprint
 - C to toggle crouch, or C while sprinting to slide
 - Mouse to look, left click to fire, right click to aim
-- 1 and 2 to select your weapons, R to reload
+- 1 and 2 to select your weapons, X or the mouse wheel to switch, R to reload
 - E to stake or jab, G to throw holy water, F to deploy a trap, Q to use your gadget
 - M to toggle fullscreen, P or Escape to pause
 - Arrow keys to look, Space to shove
