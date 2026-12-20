@@ -27,7 +27,7 @@ button.primary{background:linear-gradient(100deg,#dc4428,#ae2919);min-height:3.0
 #marker[data-hit=down]{color:#ff482e;width:48px;height:48px}
 #marker[data-hit=down] path+path{stroke-width:4.5}
 #stance:not(:empty){display:block;margin-bottom:5px;color:#ffd392;letter-spacing:.085em}
-#touch #push[aria-disabled=true]{opacity:.42}#touch{display:none}
+#touch #crouch[aria-disabled=true],#touch #push[aria-disabled=true]{opacity:.42}#touch{display:none}
 @media(max-aspect-ratio:1/1){#art{background-position:62% center}#art:after{background:linear-gradient(90deg,#070606df,transparent 95%),linear-gradient(0deg,#050405bb,transparent 40%)}.hero{left:7vw;width:min(49vw,33vh);top:48%}.location{bottom:4%}.columns{display:flex;flex-direction:column;gap:20px}.map-frame{height:clamp(278px,43vh,480px)}.orders{gap:10px}.label{font-size:12px}.objective,p{font-size:16px}.plan-wrap{max-width:520px}}
 @media(max-height:620px) and (orientation:landscape){.hero{width:37vh;top:50%}nav button{font-size:clamp(13px,3.7vh,17px);min-height:2.3em}nav button.primary{min-height:2.5em}h1{margin-bottom:8%}.insignia{margin-bottom:3%}.map-frame{height:330px}.location{font-size:15px}#utility button{width:36px;height:36px}.orders .label{margin-top:0}.choices button{font-size:15px}.objective,p{font-size:15px}}
 #direction{position:absolute;top:50%;left:50%;width:clamp(140px,24vh,300px);aspect-ratio:1;border-radius:100%;background:conic-gradient(from -40deg,transparent,#ff351d 40deg,transparent 80deg);mask:radial-gradient(transparent 64%,black 69%);opacity:0}

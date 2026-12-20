@@ -87,7 +87,7 @@ Watch the shoulders. A raised claw signals a downward rake. If the vampire dips 
 
 Seven guards walk separate routes through the nave, cloister, crypt and ossuary. They pause to kneel, listen, examine their claws or scent the air. Listen for their footsteps behind cover and watch which way their heads turn. You can slip past a guard facing away, but within 2.65 metres it can spot you from any direction if it has a clear line of sight.
 
-Crouching lowers your view behind tombs. Enemies can hear a crouched footstep within 1.2 metres, a walking step within 3.5 metres and a sprint within 8 metres. Sliding makes a loud scrape. A clear slide carries you about 4.4 metres in your starting direction while you turn, aim or fire. You finish crouched.
+Crouching lowers your view behind tombs. Enemies can hear a crouched footstep within 1.2 metres, a walking step within 3.5 metres and a sprint within 8 metres. Sliding makes a loud scrape. A slide carries you in your starting direction while you turn, aim or fire. On a downhill staircase you keep sliding to the bottom. You stand automatically, then sprint if you keep moving or coast to a stop if you let go.
 
 A lone shot usually draws one investigator. Keep firing and more guards join the hunt. Sprinting carries less far than a gunshot. Pulling the bell rope stuns the nave without giving away your position.
 
@@ -134,7 +134,7 @@ Balanced and High add bloom. On supported desktops they also add HDR lighting an
 Open the game link in a WebGL 2 browser. Portrait and landscape both work. Turn sideways for a wider view.
 
 - Drag on the left to move. Push the stick farther forward to sprint.
-- Tap **Crouch** below Push to move quietly. During a sprint, the button changes to **Slide**. Tap **Stand** to get back up.
+- Tap **Crouch** below Push to move quietly. During a sprint, the button changes to **Slide**. Keep the stick forward to resume sprinting automatically. Tap **Rise** to end a slide early or **Stand** to leave a normal crouch.
 - Drag on the right to look. Hold and drag **Fire** to steer while shooting.
 - Tap **Aim** to toggle the sights, **Swap** to change weapons and **Reload** to reload.
 - Tap blue circles on the map to pre-place traps. Use **Trap** in combat to deploy one on clear ground.

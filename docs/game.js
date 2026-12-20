@@ -744,8 +744,9 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  if(touch){
   $('#stick').classList.toggle('running',stride.sprint)
-  writeHud('#crouch',stride.low?'Stand':stride.canSlide?'Slide':'Crouch')
-  $('#crouch').setAttribute('aria-pressed',String(stride.low))
+  writeHud('#crouch',stride.sliding?'Rise':stride.low?'Stand':stride.sprint?'Slide':'Crouch')
+  $('#crouch').setAttribute('aria-disabled',String(stride.sprint&&!stride.canSlide))
+  $('#crouch').setAttribute('aria-pressed',String(stride.low||stride.sliding))
   $('#push').setAttribute('aria-disabled',String(!push.ready||stab>0))
   writeHud('#water','Water '+flasks)
   writeHud('#stake',!ready&&mission.nearCord()?'Pull':!ready&&horde.near?'Jab':'Stake')

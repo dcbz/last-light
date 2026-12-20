@@ -181,7 +181,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -1317,11 +1317,47 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
  g.aim(5,g.hero.y,g.hero.z)
  g.fire();run(.65)
  assert.equal(g.params().ammo[0],29)
- assert(Math.abs(start.z-g.hero.z-4.44)<.005&&Math.abs(g.hero.x)<.001)
- run(.3);assert(Math.abs(g.hero.y-1.03)<.002)
- toggle();run(.4);assert(Math.abs(g.hero.y-1.65)<.003)
- // Slide into the shrine, then across the change of grade on both flights.
- for(const [x,z,dx,dz] of [[0,0,0,-1],[18,11.5,1,0],[29,-32,-1,0]]){
+ assert(Math.abs(g.hero.x)<.001&&start.z-g.hero.z>6)
+ run(.3);assert(Math.abs(g.hero.y-1.65)<.003)
+ const stopped=g.hero.z
+ run(.25);assert.equal(g.hero.z,stopped)
+ // A held direction resumes a sprint without a second Shift press. On a
+ // phone, ease off the sprint threshold without releasing the left stick.
+ solo().hp=0;sprint();run(.2);toggle()
+ if(mobile)surface.pointer('move',12,95,164)
+ else release('ShiftLeft')
+ for(let i=0;i<62;i++){
+  const z=g.hero.z
+  run(1/60)
+  assert((z-g.hero.z)*60>6.49,'Lost forward momentum at frame '+i+' at '+(z-g.hero.z)*60+' m/s')
+ }
+ assert(g.stride.sprint&&!g.stride.low&&!g.stride.sliding)
+ assert(g.hero.y>1.61)
+ halt();run(.1)
+ assert(!g.stride.sprint)
+ press('KeyW');run(.1);assert(!g.stride.sprint);release('KeyW')
+ // Release all input before the crest. A slide must still reach the bottom
+ // of the actual stairwell, without standing on an intermediate tread.
+ for(const [x,z,end] of [[31.6,11.5,19],[31.2,-32,18]]){
+  solo().hp=0
+  g.hero.set(x,1.65+floorY(x,z),z);g.aim(x-1,g.hero.y,z+.04)
+  sprint();run(.2);toggle();halt()
+  if(mobile){run(.03);assert.equal(elements['#crouch'].textContent,'Rise')}
+  let frames=0
+  while(g.hero.x>end&&frames++<140){
+   assert(g.stride.sliding,'Rose before reaching the landing at '+end)
+   if(frames>12)assert(g.hero.y-floorY(g.hero.x,g.hero.z)<.8)
+   run(1/60)
+   assert(g.open(g.hero.x,g.hero.z,.34))
+  }
+  assert(g.hero.x<=end)
+  run(.64)
+  assert(!g.stride.low&&!g.stride.sliding&&!g.stride.moving)
+  assert(Math.abs(g.hero.y-floorY(g.hero.x,g.hero.z)-1.65)<.005)
+  assert(g.hero.x>end-3.2)
+ }
+ // Slide into the shrine, then uphill on both flights.
+ for(const [x,z,dx,dz] of [[0,0,0,-1],[18,11.5,1,0],[16.75,-32,1,0]]){
   solo().hp=0
   g.hero.set(x,1.65+floorY(x,z),z);g.aim(x+dx,g.hero.y,z+dz)
   sprint();run(.17);toggle();halt()
@@ -1330,7 +1366,7 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
    assert(g.open(g.hero.x,g.hero.z,.34))
    assert(g.hero.y-floorY(g.hero.x,g.hero.z)>.70)
   }
-  assert(Math.abs(g.hero.y-floorY(g.hero.x,g.hero.z)-1.03)<.015)
+  assert(Math.abs(g.hero.y-floorY(g.hero.x,g.hero.z)-1.65)<.015)
   if(!dx)assert(g.hero.z> -3.8&&g.hero.z< -3.6)
   else assert(Math.abs(g.hero.x-x)>5.4)
  }
@@ -1338,6 +1374,23 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
  const z=g.hero.z;g.pause();g.resume();run(.4)
  assert.equal(g.hero.z,z)
  solo().hp=0;run(.1);assert.equal(g.hero.y,1.65)
- console.log('Quiet crouch, cover, sprint slide, independent aim, firing, collision, grades and reset passed')
+ // Cover frame lengths that divide the slide exactly as well as those
+ // that leave a partial frame for the transition back to running.
+ const {movement}=await import('./docs/movement.js')
+ for(const hz of [20,24,25,30,50,60,90,120,144]){
+  const hero={x:0,y:1.65,z:12}
+  const motion=movement({hero,gear:{},moveBy(p,x,z){p.x+=x;p.z+=z},
+   hunters:{hear(){}},horde:{stride:()=>1,hear(){}},sound(){}})
+  const step=run=>motion.tick(1/hz,0,-1,0,run,false,false)
+  step(true);motion.toggle()
+  const from=hero.z
+  for(let i=0;i<hz;i++){
+   const before=hero.z
+   step(false)
+   assert((before-hero.z)*hz>6.49,'Slide stalled at '+hz+' Hz')
+  }
+  assert(Math.abs(from-hero.z-7.7584)<.002&&motion.sprint&&!motion.low)
+ }
+ console.log('Crouch, momentum at 20–144 Hz, automatic sprint, both descents, landing and collision passed')
 }
 }finally{unlinkSync('docs/test-module.mjs')}
