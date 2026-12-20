@@ -4,6 +4,8 @@
 
 A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws three objectives and one vampire lord. Study the map, choose an entry and customize your gear. Only the marked lord has to die.
 
+[Read the long-term game plan](GAME_PLAN.md) for the co-op hideout, new coven missions, equipment progression, talent trees and endgame boss hunt.
+
 | The bell tower | The lower crypt |
 | --- | --- |
 | ![Three seals suspended around a bronze bell above the cloister](docs/tower.webp) | ![A ward surrounds the sarcophagus in the lower crypt](docs/lower-crypt.webp) |
