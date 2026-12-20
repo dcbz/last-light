@@ -1,0 +1,137 @@
+import * as T from './three.js'
+
+const V=T.Vector3,step=1/60
+const v=new V(),axis=new V(),up=new V(),right=new V(),front=new V(),scale=new V()
+const center=new V(),shoulders=new V(),frame=new T.Matrix4(),rotation=new T.Quaternion()
+const radius=[.113,.113,.126,.126,.143,.061,.061,.047,.047,.079,.079,.082,.082]
+// Left/right hip, shoulder, head, elbows, hands, knees and feet.
+// Diagonals keep the chest rigid. Range constraints let elbows and knees
+// fold without telescoping the bones or letting the head roll free.
+const links=[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2],[2,4],[3,4],
+ [0,4,.645,.77],[1,4,.645,.77],[2,5],[3,6],[5,7],[6,8],[0,9],[1,10],[9,11],[10,12],
+ [0,11,.35,.836],[1,12,.35,.836],[2,7,.225,.65],[3,8,.225,.65],
+ [9,10,.139,.77],[11,12,.114,1.13],[5,3,.39,.69],[6,2,.39,.69]]
+const bones=[[2,5],[5,7],[0,9],[9,11],[3,6],[6,8],[1,10],[10,12]]
+const mass=[1,1,.8,.8,1.4,2,2,3,3,1.65,1.65,2.2,2.2]
+
+// A bounded, fixed-step solver. Each pool slot owns its joints and
+// constraints for the whole mission, even when a mine hits a full pack.
+export function fallRig(){
+ const p=radius.map(()=>new V()),last=radius.map(()=>new V())
+ const bind=bones.map(()=>({dir:new V(),q:new T.Quaternion()}))
+ const constraints=links.map(([a,b])=>({a,b,share:mass[a]/(mass[a]+mass[b])}))
+ const barriers=[],initialHead=new T.Quaternion(),initialBody=new T.Quaternion()
+ let elapsed=0,accumulator=0,size,landed
+ function start(body,head,limbs,e,dir,point,how,force,obstacles){
+  size=e.size;elapsed=accumulator=0;landed=false
+  p[4].setFromMatrixPosition(head.matrixWorld)
+  head.getWorldQuaternion(initialHead);body.getWorldQuaternion(initialBody)
+  for(let i=0;i<2;i++){
+   const {arm,wrist,hip,knee}=limbs[i]
+   p[i].setFromMatrixPosition(hip.matrixWorld)
+   p[i+2].setFromMatrixPosition(arm.matrixWorld)
+   p[i+5].setFromMatrixPosition(wrist.matrixWorld)
+   p[i+7].set(0,-.38,.024).applyMatrix4(wrist.matrixWorld)
+   p[i+9].setFromMatrixPosition(knee.matrixWorld)
+   p[i+11].set(0,-.423,.024).applyMatrix4(knee.matrixWorld)
+   for(let j=0;j<4;j++){
+    const k=i*4+j,[a,b]=bones[k],node=j===0?arm:j===1?wrist:j===2?hip:knee
+    bind[k].dir.subVectors(p[b],p[a]).normalize()
+    node.getWorldQuaternion(bind[k].q)
+   }
+  }
+  for(let i=0;i<links.length;i++){
+   const [a,b,lo,hi]=links[i],link=constraints[i]
+   link.min=lo?lo*size:p[a].distanceTo(p[b])
+   link.max=hi?hi*size:link.min
+  }
+  barriers.length=0
+  for(const c of obstacles)if(Math.abs(c.x-p[4].x)<c.w+3.6&&Math.abs(c.z-p[4].z)<c.d+3.6)barriers.push(c)
+  const fx=Math.sin(e.angle),fz=Math.cos(e.angle),carry=e.pace*e.speed*.56
+  const lateral=.36*Math.sin(e.phase*2+e.id)+e.side*.24
+  for(let i=0;i<p.length;i++){
+   const joint=p[i],upper=i>=2&&i<=8,side=i%2?1:-1
+   const strength=force*(.14+1.52*Math.exp(-joint.distanceToSquared(point)*7.8))
+   const push=(upper?carry:carry*.48)+(i===9||i===10?1.41:i>=11?-.57:0)
+   const spread=upper?lateral+(i>=5?side*.82:0):side*.28
+   const lift=how==='holy'?.87:how==='sun'?-.76:.12
+   v.set(fx*push+fz*spread,upper?lift:-.94,fz*push-fx*spread).addScaledVector(dir,strength)
+   if(i>=11)v.multiplyScalar(.39)
+   joint.y=Math.max(joint.y,radius[i]*size)
+   last[i].copy(joint).addScaledVector(v,-step)
+  }
+ }
+ function simulate(){
+  let impact=false
+  for(let i=0;i<p.length;i++){
+   const pt=p[i]
+   v.subVectors(pt,last[i]).multiplyScalar(.989)
+   last[i].copy(pt);pt.add(v);pt.y-=14*step*step
+  }
+  for(let pass=0;pass<5;pass++){
+   for(const c of constraints){
+    const a=p[c.a],b=p[c.b]
+    v.subVectors(b,a)
+    const length=v.length()
+    if(length<1e-6||length>=c.min&&length<=c.max)continue
+    v.multiplyScalar(1-(length<c.min?c.min:c.max)/length)
+    a.addScaledVector(v,c.share);b.addScaledVector(v,c.share-1)
+   }
+   for(let i=0;i<p.length;i++){
+    const pt=p[i],prev=last[i],r=radius[i]*size
+    let floor=r
+    if(pass===4)for(const c of barriers){
+     if(pt.y>c.h+r)continue
+     const dx=pt.x-c.x,dz=pt.z-c.z,x=c.w+r-Math.abs(dx),z=c.d+r-Math.abs(dz)
+     if(x<=0||z<=0)continue
+     if(prev.y>=c.h+r-.012){floor=Math.max(floor,c.h+r);continue}
+     if(x<z){pt.x+=dx<0?-x:x;prev.x=pt.x}
+     else{pt.z+=dz<0?-z:z;prev.z=pt.z}
+    }
+    if(pt.y>=floor)continue
+    if(!landed&&i<=4&&prev.y-floor>.027){impact=landed=true}
+    pt.y=floor
+    prev.x+=(pt.x-prev.x)*.24;prev.z+=(pt.z-prev.z)*.24
+    prev.y=floor-Math.max(0,prev.y-floor)*.13
+   }
+  }
+  return impact
+ }
+ function advance(dt){
+  let contact=false
+  accumulator+=dt
+  while(accumulator>=step&&elapsed<1.3){
+   if(simulate())contact=true
+   elapsed+=step;accumulator-=step
+  }
+  return contact
+ }
+ function segment(node,k){
+  const [a,b]=bones[k],base=bind[k]
+  axis.subVectors(p[b],p[a]).normalize()
+  rotation.setFromUnitVectors(base.dir,axis).multiply(base.q)
+  node.matrixWorld.compose(p[a],rotation,scale)
+ }
+ function apply(body,head,limbs){
+  scale.setScalar(size)
+  center.addVectors(p[0],p[1]).multiplyScalar(.5)
+  shoulders.addVectors(p[2],p[3]).multiplyScalar(.5)
+  up.subVectors(shoulders,center).normalize()
+  right.subVectors(p[3],p[2]).normalize()
+  front.crossVectors(right,up).normalize();right.crossVectors(up,front)
+  const blend=Math.max(0,1-elapsed/.15)
+  rotation.setFromRotationMatrix(frame.makeBasis(right,up,front)).slerp(initialBody,blend)
+  body.matrixWorld.compose(center,rotation,scale)
+  // Let the mask lag behind the shoulders, keeping its collar attached.
+  up.subVectors(p[4],shoulders).normalize()
+  front.crossVectors(right,up).normalize();right.crossVectors(up,front)
+  frame.makeBasis(right,up,front)
+  rotation.setFromRotationMatrix(frame).slerp(initialHead,blend)
+  head.matrixWorld.compose(p[4],rotation,scale)
+  for(let i=0;i<2;i++){
+   const l=limbs[i],k=i*4
+   segment(l.arm,k);segment(l.wrist,k+1);segment(l.hip,k+2);segment(l.knee,k+3)
+  }
+ }
+ return {start,advance,apply,joints:p}
+}

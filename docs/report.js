@@ -157,6 +157,7 @@ export function makeSoundBank(ac,master,noise){
   if(type==='climb'){hiss(4800,390,.28,.23);tone(130,41,.18,.14,0,'triangle')}
   if(type==='recoil'){hiss(6800,760,.43,.31);tone(265,91,.36,.068,0,'sawtooth');hiss(1250,320,.32,.3,.045)}
   if(type==='claw'){hiss(1250,5200,.085,.28);hiss(5900,350,.19,.47,.037);hiss(2800,210,.18,.2,.065)}
+  if(type==='thud'){tone(96,37,.21,.24);hiss(520,86,.22,.37);hiss(3400,610,.14,.12,.035)}
   if(type==='land'){tone(103,34,.29,.33);hiss(1250,73,.26,.58);hiss(3150,400,.18,.16,.065)}
   if(type==='strideL'||type==='strideR'){
    tone(type==='strideL'?103:94,48,.135,.095);hiss(1260,235,.146,.105,.008)

@@ -143,7 +143,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  }
  const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,warning:e=>{danger=e}})
  const water=holyWater(scene,colliders,splash)
- const horde=thralls({scene,mobile:touch,hero,walkable,idx,cx,cz,dirs,flood,moveBy,visible:hunters.visible,damage,
+ const horde=thralls({scene,mobile:touch,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,visible:hunters.visible,damage,
   sound,burst,say,breaches,water,traps,trigger:triggerTrap,onKill(){
    stats.thralls++
    streak=stats.time<streakUntil?streak+1:1
@@ -189,7 +189,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  let pIdx=0
  function burst(p,kind,n=16,strength=1){
  for(let i=0;i<n;i++){let a=particles[pIdx++%particles.length];a.o.visible=true;a.o.position.copy(p);a.o.material=colors[kind===3&&i%2?0:kind];a.life=a.max=rand(.17,.74)
- a.size=kind===1?rand(.004,.017):rand(.007,.032);a.v.set(rand(-1,1),rand(.1,2.4),rand(-1,1)).multiplyScalar(strength);a.gravity=kind===3?-1.8:7}
+ a.size=kind===1?rand(.004,.017):rand(.007,.032);a.o.scale.setScalar(a.size);a.v.set(rand(-1,1),rand(.1,2.4),rand(-1,1)).multiplyScalar(strength);a.gravity=kind===3?-1.8:7}
  }
  function trapAt(x,z){
  const a=traps.find(t=>!t.active);if(!a||!open(x,z,.15))return false
@@ -426,7 +426,7 @@ export function createGame({pref,sound:playSound,onPause,finish}){
  if(e===mission){mission.ring();continue}
  if(e){
   hit=true;head||=zone==='head'
-  if(e.thrall){horde.drop(e,'hit');continue}
+  if(e.thrall){horde.drop(e,'hit',point,aimDir,pump?4.3:bow?2.8:3.45);continue}
   if(bow)e.pin=3.6
   if(!(reactions&(1<<e.id))){
    reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)

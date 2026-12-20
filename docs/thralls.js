@@ -1,3 +1,4 @@
+import {fallRig} from './thrall-fall.js'
 import * as T from './three.js'
 import {sector,inLight} from './layout.js'
 import {thrallModel} from './thrall-model.js'
@@ -13,35 +14,42 @@ const graves=[
 
 // The eight vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
-export function thralls({scene,mobile,hero,walkable,idx,cx,cz,dirs,flood,moveBy,visible,damage,
+export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,visible,damage,
  sound,burst,say,breaches,water,traps,trigger,onKill}){
- const capacity=mobile?56:80,draw=thrallModel(scene,capacity)
+ const capacity=mobile?56:80,{draw,drop:collapse}=thrallModel(scene,capacity)
  const crowd=Array.from({length:capacity},(_,id)=>({
-  id,thrall:true,live:false,fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
+  id,thrall:true,live:false,rag:fallRig(),fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
   g:{position:new V()},head:new V(),chest:new V(),
   limbs:[0,1].map(()=>({shoulder:new V(),elbow:new V(),hand:new V(),knee:new V(),foot:new V()})),
   size:.95+.11*((id*7%13)/12)
  }))
  const field=new Int16Array(walkable.length)
- const origin=new V(),hit=new V(),sphere=new T.Sphere(),box=new T.Box3()
- let cell,alive,serial,damageDelay,callDelay,escapeDelay,tide,events,near
+ const push=new V(),origin=new V(),hit=new V(),sphere=new T.Sphere(),box=new T.Box3()
+ let landDelay,cell,alive,serial,damageDelay,callDelay,escapeDelay,tide,events,near
  const pending=[]
  function reset(){
-  cell=-1;alive=serial=damageDelay=callDelay=escapeDelay=tide=events=0
+  cell=-1;landDelay=alive=serial=damageDelay=callDelay=escapeDelay=tide=events=0
   near=false;pending.length=0
   for(const e of crowd){e.live=false;e.fall=0}
   draw(crowd)
  }
- function drop(e,how){
+ function drop(e,how,point=e.chest,dir=null,force=2.85){
   if(!e.live)return
+  if(!dir){
+   push.subVectors(e.chest,hero).setY(0).normalize()
+   if(how==='sun')push.set(.4,-.68,e.side*.34)
+   dir=push
+  }
+  collapse(e,dir,point,how,force,groundCover)
   e.live=false;e.fall=.001;alive--;onKill()
-  burst(e.chest,how==='sun'?3:how==='holy'?2:1,7,1.38)
+  burst(point,how==='sun'?3:how==='holy'?2:1,7,1.38)
   if(how==='hit'||how==='stake')sound('thrallHit',e)
  }
  function purge(point,radius,how='holy'){
   let count=0
   for(const e of crowd)if(e.live&&point.distanceTo(e.chest)<radius&&visible(point,e.chest)){
-   drop(e,how);count++
+   push.subVectors(e.chest,point).setY(.29).normalize()
+   drop(e,how,e.chest,push,2.25);count++
   }
   return count
  }
@@ -204,10 +212,17 @@ export function thralls({scene,mobile,hero,walkable,idx,cx,cz,dirs,flood,moveBy,
    flood(start,walkable,field);cell=start
   }
   director(dt,ms)
-  damageDelay-=dt;callDelay-=dt;near=false
+  damageDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
   for(const e of crowd){
    if(e.live)step(e,dt)
-   else if(e.fall>0){e.fall+=dt*1.42;if(e.fall>=1)e.fall=0}
+   else if(e.fall>0){
+    e.fall+=dt
+    if(e.rag.advance(dt)&&landDelay<=0&&distance(e.chest,hero)<9){
+     sound('thud',e);landDelay=.16
+     burst(e.rag.joints[0],4,4,.45)
+    }
+    if(e.fall>=2.05)e.fall=0
+   }
   }
   for(const e of crowd)if(e.live)separate(e)
   draw(crowd)

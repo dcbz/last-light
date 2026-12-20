@@ -52,7 +52,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','claw','recoil','strideL','strideR']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','thud','claw','recoil','strideL','strideR']){
  const before=sources;bank(kind);assert(sources>before)
 }
 console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
@@ -603,8 +603,31 @@ console.log('Traversed nave → cloister → crypt → nave')
   assert(!e.live&&e.fall>0)
   assert.equal(g.stats().thralls,1);assert.equal(g.stats().hits,1)
   assert.equal(g.stats().kills,0);assert.equal(g.stats().downs,0)
-  run(.88);assert.equal(e.fall,0)
+  const impact=e.head.clone()
+  run(.13);assert(e.head.distanceTo(impact)>.04&&e.fall>0)
+  run(.86);assert(e.fall>0&&e.head.y<.36)
+  assert(e.rag.joints.every(p=>Number.isFinite(p.length())&&p.y>=.035))
+  run(1.18);assert.equal(e.fall,0)
  }
+ // Start the same stride at different frame rates. Direction must
+ // follow the shot, and feet and mask must stay on the paving.
+ function collapse(rate,x,part){
+  clearRoom()
+  const e=stand(0,7)
+  e.stun=0;e.pace=.78;e.phase=1.1;h.tick(0,g.mission.state)
+  const at=part==='head'?e.head:e.limbs[0].knee
+  h.drop(e,'hit',at,g.hero.clone().set(x,0,-.35).normalize(),4.3)
+  for(let i=0;i<rate/3;i++)h.tick(1/rate,g.mission.state)
+  const pos=e.head.clone()
+  for(let i=0;i<rate;i++)h.tick(1/rate,g.mission.state)
+  assert(!e.live&&e.fall>0&&e.head.y<.36)
+  assert(e.rag.joints.every(p=>p.y>.03&&Number.isFinite(p.length())))
+  return pos
+ }
+ const right=collapse(60,1,'head'),left=collapse(60,-1,'head')
+ assert(right.x>left.x+.4)
+ assert(right.distanceTo(collapse(60,1,'knee'))>.25)
+ for(const fps of [30,120])assert(right.distanceTo(collapse(fps,1,'head'))<.001)
  clearRoom()
  const blocked=stand(5,5);run(.05)
  g.hero.set(2,1.65,5)
