@@ -1,3 +1,4 @@
+import {resetPatrol,patrol,faceHeading,gestureWeights} from './patrol.js'
 import {inside,sector} from './layout.js'
 import * as T from './three.js'
 import {V,rand} from './scene.js'
@@ -7,13 +8,6 @@ import {contact} from './choreography.js'
 const clamp=T.MathUtils.clamp,ground=new V(0,1,0),roof=new V(0,-1,0)
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const tmp=new V(),forward=new V(),side=new V(),basis=new T.Matrix4(),facing=new T.Quaternion()
-// Short circuits around the aisles keep the guards moving even when
-// the player slips in quietly. Routes use the same cover grid as pursuit.
-const patrols=[
- [],[[-7,4],[-7,-4],[-7,-10.5]],
- [[7,5],[0,5],[7,-1]],[[0,-9],[4.5,-13],[-4.5,-13]],
- [[15,-7],[14,4],[16.7,3],[14,-4]],[[20.6,4.7],[16.4,4],[20.3,-3.7]],
- [[-4.5,-17.4],[-2.9,-22.6],[3,-20.6]],[]].map(path=>path.map(([x,z])=>new V(x,0,z)))
 const surface=s=>s==='wall'||s==='ceiling'
 const airborne=s=>s==='jump'||s==='dive'||s==='swarm'||s==='drop'
 const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time}
@@ -46,10 +40,14 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.flock??=bats(scene,mobile)
   e.flock.cloud.visible=false;e.shadow.visible=true
   e.g.quaternion.identity()
-  Object.assign(e,{patrol:0,rest:e.id*.21,memory:e.g.position.clone(),heard:0,lost:0,sideStep:0,dodge:0,ambush:0,normal:ground,wet:0,pin:0,down:0,escaped:false,guard:0,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
+  Object.assign(e,{memory:e.g.position.clone(),heard:0,lost:0,sideStep:0,dodge:0,ambush:0,normal:ground,wet:0,pin:0,down:0,escaped:false,guard:0,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
    home:sector(e.g.position.x,e.g.position.z),awaken:0,breath:1.1+e.id*.23,to:null,goal:null,cooldown:0,watch:0,stalled:0,chain:0,crouch:0,air:0,pace:0,flinch:false,round:0,
    wait:0})
-  change(e,'idle');turn(e,ground,1);e.crouch=e.id===0?1:0;e.pose(e.anim,0,0,0,e.crouch)
+  change(e,'idle');resetPatrol(e);e.crouch=e.id===0?1:0;e.pose(e.anim,0,0,0,e.crouch)
+ }
+ function search(e){
+  e.sweep=2*Math.atan2(e.g.quaternion.y,e.g.quaternion.w)
+  change(e,'search',4.6)
  }
  function flank(e){
   // Seek a pillar that hides the approach, on this hunter's preferred
@@ -327,21 +325,27 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    e.breath-=dt
    if(e.breath<=0){sound('stalk',e);e.breath=4.1+e.id%3}
   }
-  const tracking=escape||e.kind==='The Cantor'||sight
+  const head=e.head.getWorldDirection(side)
+  const toward=(head.x*(hero.x-p.x)+head.z*(hero.z-p.z))/Math.max(.01,d)
+  const inView=sight&&(toward>.21||d<3.4)
+  const tracking=escape||e.kind==='The Cantor'||(e.state==='search'?inView:sight)
   e.heard=Math.max(0,e.heard-dt);e.dodge-=dt
-  if(tracking){e.memory.copy(hero);e.lost=0}
+  if(tracking&&e.active){e.memory.copy(hero);e.lost=0}
   else e.lost+=dt
-  if(!e.active&&(room===e.home||e.heard)){
-   e.awaken+=dt
-   // An isolated shot, footsteps and a clear sightline each carry a
-   // different distance. Stalkers wait longer when nobody is looking.
+  if(!e.active){
+   // Only accumulate visual recognition while the hunter can actually
+   // see the player. A glance around a corner can reveal a quiet hunter.
+   const spotted=room===e.home&&inView
+   if(spotted&&!e.heard)e.memory.copy(hero)
+   e.awaken=Math.max(0,e.awaken+dt*(spotted||e.heard?1:-1.75))
    const alerted=e.heard&&e.awaken>.26+(e.id%3)*.21
-   const spotted=sight&&(d<3.4||e.awaken>(d<6?.66:e.id===0?1.55:2.1+e.id%3*.6))
-   if(alerted||spotted)e.active=true
+   if(alerted||spotted&&(d<3.4||e.awaken>(d<6?.58:1.18+(e.id%3)*.31))){
+    e.active=true;e.lost=0
+   }
   }
   if(e.active&&!tracking&&!bound&&e.guard<=0&&e.lost>1.2&&
    (e.state==='rush'||e.state==='stalk'&&!e.hidden&&e.clock<1)){
-   change(e,'search',4.6)
+   search(e)
   }
   let moving=0,low=0,attack=0,warned=0,glance=0
   e.fearDelay=Math.max(0,e.fearDelay-dt);e.fear=Math.max(0,e.fear-dt)
@@ -351,7 +355,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    e.wait=Math.max(e.wait,.68)
   }
   if(e.state==='idle'&&e.active&&!e.stun&&!e.fear){
-   if(!tracking&&e.heard&&!bound)change(e,'search',4.6)
+   if(!tracking&&e.heard&&!bound)search(e)
    else if(bound||d<3.4)change(e,'rush',3)
    else if(e.id===0||e.id===4||e.id===7)vanish(e)
    else if(e.id===1||e.id===5){e.round++;travel(e,perch(e,'wall'),'jump')}
@@ -361,24 +365,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    const recoil=e.fear/.56,speed=bound?.31:1.94
    moveBy(p,e.awayX*dt*speed*recoil,e.awayZ*dt*speed*recoil,.29)
    moving=recoil*.67;low=.17
-  }else if(e.state==='idle'&&!e.active&&e.id===0&&d>4){
-   // The first guard is kneeling at the shrine, turning at the sound of
-   // the player instead of standing motionless under the crosshair.
-   low=1-T.MathUtils.smoothstep(e.awaken,.41,1.48);e.g.rotation.y=2.63*low
-  }else if(e.state==='idle'&&!e.active&&room===e.home&&patrols[e.id].length){
-   const path=patrols[e.id],goal=path[e.patrol]
-   e.rest-=dt
-   if(flat(goal,p)<.61){e.patrol=(e.patrol+1)%path.length;e.rest=rand(.55,1.84)}
-   else if(e.rest<=0){
-    const x=p.x,z=p.z
-    navigate(p,goal,dt*1.42,e)
-    const dx=p.x-x,dz=p.z-z
-    if(Math.abs(dx)+Math.abs(dz)>1e-6){
-     facing.setFromAxisAngle(ground,Math.atan2(dx,dz))
-     e.g.quaternion.slerp(facing,1-Math.exp(-dt*8));moving=.58
-    }
-   }
-   low=.085
+  }else if(e.state==='idle'&&!e.active){
+   patrol(e,dt,navigate,sun)
+   low=e.patrolLow;moving=e.patrolSpeed;glance=e.scanYaw
   }else if(e.state==='findLanding'){
    low=1;findLanding(e)
   }else if(airborne(e.state)){
@@ -386,22 +375,30 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    if(e.state==='dive'){attack=.64;warning(e)}
   }else{
    const pursuing=e.state==='rush'||e.state==='stalk'
-   if(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden)turn(e,e.normal,dt)
+   if(e.state!=='search'&&(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden))turn(e,e.normal,dt)
    if(e.state==='search'){
     low=.32
     if(tracking||e.guard>0){change(e,'rush',3);sound('growl',e)}
-    else if(e.clock<=0){e.active=false;e.awaken=0;e.hidden=false;change(e,'idle')}
+    else if(e.clock<=0){e.active=false;e.awaken=0;e.hidden=false;e.rest=e.travel=e.blocked=0;change(e,'idle')}
     else if(flat(e.memory,p)>.67&&!e.stun){
-     e.g.rotation.y=Math.atan2(e.memory.x-p.x,e.memory.z-p.z)
-     navigate(p,e.memory,dt*e.speed*1.8,e);moving=.88
+     const x=p.x,z=p.z
+     navigate(p,e.memory,dt*e.speed*1.52,e)
+     moving=clamp(Math.hypot(p.x-x,p.z-z)/(dt*2.5+.00001),0,1)
+     if(moving>.03)faceHeading(e,Math.atan2(p.x-x,p.z-z),dt,5.1)
+     e.sweep=2*Math.atan2(e.g.quaternion.y,e.g.quaternion.w)
     }else{
      // Sweep the blind corner instead of staring at the player's exact bearing.
-     e.g.rotation.y=Math.atan2(e.memory.x-p.x,e.memory.z-p.z)+Math.sin(e.clock*3.6)*.97
+     glance=.69*Math.sin(e.clock*2.39+e.id)
+     faceHeading(e,e.sweep+1.24*Math.sin(e.clock*2.39+e.id+.52),dt,2.45)
     }
    }else if(surface(e.state)){
     low=1
     const travelTime=1-e.clock/e.duration
-    p.lerpVectors(e.to,e.crawl,clamp(travelTime*1.38,0,1));moving=travelTime<.72?.65:0
+    const wait=Math.max(0,-e.clock)
+    const creep=.5-.5*Math.cos(wait*2.6)
+    p.lerpVectors(e.to,e.crawl,clamp(travelTime*1.38,0,1)-creep*.53)
+    moving=travelTime<.72?.65:.38*Math.abs(Math.sin(wait*2.6))
+    glance=.37*Math.sin(e.anim*.73)
     if(e.clock<=0&&!e.stun){
      if(room!==sector(p.x,p.z)){drop(e)}
      else if(e.state==='wall'&&!e.chain&&(e.id%2===0||d>8||seen&&Math.random()<.52)){
@@ -420,6 +417,15 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     }
    }else if(e.state==='recover'){
     low=(e.landed?.89:.14)*T.MathUtils.smoothstep(e.clock/e.duration,0,.91)
+    // Break away on the trailing foot after a swipe. Leave the contact
+    // frame and the crouched landing of a dive alone.
+    if(!e.landed&&!e.stun&&!bound&&d<1.9&&e.clock>0){
+     const shift=Math.sin(Math.PI*e.clock/e.duration)*dt/(d||1)
+     const x=hero.x-p.x,z=hero.z-p.z
+     const beforeX=p.x,beforeZ=p.z
+     moveBy(p,(z*e.side-x*.36)*shift,(-x*e.side-z*.36)*shift,.29)
+     moving=clamp(Math.hypot(p.x-beforeX,p.z-beforeZ)/(dt*2+.0001),0,.62)
+    }
     if(e.clock<=0){
      if(e.cooldown<=0&&d<4){e.side*=-1;vanish(e)}
      else if(d>4&&e.id%2)flank(e)
@@ -487,6 +493,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     }
    }
   }
+  gestureWeights(e,dt)
   if(!moving)e.drive=Math.max(0,e.drive-dt*7)
   const blend=1-Math.exp(-dt*11)
   e.glance+=(glance-e.glance)*blend
@@ -495,8 +502,13 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.anim+=dt*(2.2+e.pace*8.8+e.air*2)
   const look=Math.asin(clamp(forward.subVectors(hero,p).addScaledVector(e.normal,-(1.78-.56*e.crouch)).normalize().dot(e.normal),-.8,.8))
   e.reachLimit=clamp(flat(p,hero)-.48,.34,1.25)
-  e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='dive'?0:look*.73,dt)
-  if(e.footfall&&d<8&&sight&&e.state==='rush'&&!e.fear)sound(e.footfall<0?'strideL':'strideR')
+  e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='idle'?e.scanPitch:e.state==='dive'||e.state==='search'?0:look*.73,dt)
+  if(e.footfall&&d<8&&!e.fear){
+   if(e.state==='rush'&&sight)sound(e.footfall<0?'strideL':'strideR')
+   else if((e.state==='idle'||e.state==='search')&&room===sector(p.x,p.z)){
+    sound(e.footfall<0?'paceL':'paceR',e)
+   }
+  }
   if(e.rising>0){
    e.rising=Math.max(0,e.rising-dt)
    e.blendFromPose(1-T.MathUtils.smoothstep(e.rising,0,.44))

@@ -36,6 +36,7 @@ for(const kind of ['wings','shriek']){
 // Safari rejects non-finite Web Audio times. Exercise the real cue code
 // even in the headless simulation, including climb with its omitted delay.
 let sources=0,filters=0
+const pacePans=[]
 const checkTime=t=>assert(Number.isFinite(t)&&t>=.75,'Invalid audio time '+t)
 const schedule=(value,t)=>{assert(Number.isFinite(value));checkTime(t)}
 const param={setValueAtTime:schedule,exponentialRampToValueAtTime:schedule}
@@ -46,15 +47,19 @@ const node=()=>({
 const bank=makeSoundBank({
  currentTime:.75,createBuffer(){return {copyToChannel(){}}},
  createBufferSource:node,createGain:node,createOscillator:node,
+ createStereoPanner(){const pan={};pacePans.push(pan);return {...node(),pan}},
  createBiquadFilter(){filters++;return node()}
 },{},{})
 for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','thud','claw','recoil','strideL','strideR']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','land','thud','claw','recoil','strideL','strideR','paceL','paceR']){
  const before=sources;bank(kind);assert(sources>before)
 }
+bank('paceL',{distance:6,pan:-.8})
+bank('paceR',{distance:4,pan:.75})
+assert(pacePans.at(-2).value<-.5&&pacePans.at(-1).value>.5)
 console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
 globalThis.requestAnimationFrame=f=>{cb=f;return 1}
 globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(scene){if(failedDraws>0){failedDraws--;throw Error("Test display interruption")}scene.updateMatrixWorld()}})
@@ -105,7 +110,7 @@ writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
 let result,pauses=0
-let g=createGame({pref:{quality:1,motion:true,sense:43},sound(type){if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type)},finish:r=>result=r,onPause(){pauses++}})
+let g=createGame({pref:{quality:1,motion:true,sense:43},sound(type,location){if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type,location)},finish:r=>result=r,onPause(){pauses++}})
 function run(t){for(let i=0;i<Math.ceil(t*60)&&g.params().playing;i++)cb(now+=1000/60)}
 if(mobile){
  const {layout}=await import('./docs/touch.js')
@@ -568,8 +573,38 @@ for(const goal of path){
  assert(Math.hypot(g.hero.x-goal.x,g.hero.z-goal.z)<.16,'Unreachable '+JSON.stringify(goal)+' from '+g.hero.toArray())
 }
 console.log('Traversed nave → cloister → crypt → nave')
+// Leave the player in a different room. Each guard should still make
+// a full round on the map and perform three distinct actions en route.
+{
+ g.start([0,13],0,[])
+ for(const e of g.monsters.slice(0,7)){
+  g.hero.set(e.home===0?16:0,1.65,5)
+  const last=e.g.position.clone(),actions=new Set(),head=new V(),hand=new V()
+  let distance=0,raised=false,scanned=false
+  for(let i=0;i<1080;i++){
+   g.hunters.step(e,1/30,i/30,false,false)
+   const p=e.g.position,step=p.distanceTo(last)
+   assert(!e.active&&sector(p.x,p.z)===e.home&&g.open(p.x,p.z,.276))
+   assert(step<.08)
+   distance+=step;last.copy(p)
+   if(e.gesture>.65)actions.add(e.activity)
+   if(e.listen>.6&&Math.abs(e.glance)>.28)scanned=true
+   if(Math.max(e.inspect,e.scent)>.84){
+    e.head.getWorldPosition(head)
+    if(e.arms.some(a=>a.wrist.getWorldPosition(hand).distanceTo(head)<.58))raised=true
+   }
+  }
+  assert(e.lap>=1&&distance>14&&actions.size>=3&&raised&&scanned,'Incomplete patrol for guard '+e.id)
+ }
+ const guard=solo(0)
+ run(.8)
+ assert(!guard.active&&guard.awaken===0,'The kneeling guard saw behind its back')
+ run(4)
+ assert(guard.active,'The guard failed to notice the player after turning around')
+ console.log('Seven patrol circuits, hand gestures, head turns and directional detection passed')
+}
 // Noise behind the east wall draws a guard to the last known gunshot,
- // without revealing a silent player's subsequent movement.
+// without revealing a silent player's subsequent movement.
 {
  const e=solo(5)
  e.g.position.set(12,0,0);g.hero.set(8,1.65,0)

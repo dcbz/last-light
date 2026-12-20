@@ -151,6 +151,12 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    vx+=dx*repel;vz+=dz*repel
   }
   vx-=blocked*force*x/length;vz-=blocked*force*z/length
+  // Runners in the second rank slip towards a shoulder instead of
+  // running in place. Near the hunter, keep circling between swipes.
+  if(d<3.6&&(blocked||e.wait>0)){
+   const slip=(blocked*.59+(e.wait>0?.46:0))*e.side/max(.01,d)
+   vx+=(hero.z-p.z)*slip;vz-=(hero.x-p.x)*slip
+  }
   const speed=e.speed*(tide?1.18:1),step=dt*speed/max(1,hypot(vx,vz)),px=p.x,pz=p.z
   moveBy(p,vx*step,vz*step,.245)
   const moved=hypot(p.x-px,p.z-pz)

@@ -106,7 +106,7 @@ export function loadAttacks(context){
 // All cue scheduling, including the no-delay climb, uses numeric times.
 export function makeSoundBank(ac,master,noise){
  const rifle=loadReports(ac),attacks=loadAttacks(ac)
- function tone(f,to,d,v,delay=0,w='sine'){
+ function tone(f,to,d,v,delay=0,w='sine',output=master){
   const t=ac.currentTime+delay,g=ac.createGain()
   const o=w==='noise'?ac.createBufferSource():ac.createOscillator()
   let osc=o
@@ -115,11 +115,25 @@ export function makeSoundBank(ac,master,noise){
   }else o.type=w
   osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(to,t+d)
   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d)
-  osc.connect(g).connect(master);o.start(t);o.stop(t+d)
+  osc.connect(g).connect(output);o.start(t);o.stop(t+d)
  }
  // Keep the wave type in the sixth argument, even with no delay.
  const hiss=(f,to,d,v,delay=0)=>tone(f,to,d,v,delay,'noise')
- return function play(type){
+ return function play(type,{distance=0,pan=0}={}){
+  // A heel and a soft scrape mark the actual planted foot. Keep these
+  // quieter than a charge and audible from behind nearby cover.
+  if(type==='paceL'||type==='paceR'){
+   const level=1/(1+.074*distance*distance)
+   let output=master
+   if(ac.createStereoPanner){
+    output=ac.createStereoPanner()
+    output.pan.value=pan*.84
+    output.connect(master)
+   }
+   tone(type==='paceL'?111:98,54,.12,.078*level,0,'sine',output)
+   tone(1750,290,.19,.086*level,.019,'noise',output)
+   return
+  }
   if(type==='wings'||type==='shriek')return attacks?.(type,master)
   if(type==='shot')rifle(master)
   if(type==='shotgun'){rifle(master);tone(126,31,.53,.87);hiss(2600,50,.79,.88);hiss(6100,310,.16,.54,.19);hiss(5000,110,.15,.63,.39)}

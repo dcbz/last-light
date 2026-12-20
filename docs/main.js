@@ -37,7 +37,7 @@ function audioInit(){
 }
 function sound(type,location){
  if(!ac||muted||ac.state==='closed'||ac.state==='interrupted')return
- if(!soundtrack?.cue(type,location))playCue?.(type)
+ if(!soundtrack?.cue(type,location))playCue?.(type,location)
 }
 function volume(){if(master)master.gain.value=muted?0:pref.vol*.007;$('#audio use').setAttribute('href',muted||!pref.vol?'#mute':'#sound')}
 for(let key in pref){let el=$('#'+key),out=$('#'+key+'Out');if(key==='motion')el.checked=pref[key];else el.value=pref[key];if(out)out.value=pref[key]+'%'
