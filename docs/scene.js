@@ -4,6 +4,7 @@ import {storm} from './storm.js'
 import {glassLight} from './scenery.js'
 import {dusk,particles} from './atmosphere.js'
 import {illumination,skylight,lampCount} from './illumination.js'
+import {labyrinth} from './labyrinth.js'
 import {foundry} from './foundry.js'
 import {ossuary} from './ossuary.js'
 import {buildAnnexes} from './annex.js'
@@ -374,6 +375,7 @@ export function cathedral(scene){
  wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
  buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floor,arch,candles,colliders,lights,cloth})
  const forge=foundry({scene,block,support,stone,rock,iron,brass,wood,floor,arch,lights})
+ const setRoutes=labyrinth({skull,scene,env,fx,colliders,lights,block,support,arch,stone,rock,wood,iron,brass,floor,cloth,candles,batchPanels})
  const fire=ossuary({skull,colliders,env,fx,block,support,stone,rock,wood,brass,iron,arch,lights})
  const updateSkulls=finish()
  compact(furnishings)
@@ -404,7 +406,12 @@ export function cathedral(scene){
  const dayFog=scene.fog.color.clone()
  const lighting=illumination(scene,lights,colliders)
  const firelight={direction:new V(),warm:0,cold:0}
- return {colliders,shutters,mounts,weather,lighting,firelight,animate(t,escaped,dt,eye,actors=[]){
+ function configureRoutes(seed){
+  if(!setRoutes(seed))return false
+  lighting.rebake()
+  return true
+ }
+ return {colliders,shutters,mounts,weather,lighting,firelight,configureRoutes,animate(t,escaped,dt,eye,actors=[]){
   const dark=1-skylight(eye.x,eye.z)
   skyMesh.position.copy(eye)
   skyMesh.material.uniforms.clock.value=t

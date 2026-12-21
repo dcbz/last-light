@@ -50,8 +50,8 @@ export function weatherAudio(ac,master){
  bed.connect(filter).connect(volume).connect(master);bed.start()
  let playing=false,area=0
  function mix(){
-  filter.frequency.setTargetAtTime([4800,9800,890,420,675][area],ac.currentTime,.21)
-  volume.gain.setTargetAtTime(playing?[.64,.92,.29,.11,.19][area]:0,ac.currentTime,playing?.28:.055)
+  filter.frequency.setTargetAtTime([4800,9800,890,420,675,535][area],ac.currentTime,.21)
+  volume.gain.setTargetAtTime(playing?[.64,.92,.29,.11,.19,.12][area]:0,ac.currentTime,playing?.28:.055)
  }
  return {
   screen(name){playing=name==='play'||name==='hideout';if(name==='hideout')area=2;mix()},
@@ -60,7 +60,7 @@ export function weatherAudio(ac,master){
    if(!playing)return
    const s=ac.createBufferSource(),gain=ac.createGain()
    s.buffer=boom;s.playbackRate.value=.89+Math.random()*.2
-   gain.gain.value=[.62,.78,.33,.17,.26][area]
+   gain.gain.value=[.62,.78,.33,.17,.26,.21][area]
    s.connect(gain).connect(master);s.start()
   }
  }

@@ -171,6 +171,23 @@ export function makeSoundBank(ac,mix,noise){
    for(const f of [147,220,293])tone(f,f*.47,1.4,.11,0,'triangle')
    for(let i=0;i<7;i++)hiss(410,1800,.29,.15,i*.115)
   }
+  if(type==='siphon'){
+   // A reversed breath over two rising, beating pipes.
+   hiss(150,3700,1.82,.34)
+   for(const f of [82,86])tone(f,369,1.8,.15,0,'triangle')
+   for(const d of [0,.51,.91,1.19])tone(145,48,.27,.24,d)
+  }
+  if(type==='drain'){
+   tone(395,52,.55,.35,0,'triangle');hiss(830,150,.56,.36)
+  }
+  if(type==='unsheathe'){
+   hiss(370,7230,1.38,.32)
+   for(const [i,f] of [530,813,1516,2475].entries())tone(f,f*1.19,1.5,.104,i*.066)
+  }
+  if(type==='guillotine'){
+   hiss(8400,170,.4,.64);tone(774,68,.34,.21,0,'triangle')
+   tone(122,32,.5,.44,.07);tone(381,356,.78,.15,.09)
+  }
   if(type==='stormCall'){
    tone(73,293,1.47,.16,0,'sawtooth')
    for(let i=0;i<6;i++)hiss(6700,1500,.16,.23,.24*i)

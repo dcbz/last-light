@@ -1,6 +1,7 @@
+import {routeWalls} from './routes.js'
 import * as T from './three.js'
 import {entries,entryNames,spots,walls,floors,boundaries} from './layout.js'
-import {lords,rites,hunts} from './contracts.js'
+import {hunts} from './contracts.js'
 
 // Physical charts and fabric are drawn at print resolution, independent
 // of screen size. The brass pins refer to the actual mission coordinates.
@@ -34,6 +35,9 @@ export function chart(){
   }
   g.fillStyle=ink
   for(const c of walls)if(!c.base)g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*23.6)
+  g.fillStyle=blood
+  for(const c of routeWalls(contract.seed))g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*23.6)
+  g.fillStyle=ink
   for(const [a,b,c,d] of boundaries)g.fillRect(x(a),y(b),(c-a)*9.88||6,(d-b)*11.8||6)
   const text=(str,X,Y,size=22,color=ink)=>{
    g.fillStyle=color;g.font='bold '+size+'px Georgia,serif';g.fillText(str,X,Y,266)
@@ -41,20 +45,19 @@ export function chart(){
   text('ST. VESPER',718,115,43);text('CATHEDRAL',720,148,21)
   const hunt=hunts[contract.level||0]
   text(hunt.name.toUpperCase(),720,183,23,blood)
-  text('TARGET',720,233,18,blood);text(lords[contract.lord].name,720,273,35)
-  text(hunt.arena,720,307,21)
+  text('TARGET',720,233,18,blood);text('UNKNOWN',720,273,35)
+  text('Await the summoning',720,307,20)
   text('RITES',720,350,18,blood)
   function pin([a,b],color,r){
    g.fillStyle=color;g.beginPath();g.arc(x(a),y(b),r,0,2*Math.PI);g.fill()
   }
-  for(const [i,id] of contract.required.entries()){
-   const r=rites[id];text((i+1)+'   '+r.map,720,389+39*i,26)
-   pin([r.x,r.z],blood,17);text(i+1,x(r.x)-6,y(r.z)+7,21,'#fff1ca')
-  }
+  text('ORDERS SEALED',720,393,24,blood)
+  text('Open on entry',720,425,21)
+  text('PLAN  '+(contract.seed||0).toString(36).toUpperCase(),720,470,18)
   for(const i of selected)pin(spots[i],'#214e61',10)
   pin(entries[entry],'#253a25',13)
   text('EXIT   '+hunt.exitName.toUpperCase(),720,526,19,blood)
-  pin(hunt.boss,blood,12);pin(hunt.exit,'#416c51',12)
+  pin(hunt.exit,'#416c51',12)
   text('ENTRY',720,572,18,blood);text(entryNames[entry],720,614,32)
   text(selected.length+' / 3 traps placed',720,678,21)
   text('N',74,97,22);text('NAVE',117,504,19);text('CHOIR',157,277,17)

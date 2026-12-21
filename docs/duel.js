@@ -7,7 +7,15 @@ const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const grounded=['idle','stalk','rush','search','recover','withdraw']
 export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,boss){
  const magic=bossMagic(scene),mark=new V(),axis=new V(),offset=new V(),center=new V()
- let span,repeat,after,opener,rinse,castPhase
+ let span,repeat,after,opener,rinse,castPhase,exposed,reach
+ // The last two powers are anchored at the start of a cast. A phase
+ // change can move the body, but never moves an attack already in flight.
+ function exposure(){
+  if(flat(hero,mark)>reach)return false
+  if(state.lord===4)return hero.y-floorY(hero.x,hero.z)>1.3
+  center.copy(mark);center.y+=1.42
+  return hunters.visible(center,hero)
+ }
  function clear(){
   const e=boss()
   state.chant=e.chant=e.ward=repeat=after=rinse=0
@@ -20,13 +28,14 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   castPhase=phase
   after=0
   state.chant=e.chant=span
-  mark.copy(lord===1?e.g.position:hero)
+  reach=lord===4?4.8+.8*phase:13
+  mark.copy(lord===1||lord>=3?e.g.position:hero)
   mark.y=floorY(mark.x,mark.z)
   axis.subVectors(hero,e.g.position).setY(0).normalize()
   if(!axis.lengthSq())axis.z=1
   if(lord===2&&repeat)axis.set(axis.z,0,-axis.x)
   state.warning=lords[lord].warning
-  sound(['curse','broodCall','stormCall'][lord],e);say(state.warning,1.35)
+  sound(['curse','broodCall','stormCall','siphon','unsheathe'][lord],e);say(state.warning,1.35)
   opener=false
  }
  function wake(){
@@ -67,19 +76,30 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   const {lord}=state,phase=castPhase
   after=.8
   burst(mark,lord===2?2:3,30,2.15)
-  fx.smoke(mark,3.5,[0x891c12,0x52225d,0x22557a][lord],.72)
-  sound(['burn','wings','thunderclap'][lord],mark);sound('thud',mark)
+  fx.smoke(mark,3.5,[0x891c12,0x52225d,0x22557a,0x376c20,0x794113][lord],.72)
+  sound(['burn','wings','thunderclap','drain','guillotine'][lord],mark);sound('thud',mark)
   if(lord===1){
    horde.brood(room,2+phase*2)
    if(flat(hero,mark)<3.1)damage(e,18+phase*2)
   }else if(lord===2){
    offset.subVectors(hero,mark).setY(0)
    if(Math.abs(offset.dot(axis))<8&&Math.abs(offset.x*axis.z-offset.z*axis.x)<1.05)damage(e,34)
+  }else if(lord===3){
+   if(exposed){
+    damage(e,18+4*phase)
+    // Restoring a broken segment could otherwise re-trigger a ward.
+    const cap=Math.ceil(e.maxHp*(4-phase)/3)
+    if(phase===state.phase)e.hp=Math.min(cap,e.hp+10+phase*5)
+    say('Siphon  ·  The Leech feeds',1.1)
+   }else say('Siphon broken',1)
+  }else if(lord===4){
+   if(exposed)damage(e,32+phase*3)
+   else say('Blades evaded',1)
   }else if(flat(hero,mark)<2.1)damage(e,26)
   // A fresh tell locks each follow-up to a new position. The Warden
   // turns the returning fault across the hunter's path.
   if(phase!==state.phase)return
-  repeat=lord!==1&&repeat<phase-1?repeat+1:0
+  repeat=(lord===0||lord===2)&&repeat<phase-1?repeat+1:0
   state.next=repeat?.81:4.5-phase*.55
   e.wait=.64;e.cooldown=Math.max(e.cooldown,repeat?2:1)
  }
@@ -96,14 +116,21 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   }
   if(state.chant){
    state.chant=Math.max(0,state.chant-dt)
-   if(!state.chant)impact(e,room)
+   if(!state.chant){
+    if(state.lord>=3)exposed=exposure()
+    impact(e,room)
+   }
   }else if((state.next-=dt)<=0&&!e.wet&&!e.pin&&!e.stun&&grounded.includes(e.state)){
    begin(e)
+  }
+  if(state.chant&&state.lord>=3){
+   exposed=exposure()
+   state.warning=exposed?lords[state.lord].warning:state.lord===3?'Hidden from siphon':'Clear of blades'
   }
   e.chant=castPhase===state.phase?state.chant:0
   state.castProgress=state.chant?1-state.chant/span:0
   if(!state.chant&&!after){magic.hide();return}
-  magic.draw(state.lord,time,e,mark,axis,state.chant?state.castProgress:1,after)
+  magic.draw(state.lord,time,e,mark,axis,state.chant?state.castProgress:1,after,hero,exposed,reach)
  }
  return {clear,wake,tick,breakPhase,soak}
 }

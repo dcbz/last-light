@@ -108,6 +108,13 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  function perch(e,type){
   const p=e.g.position,s=e.side
   const room=sector(p.x,p.z)
+  if(room===5){
+   // Stay inside the current bay. A sealed partition in the next bay
+   // must not become an invisible shortcut through the maze.
+   const x=41+4*clamp(Math.floor((p.x-39)/4),0,3)
+   const z=p.z< -4?-7:p.z< -.25?-2.125:p.z<3.25?1.5:5.125
+   return {point:new V(x,4.43,z),normal:roof,type:'ceiling'}
+  }
   if(room===4){
    const z=clamp(hero.z+(p.z>hero.z?3:-3),-22.44,-11.6)
    if(type==='ceiling')return {point:new V(clamp(p.x,44.6,53.4),7.18,z),normal:roof,type}

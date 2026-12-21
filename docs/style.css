@@ -755,3 +755,21 @@ b[data-tier]{color:var(--grade);font-weight:500}
 @media(max-height:460px) and (orientation:landscape){
  #locker #cells em{display:none}
 }
+#sectorCode{font:16px Barlow,sans-serif;letter-spacing:.17em;color:#eadaa8}
+#revelation{position:absolute;top:calc(5% + 110px);left:3.4%;padding:11px 17px 12px;background:linear-gradient(90deg,#0f1013e6,#141211a8,transparent);border-left:2px solid #d6b077;min-width:255px}
+#revelation small{color:#ffc273;font-size:12px;letter-spacing:.14em}
+#directives{display:block;font:18px/1.5 Barlow,sans-serif;color:#fff3dd;white-space:pre-line;margin-top:5px}
+#hud.finishing #revelation{display:none}
+@media(max-width:700px),(max-height:550px){
+ #revelation{top:calc(var(--safe-t,0px) + 87px);left:3%;min-width:0;padding:5px 15px 5px 8px}
+ #directives{font-size:14px;line-height:1.25}
+ #revelation small{font-size:10px}
+}
+.xrInfo{border-top:1px solid var(--line);margin-top:20px;padding-top:18px}
+.xrInfo summary,.xrInfo h3{cursor:pointer;color:#ffc578;font:19px Barlow,sans-serif;text-transform:uppercase;letter-spacing:.07em}
+#brief [data-vr],#departure [data-vr]{border-color:#70c9ec;color:#9cdefb;justify-content:center;min-height:44px}
+#deploymentError{color:#ffd089}
+
+@media(orientation:portrait){
+ .handheld #revelation{top:calc(var(--safe-t) + 135px);left:6%;background:linear-gradient(90deg,#0e1014e6,#100d09aa 75%,transparent)}
+}

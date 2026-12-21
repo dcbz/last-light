@@ -4,7 +4,7 @@ import {handheld} from './touch.js'
 import {bats} from './bats.js'
 
 // The warning, eruption and fading embers all use the same local frame
-// as the damage test. Reuse the geometry across all three encounters.
+// as the damage test. Reuse the geometry across encounters.
 const effect={transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,forceSinglePass:true}
 const shared=`
  uniform float clock,charge,blast,fade,kind;
@@ -55,6 +55,8 @@ function strands(amount,steps){
  return g
 }
 const weave=shared+`
+ uniform vec3 victim;
+ uniform float link,reach;
  varying vec3 coords;
  void main(){
   float i=position.z,h=position.y,s=position.x;
@@ -62,7 +64,45 @@ const weave=shared+`
   float a=i*2.4+clock*(.66+seed)+h*(1.2+seed);
   float energy=.19+.64*charge*charge+blast*1.46;
   vec3 p;
-  if(kind>1.5){
+  if(kind>3.5){
+   // Curved, overlapping scythes uncoil from the caster's waist. The
+   // long leading edge is exactly at the height the player must clear.
+   float arm=mod(i,8.);
+   float stratum=floor(i/8.);
+   float turn=clock*.84+charge*charge*2.1+arm*.785398+blast*.87;
+   float span=.24+.087*stratum;
+   float reachNow=mix(1.,reach,smoothstep(.03,.99,charge));
+   float sweep=turn+span*(h*h*1.8-h*.45)+.029*stratum;
+   float curve=sin(3.14159*h);
+   float width=(.027+.18*curve)*(1.-.1*stratum)*(1.-h*h)+.002;
+   float radial=.46+(reachNow-.46)*h*(1.-.034*stratum);
+   float sweepY=1.42+.094*sin(arm*2.+clock*3.+stratum)*(1.-charge)
+     +(stratum-1.2)*(.16+.19*curve)*(1.-charge)+s*width*.49;
+   vec2 dir=vec2(sin(sweep),cos(sweep));
+   vec2 foot=dir*radial+vec2(dir.y,-dir.x)*s*width;
+   p=vec3(foot.x,sweepY+blast*.37*sin(arm+4.*h),foot.y);
+  }else if(kind>2.5){
+   // Stay anchored to the hunter's moving chest. Broken sight curls
+   // the tendrils back around the caster, making cover legible.
+   vec3 source=vec3(0.,1.34,0.);
+   vec3 endPoint=mix(source+vec3(0.,.65,0.),victim,link);
+   vec3 forward=normalize(endPoint-source+vec3(.0001));
+   vec3 across=normalize(cross(vec3(0.,1.,0.),forward));
+   vec3 up=cross(forward,across);
+   float w=sin(h*3.14159);
+   float radius=.035+w*(.12+twist*.44)*(1.-.71*charge+.18*blast);
+   float curl=i*2.4+clock*(2.3+seed)+h*(4.+3.*seed);
+   float width=(.014+.025*twist)*(.56+.44*w);
+   if(link<.5||i<7.){
+    float r=(.32+seed*.74)*(.81+.27*w);
+    p=vec3(sin(curl)*r+s*.039*cos(curl),.12+h*(1.8+.94*twist),
+           cos(curl)*r-s*.039*sin(curl));
+   }else{
+    vec3 ring=sin(curl)*across+cos(curl)*up;
+    p=mix(source,endPoint,h)+ring*radius+(cos(curl)*across-sin(curl)*up)*width*s;
+    p.y+=w*.084*sin(9.*h+clock*3.+i);
+   }
+  }else if(kind>1.5){
    float z=mod(i*6.111,15.7)-7.85;
    float r=hash(vec2(floor(clock*10.),i));
    float jag=(hash(vec2(h+i,floor(clock*10.)))-.5);
@@ -92,6 +132,22 @@ const stream=shared+`
  varying vec3 coords;
  void main(){
   float h=coords.y,id=coords.z;
+  if(kind>3.5){
+   float edge=exp(-11.*abs(coords.x-1.));
+   float ripple=noise(vec2(h*35.-clock*4.+id,coords.x*2.));
+   float heated=(.14+.19*ripple+edge*1.7+blast*.36)*(.55+charge*.6);
+   float blade=(1.-smoothstep(.76,1.,h))*(.35+.44*ripple)*smoothstep(0.,.13,h);
+   gl_FragColor=vec4(fire(heated)+vec3(.25,.19,.12)*edge,blade*fade);
+   return;
+  }
+  if(kind>2.5){
+   float x=abs(coords.x),pulse=pow(max(0.,cos(24.*h+clock*12.+id*.25)),6.);
+   float tex=noise(vec2(h*17.+clock*4.,id+coords.x*.44));
+   float harvest=(.25+tex*.62+pulse*.78+blast*.27)*(1.-smoothstep(.05,1.,x));
+   float weight=.053+.126*charge+.12*blast;
+   gl_FragColor=vec4(fire(harvest),fade*weight*(1.-smoothstep(.81,.99,h)));
+   return;
+  }
   vec2 q=vec2(coords.x*1.5+id*9.,h*8.-clock*3.);
   float n=noise(q)+.6*noise(q*2.1);
   float x=abs(coords.x+(n-.78)*.36);
@@ -161,7 +217,7 @@ const facets=shared+`
  }`
 export function bossMagic(scene){
  const root=group(scene),field=group(root)
- const ink=new T.Color(),uniforms={ink:{value:ink}}
+ const ink=new T.Color(),uniforms={ink:{value:ink},victim:{value:new V()},reach:{value:0},link:{value:0}}
  for(const key of ['clock','charge','blast','fade','kind','guard'])uniforms[key]={value:0}
  const wings=mesh(root,new T.PlaneGeometry(1,1,80,12),new T.ShaderMaterial({...effect,uniforms,vertexShader:unfurl,fragmentShader:membrane}))
  wings.frustumCulled=false
@@ -169,7 +225,8 @@ export function bossMagic(scene){
   vertexShader:'varying vec2 st; void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:fissures}))
  earth.rotation.x=-Math.PI/2;earth.position.y=.039
- const curtain=mesh(field,strands(handheld?27:46,handheld?17:26),new T.ShaderMaterial({...effect,uniforms,vertexShader:weave,fragmentShader:stream}))
+ const steps=handheld?17:26
+ const curtain=mesh(field,strands(handheld?27:46,steps),new T.ShaderMaterial({...effect,uniforms,vertexShader:weave,fragmentShader:stream}))
  curtain.frustumCulled=false
  const spire=thorn(),stone=new T.ShaderMaterial({uniforms,side:T.DoubleSide,fragmentShader:facets,
   vertexShader:`varying float edge,tip;void main(){
@@ -193,13 +250,21 @@ export function bossMagic(scene){
  }
  function hide(){root.visible=false;light.intensity=0}
  hide()
- function draw(lord,time,e,mark,axis,u,after){
+ function draw(lord,time,e,mark,axis,u,after,hero,exposed,reach){
   const p=e.g.position,ward=e.ward
   const strike=after>0,fade=strike?Math.min(1,after*2):1
   const blast=strike?Math.sin(Math.PI*Math.pow(1-after/.8,.56)):0
-  const storm=lord===2,widow=lord===1
+  const storm=lord===2,widow=lord===1,leech=lord===3,blade=lord===4
   root.visible=true
-  ink.setHex([0xff2606,0xbb3eff,0x53cfff][lord])
+  ink.setHex([0xff2606,0xbb3eff,0x53cfff,0x7ce04d,0xff7918][lord])
+  earth.visible=!leech&&!blade
+  if(leech||blade)curtain.geometry.setDrawRange(0,steps*6*(handheld?16:24))
+  else curtain.geometry.setDrawRange(0,Infinity)
+  if(leech){
+   uniforms.link.value=+exposed
+   uniforms.victim.value.subVectors(hero,mark);uniforms.victim.value.y-=.32
+  }
+  if(blade)uniforms.reach.value=reach
   uniforms.clock.value=time;uniforms.charge.value=u;uniforms.kind.value=lord
   uniforms.fade.value=fade;uniforms.blast.value=blast
   field.position.copy(mark);field.rotation.y=storm?Math.atan2(axis.x,axis.z):0
@@ -216,7 +281,7 @@ export function bossMagic(scene){
    const h=cage*(.42+.16*sin(3*i+2*time))+.085*(1-u)
    if(wings.visible&&h>.01)put(shards,p.x+cos(b)*r,p.y+.58+.46*sin(i*7+time),p.z-sin(b)*r,h*.085,h,b,.71)
   }
-  const n=shards.instanceMatrix.count-14
+  const n=leech||blade?0:shards.instanceMatrix.count-14
   for(let i=0;i<n;i++){
    const b=i*2.39996,s=(i*31%67)/67,r=(widow?3.05:2.08)*Math.sqrt(s)
    const h=(.11+.39*u+blast*(storm?2.9:widow?1.1:3.2))*(.29+.71*((i*23)%71)/71)*fade
@@ -229,7 +294,14 @@ export function bossMagic(scene){
    const t=(i*.618+time*(.38+(i%5)*.066))%1,b=i*2.4+time*(widow?2.8:.72)+t
    const r=(.4+.6*(i*19%43)/43)*(widow?3.1:2.1)*(1-.48*t+blast*.56)
    const h=t*(1.1+2.1*u+blast*2.6),w=.008*(1-t)+.003
-   put(dust,storm?sin(b):cos(b)*r,h,storm?16*((i*17%97)/97-.5):-sin(b)*r,w,w*(3+blast*5),b,.45)
+   if(blade){
+    const sweepRadius=reach*(.25+.75*t)*(.3+.7*u)
+    const angle=b+time*1.65
+    put(dust,sin(angle)*sweepRadius,1.42+sin(b*4)*(.036+(1-u)*.59+blast*.82),cos(angle)*sweepRadius,w,w*7,angle,1.52)
+   }else if(leech&&exposed){
+    const v=uniforms.victim.value,q=.06+.22*t*(1-u),theta=i*7.17+time*3
+    put(dust,v.x*(1-t)+cos(theta)*q,v.y*(1-t)+1.34*t+sin(theta*4)*q,v.z*(1-t)+sin(theta)*q,w*.52,w*.84,theta,.36)
+   }else put(dust,storm?sin(b):cos(b)*r,h,storm?16*((i*17%97)/97-.5):-sin(b)*r,w,w*(3+blast*5),b,.45)
   }
   dust.instanceMatrix.needsUpdate=true
   if(widow)flock.fly(time,.5,from,to,.13)

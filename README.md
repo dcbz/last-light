@@ -12,7 +12,7 @@ A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws thre
 
 Choose **Enter hideout** to walk around the chapter house. Approach a station and face it, then press **E** (Stake / interact), click, or tap the prompt. On a phone, drag on the left to move and on the right to look.
 
-- At the **table**, select a hunt, check the three rites and choose a bounty reward. Choose an entrance and place traps. Leaving the table keeps the same assignment.
+- At the **table**, choose the difficulty, bounty, entry and traps. Check which passages are open. Changing your equipment keeps the same layout. The three rites appear when you enter the cathedral. The lord’s identity stays secret until the summoning.
 - At the **armory**, drag to turn the rifle, crossbow or shotgun. Preview its modification and press **Equip primary** to carry it into the hunt. Choosing your current secondary swaps the two weapons.
 - Use the **supply counter** to buy gear and the **talents** altar to spend points.
 - Walk around the table to the **gate** to review your orders and deploy. You can also start at the table or use **Plan assault** directly from the title screen.
@@ -71,25 +71,51 @@ Audio starts after your first tap or click. Use **Settings → Music volume** to
 
 ## The mission
 
-Each briefing picks three rites, including the tower or the lower crypt. Veteran reserves one objective for the foundry. Each new assignment changes the boss. Gear changes keep your assignment intact. Complete the gold diamonds in any order. Pause and open **Field map** to check the list.
+Each deployment draws three of eleven rites and one of five lords. At least one rite takes you to the tower, lower crypt, labyrinth or foundry. Consecutive deployments change both your trio and your lord. Complete the gold diamonds in any order. Pause and open **Field map** to check the list.
 
+The building’s landmarks stay in place. A new layout connects them for each hunt by sealing some arches and opening others. Read the amber partitions on the map. The labyrinth east of the ossuary has sixteen chambers with changing routes, loops and dead ends. The waypoint guides you through open passages. Check the path back before you commit to a dead end.
+
+![A relic on its stand beyond the labyrinth arches](docs/labyrinth.webp)
+
+<details>
+<summary>Objective guide · contains spoilers</summary>
+
+- **Lost relic** — Take the golden cross from the labyrinth lectern, escape the hunting pack and bring the cross back to the nave altar.
+- **Marked guard** — Look for a floating red and gold crown above one patrol. Follow the moving marker and finish that vampire.
+- **Sun sigils** — Shoot the two gold markings on the west shutters. Each opens a real beam you can use on the coven.
+- **Blood chalice** — Approach the chalice in the north cloister. Kill six thralls after the offering starts. Move away if you need room to fight.
 - **Nave bell** — Shoot the bronze bell above the shrine or pull its rope with the stake control. Ring it every ten seconds to stagger the nave guards.
 - **Altar heart** — Destroy the ruby suspended over the altar. Watch the flanking doors for thralls.
 - **Cloister font** — Stay beside the dead tree for three seconds or throw holy water at its roots. The font restores health, water and ammunition.
 - **Ossuary cache** — Recover the blue vials on the central tomb. The bell, cache and font still work as optional aids on other assignments.
-- **Bell foundry** — Take the east passage from the northern ossuary and shoot the red seal below the largest bell. Save a trap for the trip back.
+- **Bell foundry** — Reach the foundry through the ossuary or labyrinth and shoot the red seal below the largest bell. Save a trap for the trip back.
 - **Bell tower** — Take the south cloister passage, turn east and climb the stairs. Shoot the three hanging seals while fighting off a pack.
 - **Lower crypt** — Enter the dark tunnel at the north end of the ossuary, turn west and descend. Defend the blue circle for five seconds. Progress drains if you leave.
 
+</details>
+
 ### Fighting the coven leader
 
-[Watch all three spell attacks](https://dcbz.github.io/last-light/coven.mp4) in a nine-second in-engine preview with staged cameras and the game’s score. The clip contains bright flashes.
+<details>
+<summary>Boss guide · contains spoilers</summary>
+
+| The Leech | The Headsman |
+| --- | --- |
+| ![The Leech casting a green siphon](docs/leech.webp) | ![The Headsman sweeping the foundry with blades](docs/headsman.webp) |
+
+
+[Watch the three original spell attacks](https://dcbz.github.io/last-light/coven.mp4) in a nine-second in-engine preview with staged cameras and the game’s score. The clip contains bright flashes.
 
 Enter the marked chamber after the third rite. On Nightmare, follow the marker to any surviving guards first. When spectral wings open and the health bar turns gold, save your ammunition. Listen for the falling chime and watch the bar turn red. Land a fresh holy water splash before the thin casting bar fills to interrupt the spell. A pool left on the floor won’t do it.
 
 - **The Cantor** calls up blood thorns under your feet. Sprint out of the glowing cracks. In the last phase he can mark three positions in succession.
 - **The Widow** surrounds herself with a violet vortex. Stay more than three metres away and save a mine for the four, six or eight thralls she calls in.
 - **The Warden** splits the floor with lightning. Sidestep the blue fault, then watch for the next strike running across your path.
+
+- **The Leech** drains health to repair its current phase. Break the green tether by getting behind solid cover or more than thirteen metres away.
+- **The Headsman** sweeps blades across the chamber. Crouch or slide before impact, or leave the sweep. Its reach increases from 5.6 to 7.2 metres over the fight.
+
+</details>
 
 At each break in the health bar, the boss sheds pins and holy water and tries to fly to a new flank. A spell already on the ground can still erupt. UV mines can wound the boss in the first two phases. In the final phase they can knock the boss down and a stake trap can finish the fight. You can also drive the boss into sunlight or stake it by hand.
 
@@ -126,10 +152,10 @@ Vampires shield their eyes and retreat from a nearby beam. They can run around i
 | ![The yew and stone arcades in the rain](docs/cloister.webp) | ![A vampire behind a tomb in the crypt](docs/crypt.webp) | ![A close view of skulls on the candlelit shelves](docs/charnel.webp) |
 
 - Use the round nave columns for cover. Their bases are wider than their shafts, so you can fire past the edge of a plinth at shoulder height.
-- Pass through either blue-lit east door to reach the roofless cloister. Use its central stone font and arcades for cover.
+- Pass through an open blue-lit east door to reach the roofless cloister. Use its central stone font and arcades for cover.
 - Go behind the altar through the amber-lit passages, or come in through the north end of the cloister to flank the crypt.
 - In the west aisle, shoot the wooden shutters or glowing cracks. Sunlight reaches at most 6.83 metres and stops at masonry, tombs and other solid cover. The crypt and cloister stay dark even if you open all 63 panels.
-- Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 28 trap sites.
+- Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 30 trap sites.
 
 ![A Ravager winding up for a claw strike in the nave](docs/ambush.webp)
 
@@ -229,15 +255,35 @@ From this directory, run `python3 -m http.server 8031 --directory docs --bind 12
 - M to toggle fullscreen, P or Escape to pause
 - Arrow keys to look, Space to shove
 
+## WebXR assaults
+
+Use **Settings → WebXR** to check availability. In a supported headset browser, select **Begin in VR** on the assault plan or at the hideout gate. The normal **Begin assault** button always launches flat play. Plan and equip on the browser screen before entering VR. The headset mode requires two tracked controllers and uses a right-handed layout.
+
+[See the belt and reload positions](docs/vr-belt.webp) in a simulated headset view. Look down to find the labelled holsters. The first tracked pose sets your height. Crouch and lean physically.
+
+| Control | Action |
+| --- | --- |
+| Left stick / click | Move / sprint |
+| Right stick | Snap turn 30° |
+| Right trigger | Fire where the gun points. Bring your free hand under the barrel to brace. |
+| Right grip at right hip | Exchange the active and holstered weapons |
+| Left grip at ammo pouch | Carry a magazine, bolt or shell to the loading ring. Repeat for each shotgun shell. |
+| Left grip at belt, then left trigger | Draw and use holy water, a stake or the selected gadget. Release grip to stow. |
+| A / X / B | Shove or struggle / place a trap / exit VR to the flat pause screen |
+
+Losing controller tracking suspends combat. VR renders directly in stereo and leaves out the flat screen’s bloom pass and lightning flashes. Controller positions, comfort and performance still need a physical headset playtest.
+
 ## GitHub Pages
 
 GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript or CSS, run `node versions.mjs` to refresh the cache keys in `docs/index.html`. Commit that file with the changes and push to update the game. All game paths are relative to the project URL.
 
 ## Verification
 
-Run `node verify-progression.mjs` for save migration, item rolls, bounty targeting, shop limits, tempering, death losses and inventory transfers. The gameplay simulations cover all nine hunt and lord pairings, the foundry seal, extraction paths and equipment traits.
+Run `node verify-routes.mjs` to check the real navigation grid and geometry across 1,024 seeded layouts. Run `node verify-xr.mjs` to test simulated tracking, weapon handling, reloads, item use and session recovery.
 
-Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks lightning timing, stereo weather samples, vampire shadow layers, world depth and weapon separation on both camera types, recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, the ossuary’s alternate passages, shadow detection, one-use resupply, seven complete patrol circuits, idle gestures, directional detection, noise investigation, pursuit and disengagement, melee shoves, hit markers, staggered waves, all 48 assignment and boss combinations, the two stairways, tomb defence, tower seals, weapon modifications, gadgets, three boss powers and a crossbow and stake escape. Both runs check one-hit thrall kills, directional impacts and falls at 30, 60 and 120 Hz, cover, crowd pressure, area damage, the reinforcement limit, extraction and restart. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
+Run `node verify-progression.mjs` for save migration, item rolls, bounty targeting, shop limits, tempering, death losses and inventory transfers. The gameplay simulations cover all fifteen hunt and lord pairings, the foundry seal, extraction paths and equipment traits.
+
+Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks lightning timing, stereo weather samples, vampire shadow layers, world depth and weapon separation on both camera types, recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, the ossuary’s alternate passages, shadow detection, one-use resupply, seven complete patrol circuits, idle gestures, directional detection, noise investigation, pursuit and disengagement, melee shoves, hit markers, staggered waves, randomized assignments, the two stairways, tomb defence, tower seals, weapon modifications, gadgets, five boss powers and a crossbow and stake escape. Both runs check one-hit thrall kills, directional impacts and falls at 30, 60 and 120 Hz, cover, crowd pressure, area damage, the reinforcement limit, extraction and restart. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 The geometry checks cover column footprints, shots past the shafts, clearance through the vaults and stairs, solid burial niches and textured skulls. The pursuit tests require enemies to land a hit after taking each stairway in both directions. They also check crowded landings, shoves and stake finishers on slopes.
 

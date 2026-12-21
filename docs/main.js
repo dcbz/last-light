@@ -5,7 +5,7 @@ import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots} from './layout.js'
 import {guns,snares,kit,plans,tools,mods} from './gear.js'
 import {grades,slots,inventory,bountyTrait} from './progression.js'
-import {rites,lords,rollContract,atLevel,hunts,bountyText} from './contracts.js'
+import {rollContract,hunts,bountyText} from './contracts.js'
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -148,7 +148,10 @@ function save(){
  if(state==='brief')draw()
 }
 function assignment(){
- if(!contract){previous=rollContract(previous);contract=atLevel(previous,stash.level())}
+ if(!contract){
+  const seed=1+Math.floor(Math.random()*2147483646)
+  contract={seed,level:stash.level()}
+ }
  return contract
 }
 function brief(){
@@ -170,10 +173,10 @@ function visit(id){
   selectWeapon('primary',i);load.modified=modified;save();sound('ui')
  })
  if(id!=='gate')return stash.open(id)
- $('#ordersBrief').textContent=contract.required.map(id=>rites[id].label).join('   ·   ')
+ $('#ordersBrief').textContent='Three orders open on entry. The lord remains unknown until the summoning.'
  const hunt=hunts[contract.level]
  $('#departure h2').textContent=hunt.name
- const pack=[['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Lord’s chamber',hunt.arena],['Escape',hunt.exitName],['Target',lords[contract.lord].name],['Entry',entryNames[entry]],['Primary',load.modified?mods[load.primary].label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
+ const pack=[['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Escape',hunt.exitName],['Entry',entryNames[entry]],['Primary',load.modified?mods[load.primary].label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
  $('#packList').innerHTML=pack.map(([label,value])=>'<span>'+label+'</span><b>'+value+'</b>').join('')
  panel('departure')
 }
@@ -236,7 +239,7 @@ function draw(){
   for(const [i,stage] of hunts.entries()){
    const b=document.createElement('button')
    b.innerHTML='<small>0'+(i+1)+' / '+stage.rank+'</small><strong>'+stage.name+'</strong><span></span>'
-   b.onclick=()=>{contract=atLevel(contract,stash.level(i));draw()}
+   b.onclick=()=>{contract.level=stash.level(i);draw()}
    board.append(b)
   }
  }
@@ -258,7 +261,7 @@ function draw(){
  choices('plans',plans.map(p=>p.name),preset,i=>{
   const p=plans[i];entry=p.entry;load=kit(p);selected=new Set(p.sites)
  })
- $('#assignment').innerHTML=contract.required.map((id,i)=>'<span><b>0'+(i+1)+'</b>'+rites[id].label+'</span>').join('')+'<span><b>HUNT</b>'+lords[contract.lord].name+'</span>'
+ $('#sectorCode').textContent=contract.seed.toString(36).padStart(6,'0').toUpperCase()
  $('#strategy').textContent=plans[preset]?.hint||'Finish the three marked rites in any order. Choose an entry and place up to three traps.'
  choices('entry',entryNames,entry,i=>entry=i)
  choices('load',weapons,load.primary,i=>selectWeapon('primary',i))
@@ -297,15 +300,48 @@ function finish(stats){
  if(best)results.push(['Fastest escape',elapsed(best)])
  $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
-$('#depart').onclick=$('#deploy').onclick=async()=>{
+$('#depart').onclick=$('#deploy').onclick=()=>deployHunt(false)
+async function deployHunt(vr){
  if(state==='rest')brief()
  if(loading)return;loading=true;$('#deploy span').textContent='Entering cathedral…'
  $('#brief').inert=true
- await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
- try{if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
- screen('play');game.start(entries[entry],{...load,contract,focus,bonuses:stash.bonuses()},[...selected].map(i=>spots[i]));sound('start')
- }catch(e){console.error(e);screen('brief');$('#weaponNote').textContent='Unable to start 3D rendering. Enable WebGL 2 or try another browser.'}
+ let session
+ const error=$('#deploymentError')
+ error.hidden=true
+ try{
+  // requestSession must run in the click's transient activation.
+  if(vr)session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
+  else await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
+  if(!previous)try{previous=JSON.parse(localStorage.getItem('lastLightOrders'))}catch{}
+  if(!Array.isArray(previous?.required))previous=null
+  const orders=rollContract(previous)
+  screen('play')
+  await game.start(entries[entry],{...load,contract:{...orders,...contract},focus,bonuses:stash.bonuses(),xrSession:session},[...selected].map(i=>spots[i]))
+  previous=orders
+  try{localStorage.setItem('lastLightOrders',JSON.stringify(orders))}catch{}
+  sound('start')
+ }catch(e){
+  if(session)await session.end().catch(()=>{})
+  game?.stop()
+  console.error(e);screen('brief')
+  error.textContent=vr?'Could not start VR. Check headset permissions or use Begin assault.':'Unable to start 3D rendering. Enable WebGL 2 or try another browser.'
+  error.hidden=false;error.scrollIntoView({block:'nearest'})
+ }
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }
 function resume(){if($('#resume').disabled)return;screen('play');game.resume()}
 $('#resume').onclick=resume;$('#pause').onclick=()=>game.pause()
+
+// Never start an immersive session from a saved preference or a flat launch.
+async function detectHeadset(){
+ let supported=false
+ try{supported=!!await navigator.xr?.isSessionSupported('immersive-vr')}catch{}
+ for(const b of all('[data-vr]')){
+  b.hidden=!supported
+  b.onclick=()=>deployHunt(true)
+ }
+ $('#xrStatus').textContent=supported?'Available · Choose Begin in VR at the table or gate.':'Immersive VR unavailable here. Open the game in a compatible headset browser with two tracked controllers.'
+}
+detectHeadset()
+navigator.xr?.addEventListener?.('devicechange',detectHeadset)

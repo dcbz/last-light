@@ -161,7 +161,7 @@ function forearm(parent,x,y,z,left){
  const rest=new T.Vector3(side*.2,-.21,.36).normalize()
  arm.quaternion.setFromUnitVectors(along,rest)
  const aim=new T.Vector3(side*.36,-.56,.74).normalize(),toward=new T.Vector3()
- return function follow(amount){
+ function follow(amount){
   dir.copy(rest)
   if(amount>0){
    counter.copy(parent.quaternion)
@@ -172,6 +172,8 @@ function forearm(parent,x,y,z,left){
   arm.quaternion.setFromUnitVectors(along,dir)
   if(left)arm.rotateZ(.26+amount*.33)
  }
+ follow.sleeve=arm
+ return follow
 }
 function hand(g,x,y,z,left){
  if(!left){
@@ -608,7 +610,8 @@ export function weapon(parent,bow,shotgun=false,rack=false){
    }
   }
  }
- const item={g,arms,fitAttachment,attachment,spares,feed:0,rounds:0,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
+ function setTracked(active){support.visible=rightArm.sleeve.visible=!active;magazine.visible=true}
+ const item={g,arms,setTracked,fitAttachment,attachment,spares,feed:0,rounds:0,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
  return item
 }
 for(const m of [gloves,brown]){

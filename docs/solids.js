@@ -3,6 +3,9 @@ import {Box3,Vector3} from './three.js'
 // Movement follows the plinth. Shots, flasks and sight lines pass over it
 // and hit the narrower column shaft at eye level.
 export function solidBox(c){
+ // A route partition keeps the same live bounds across deployments.
+ // Sight, flask sweeps and bolt backing can safely retain the reference.
+ if(c.routeBox)return c.routeBox
  const w=c.radius||c.w,d=c.radius||c.d
  const box=new Box3(new Vector3(c.x-w,c.low??c.base??0,c.z-d),new Vector3(c.x+w,c.h,c.z+d))
  if(c.sections)box.column=c

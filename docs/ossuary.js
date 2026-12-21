@@ -88,7 +88,7 @@ export function ossuary({skull,colliders,env,fx,block,support,stone,rock,iron,br
  }
  // Sealed burial niches. Dirty bone catches the fire through the iron bars.
  const dark=std(0x14100e)
- for(const z of [-21.6,-9.7,-5.68,-1.08,4.93]){
+ for(const z of [-21.6,-5.68,-1.08]){
   const x=38.64
   block(dark,x,1.88,z,.1,3.55,2.17)
   for(const side of [-1,1])block(rock,x-.06,1.84,z+side*1.15,.32,3.69,.18)

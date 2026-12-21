@@ -1,3 +1,4 @@
+import {relics} from './relics.js'
 import {duel} from './duel.js'
 import * as T from './three.js'
 import {V,PI,mesh,cyl,line,box,oval,group,lit,std,glow,pool,compact,tex} from './scene.js'
@@ -8,7 +9,7 @@ const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const bell=new V(0,5.58,-4.95),font=new V(16.7,1.34,-2.4)
 
 const cache=new V(relic[0],1.63,relic[1])
-export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hunters,horde}){
+export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,damage,restore,hunters,horde}){
  let hunt=hunts[0]
  const gate=new V(),arena=new V()
  const state={},brass=std(0xb6773e,.54,.44),iron=std(0x30252a,.63,.38)
@@ -117,12 +118,14 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  compact(ward)
  const fight=duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,boss)
  const ground={forge:targets.find(t=>t.id==='forge').g.position,heart:targets[0].g.position,tower:targets[1].g.position,vault:tomb,supplied:cache,bell,font}
+ const extra=relics({scene,hero,enemies,shutters,stats,horde,burst,sound,say},state,ground)
  function reset(contract){
   hunt=hunts[contract.level]||hunts[0]
   const [x,z]=hunt.exit
   gate.set(x,1.3+floorY(x,z),z);arena.set(hunt.boss[0],1.25,hunt.boss[1])
   seal.visible=false;seal.position.set(x,floorY(x,z),z)
-  Object.assign(state,{level:0},contract,{guards:0,forge:false,heart:false,tower:false,vault:false,seals:0,hold:0,ambush:false,defend:false,count:0})
+  Object.assign(state,{level:0,seed:undefined},contract,{guards:0,forge:false,heart:false,tower:false,vault:false,seals:0,hold:0,ambush:false,defend:false,count:0})
+  extra.reset()
   const lord=lords[state.lord]
   boss().kind=lord.name;boss().maxHp=Math.round(lord.hp*hunt.bossHp)
   state.warning=lord.warning
@@ -227,6 +230,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
     horde.purge(tomb,5)
    }
   }
+  extra.tick(dt,time)
   const count=state.required.reduce((n,key)=>n+Number(state[key]),0)
   const previous=state.guards
   state.guards=state.level===2?enemies.filter(e=>e.id!==7&&e.hp>0).length:0
@@ -252,12 +256,20 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
    if(target)return ['Break the ward  ·  '+state.guards+' left',target]
   }
   if(!pending.length)return ['3/3  ·  Enter the '+hunt.arena.toLowerCase(),arena]
+  if(state.offering&&!state.tithe){
+   let nearest=null
+   for(const e of horde.crowd)if(e.live&&(!nearest||flat(hero,e.g.position)<flat(hero,nearest)))nearest=e.g.position
+   state.waypoints.tithe=nearest||ground.tithe
+   return [state.count+'/3  ·  Kill thralls '+state.paid+'/6',state.waypoints.tithe]
+  }
   const area=annex(hero.x,hero.z),room=sector(hero.x,hero.z)
-  const score=id=>flat(hero,ground[id])+(area===id?-100:rites[id].room===room?-15:0)
+  const score=id=>flat(hero,ground[id])+(area===id?-100:sector(ground[id].x,ground[id].z)===room?-15:0)
   const id=pending.reduce((a,b)=>score(a)<score(b)?a:b)
   const seals=id==='tower'?targets.find(t=>t.id===id&&t.g.visible):null
   const pos=seals?.g.position||ground[id]
-  const label=seals&&area===id?'Shoot seals '+state.seals+'/3':rites[id].label
+  const label=id==='relic'?(state.carrying?'Return to nave altar':'Take the labyrinth relic'):
+   id==='dawn'?'Shoot sun sigils '+state.suns+'/2':
+   seals&&area===id?'Shoot seals '+state.seals+'/3':rites[id].label
   return [state.count+'/3  ·  '+label,pos]
  }
  return {reset,tick,state,fight,goal,ring,escaped,bell,font,gate,targets,shatter,

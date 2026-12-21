@@ -1,3 +1,4 @@
+import {routeWalls} from './routes.js'
 import {rites,lords,hunts} from './contracts.js'
 import {boundaries,vaultPiers,cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,sconces} from './layout.js'
 const scale=7.4,X=x=>88+x*scale,Z=z=>293+z*scale
@@ -8,9 +9,10 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  let m=''
  for(const [x,z,r,b] of floors){
   const i=sector((x+r)/2,(z+b)/2)
-  m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18','#35211b'][i])
+  m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18','#35211b','#24242e'][i])
  }
  for(const c of walls)if(!c.base)m+=rect(c.x,c.z,2*c.w,2*c.d,'#aa9e89')
+ for(const c of routeWalls(mission?.seed))m+=rect(c.x,c.z,2*c.w,2*c.d,'#d6a06a')
  for(const [x,z,X,Z] of boundaries)m+=rect((x+X)/2,(z+Z)/2,X-x||.5,Z-z||.5,'#aa9e89')
  for(let i=0;i<13;i++)for(const [x,z] of [[18.5,-32],[19.4,11.5]])m+=rect(x+i*.72,z,.14,3.6,'#70614d')
  m+=label(12.5,-34.7,'LOWER CRYPT')+label(33.6,9.65,'TOWER')
@@ -30,29 +32,31 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   if(!hero)m+='<path stroke="#f6ac59" stroke-opacity=".68" stroke-dasharray="3 3" d="M'+X(-9.7)+' '+Z(z)+'H'+X(beam.end)+'"/>'
  }
  for(const [x,z] of sconces)m+=circle(x,z,2.35,'#ff9038')
- for(const [i,[x,z]] of [[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]],[4,[49,-22.1]]]){
+ for(const [i,[x,z]] of [[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]],[4,[49,-22.1]],[5,[46,14.8]]]){
   const count=hero?enemies.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===i).length:0
   const text=(i===2?'Upper crypt':i===4?'Foundry':names[i]).toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
   const w=text.length*.96+1.48
   m+=rect(x,z-.55,w,1.74,'#111418d9')+label(x,z,text,hero&&!count?'#99d9b3':'#fff3de')
  }
  m+='<path fill="#caaf88" d="M39 46l6-19 6 19-6-3z"/>'+label(-5.8,-31.3,'N')
- const markers=(mission?.required||[]).map(id=>{
-  const {x,z,map}=rites[id]
-  return [x,z,map,!mission[id]]
- })
+ const markers=[]
  const hunt=hunts[mission?.level]||hunts[0]
- if(mission?.count===3&&!mission.escape&&!mission.guards){
-  const target=mission.awakened?enemies[7].g.position:{x:hunt.boss[0],z:hunt.boss[1]}
-  markers.push([target.x,target.z,lords[mission.lord].name,true])
- }
- if(mission?.escape)markers.push([...hunt.exit,'Exit',true])
- if(!hero&&mission){
-  for(const [i,[x,z]] of [hunt.boss,hunt.exit].entries()){
-   const color=i?'#a5e7bc':'#ff8265'
-   m+='<path d="M'+X(x)+' '+Z(z)+'m0 -10 10 10 -10 10 -10 -10Z" fill="none" stroke="'+color+'" stroke-width="2"/>'
-   m+=label(43.5,i?-30.5:-33.4,'◇ '+(i?'EXIT   '+hunt.exitName:'LORD   '+hunt.arena).toUpperCase(),color)
+ if(hero&&mission){
+  for(const id of mission.required||[]){
+   const {x,z}=mission.waypoints?.[id]||rites[id]
+   if(x==null||z==null||mission[id])continue
+   const label=id==='relic'&&mission.carrying?'Altar':id==='tithe'&&mission.offering?'Thrall':rites[id].map
+   markers.push([x,z,label,true])
   }
+  if(mission.count===3&&!mission.escape&&!mission.guards){
+   const target=mission.awakened?enemies[7].g.position:{x:hunt.boss[0],z:hunt.boss[1]}
+   markers.push([target.x,target.z,mission.awakened?lords[mission.lord].name:'Summon',true])
+  }
+  if(mission.escape)markers.push([...hunt.exit,'Exit',true])
+ }else if(mission){
+  const [x,z]=hunt.exit
+  m+='<path d="M'+X(x)+' '+Z(z)+'m0 -10 10 10 -10 10 -10 -10Z" fill="none" stroke="#a5e7bc" stroke-width="2"/>'
+  m+=label(44,-32,'◇ EXIT   '+hunt.exitName.toUpperCase(),'#a5e7bc')
  }
  for(const [x,z,name,show] of markers){
   if(!show)continue

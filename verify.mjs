@@ -1290,7 +1290,7 @@ console.log('Traversed nave → cloister → crypt → nave')
  console.log('90 persistent corpses, stacked poses, full live pool reuse and mission cleanup passed')
  console.log('Thrall one-hit weapons, cover, jab, traps, water, sunlight, both rites, bell stun, '+cap+' runners, reinforcement, extraction and reset passed')
 }
-// Exercise every draw and all three signature attacks without relying on
+// Exercise every draw and all five signature attacks without relying on
 // the random source or on the combat director's choice of approach.
 {
  let previous,seed=917
@@ -1299,11 +1299,11 @@ console.log('Traversed nave → cloister → crypt → nave')
  for(let i=0;i<1000;i++){
   const c=rollContract(previous,rng)
   assert.equal(c.required.length,3);assert.equal(new Set(c.required).size,3)
-  assert(c.required.includes('tower')||c.required.includes('vault'))
+  assert(c.required.some(id=>['tower','vault','forge','relic'].includes(id)))
   assert.notDeepEqual(previous?.required,c.required);assert.notEqual(previous?.lord,c.lord)
   previous=c;draws.add(c.required.join(',')+'/'+c.lord)
  }
- assert.equal(draws.size,48)
+ assert(draws.size>450)
  const begin=lord=>{
   g.start([0,13],{...makeKit(0),tool:2,contract:{required:['tower','vault','heart'],lord}},[])
   for(const e of g.monsters.slice(0,7)){e.hp=0;e.g.visible=false}
@@ -1352,10 +1352,18 @@ console.log('Traversed nave → cloister → crypt → nave')
   const health=boss.hp;g.splash(point);assert.equal(boss.hp,health)
   boss.wet=boss.stun=0;ms.next=0;tick(.01);tick(2.1)
   if(lord===1)assert.equal(g.horde.alive,4)
-  assert.equal(g.params().hp,[74,80,66][lord])
+  assert.equal(g.params().hp,[74,80,66,78,65][lord])
   if(lord===2){
    ms.next=0;tick(.02);g.hero.set(16,1.65,-19);tick(2.1)
    assert.equal(g.params().hp,66)
+  }
+  if(lord===3||lord===4){
+   const hp=g.params().hp
+   ms.next=0;tick(.02)
+   if(lord===3)g.hero.set(7,1.65,-21.9)
+   else g.hero.set(11.2,1.03,-20.7)
+   tick(2.1);assert.equal(g.params().hp,hp)
+   g.hero.set(11.2,1.65,-20.7)
   }
   // Walk through both breaks with actual AI, including flight and
   // landing. A volley cannot remove two health segments in one frame.
@@ -1374,7 +1382,7 @@ console.log('Traversed nave → cloister → crypt → nave')
   tick(2.2)
   assert(!ms.chant)
   if(lord===1)assert.equal(g.horde.alive,brood+8)
-  else{
+  else if(lord===0||lord===2){
    for(let i=0;i<2;i++){
     tick(.86);assert(ms.chant>1)
     const hp=g.params().hp
@@ -1389,7 +1397,7 @@ console.log('Traversed nave → cloister → crypt → nave')
   assert.equal(boss.state,'down')
   g.kill(boss,'trap');assert(ms.escape)
  }
- console.log('48 mission draws, both stairs, seal shots, tomb defence, holy water and three boss powers passed')
+ console.log('Randomized mission draws, both stairs, seal shots, tomb defence, holy water and five boss powers passed')
 }
 // Both orders work. A ranged splash saves the exposure of standing at
 // the tree, and ringing the bell is also possible with an empty weapon.
@@ -1916,7 +1924,7 @@ for(const hz of [30,60,120]){
 }
 {
  const {hunts}=await import('./docs/contracts.js')
- for(const level of [1,2,0])for(const lord of [0,1,2]){
+ for(const level of [1,2,0])for(const lord of lords.keys()){
   const operation=hunts[level],contract={required:[level===1?'forge':'bell','vault','tower'],lord,level}
   g.start([0,13],{...makeKit(0),contract,focus:3},[])
   const m=g.mission.state,boss=g.monsters[7]
@@ -1955,7 +1963,7 @@ for(const hz of [30,60,120]){
   assert(g.mission.atExit(),'No escape route '+operation.name)
   run(.05);assert(g.stats().escaped)
  }
- console.log('All nine hunt and lord pairings, seals, reinforcements, escape routes and reset passed')
+ console.log('All fifteen hunt and lord pairings, seals, reinforcements, escape routes and reset passed')
 }
 {
  const kit={...makeKit(0),tool:1,trap:0,bonuses:{reprisal:19,revive:23,respite:12,recycle:1,vigil:10,tithe:6,font:1,surge:20}}
@@ -1982,5 +1990,42 @@ for(const hz of [30,60,120]){
  assert.equal(g.params().hp,95);assert.equal(e.state,'down')
  assert.equal(g.params().ammo[0],30);assert.equal(g.params().reserve[0],148)
  console.log('Vampire headshot, soaked damage, reserve transfer, fatal hit, bite, stake and trap traits passed')
+}
+{
+ const mission={required:['quarry','dawn','relic'],lord:4,seed:23,level:0}
+ const sealed=diagram({mission,entry:0,selected:new Set()})
+ assert(!sealed.includes('HEADSMAN')&&!sealed.includes('RELIC')&&!sealed.includes('MARK<'))
+ const start=contract=>g.start(entries[1],{...makeKit(0),contract},[])
+ start(mission)
+ const m=g.mission.state
+ assert.equal(g.stats().boss,'Unknown lord')
+ assert(!m.awakened&&!m.carrying&&!m.dawn&&!m.quarry)
+ const guard=g.monsters[mission.seed%7]
+ g.kill(guard,'sun')
+ g.mission.tick(.01,1)
+ assert(m.quarry&&m.count===1)
+ for(let i=0;i<2;i++){
+  const p=m.waypoints.dawn
+  g.hero.set(-7,1.65,p.z)
+  g.aim(p.x,p.y,p.z);assert(g.aimHit().part)
+  g.fire();run(.17);assert.equal(m.suns,i+1)
+ }
+ assert(m.dawn&&m.count===2)
+ g.hero.set(49,1.65,.625);g.mission.tick(.01,2)
+ assert(m.carrying&&!m.relic&&m.waypoints.relic.x===0)
+ g.hero.set(0,1.65,-10.5);g.mission.tick(.01,3)
+ assert(m.relic&&m.count===3&&!m.awakened)
+ assert(!diagram({mission:m,hero:g.hero,yaw:0,enemies:g.monsters,traps:[],breaches:[]}).includes('HEADSMAN'))
+ const layout=g.walkable.slice()
+ start({...mission,seed:385,required:['tithe','tower','bell']})
+ assert(!m.quarry&&!m.relic&&!m.dawn&&!m.carrying&&!m.suns)
+ assert.notDeepEqual(g.walkable,layout)
+ g.hero.set(18.9,1.65,-9.1);g.mission.tick(.01,1)
+ assert(m.offering&&g.horde.alive>=6)
+ for(const e of g.horde.crowd.filter(e=>e.live).slice(0,6))g.horde.drop(e,'hit')
+ g.mission.tick(.01,2);assert(m.tithe&&m.paid===6&&m.count===1)
+ start(mission)
+ assert.deepEqual(g.walkable,layout)
+ console.log('Sealed orders, live quarry, sun breaches, relic transport, blood tithe and layout resets passed')
 }
 }finally{unlinkSync('docs/test-module.mjs')}

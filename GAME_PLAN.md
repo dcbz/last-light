@@ -5,7 +5,7 @@ The goal is a campaign of planned vampire hunts, playable solo or in co-op. St. 
 ## The mission loop
 
 1. **Meet at the hideout.** Players start in a shared space where they can gather, choose the next mission and plan the assault together. The pre-mission gathering and planning in *Phasmophobia* is the reference for how this should feel.
-2. **Plan and equip.** Study the building and the randomly selected objectives. Agree on an entry route and decide who brings which weapons, armor and tools.
+2. **Plan and equip.** Study the building, difficulty, reward and escape route. Keep the objectives sealed until entry. Agree on an entry route and decide who brings which weapons, armor and tools.
 3. **Assault the lair.** Hunt down every vampire in the coven and clear the mission’s objectives. Random objectives should give the team reasons to change its plan when revisiting a building.
 4. **Score the mission.** The mission score determines the cash payout. Successful missions also award talent points.
 5. **Prepare for the next level.** Return to the hideout, spend the earnings, develop each hunter’s talents and plan the next assault.
@@ -22,12 +22,20 @@ The chapter house is the home base. Inspect and equip weapons, visit the supply 
 | Hunt | Conditions and escape | Cash | Talent points | Drops and odds per piece |
 | --- | --- | ---: | ---: | --- |
 | Vespers · Standard | Hunt the lord in the upper crypt. Leave through the south doors. | 1× | 1 | 2 · Green 54%, Blue 34%, Purple 10%, Red 2% |
-| Iron Choir · Veteran | Rites draw packs. Shoot the seal under the foundry bell, defeat the lord there and climb the tower. | 1.5× | 2 | 3 · Blue 65%, Purple 29%, Red 6% |
+| Iron Choir · Veteran | Rites draw packs. Defeat the lord in the bell foundry and climb the tower. | 1.5× | 2 | 3 · Blue 65%, Purple 29%, Red 6% |
 | Last Mass · Nightmare | Clear all seven guards. Survive reinforcements at each phase change in the nave and escape into the lower crypt. | 2× | 3 | 4 · Purple 80%, Red 20% |
 
-Survive Veteran to unlock Nightmare. The table rolls a lord and three rites, including a trip to the tower or lower crypt. Changing gear keeps the assignment. The higher difficulties also increase enemy health, damage and boss casting speed.
+Survive Veteran to unlock Nightmare. The table shows a generated route, the extraction point and your chosen bounty. Deploy to reveal the three rites. The lord is revealed at the summoning. The higher difficulties also increase enemy health, damage and boss casting speed.
 
 A hunt scores 100 per vampire, 5 per thrall, 10 per headshot, 150 per rite, 400 for killing the lord and 500 for extracting. Escape pays a quarter of the score in dollars times the contract multiplier. Death pays a twelfth of the score, with no multiplier, talent points or drops. Round payouts down. Quick Hands, Fortitude and Iron Will each have three ranks for faster reloads, more healing from hand stakes and quicker escapes from bites.
+
+### Replayable hunts and VR
+
+Each hunt reshuffles doorways between the original wings and carves routes through a sixteen-chamber labyrinth. Landmarks, stairs and trap sites remain fixed. The physical table, field map, enemies, collision, light and bullets use the same wall layout. Changing loadout or difficulty keeps the plan stable.
+
+Eleven objectives include a moving guard, a relic to carry back, two sunlight breaches and a blood offering. Each trio includes a trip to the tower, lower crypt, foundry or labyrinth. Five lords can appear on any difficulty. The 130 valid trios give 650 possible trio and boss pairings. The next deployment excludes the last trio and the last lord.
+
+WebXR assaults now support two tracked controllers with right-handed aiming, a belt of weapons and supplies, manual reloads and tool use. Planning stays on the browser screen. Physical headset testing, adjustable holster placement and left-handed controls are future work.
 
 ### Gear rolls and bounties
 

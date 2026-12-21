@@ -242,6 +242,105 @@ function regalia(head){
  compact(crown)
 }
 
+// These masks move with the skull. Back pieces and shoulder armor move
+// with the rib cage, so the face can still turn independently during a bite.
+function vestments(head,rig,leech){
+ const mask=group(head),ember=std(leech?0x559127:0x873407,.38,.34)
+ ember.emissive.setHex(leech?0x8aff3f:0xff5004)
+ const trim=leech?gold:steel
+ if(leech){
+  hood(head,0)
+  // Beaked reliquary with a gold wire seam, rows of vents and two
+  // recessed glass lenses under a heavy waxed cowl.
+  const snout=(u,v)=>{
+   const a=(u-.5)*tau,d=1-v
+   return [.082*sin(a)*d**.75,.022-.038*v-.133*v**3+.064*cos(a)*d,.072+.217*v-.023*v*v]
+  }
+  patch(mask,hide,26,16,0,snout)
+  const seam=[]
+  for(let j=0;j<=10;j++)seam.push([...snout(.5,j/10),.0032])
+  sweep(mask,gold,seam,14)
+  for(const s of [-1,1]){
+   const lens=group(mask,s*.046,.051,.108)
+   lens.rotation.y=s*.33
+   oval(lens,horn,0,0,0,.043,.038,.017)
+   mesh(lens,new T.TorusGeometry(.036,.005,7,22),gold,0,0,.009)
+   oval(lens,ember,0,0,.013,.017,.018,.008)
+   oval(lens,horn,0,0,.019,.004,.017,.004)
+   for(let i=0;i<6;i++){
+    const p=snout(.5+s*.218,.28+.082*i)
+    oval(mask,iron,...p,.004,.006,.006)
+   }
+   // Each side of the yoke carries an illuminated ampoule. The curved
+   // feed pipes double back into a breastplate shaped like a rib cage.
+   for(let i=0;i<3;i++){
+    const x=s*(.183+i*.071),y=.74-i*.086,z=-.142
+    const vessel=group(rig,x,y,z)
+    vessel.rotation.z=-s*(.16+.32*i)
+    oval(vessel,ember,0,0,0,.034,.139,.034)
+    for(const t of [-1,1]){
+     line(vessel,iron,[t*.023,.109,.022],[t*.023,-.109,.022],.005)
+     oval(vessel,iron,0,t*.112,0,.036,.053,.036)
+     mesh(vessel,new T.TorusGeometry(.032,.006,5,14),gold,0,t*.081,0).rotation.x=PI/2
+    }
+    sweep(rig,horn,[[x,y-.09,z,.038],[s*(.24+.072*i),.45,-.14,.034],
+     [s*(.33+.068*i),.71,-.22,.024],[s*(.27+.087*i),1.04-.05*i,-.24,.014],
+     [s*(.224+.074*i),.91-.035*i,-.155,.001]],16,6)
+    const v=.5-.077*i
+    sweep(rig,gold,[[s*.014,v-.058,.214,.01],[s*.151,v,.176,.014],
+      [s*.203,v+.025,.043,.013],[x,y-.08,z,.018]],15,6)
+   }
+  }
+  oval(rig,iron,0,.41,.211,.051,.087,.029)
+  oval(rig,ember,0,.41,.226,.032,.064,.023)
+ }else{
+  // A blackened riveted execution helm with a recessed slit visor,
+  // split face plates and swept crescent horns.
+  loft(mask,iron,0,[[.214,.007,.008,-.019],[.18,.09,.112,-.023],[.111,.132,.158,-.02],[.075,.139,.161,-.015]],.001,32)
+  loft(mask,steel,0,[[.096,.139,.164,-.012],[.078,.14,.163,-.011]],.0007,26)
+  loft(mask,horn,0,[[.079,.135,.156,-.01],[-.005,.136,.158,-.009],[-.122,.1,.108,.01]],.001,26)
+  for(const s of [-1,1]){
+   // Riveted seams catch glancing firelight across the scalloped visor.
+   sweep(mask,steel,[[s*.015,.092,.159,.005],[s*.069,.092,.141,.006],[s*.124,.094,.067,.004]],9,6)
+   for(let i=0;i<3;i++){
+    const x=.028+.015*i,z=.159-.002*i*i
+    sweep(mask,horn,[[s*x,-.021,z,.003],[s*x*.92,-.048,z-.001,.004],[s*x*.84,-.086,z-.002,.002]],8,5)
+   }
+   patch(mask,iron,13,9,0,(u,v)=>{
+    const a=1.81*u+.06
+    return [s*sin(a)*(.14-.049*v),.006+.034*u-.155*v+.065*u*v,cos(a)*(.158-.015*v)+.016*v]
+   })
+   sweep(mask,ember,[[s*.013,.037,.157,.004],[s*.049,.042,.146,.009],[s*.096,.056,.115,.004]],10,5)
+   sweep(mask,trim,[[s*.013,.008,.157,.006],[s*.01,-.072,.159,.006],[s*.004,-.15,.16,.001]],7,5)
+   sweep(mask,horn,[[s*.112,.095,0,.055],[s*.229,.143,-.003,.044],[s*.281,.284,-.066,.028],
+    [s*.239,.366,-.106,.017],[s*.196,.41,-.065,.001]],14,8)
+   for(let i=0;i<6;i++){
+    const a=.2+i*.29
+    oval(mask,gold,s*sin(a)*.139,.086,cos(a)*.165-.011,.005,.005,.005)
+   }
+   // Interleaved pauldrons with raised, heat-tinted cutting edges.
+   for(let j=0;j<3;j++){
+    const x=s*(.218+.049*j),y=.559-.048*j
+    const shell=group(rig,x,y,0)
+    shell.rotation.z=-s*(.21+.105*j)
+    loft(shell,iron,0,[[.112,.02,.024],[.086,.092,.097],[.036,.145,.16],[-.03,.149,.18]],.001,19)
+    loft(shell,j?steel:ember,0,[[-.029,.151,.181],[-.044,.151,.183]],0,19)
+    sweep(shell,steel,[[.025*s,.049,0,.045],[.085*s,.169,0,.029],[.135*s,.25,0,.001]],9,5)
+    for(let i=0;i<5;i++){
+     const a=(i-1)*.35
+     oval(shell,gold,s*.147*sin(a),-.003,.174*cos(a),.008,.008,.008)
+    }
+   }
+   for(let i=0;i<5;i++){
+    const y=.477-.068*i
+    sweep(rig,iron,[[s*.198,y+.045,.044,.02],[s*.123,y,.157,.031],[0,y-.066,.194,.028]],11,7)
+    sweep(rig,i===0?ember:steel,[[s*.198,y+.044,.068,.005],[s*.123,y,.184,.006],[0,y-.066,.221,.006]],11,5)
+   }
+  }
+ }
+ compact(mask)
+}
+
 function talons(wrist,s,tile){
  const hand=group(wrist),nails=group(wrist)
  loft(hand,skin,tile,[[.046,.035,.034],[0,.039,.026],[-.047,.054,.025],[-.087,.05,.022],[-.1,.025,.012]],.001,14)
@@ -348,7 +447,7 @@ function ashEffect(root){
  return front
 }
 export function vampire(scene,id,lord=0){
- const type=id===7?[3,2,1][lord]:[0,1,2,3,2,1,0][id],feral=type===1,widow=type===2,elder=type===3
+ const type=id===7?[3,2,1,0,1][lord]:[0,1,2,3,2,1,0][id],feral=type===1,widow=type===2,elder=type===3
  const tile=elder?2:feral?1:0
  const g=group(scene),torso=group(g,0,.88,0),rig=group(torso),legs=[],arms=[],zones=[]
  const zone=(bone,x,y,z,r,part='body')=>zones.push({bone,center:new V(x,y,z),r,part})
@@ -362,8 +461,9 @@ export function vampire(scene,id,lord=0){
  const face=portrait(head,type)
  if(id===0||id===3||id===4)hood(head,tile)
  if(id===7){
-  regalia(head)
-  if(lord){
+  if(lord>=3)vestments(head,rig,lord===3)
+  else regalia(head)
+  if(lord===1||lord===2){
    const crest=group(torso,0,.64,-.115),rune=new T.MeshBasicMaterial({color:lord===1?0xcd68ff:0x75eaff})
    if(lord===1){
     for(const r of [.336,.36])mesh(crest,new T.TorusGeometry(r,.009,5,42),rune,0,.14,-.04)

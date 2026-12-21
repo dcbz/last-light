@@ -25,11 +25,12 @@ export function skylight(x,z){
 // and screen footprints once at load time instead of rendering shadow maps
 // for ten moving light slots every frame. Movable enemies are receivers.
 const fieldSize=304,tile=64
-function bake(lights,colliders){
+function bake(lights,colliders,previous){
  const fires=lights.filter(l=>l.flame)
  const side=Math.ceil(Math.sqrt(fires.length)),width=side*tile
- const masks=new Uint8Array(width*width)
- const field=new Uint8Array(fieldSize*fieldSize*4)
+ const masks=previous?.shadows.image.data??new Uint8Array(width*width)
+ const field=previous?.sky.image.data??new Uint8Array(fieldSize*fieldSize*4)
+ if(previous)field.fill(0)
  for(let j=0;j<fieldSize;j++)for(let i=0;i<fieldSize;i++){
   const x=(i+.5)/4-16,z=(j+.5)/4-40,k=(j*fieldSize+i)*4
   const sky=skylight(x,z)
@@ -74,6 +75,10 @@ function bake(lights,colliders){
     const k=(j*fieldSize+i)*4+(l.flame[4]?3:2)
     field[k]=Math.min(255,field[k]+Math.round(216*w*w))
    }
+ }
+ if(previous){
+  previous.sky.needsUpdate=previous.shadows.needsUpdate=true
+  return previous
  }
  function texture(data,n,format){
   const t=new T.DataTexture(data,n,n,format)
@@ -130,5 +135,5 @@ export function illumination(scene,lights,colliders){
   }
   m.needsUpdate=true
  }
- return {slots,project(actors,lamps){casters.update(actors,lamps,slots)},prepare(){scene.traverse(o=>mount(o.material))}}
+ return {slots,rebake(){bake(lights,colliders,{sky,shadows})},project(actors,lamps){casters.update(actors,lamps,slots)},prepare(){scene.traverse(o=>mount(o.material))}}
 }

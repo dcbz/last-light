@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {hunter,buy,buyCase,settle,slots,bonuses,train,risk,odds,price,casePrice,restock,unlocked,sell,temper,fee,band,perks,traits,inventory} from './docs/progression.js'
 import {arrange,transfer,item,code} from './docs/storage.js'
 import {kit} from './docs/gear.js'
-import {hunts,rollContract,atLevel} from './docs/contracts.js'
+import {hunts,rollContract,rites,lords} from './docs/contracts.js'
 const load={primary:0,secondary:2,tool:2,trap:1}
 const stats={kills:6,rites:2,heads:3,thralls:14,escaped:false}
 const success={...stats,kills:8,rites:3,bossSlain:true,escaped:true}
@@ -137,16 +137,20 @@ console.log('Expanding shelves, drag swaps, loadout changes and 400 inventory tr
 
 {
  let last
- for(let i=0;i<160;i++){
-  const base=rollContract(last,random),veteran=atLevel(base,1)
-  assert(!base.required.includes('forge'))
-  assert.equal(new Set(veteran.required).size,3)
-  assert(veteran.required.includes('forge'))
-  assert(veteran.required.some(id=>id==='vault'||id==='tower'))
-  assert.deepEqual(atLevel(veteran,2).required,base.required)
-  assert.deepEqual(atLevel(atLevel(veteran,0),1),veteran)
-  if(last)assert.notEqual(base.lord,last.lord)
-  last=base
+ const seen=new Set()
+ for(let i=0;i<10000;i++){
+  const c=rollContract(last,random)
+  assert.equal(new Set(c.required).size,3)
+  assert(c.required.some(id=>['vault','tower','forge','relic'].includes(id)))
+  if(last){
+   assert.notEqual(c.lord,last.lord)
+   assert.notDeepEqual(c.required,last.required)
+  }
+  seen.add(c.required.join(',')+c.lord)
+  last=c
  }
+ // C(11,3)-C(7,3) sets, each paired with one of five lords.
+ assert.equal(Object.keys(rites).length,11)
+ assert.equal(seen.size,130*lords.length)
 }
-console.log('Difficulty changes retain the briefing and a stair route alongside the foundry seal')
+console.log('All 650 assignments reached with no consecutive repeat of trio or lord')
