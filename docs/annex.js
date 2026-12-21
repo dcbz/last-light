@@ -1,10 +1,9 @@
 import {pier,archivolt} from './masonry.js'
 import * as T from './three.js'
-import {box,mesh,cyl,line,glow,pool,lit,PI,oval} from './scene.js'
+import {box,mesh,cyl,line,PI,oval} from './scene.js'
 import {boundaries,vaultPiers,extensions,floorY} from './layout.js'
 
 export function buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floor,arch,candles,colliders,lights,cloth}){
- const ice=lit(0x88faff)
  const lamp=(x,y,z,color,p,r=8)=>lights.push({x,y,z,color,p,r})
  const solid=(x,z,w,d,low,h)=>colliders.push({x,z,w:w/2,d:d/2,low,h,kind:'wall'})
  for(const [i,[x,z,X,Z]] of extensions.entries()){
@@ -117,10 +116,15 @@ export function buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floo
   if(x<12)arch(x,-1.48,z,16.16,-1.48,z,2.42,.18)
   if(z< -32)arch(x,-1.48,z,x,-1.48,-28.7,2.42,.18)
   if(x<12)arch(x,-1.48,z,16.16,-1.48,-64-z,2.54,.105)
-  lamp(x,-2.28,z,0x41a4fe,20)
-  cyl(env,iron,x,-2.66,z+(z< -32?.58:-.58),.23,.09,.28,8)
-  oval(env,ice,x,-2.4,z+(z< -32?.58:-.58),.096,.23,.096)
-  glow(fx,x,-2.33,z+(z< -32?.65:-.65),0x43bbff,2.25,2.51,.45)
+  const nz=z< -32?1:-1,Z=z+nz*.84
+  line(env,iron,[x,-2.96,z+nz*.38],[x,-2.76,Z],.061,.044,8)
+  cyl(env,iron,x,-2.66,Z,.197,.071,.226,10)
+  cyl(env,brass,x,-2.55,Z,.207,.203,.038,10)
+  for(let i=0;i<6;i++){
+   const a=i*PI/3
+   cyl(env,iron,x+.172*Math.cos(a),-2.49,Z+.172*Math.sin(a),.009,.021,.22,5)
+  }
+  lights.push({x,y:-2.34,z:Z+.17*nz,p:10.8,color:0x72b7ef,r:7.5,flame:[x,-2.54,Z,.85,1]})
  }
  for(const z of [-36.71,-27.29])for(let j=0;j<6;j++){
   const x=8.23+j*1.71
@@ -166,7 +170,6 @@ export function buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floo
  block(brass,11,-3.13,-32,.146,.082,1.8)
  block(brass,11,-3.13,-32.4,.97,.082,.15)
  for(const x of [10.41,11.59])candles(x,-33.4,-3.15,5)
- pool(fx,11,-32,9,9,0x2386ff,.5,-4.47)
  lamp(11,-2.82,-32,0xff9e38,29)
  lamp(15,-1.12,-32,0x68bcff,46,9)
  for(const x of [10,12])for(const z of [-33.6,-30.4])line(env,iron,[x,-3.27,z],[x+(x-11),1.1,z+(z+32)*.54],.037)

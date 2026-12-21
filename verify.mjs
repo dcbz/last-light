@@ -182,7 +182,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,resize}', 'return {start,pause,resume,stop,resize,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -204,7 +204,10 @@ if(mobile){
  }
  const surface=elements['#world'].child, fire=elements['#fire'],stick=elements['#stick']
  const tap=selector=>{const el=elements[selector];el.pointer('down',10,0,0);el.pointer('up',10,0,0)}
- g.start([0,13],0,[]);run(.1)
+ // Keep the reload and ADS timing test independent of melee interruptions.
+ g.start([0,13],0,[])
+ for(const e of g.monsters){e.hp=0;e.g.visible=false}
+ run(.1)
  assert(g.cam.fov>90&&g.cam.aspect<1)
  surface.pointer('down',1,85,600);surface.pointer('move',1,85,525)
  fire.pointer('down',2,336,668);fire.pointer('move',2,374,666)
@@ -287,6 +290,31 @@ function solo(id=0,weapon=0){
  g.start([0,13],weapon,[])
  for(const f of g.monsters)if(f.id!==id){f.hp=0;f.g.visible=false}
  return g.monsters[id]
+}
+{
+ const button=elements['#struggle']
+ const press=()=>mobile?button.pointer('down',43,22,33):events.keydown({code:'Space'})
+ const release=()=>mobile?button.pointer('up',43,22,33):events.keyup({code:'Space'})
+ function takeHold(){
+  const e=solo(1)
+  e.g.position.set(0,0,11.67);e.active=true;e.state='strike';e.hp=61
+  e.clock=e.duration=.48;e.struck=false
+  run(.43)
+  assert.equal(g.grip.enemy,e);assert.equal(g.params().hp,94);assert.equal(e.hp,67)
+  assert.equal(button.hidden,false)
+  return e
+ }
+ const e=takeHold()
+ g.damage(g.monsters[3],21);assert.equal(g.params().hp,94)
+ press();run(.18);g.pause();const before=g.grip.effort
+ g.resume();run(.62);assert.equal(g.grip.effort,before);assert.equal(g.params().hp,88)
+ release();for(let i=0;i<4;i++){press();release()}
+ run(.08);assert(!g.grip.enemy&&button.hidden&&e.stun>0)
+ e.stun=0;e.g.position.z=11.67;assert(!g.grab(e))
+ takeHold();press();run(1.95);release()
+ assert(!g.grip.enemy&&g.params().hp===82)
+ takeHold().wet=3;run(.05);assert(!g.grip.enemy)
+ console.log('Feeding, escape, pause, cooldown and holy water interruption passed')
 }
 // Exercise the selected hardware via its real controls and the live AI.
 {
@@ -377,7 +405,7 @@ function solo(id=0,weapon=0){
   assert(!inLight(beam,e.torso.getWorldPosition(new V())))
   if(Math.abs(e.g.position.z-5)<.5&&e.g.position.x>beam.end)passedTip=true
  }
- assert(passedTip&&g.params().hp===80)
+ assert(passedTip&&g.params().hp===94&&g.grip.enemy===e)
  assert.equal(g.stats().sun,0)
  e=approach();run(.4)
  assert(!g.breaches.length&&!e.fear&&e.g.position.z>4.65)
@@ -1574,5 +1602,22 @@ for(const hz of [30,60,120]){
  assert.equal(elements['#whisper'].textContent,'')
  g.pause();assert.equal(calls.at(-1).type,'silence')
  console.log('Hidden approach, ambush pause, stereo tracking, reload taunts, subtitles and pause passed')
+}
+{
+ const {hunter,bonuses}=await import('./docs/progression.js')
+ const h=hunter({ranks:[2,2,2]})
+ const kit={primary:0,secondary:1,trap:1,tool:1}
+ h.worn.fill(5)
+ const equipped={...kit,bonuses:bonuses(h,kit)}
+ let e=solo(2,equipped)
+ g.damage(e,50);assert.equal(g.params().hp,65)
+ g.useGear();assert.equal(g.gear.left,16)
+ e.hp=67;assert(!g.triggerTrap(g.traps[0],e))
+ e.hp=66;assert(g.triggerTrap(g.traps[0],e));assert.equal(e.hp,0)
+ e=solo(2,equipped)
+ g.damage(e,50);g.kill(e,'stake');assert.equal(g.params().hp,90)
+ e=solo(2,kit);g.damage(e,50);assert.equal(g.params().hp,50)
+ g.useGear();assert.equal(g.gear.left,10)
+ console.log('Armor, gadget duration, stake trap threshold, stake healing and issue fallback passed')
 }
 }finally{unlinkSync('docs/test-module.mjs')}

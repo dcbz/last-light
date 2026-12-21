@@ -17,7 +17,7 @@ const surface=s=>s==='wall'||s==='ceiling'
 const airborne=s=>s==='jump'||s==='dive'||s==='swarm'||s==='drop'
 const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time;e.prowl='';e.hidden=false}
 
-export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning}){
+export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning,grab=()=>false}){
  const tactics=ambushes({enemies,hero,open,sun,visible,colliders,sound})
  const gaze=new V(),line=new T.Ray(),hit=new V()
  const obstacles=colliders.map(solidBox)
@@ -585,7 +585,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      e.struck=true
      if(d<3&&!e.stun)sound('claw')
      e.connected=d<1.85&&!e.stun&&visible(hero,center)
-     if(e.connected)damage(e,e.kind==='Ravager'?20:17)
+     if(e.connected&&!grab(e))damage(e,e.kind==='Ravager'?20:17)
     }
     if(e.clock<=0){e.landed=false;e.wait=e.kind==='Ravager'?.94:1.16;change(e,'recover',.69)}
    }else if(e.prowl){

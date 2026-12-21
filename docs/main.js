@@ -1,3 +1,4 @@
+import {locker} from './stash.js'
 import {setupControls,inputCode,keyName} from './controls.js'
 import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
@@ -110,7 +111,7 @@ function back(){
 }
 $('#dismiss').onclick=$('#controlsDone').onclick=back
 window.addEventListener('keydown',e=>{
- if(e.repeat||e.defaultPrevented||e.metaKey)return
+ if($('#locker').open||e.repeat||e.defaultPrevented||e.metaKey)return
  const code=inputCode(e.code)
  if(code==='Escape'){back();return}
  if(sub&&sub!=='paused')return
@@ -128,9 +129,10 @@ try{
   if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(i=>Number.isInteger(i)&&spots[i]).slice(0,3))
  }
 }catch{}
+const stash=locker(()=>load,save)
 function save(){
  try{localStorage.setItem('lastLightKit',JSON.stringify({...load,entry,sites:[...selected]}))}catch{}
- draw()
+ if(state==='brief')draw()
 }
 function brief(){contract=rollContract(contract);screen('brief');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})}
 $('#plan').onclick=brief;$('#again').onclick=brief
@@ -152,6 +154,7 @@ function choices(id,labels,current,select){
  })
 }
 function draw(){
+ stash.summary()
  const weapons=guns.map(g=>g.name)
  const preset=plans.findIndex(p=>p.entry===entry&&Object.keys(load).every(k=>p[k]===load[k])&&p.sites.length===selected.size&&p.sites.every(i=>selected.has(i)))
  choices('plans',plans.map(p=>p.name),preset,i=>{
@@ -174,8 +177,10 @@ function draw(){
  choices('snare',snares.map(s=>s.name),load.trap,i=>load.trap=i)
  $('#weaponNote').textContent=load.modified?mod.desc:guns[load.primary].desc
  $('#uses').textContent=tool.count+(tool.count===1?' charge':' charges')+'  /  '+(handheld?'Tap '+tool.short:keyName(controls.keys.gadget))
- $('#toolNote').textContent=tool.desc
- $('#trapNote').textContent=snares[load.trap].desc+' '+(handheld?'Tap':'Click')+' blue sites to place or remove traps.'
+ const bonuses=stash.bonuses()
+ $('#toolNote').textContent=tool.desc.replace(tool.time+'s',tool.time+bonuses.duration+'s')
+ const trapText=snares[load.trap].desc.replace('five seconds',5+bonuses.mine+' seconds').replace('half strength',50+bonuses.stake+'% health')
+ $('#trapNote').textContent=trapText+' '+(handheld?'Tap':'Click')+' blue sites to place or remove traps.'
  $('#count').textContent=selected.size+' / 3 PLACED'
  $('#map').innerHTML=diagram({entry,selected,mission:contract})
  all('#map [role]').forEach(b=>{let click=()=>{let i=+b.dataset.i;if(i>=spots.length)entry=i-spots.length;else if(selected.has(i))selected.delete(i);else if(selected.size<3)selected.add(i);else{$('#count').textContent='3 / 3 · REMOVE ONE FIRST';return}sound('ui');save()};b.onclick=click;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}}})
@@ -184,6 +189,7 @@ function elapsed(seconds){
  return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
 }
 function finish(stats){
+ stash.finish(stats)
  screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
  $('#end p').textContent=stats.escaped?stats.boss+' is dead. You made it out of St. Vesper before nightfall.':stats.bossSlain?'The horde caught you. Use holy water to clear the route to the south doors.':'The rite continues. Try the other approach or use the bell to stagger the pack.'
  let best=0
@@ -202,7 +208,7 @@ $('#deploy').onclick=async()=>{
  $('#brief').inert=true
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  try{if(!game)game=(await import('./game.js')).createGame({pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
- screen('play');game.start(entries[entry],{...load,contract},[...selected].map(i=>spots[i]));sound('start')
+ screen('play');game.start(entries[entry],{...load,contract,bonuses:stash.bonuses()},[...selected].map(i=>spots[i]));sound('start')
  }catch(e){console.error(e);screen('brief');$('#weaponNote').textContent='Unable to start 3D rendering. Enable WebGL 2 or try another browser.'}
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }

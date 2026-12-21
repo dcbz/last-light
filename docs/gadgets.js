@@ -40,8 +40,9 @@ export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,soun
  })
  const status=document.querySelector('#gadgetStatus'),key=document.querySelector('#gadget')
  const sides=[null,null]
- let id,charges,left,flight,pulse,ui='',device
- function reset(choice){
+ let id,duration,charges,left,flight,pulse,ui='',device
+ function reset(choice,extra=0){
+  duration=tools[choice].time+extra
   id=choice;charges=tools[id].count;left=flight=pulse=0;ui=''
   device=id===0?lure:id===2?lamp:null
   lamp.g.visible=lure.g.visible=false
@@ -78,7 +79,7 @@ export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,soun
   const tool=tools[id]
   if(left>0||!charges){say(tool.name+(left>0?' active':' depleted'));return false}
   if(id===0&&!landing()){say('Aim at clear ground');return false}
-  left=tool.time;charges--;pulse=0
+  left=duration;charges--;pulse=0
   if(device){
    device.g.visible=true
    if(id===0){
@@ -88,7 +89,7 @@ export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,soun
   }
   if(id===3)heal(35)
   sound(['lure','scan','lantern','stim'][id])
-  say(tool.name+'  ·  '+tool.time+'s',.96);hud()
+  say(tool.name+'  ·  '+duration+'s',.96);hud()
   return true
  }
  function scan(e){
@@ -145,7 +146,7 @@ export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,soun
    return
   }
   if(!device)return
-  const beat=(tools[id].time-left)%1
+  const beat=(duration-left)%1
   device.ring.scale.setScalar(id===2?3.5:.18+beat*2.1)
   device.ring.material.opacity=id===2?.45:.84*(1-beat)
   device.halo.material.opacity=.42+.55*(1-beat)**3

@@ -8,8 +8,7 @@ import {walls,portals,cover,floors,courtX,courtBays,cryptX,cryptZ} from './layou
 export const braziers=[[-4,-18.6],[3.35,-20],[11.7,-20.62],[16,-16.8]]
 
 export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders}){
- const cold=lit(0x94c6eb),ember=lit(0xff8531),rust=std(0x41211f)
- const coldGlow=(x,y,z,r)=>glow(fx,x,y,z,0x6d9ed3,r,r,.36)
+ const ember=lit(0xff8531),rust=std(0x41211f)
  for(const [x,z,X,Z] of floors.slice(1,6))block(floor,(x+X)/2,-.13,(z+Z)/2,X-x+.12,.25,Z-z+.12)
  // Wall sections share their exact bounds with the bullet and sight tests.
  for(const c of walls){
@@ -40,8 +39,9 @@ export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,b
     for(let j=0;j<4;j++)cyl(env,iron,X+.101*Math.cos(j*PI/2),2.55,Z+.101*Math.sin(j*PI/2),.012,.012,.405,5)
     cyl(env,iron,X,2.84,Z,.012,.156,.161,6)
     piece(a+s*.41,1.96,side*.46,.1,.189,.49,iron)
-    cyl(env,z===-15||z===-12?ember:cold,X,2.53,Z,.078,.097,.43,8)
-    glow(fx,X,2.53,Z,z===-15||z===-12?0xff7a1b:0x80caff,1.7,2.4,.7)
+    const warm=z===-15||z===-12,nx=across?0:side,nz=across?side:0
+    lights.push({x:X+.24*nx,y:2.54,z:Z+.24*nz,nx,nz,p:warm?7.8:6.6,r:6.7,
+     color:warm?0xff9345:0x79b7ed,flame:[X,2.37,Z,.52,warm?0:1]})
    }
   }
   piece(0,h+.09,0,width+.65,.21,1.04,rock)
@@ -139,7 +139,7 @@ export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,b
   colliders.push({x:22.67,z:Z,w:.36,d:.34,h,kind:'buttress'})
   block(rock,22.67,h/2,Z,.72,h,.68)
   cyl(env,rock,22.67,h+.73,Z,.03,.48,1.66,6)
-  if(i%2===1&&Z<1.2){cross(22.48,1.76,Z+1.28,2.05,brass);coldGlow(22.14,3.13,Z+1.28,2.7)}
+  if(i%2===1&&Z<1.2){cross(22.48,1.76,Z+1.28,2.05,brass)}
  }
  for(let i=0;i<105;i++){
   const X=rand(10.5,22.6),Z=rand(-11.6,6.56),r=rand(.024,.177)

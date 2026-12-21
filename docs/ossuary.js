@@ -13,32 +13,33 @@ export function darkness(x,z){
 // Noise is sampled in the moving column, so the tongue stretches and
 // breaks up while the base stays attached to the basket.
 function flames(parent,places){
- const geo=new T.BufferGeometry(),vertices=[],uv=[],seeds=[],indices=[]
- for(const [i,[x,y,z]] of places.entries()){
+ const geo=new T.BufferGeometry(),vertices=[],uv=[],seeds=[],indices=[],shapes=[]
+ for(const [i,[x,y,z,size=1,cold=0]] of places.entries()){
   const k=i*4
   for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-   vertices.push(x,y,z);uv.push(u,v);seeds.push(5.73*i)
+   vertices.push(x,y,z);uv.push(u,v);seeds.push(5.73*i);shapes.push(size,cold)
   }
   indices.push(k,k+1,k+2,k,k+2,k+3)
  }
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setAttribute('seed',new T.Float32BufferAttribute(seeds,1))
+ geo.setAttribute('shape',new T.Float32BufferAttribute(shapes,2))
  geo.setIndex(indices)
  const clock={value:0}
  const mat=new T.ShaderMaterial({
   uniforms:{clock},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
   vertexShader:`
-   attribute float seed;
-   varying vec2 q;varying float phase;
+   attribute float seed;attribute vec2 shape;
+   varying vec2 q;varying float phase,cold;
    void main(){
-    phase=seed;q=vec2(uv.x-.5,uv.y*1.55-.08);
+    phase=seed;cold=shape.y;q=vec2(uv.x-.5,uv.y*1.55-.08);
     vec4 p=modelViewMatrix*vec4(position,1.);
-    p.xy+=q;
+    p.xy+=q*shape.x;
     gl_Position=projectionMatrix*p;
    }`,
   fragmentShader:`
-   varying vec2 q;varying float phase;uniform float clock;
+   varying vec2 q;varying float phase,cold;uniform float clock;
    float hash(vec2 a){a=fract(a*vec2(.1031,.1030));a+=dot(a,a.yx+33.33);return fract((a.x+a.y)*a.x);}
    float noise(vec2 a){
     vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);
@@ -53,6 +54,8 @@ function flames(parent,places){
     float edge=smoothstep(-.072,.02,q.y)*smoothstep(-.07,.13,f);
     vec3 c=mix(vec3(1.95,.135,.004),vec3(3.8,1.6,.12),smoothstep(.06,.55,f));
     c+=vec3(1.4,1.8,1.)*smoothstep(.55,.94,f);
+    vec3 blue=mix(vec3(.01,.089,.85),vec3(.27,1.35,2.8),smoothstep(.0,.62,f));
+    c=mix(c,blue+vec3(1.5,1.,.7)*smoothstep(.56,.98,f),cold);
     float sparks=0.;
     for(int i=0;i<5;i++){
      float k=float(i)*14.91+phase;
@@ -60,7 +63,7 @@ function flames(parent,places){
      vec2 b=q-vec2(.19*sin(k+t+age*3.)+.1*age*cos(k),age*1.36);
      sparks+=(1.-age)*(1.-smoothstep(.0,.014,length(b*vec2(1.,.41))));
     }
-    gl_FragColor=vec4(c*edge+vec3(3.,.63,.055)*sparks,1.);
+    gl_FragColor=vec4(c*edge+mix(vec3(3.,.63,.055),vec3(.38,1.15,2.),cold)*sparks,1.);
    }`
  })
  mesh(parent,geo,mat)
@@ -103,7 +106,7 @@ export function ossuary({skull,colliders,env,fx,block,support,stone,rock,iron,br
   for(const d of [-.69,0,.69])cyl(env,iron,x-.395,2,z+d,.024,.024,3.42,6)
   arch(x,3.43,z-1.15,x,3.43,z+1.15,1.25,.156)
  }
- const places=[],coals=lit(0xff6920)
+ const places=lights.filter(l=>l.flame).map(l=>l.flame),coals=lit(0xff6920)
  coals.color.multiplyScalar(2.85)
  for(const [i,[x,z,dx,dz]] of sconces.entries()){
   const X=x+.43*dx,Z=z+.43*dz,h=1.92+.19*Math.sin(i*13.1)

@@ -358,3 +358,76 @@ body{touch-action:auto}
 #whisper:empty,#hud.finishing #whisper{display:none}
 .handheld #whisper{top:67%;max-width:54%;font-size:16px}
 @media(orientation:landscape) and (max-height:530px){.handheld #whisper{top:71%;font-size:15px;max-width:44%}}
+
+#hud.grappled>:not(#shade,#hurt,#pause,#struggle,.health){display:none!important}
+#hud.grappled{box-shadow:inset 0 0 18vmin 3vmin #57030ab5}
+#struggle{display:block;text-align:center;max-width:92vw;position:absolute;z-index:12;pointer-events:auto;touch-action:none;bottom:max(12%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);min-width:190px;background:linear-gradient(#280708db,#130609f2);border:1px solid #b06f57;color:#fff1da;padding:10px 24px;box-shadow:0 6px 35px #1100009e;text-transform:uppercase}
+#struggle small,#struggle strong,#resist{display:block;letter-spacing:2px}
+#struggle strong{font:700 22px Georgia,serif;letter-spacing:3px;margin:3px}
+#struggle small{color:#ff997e;font-size:10px}
+#resist{font-size:11px}
+#struggle i,#escapeBar{display:block;background:#542629;height:4px;margin-top:9px}
+#escapeBar{background:#ffe1a1;transform-origin:left;transform:scaleX(0)}
+
+/* The stash shares the briefing palette and uses labels alongside rarity colors. */
+[data-tier="1"]{--grade:#f6f2e9}[data-tier="2"]{--grade:#8fd99b}[data-tier="3"]{--grade:#78beff}[data-tier="4"]{--grade:#cc9afe}[data-tier="5"]{--grade:#ff766a}
+b[data-tier],.tierRow strong{color:var(--grade);font-weight:500}
+.carry{font-size:16px;letter-spacing:.06em;text-align:left;gap:8px;background:#ffffff09;border:1px solid var(--line);padding:6px 12px}
+#carried{font:13px/1.4 Arial,sans-serif;letter-spacing:0;text-transform:none;margin-left:auto;text-align:right;color:#d0c9bb}
+#payout{border-block:1px solid var(--line);padding:12px 0;line-height:1.45}
+#payout strong,#balance,#points{color:#ffc582;font-weight:500}
+#locker{color:var(--paper);background:linear-gradient(115deg,#1c1916f7,#0e0e0dfc),url(assets/rough_block_wall.jpg) center/cover;border:1px solid #936e49;width:min(890px,94vw);max-width:94vw;max-height:92dvh;padding:0 28px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#locker::backdrop{background:#060506c9;backdrop-filter:blur(6px)}
+#locker header,#locker footer{position:sticky;z-index:2;background:#151411}
+#locker header{top:0;padding:13px 0;gap:18px}
+#locker h2{font-size:38px;margin:0}
+#balance{margin-left:auto;font-size:26px}
+#locker button,#inventory{min-height:44px;font-size:16px;letter-spacing:.035em;border:1px solid var(--line);justify-content:center;padding:0 9px}
+#locker button:disabled{opacity:.48;cursor:default;background:transparent}
+#locker #closeLocker{width:44px}
+#locker #inventory{height:44px}
+.lockerGrid{display:grid;grid-template-columns:1.45fr 1fr;gap:32px;padding:22px 0}
+.lockerGrid section{min-width:0}
+.rack,#skills>div,.training{display:flex;justify-content:space-between;align-items:center;gap:9px}
+#inventory{background:#26231f;min-width:0;flex:1;width:100%;text-overflow:ellipsis}
+#equipped{margin:10px 0;font-size:17px}
+#locker p,#locker small{font:14px/1.4 Arial,sans-serif;color:#c5c1b9;text-transform:none;letter-spacing:0}
+#locker p{margin-top:10px}
+#locker small{display:block;font-size:13px;margin-top:3px}
+#locker #equipHint:empty{display:none}
+.tierRow{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 46px 94px 86px;gap:6px;padding:9px 0 9px 9px;border-bottom:1px solid var(--line);border-left:3px solid var(--grade);font-size:17px}
+.tierRow:not(.tierHead){background:linear-gradient(90deg,color-mix(in srgb,var(--grade) 7%,transparent),transparent 65%)}
+.tierHead{font:12px monospace;text-transform:uppercase;color:#d2bca4;border-left-color:transparent}
+.tierHead span:not(:first-child),.risk{text-align:center}
+#locker [data-equip]:enabled,#locker [data-train]:enabled{color:#ffac79;border-color:#e9744785}
+#locker [data-equip]:disabled{font-size:14px}
+#locker #roll{width:100%;margin:12px 0 8px}
+.training{margin-top:25px;border-top:1px solid var(--line);padding-top:18px}
+#skills>div{padding:12px 0;border-bottom:1px solid var(--line)}
+#skills button{flex-shrink:0;min-width:98px}
+#locker footer{bottom:0;min-height:46px;display:grid;align-items:center;border-top:1px solid var(--line);font-size:16px}
+#locker footer:has(#purchase:empty):has(#volatile[hidden]){display:none}
+#volatile{color:#ff9b79}
+@media(max-width:780px){
+ #locker{padding:0 14px}
+ .lockerGrid{grid-template-columns:1fr;gap:25px;padding:14px 0}
+ #locker header{padding:7px 0}
+ #locker h2{font-size:30px}
+ .tierRow{grid-template-columns:minmax(0,1fr) 34px 76px 68px;padding:7px 0 7px 6px;gap:3px;font-size:15px}
+ #locker .tierRow button{font-size:14px;padding:0 2px}
+ #locker .tierRow small{font-size:12px}
+ .tierHead{font-size:10px}
+}
+@media(orientation:landscape) and (max-height:480px){
+ .handheld .hero{display:flex;align-items:center;gap:5vw;width:auto}
+ .handheld .hero h1{width:26vw;margin:0}
+ .handheld .location{display:none}
+}
+@media(orientation:portrait) and (max-height:690px){
+ .handheld .hero h1{width:min(100%,30dvh)}
+ .handheld .location{display:none}
+}
+@media(max-height:670px) and (min-width:781px){
+ html:not(.handheld) .hero h1{width:min(100%,36vh);margin-bottom:5%}
+ html:not(.handheld) .insignia{display:none}
+}

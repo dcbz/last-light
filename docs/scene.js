@@ -417,9 +417,16 @@ export function cathedral(scene){
   for(const l of lights){
    const phase=l.phase
    const flutter=.96+.108*Math.sin(t*9+phase)+.07*Math.sin(t*17.8-phase)+.057*Math.cos(t*26.4+phase)
-   l.power=l.p*(l.halo?flutter:.98+.04*Math.sin(t*9+phase)+.03*Math.sin(t*18+phase))
+   l.power=l.p*(l.halo||l.flame?flutter:.98+.04*Math.sin(t*9+phase)+.03*Math.sin(t*18+phase))
    if(l.halo)l.halo.material.opacity=.6*flutter
-   l.range=Math.hypot(l.x-eye.x,l.z-eye.z)
+   l.range=Math.hypot(l.x-eye.x,l.z-eye.z,(l.y-eye.y)*.55)
+   // Doorway sconces face away from the wall. Hand their slots back
+   // gradually when the viewer crosses to the other side of the jamb.
+   if(l.nx!==undefined){
+    const side=(eye.x-l.x)*l.nx+(eye.z-l.z)*l.nz
+    const visible=T.MathUtils.smoothstep(side,-1.85,-.08)
+    l.power*=visible;l.range+=9*(1-visible)
+   }
   }
   lights.sort((a,b)=>a.range-b.range)
   // Fade out lights before a slot is reassigned at the edge of the budget.

@@ -12,7 +12,7 @@ const columns=[
  ],[
   ['Combat',[
    ['fire','Fire','Mouse0'],['aim','Aim down sights','Mouse2'],['reload','Reload','KeyR'],
-   ['push','Shove','Space'],['stake','Stake / interact','KeyE'],['water','Holy water','KeyG']
+   ['push','Shove / struggle','Space'],['stake','Stake / interact','KeyE'],['water','Holy water','KeyG']
   ]],
   ['Equipment',[
    ['primary','Primary weapon','Digit1'],['secondary','Secondary weapon','Digit2'],['swap','Switch weapon','KeyX'],

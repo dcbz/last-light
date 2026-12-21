@@ -8,10 +8,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=a2ef02fe5a32">
+<link rel="stylesheet" href="style.css?v=b7f0933a9df7">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="chest" viewBox="0 0 24 24"><path d="M2 10V7l3-3h14l3 3v13H2zM2 11h8m4 0h8M6 4v16M18 4v16M10 9h4v5h-4z"/></symbol>
 <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v15q5-1 10 2 4-3 10-2V4q-6-1-10 2v15M5 8l4 .8M5 12l4 .8M15 9l4-1M15 13l4-1"/></symbol>
 <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2"/><path d="M5 9h.4m3.1 0h.4m3.1 0h.4m3.1 0h.4m3.1 0h.4M5 12h.4m3.1 0h.4m3.1 0h.4m3.1 0h.4m3.1 0h.4M8 15h8"/></symbol>
 <symbol id="gear" viewBox="0 0 24 24"><path d="M10 2h4l.65 2.6 2.25 1.2 2.4-.7 2 3.5-1.85 1.8v3l1.85 1.9-2 3.5-2.5-.7-2.15 1.3L14 22h-4l-.7-2.6-2.2-1.3-2.5.7-2-3.5 1.9-1.9v-3L2.6 8.6l2-3.5 2.5.7 2.2-1.2Z"/><circle cx="12" cy="12" r="3.6"/></symbol>
@@ -30,6 +31,7 @@
 <h1 aria-label="Last Light"><canvas id="title" width="960" height="942"></canvas></h1>
 <nav>
 <button id="plan" class="primary"><svg><use href="#play"/></svg>Plan assault<i></i></button>
+<button data-locker><svg><use href="#chest"/></svg>Stash</button>
 <button data-panel="controls"><svg><use href="#keyboard"/></svg>Controls</button>
 <button data-panel="manual"><svg><use href="#book"/></svg>Field manual</button>
 <button data-panel="settings"><svg><use href="#gear"/></svg>Settings</button>
@@ -59,11 +61,13 @@
 <p id="toolNote"></p>
 <div class="label">04 &nbsp; Traps <b id="count"></b></div><div id="snare" class="choices"></div>
 <p id="trapNote"></p>
+<button data-locker class="carry"><svg><use href="#chest"/></svg>Stash <span id="carried"></span></button>
 <div class="kit">Oak stake <span>+</span> 4 holy water flasks</div>
 <button id="deploy" class="primary"><svg><use href="#play"/></svg><span>Begin assault</span><i></i></button>
 </div></div></div></section>
 <div id="world" hidden></div>
 <div id="hud" class="screen" hidden>
+<button id="struggle" hidden><small>Blood draining</small><strong>Struggle</strong><span id="resist"></span><i><b id="escapeBar"></b></i></button>
 <div id="shade"></div><div id="hurt"></div><div id="direction"></div><div id="warning"></div>
 <div class="mission"><div class="label" id="area">Nave</div><strong id="remaining"></strong> <small id="enemyType">VAMPIRES</small></div>
 <div id="compass"></div>
@@ -108,10 +112,11 @@
 <div id="manual" hidden><h2>Field manual</h2>
 <div class="keys desktop-keys" id="manualKeys"></div>
 <div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Crouch / Slide</span><b>Tap below Push</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b id="touchAimHelp">Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
+<p>Buy upgrades with hunt earnings in Stash. Equip them before deploying. Death can cost one copy of each equipped upgrade. Escape for a free case and one talent point. Progress saves in this browser.</p>
 <p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Only your primary weapon can take a modification.</p>
 <p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
 <p>Crouch to move quietly behind cover. During a sprint, use the same control to slide. You can turn and fire while sliding. Downhill slides last to the bottom of the stairs. You stand automatically and resume sprinting if you keep moving.</p>
-<p>Shove to interrupt a swipe and push a group back. Let your arms recover between shoves. A white hit marker means a hit, gold means a headshot and red means a knockdown or kill.</p>
+<p>If seized, tap or hold Struggle on screen or use your Shove key to break free before the vampire drains your blood. Shove to interrupt a swipe and push a group back. Let your arms recover between shoves. A white hit marker means a hit, gold means a headshot and red means a knockdown or kill.</p>
 <p>The ossuary links the east side of the cloister to the crypt. Follow the torches and look for blue vials on the middle tomb. Walk up to refill health, holy water, ammunition and one gadget charge once. Stay in the shadows to slip past distant guards. Torchlight exposes you but won’t burn them.</p>
 <p>Line up a wall behind a vampire or shoot it against the ceiling to pin it with a crossbow. In open space a bolt only wounds and briefly staggers it.</p>
 <p>Watch where guards look. A single shot usually draws one investigator. Sustained fire can bring others. When a vampire breaks off, move behind cover and walk away from your last position.</p>
@@ -134,8 +139,30 @@
 <label class="toggle">Lightning flashes<input type="checkbox" id="lightning"></label></div>
 <div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
 <div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
-<div id="end" hidden><h2></h2><p></p><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
+<div id="end" hidden><h2></h2><p></p><div id="payout"></div><button data-locker><svg><use href="#chest"/></svg>Visit stash</button><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
 </div></section>
+<dialog id="locker" aria-labelledby="stashTitle">
+<header><h2 id="stashTitle">Stash</h2><span id="balance"></span><button id="closeLocker" aria-label="Close stash">✕</button></header>
+<div class="lockerGrid">
+<section>
+<div class="rack"><select id="inventory" aria-label="Equipment"></select><button id="stow">Stow</button></div>
+<div id="equipped"></div>
+<p id="equipHint"></p>
+<div class="tierRow tierHead"><span>Grade / Owned</span><span>Loss</span><span>Shop</span><span>Loadout</span></div>
+<div id="tiers"></div>
+<p>On death, each piece in your loadout rolls its own loss chance. Stowed gear and spare copies are safe. Standard issue is always free.</p>
+</section>
+<section>
+<div class="label">Supply case</div>
+<p>One random piece of gear. Earn a free case and a talent point every time you escape.</p>
+<button id="roll" class="primary"></button>
+<small id="odds"></small>
+<div class="label training">Talents <b id="points"></b></div>
+<div id="skills"></div>
+</section>
+</div>
+<footer><span id="purchase" role="status"></span><span id="volatile" hidden>Storage unavailable · This session only</span></footer>
+</dialog>
 <dialog id="captureKey" aria-labelledby="captureName" aria-describedby="captureHint">
 <div class="label red">Assign control</div>
 <h2 id="captureName"></h2>
@@ -147,7 +174,7 @@
 {
   "imports": {
     "./ambush.js": "./ambush.js?v=de9b86256b1d",
-    "./annex.js": "./annex.js?v=fb3d743ac4c0",
+    "./annex.js": "./annex.js?v=8196efb733ea",
     "./atmosphere.js": "./atmosphere.js?v=41a093db4913",
     "./bats.js": "./bats.js?v=2bdc969cfb4e",
     "./blood.js": "./blood.js?v=6077c4b19ce2",
@@ -155,34 +182,37 @@
     "./bone.js": "./bone.js?v=9a077d3672d3",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
     "./contracts.js": "./contracts.js?v=4c3ce6379d90",
-    "./controls.js": "./controls.js?v=2880ab10ebc7",
+    "./controls.js": "./controls.js?v=5f9bda9d183c",
     "./coven.js": "./coven.js?v=bb2824c7a1a5",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
     "./film.js": "./film.js?v=ec67c628d0d3",
     "./finish.js": "./finish.js?v=9dd506f97502",
-    "./gadgets.js": "./gadgets.js?v=b73a2019f095",
-    "./game.js": "./game.js?v=50bc4693eaf8",
+    "./gadgets.js": "./gadgets.js?v=f706ea885d46",
+    "./game.js": "./game.js?v=69d499debbef",
     "./gear.js": "./gear.js?v=7350678ad0b2",
+    "./grapple.js": "./grapple.js?v=05b0681c7989",
     "./handling.js": "./handling.js?v=aa64caffe94e",
     "./holy.js": "./holy.js?v=e39e72a49a6f",
-    "./hunt.js": "./hunt.js?v=af9831734db0",
+    "./hunt.js": "./hunt.js?v=709741983c60",
     "./layout.js": "./layout.js?v=6e2f264600c4",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=94215322d1ec",
     "./motion.js": "./motion.js?v=b36d700d353f",
     "./movement.js": "./movement.js?v=172a7ba28db1",
-    "./ossuary.js": "./ossuary.js?v=71b95def7f7c",
+    "./ossuary.js": "./ossuary.js?v=c0c27482c713",
     "./patrol.js": "./patrol.js?v=5c1769fcedce",
     "./plan.js": "./plan.js?v=a79512e54c92",
-    "./report.js": "./report.js?v=1f057d79ebcd",
+    "./progression.js": "./progression.js?v=c7e6e3b25286",
+    "./report.js": "./report.js?v=df177f62c79c",
     "./ritual.js": "./ritual.js?v=67e3423036d9",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
-    "./scene.js": "./scene.js?v=f22049512ee1",
+    "./scene.js": "./scene.js?v=413703404c19",
     "./scenery.js": "./scenery.js?v=3217aff69c87",
     "./shove.js": "./shove.js?v=ebd388f8f8ba",
     "./solids.js": "./solids.js?v=19fea5fe4055",
     "./soundtrack.js": "./soundtrack.js?v=0513ed5ff344",
+    "./stash.js": "./stash.js?v=834a4d174993",
     "./storm.js": "./storm.js?v=c90c4e6be1e2",
     "./thrall-fall.js": "./thrall-fall.js?v=ce6e7a734911",
     "./thrall-model.js": "./thrall-model.js?v=fde0067df23e",
@@ -190,10 +220,10 @@
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=93822c2a3962",
     "./weather-audio.js": "./weather-audio.js?v=fb337dcccca2",
-    "./wings.js": "./wings.js?v=a1cc230de118",
+    "./wings.js": "./wings.js?v=7213011a15bb",
     "./yew.js": "./yew.js?v=cb9306341de0"
   }
 }
 </script>
-<script type="module" src="main.js?v=26ed3a493404"></script>
+<script type="module" src="main.js?v=547d103a2501"></script>
 </body></html>

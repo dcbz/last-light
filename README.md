@@ -6,6 +6,14 @@ A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws thre
 
 [Read the long-term game plan](GAME_PLAN.md) for the co-op hideout, new coven missions, equipment progression, talent trees and endgame boss hunt.
 
+## Between hunts
+
+Open **Stash** from the main menu, assault plan or results. You start with $300. Buy individual upgrades or open a $200 supply case, then choose **Equip**. Choose **Stow** to keep that piece safe. Check the loadout summary before deploying, especially after changing quick plans.
+
+An escape earns cash, a random item and a talent point. Death pays a smaller share of the score and rolls a separate loss chance for each deployed upgrade. Spare copies stay in the stash. Progress is local to this browser and device. The [campaign plan](GAME_PLAN.md) lists prices, case odds and loss rates.
+
+## Inside St. Vesper
+
 | The bell tower | The lower crypt |
 | --- | --- |
 | ![Three seals suspended around a bronze bell above the cloister](docs/tower.webp) | ![A ward surrounds the sarcophagus in the lower crypt](docs/lower-crypt.webp) |
@@ -130,6 +138,7 @@ Your primary can take a suppressor, a repeating bow mechanism or silver slugs. T
 - Shooting downs a vampire for eight seconds. Approach, face it and stake it to recover up to 15 health. Survivors rise with over half their health. Elders take more punishment and Ravagers strike harder. Wounded vampires look for cover, and pack members may rush you during a reload or finisher.
 - Place three UV mines to knock down groups for five seconds, or take three stake traps to finish individual vampires at half health or less. You can carry any traps you leave off the map.
 - Four flasks of holy water can interrupt bat flight. The splash hurts vampires and leaves a seven-second pool. Soaked vampires move slowly, cannot turn into bats and take 60% more weapon damage.
+- When a vampire gets hold of you, tap or hold **Space** (your Shove binding) or the **Struggle** button. Each bite heals the attacker. A successful escape staggers it and briefly prevents another grab.
 - Press **Space** or tap **Push** to shove enemies in front of you. The shove interrupts swipes and moves thralls farther than vampires. The boss resists most of the push. Recovery takes about 1.3 seconds.
 - A stake jab can push back a standing attacker. Sunlight can kill a vampire even at full health.
 
@@ -183,6 +192,8 @@ Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js versio
 The geometry checks cover column footprints, shots past the shafts, clearance through the vaults and stairs, solid burial niches and textured skulls. The pursuit tests require enemies to land a hit after taking each stairway in both directions. They also check crowded landings, shoves and stake finishers on slopes.
 
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
+
+Run `node verify-progression.mjs` for loot odds, purchases, death rolls, talents and save round trips.
 
 Run `node verify-audio.mjs` to check loop synchronization, mix transitions, stereo calls, playback limits and missing-file fallback with a simulated Web Audio context.
 

@@ -120,6 +120,11 @@ export function makeSoundBank(ac,master,noise){
  // Keep the wave type in the sixth argument, even with no delay.
  const hiss=(f,to,d,v,delay=0)=>tone(f,to,d,v,delay,'noise')
  return function play(type,{distance=0,pan=0}={}){
+  if(type==='bite'){
+   tone(90,33,.23,.29);tone(77,29,.25,.18,.16)
+   hiss(3400,320,.29,.34);hiss(440,158,.38,.48,.08)
+   return
+  }
   // A heel and a soft scrape mark the actual planted foot. Keep these
   // quieter than a charge and audible from behind nearby cover.
   if(type==='paceL'||type==='paceR'){
