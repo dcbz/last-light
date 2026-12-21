@@ -1,4 +1,6 @@
 import * as T from './three.js'
+import {staggerPose,staggerFoot,staggerArms} from './stagger.js'
+import {reach as solveLeg} from './motion.js'
 import {tex,pool} from './scene.js'
 import {mergeGeometries} from './merge.js'
 
@@ -144,15 +146,20 @@ export function thrallModel(scene,capacity){
  }
  // Allocate instance colours before the first draw, even for an empty pack.
  for(const b of [gag,mantle,tunic,tatters,sleeves,pants,boots,arms,biceps,...masks])b.setColorAt(0,tints[0])
+ const footTarget=new T.Vector3(),kneePole=new T.Vector3()
+ const thighPose=new T.Quaternion(),kneePose=new T.Quaternion()
  function running(e){
   const p=e.g.position,phase=e.phase,pace=e.pace,variant=e.id%5
   const rise=max(0,1-e.age/.74)
-  const strike=sin(PI*clamp((.62-e.swing)/.62,0,1)),sway=sin(phase)*pace
+  const stagger=e.stagger?staggerPose(e):null
+  const swing=stagger?stagger.swing:e.swing
+  const strike=sin(PI*clamp((.62-swing)/.62,0,1))*(stagger?1-T.MathUtils.smoothstep(stagger.time,0,.085):1)
+  const sway=sin(phase)*pace
   const idle=(1-pace)*(1-strike)*(1-rise)
   const breath=e.age*(3.41+variant*.27)+e.id*1.77
   const heave=idle*sin(breath),lurch=idle*sin(.62*breath+variant)
   const twitch=idle*max(0,cos(breath*.81))**7*e.side
-  const crouch=.071*strike+.17*rise+.046*e.stun
+  const crouch=(stagger?.bend||0)+.071*strike+.17*rise+.046*e.stun
   const height=.851+.019*heave-.021*idle-.014*Math.abs(lurch)-pace*(.039+.042*cos(2*phase))-crouch
   root.position.set(p.x+.041*lurch*cos(e.angle),p.y+e.size*(height-.95*rise),p.z-.041*lurch*sin(e.angle))
   root.rotation.set(0,e.angle,.045*sway,'YXZ')
@@ -160,15 +167,32 @@ export function thrallModel(scene,capacity){
   body.rotation.set(.185+.079*heave+.113*idle+.24*pace+.045*sin(phase*2)+.3*strike+.52*rise+.21*e.stun,.137*lurch-.21*sway+strike*e.side*.41,.051*sin(phase+.74)+e.lean)
   head.position.set(0,.692,.102)
   head.rotation.set(.18*twitch+.077*heave-body.rotation.x*.74+.09*sin(phase+.23),-.78*body.rotation.y+.32*lurch+.27*twitch,.15*twitch+.095*sin(e.age*3+variant)+e.lean)
+  if(stagger){
+   const {x,z,lead,recoil,twist,catch:brace}=stagger
+   body.rotation.x+=recoil*(.77*z-.4)+.44*brace
+   body.rotation.y+=twist*1.36
+   body.rotation.z+=-.57*x*recoil+.29*lead*(recoil-brace)
+   head.rotation.x+=-.24*recoil+.25*brace
+   head.rotation.z+=.27*lead*recoil
+  }
   for(const {s,arm,wrist,hip,knee} of limbs){
    const step=s*sin(phase),lift=max(0,s*cos(phase))
-   hip.rotation.x=-(.57*step+.52*lift)*pace-.12-.48*crouch
-   knee.rotation.x=.235+pace*(.19+.98*lift)+crouch
-   hip.rotation.z=s*(.06+.14*rise)
+   // All runners share these bones, including those drawn after a stagger.
+   hip.rotation.set(-(.57*step+.52*lift)*pace-.12-.48*crouch,0,s*(.06+.14*rise))
+   knee.rotation.set(.235+pace*(.19+.98*lift)+crouch,0,0)
    const grab=strike*(s===e.side?1:.66)
    const reach=.16*sin(e.id*4+s*1.2)+.12*cos(e.age*4+s)
    arm.rotation.set(-.86+.24*s*lurch+.17*heave+reach+.85*step*pace-1.05*grab+.24*sin(phase*.5+s+variant),-.24*s,s*(.25+.21*lift-.24*grab))
    wrist.rotation.set(-.57-.21*idle*sin(breath+s)-.36*pace+.45*grab+.19*cos(phase+s),0,-s*.21)
+   if(stagger){
+    staggerArms(stagger,s,arm,wrist)
+    thighPose.copy(hip.quaternion);kneePose.copy(knee.quaternion)
+    staggerFoot(e,s,footTarget)
+    footTarget.y-=height
+    solveLeg(hip,knee,footTarget,kneePole.set(s*.2,0,1),.407,.436)
+    hip.quaternion.slerp(thighPose,1-stagger.weight)
+    knee.quaternion.slerp(kneePose,1-stagger.weight)
+   }
   }
   root.updateMatrixWorld(true)
  }

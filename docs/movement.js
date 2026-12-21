@@ -12,9 +12,9 @@ export function movement({hero,moveBy,gear,horde,hunters,sound}){
   hunters.hear(hero,radius)
   horde.hear(hero,radius)
  }
- function finishSlide(blocked=false){
+ function finishSlide(blocked=false,uphill=false){
   slide=0;rest=.28
-  carry=blocked?0:coast
+  carry=blocked?0:uphill?.08:coast
   autoRun=!blocked
  }
  function toggle(){
@@ -29,12 +29,16 @@ export function movement({hero,moveBy,gear,horde,hunters,sound}){
    low=!low;autoRun=false;carry=0
   }
  }
+ function stand(){
+  low=false
+ }
  function stop(){
   // Pause and finishers should never resume a stored sprint or slide.
   slide=carry=lean=0;sprint=moving=autoRun=false
  }
  function tick(dt,x,z,yaw,run,aiming,motion){
   rest=Math.max(0,rest-dt)
+  if(run&&low&&!aiming)stand()
   const x0=hero.x,z0=hero.z,input=Math.hypot(x,z)
   const dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=z*Math.cos(yaw)-x*Math.sin(yaw)
   const sliding=slide>0
@@ -46,7 +50,7 @@ export function movement({hero,moveBy,gear,horde,hunters,sound}){
    const minimum=runSpeed*(gear.stim?1.25:1)
    while(slide>0&&left>1e-8){
     const t=Math.min(left,slide,.08/speed),a=hero.x,b=hero.z
-    const next=Math.max(minimum,speed-5.44*t)
+    const next=Math.max(0,speed-5.44*t)
     const distance=(speed+next)*.5*drag*t
     moveBy(hero,dirX*distance,dirZ*distance,.34)
     left-=t
@@ -59,10 +63,16 @@ export function movement({hero,moveBy,gear,horde,hunters,sound}){
     const drop=floorY(a,b)-floorY(hero.x,hero.z)
     speed=next
     slide-=t
-    if(drop>distance*.025){
+    // Spend kinetic energy climbing. The rise is measured along the
+    // accepted path, so crossing steps sideways costs less than climbing
+    // straight up. The stronger uphill resistance models catching treads.
+    if(drop<0){
+     speed=Math.sqrt(Math.max(0,speed*speed+2*36*drop))
+    }else if(drop>moved*.025){
      slide=Math.max(slide,.14)
-     speed=Math.min(gear.stim?13:11.8,Math.sqrt(speed*speed+2*14*drop))
+     speed=Math.max(minimum,Math.min(gear.stim?13:11.8,Math.sqrt(speed*speed+2*14*drop)))
     }
+    if(speed<minimum*.82){finishSlide(false,true);break}
     if((scrape-=t)<=0){noise(5);scrape=.45}
     if(slide<1e-8)finishSlide()
    }
@@ -104,7 +114,7 @@ export function movement({hero,moveBy,gear,horde,hunters,sound}){
   hero.y=floorY(hero.x,hero.z)+eye+sway
  }
  reset()
- return {reset,stop,toggle,tick,get moving(){return moving},get sprint(){return sprint},
+ return {reset,stop,stand,toggle,tick,get moving(){return moving},get sprint(){return sprint},
   get low(){return low},get sliding(){return slide>0},get canSlide(){return sprint&&!rest},
   get bob(){return bob},get lean(){return lean}}
 }

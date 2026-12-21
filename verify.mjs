@@ -721,17 +721,29 @@ function pointAt(bone){
  g.aim(0,1.65,7);shove();run(.05)
  assert.equal(g.stats().shots,0)
  assert.equal(e.state,'strike')
- run(.31)
+ run(.20)
+ assert(e.stagger&&front.stagger&&!rear.stagger)
+ assert(e.torso.rotation.x<-.31,'Vampire did not recoil')
+ assert(front.head.z<front.chest.z-.08,'Thrall did not recoil')
+ const highHip=e.torso.position.y,highHead=front.head.y
+ assert(e.arms.some(a=>Math.abs(a.b.rotation.z)>.7))
+ run(.11)
  assert(e.stun>0&&e.g.position.z<10.5&&e.state==='rush'&&e.hp===100)
  assert(front.live&&front.stun>0&&front.swing===0&&front.g.position.z<10.5)
  assert(!rear.stun&&rear.live&&g.params().hp===100)
  assert.equal(g.params().ammo[0],30)
- run(.16);shove();run(.2)
+ run(.16)
+ assert(e.torso.rotation.x>.22&&e.torso.position.y<highHip-.035,'Missing vampire catch step')
+ assert(front.head.y<highHead-.07,'Thrall did not bend to recover')
+ shove();run(.2)
  assert(e.stun<.14&&g.stats().shots===0)
+ run(.26);assert(!e.stagger&&!front.stagger)
  const wall=solo(1)
  wall.g.position.set(9.12,0,-1);wall.stun=1
  g.hero.set(7.54,1.65,-1);g.aim(10,1.65,-1)
  shove();run(.41);assert(g.open(wall.g.position.x,wall.g.position.z,.28))
+ assert(wall.stagger&&wall.stagger.travel<.9)
+ g.wound(wall,200,.1);run(.04);assert(!wall.stagger&&wall.state==='down')
  const blocked=solo(1)
  blocked.g.position.set(10.76,0,-1);blocked.stun=1.4
  g.hero.set(9.12,1.65,-1);g.aim(12,1.65,-1)
@@ -1338,6 +1350,18 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
   assert(Math.abs(g.hero.y-(low?1.03:1.65))<.035)
   if(mobile)assert.equal(elements['#crouch']['aria-pressed'],String(low))
  }
+ // A sprint request should stand the hunter up without starting a slide.
+ solo().hp=0;toggle();run(.3)
+ assert(g.stride.low)
+ const crouchedZ=g.hero.z
+ sprint();run(.32)
+ assert(!g.stride.low&&!g.stride.sliding&&g.stride.sprint)
+ assert(crouchedZ-g.hero.z>1.98&&g.hero.y>1.6)
+ if(mobile)assert.equal(elements['#crouch'].textContent,'Slide')
+ halt();run(.08);assert(!g.stride.sprint)
+ toggle();run(.18);press('ShiftRight');run(.25)
+ assert(!g.stride.low&&!g.stride.moving&&g.hero.y>1.6)
+ release('ShiftRight')
  solo().hp=0
  g.hero.set(12.76,1.65,-8.62)
  const gaze=new V(12.76,1.55,-11.1)
@@ -1404,7 +1428,10 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
   }
   assert(Math.abs(g.hero.y-floorY(g.hero.x,g.hero.z)-1.65)<.015)
   if(!dx)assert(g.hero.z> -3.8&&g.hero.z< -3.6)
-  else assert(Math.abs(g.hero.x-x)>5.4)
+  else{
+   const distance=g.hero.x-Math.max(z>0?19:18,x+6.5*.17)
+   assert(distance>1.4&&distance<2.1,'Climbed too far or stalled on stairs '+distance)
+  }
  }
  solo().hp=0;sprint();run(.2);toggle();run(.18)
  const z=g.hero.z;g.pause();g.resume();run(.4)
@@ -1427,7 +1454,25 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
   }
   assert(Math.abs(from-hero.z-7.7584)<.002&&motion.sprint&&!motion.low)
  }
- console.log('Crouch, momentum at 20–144 Hz, automatic sprint, both descents, landing and collision passed')
+ // Sample the same motion across a flight at different angles.
+ // Only the uphill component should shorten the coast.
+ for(const hz of [20,30,60,90,144]){
+  function slideDistance(x,z,uphill,stim=false){
+   const hero={x,y:floorY(x,z)+1.65,z}
+   const m=movement({hero,gear:{stim},moveBy(p,x,z){p.x+=x;p.z+=z},
+    hunters:{hear(){}},horde:{stride:()=>1,hear(){}},sound(){}})
+   m.tick(1/hz,uphill,Math.sqrt(1-uphill*uphill),0,true,false,false)
+   const start={...hero};m.toggle()
+   for(let i=0;i<hz;i++)m.tick(1/hz,0,0,0,false,false,false)
+   assert(!m.sliding&&!m.moving&&!m.low)
+   return Math.hypot(hero.x-start.x,hero.z-start.z)
+  }
+  const steep=slideDistance(19,11.5,1),mild=slideDistance(18,-32,1)
+  const across=slideDistance(19,11.5,.34),level=slideDistance(19,11.5,0)
+  assert(steep>1.5&&steep<mild&&mild<2&&across>3&&across<4&&level>6.2)
+  assert(slideDistance(19,11.5,1,true)>steep)
+ }
+ console.log('Crouch to sprint, momentum at 20–144 Hz, terrain angle, both descents, landing and collision passed')
 }
 // Change settings on the same live profile the pause dialog edits.
 {

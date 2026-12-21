@@ -75,7 +75,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   if(!e)return
   const p=e.g.position
   p.set(x,floorY(x,z),z)
-  Object.assign(e,{live:true,age:0,pace:0,stun:0,swing:0,wait:0,angle:atan2(hero.x-x,hero.z-z),
+  Object.assign(e,{live:true,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,angle:atan2(hero.x-x,hero.z-z),
    phase:serial*2.41,speed:3.13+.94*((serial*7%17)/16),bias:sin(serial*52.7)})
   remember(e,hero,3.1)
   e.head.set(x,p.y+1.53,z);e.chest.set(x,p.y+1.18,z)

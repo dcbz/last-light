@@ -113,7 +113,9 @@ Watch the shoulders. A raised claw signals a downward rake. If the vampire dips 
 
 Seven guards walk separate routes through the nave, cloister, crypt and ossuary. They pause to kneel, listen, examine their claws or scent the air. Listen for their footsteps behind cover and watch which way their heads turn. You can slip past a guard facing away, but within 2.65 metres it can spot you from any direction if it has a clear line of sight.
 
-Crouching lowers your view behind tombs. Enemies can hear a crouched footstep within 1.2 metres, a walking step within 3.5 metres and a sprint within 8 metres. Sliding makes a loud scrape. A slide carries you in your starting direction while you turn, aim or fire. On a downhill staircase you keep sliding to the bottom. You stand automatically, then sprint if you keep moving or coast to a stop if you let go.
+[Watch a shove and an uphill slide](https://dcbz.github.io/last-light/stagger.mp4). This seven-second in-engine preview shows a staged encounter in first person, a half-speed side view of both enemies catching their balance, then a sprint from crouch into a slide up the tower steps.
+
+Crouching lowers your view behind tombs. Press Sprint or push the stick fully forward to stand up and run. Enemies can hear a crouched footstep within 1.2 metres, a walking step within 3.5 metres and a sprint within 8 metres. Sliding makes a loud scrape. A slide carries you in your starting direction while you turn, aim or fire. Climbing steps drains slide speed. Sliding diagonally across the steps carries you farther than heading straight up. On a downhill staircase you keep sliding to the bottom. You stand automatically, then sprint if you keep moving or coast to a stop if you let go.
 
 A lone shot usually draws one investigator. Keep firing and more guards join the hunt. Sprinting carries less far than a gunshot. Pulling the bell rope stuns the nave without giving away your position.
 
@@ -145,7 +147,7 @@ Your primary can take a suppressor, a repeating bow mechanism or silver slugs. T
 - Place three UV mines to knock down groups for five seconds, or take three stake traps to finish individual vampires at half health or less. You can carry any traps you leave off the map.
 - Four flasks of holy water can interrupt bat flight. The splash hurts vampires and leaves a seven-second pool. Soaked vampires move slowly, cannot turn into bats and take 60% more weapon damage.
 - When a vampire gets hold of you, tap or hold **Space** (your Shove binding) or the **Struggle** button. Each bite heals the attacker. A successful escape staggers it and briefly prevents another grab.
-- Press **Space** or tap **Push** to shove enemies in front of you. The shove interrupts swipes and moves thralls farther than vampires. The boss resists most of the push. Recovery takes about 1.3 seconds.
+- Press **Space** or tap **Push** to shove enemies in front of you. The shove interrupts swipes. Enemies reel, backstep and brace before attacking again. Thralls stumble farther than vampires. The boss resists most of the push. Recovery takes about 1.3 seconds.
 - A stake jab can push back a standing attacker. Sunlight can kill a vampire even at full health.
 
 ## Shooting

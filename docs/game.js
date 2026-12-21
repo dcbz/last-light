@@ -901,6 +901,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  let x=+!!keys[binds.right]-!!keys[binds.left]+move.x,z=+!!keys[binds.back]-!!keys[binds.forward]+move.z
  if(!gameOver&&!victim&&!grip.enemy){
  yaw+=dt*1.7*(+!!keys[binds.lookLeft]-!!keys[binds.lookRight]);pitch=clamp(pitch+dt*1.3*(+!!keys[binds.lookUp]-!!keys[binds.lookDown]),-1.557,1.557)
+ if(move.sprint&&stride.low)riseToSprint()
  stride.tick(dt,x,z,yaw,!!(keys[binds.sprint]||move.sprint),aiming,pref.motion)
  }else if(gameOver){
  gameOver-=dt;if(!cleared)hero.y=Math.max(floorY(hero.x,hero.z)+.34,hero.y-2.5*dt)
@@ -994,6 +995,10 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   }else aiming=pressed
   syncAim()
  }
+ function riseToSprint(){
+  if(!stride.low||victim||gameOver)return
+  stride.stand();aiming=false;syncAim()
+ }
  function press(code){
   if(grip.enemy){if(code===binds.push)grip.press();return}
   keys[code]=true
@@ -1009,6 +1014,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
    case binds.swap:swap();break
    case binds.gadget:useGear();break
    case binds.push:bash();break
+   case binds.sprint:riseToSprint();break
    case binds.crouch:crouch();break
   }
  }

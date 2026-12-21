@@ -10,7 +10,10 @@ const windup=.115,duration=.49,recovery=1.32
 export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
  const forward=new V(),offset=new V(),center=new V(),impulses=[]
  let age=recovery
- function reset(){age=recovery;impulses.length=0}
+ function reset(){
+  for(const {e} of impulses)e.stagger=null
+  age=recovery;impulses.length=0
+ }
  function start(){
   if(age<recovery)return false
   age=0;sound('push')
@@ -25,18 +28,23 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
   else e.torso.getWorldPosition(center)
   if(!hunters.visible(hero,center))return
   const boss=!e.thrall&&e.id===7
+  const swing=e.swing
   if(e.thrall){
    e.swing=0;e.wait=1.16;e.stun=Math.max(e.stun,.86)
    e.trail.copy(hero);e.track=2.7
   }else{
-   e.react(center,'body',1.2)
+   e.savePose();e.rising=0
    e.active=true;e.memory.copy(hero);e.lost=e.sideStep=e.fear=0
    e.state='rush';e.clock=e.duration=2.4;e.flinch=false
    e.stun=Math.max(e.stun,boss?.29:.71)
    e.wait=Math.max(e.wait,boss?.54:.99);e.cooldown=Math.max(e.cooldown,1.2)
   }
   const power=(e.thrall?2.65:boss?.58:1.68)*(1-.15*distance)
-  impulses.push({e,x:offset.x*power,z:offset.z*power})
+  const stagger=e.stagger={
+   dx:offset.x,dz:offset.z,lead:e.id%2?1:-1,force:boss?.56:e.thrall?1.12:1,
+   swing,time:0,travel:0,duration:boss?.29:e.thrall?.84:.69
+  }
+  impulses.push({e,stagger,power,travelTime:boss?.205:e.thrall?.47:.40})
  }
  function tick(dt){
   if(age>=recovery)return
@@ -48,18 +56,25 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
    for(const e of horde.crowd)contact(e)
    if(impulses.length)sound('thud')
   }
-  const ease=t=>1-(1-MathUtils.clamp((t-windup)/.285,0,1))**3
-  const amount=ease(age)-ease(before)
-  for(const {e,x,z} of impulses){
-   if(e.thrall?!e.live:e.hp<=0||e.state==='down'||e.anchor)continue
-   const steps=Math.ceil(Math.hypot(x,z)*amount/.105)
-   for(let i=0;i<steps;i++){
-    const p=e.g.position,dx=x*amount/steps,dz=z*amount/steps
-    moveBy(p,dx,dz,e.thrall?.245:.29)
-    p.y=floorY(p.x,p.z)
+  for(let i=impulses.length-1;i>=0;i--){
+   const {e,stagger:s,power,travelTime}=impulses[i]
+   const interrupted=e.thrall?!e.live:e.hp<=0||e.state==='down'||e.anchor
+   if(interrupted||e.stagger!==s||age-windup>=s.duration){
+    if(e.stagger===s)e.stagger=null
+    impulses.splice(i,1)
+    continue
    }
+   const old=s.time
+   s.time=age-windup
+   if(old>=travelTime)continue
+   // Ease into the catch step. Recovery continues after the last impulse.
+   const a=1-old/travelTime,b=Math.max(0,1-s.time/travelTime)
+   const distance=power*(a*a-b*b),steps=Math.ceil(distance/.105)
+   const p=e.g.position,px=p.x,pz=p.z
+   for(let j=0;j<steps;j++)moveBy(p,s.dx*distance/steps,s.dz*distance/steps,e.thrall?.245:.29)
+   p.y=floorY(p.x,p.z)
+   s.travel+=Math.hypot(p.x-px,p.z-pz)
   }
-  if(age>=windup+.285)impulses.length=0
  }
  function pose(g){
   if(age>=duration)return
