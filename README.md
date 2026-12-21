@@ -138,7 +138,9 @@ Watch the shoulders. A raised claw signals a downward rake. If the vampire dips 
 
 Seven guards walk separate routes through the nave, cloister, crypt and ossuary. They pause to kneel, listen, examine their claws or scent the air. Listen for their footsteps behind cover and watch which way their heads turn. You can slip past a guard facing away, but within 2.65 metres it can spot you from any direction if it has a clear line of sight.
 
-[Watch a shove and an uphill slide](https://dcbz.github.io/last-light/stagger.mp4). This seven-second in-engine preview shows a staged encounter in first person, a half-speed side view of both enemies catching their balance, then a sprint from crouch into a slide up the tower steps.
+[Watch the rifle, shotgun and crossbow shoves](https://dcbz.github.io/last-light/shove.mp4). This silent eight-second clip uses staged encounters and slows each impact to one-third speed. The player braces the weapon across the vampire’s chest, with the support hand on the left and the stock on the right.
+
+[Watch an earlier shove and an uphill slide](https://dcbz.github.io/last-light/stagger.mp4). This seven-second in-engine preview shows a staged encounter in first person, a half-speed side view of both enemies catching their balance, then a sprint from crouch into a slide up the tower steps.
 
 Crouching lowers your view behind tombs. Press Sprint or push the stick fully forward to stand up and run. Enemies can hear a crouched footstep within 1.2 metres, a walking step within 3.5 metres and a sprint within 8 metres. Sliding makes a loud scrape. A slide carries you in your starting direction while you turn, aim or fire. Climbing steps drains slide speed. Sliding diagonally across the steps carries you farther than heading straight up. On a downhill staircase you keep sliding to the bottom. You stand automatically, then sprint if you keep moving or coast to a stop if you let go.
 

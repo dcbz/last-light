@@ -104,24 +104,41 @@ function lens(g,bow){
  mesh(g,bow?new T.PlaneGeometry(.124,.106):new T.CircleGeometry(.048,48),glass,0,.142,bow?-.251:-.214)
 }
 
-function hand(g,x,y,z,left){
- let s=left?-1:1
- line(g,sleeve,[x+s*.2,y-.23,z+.36],[x,y-.02,z],.088,.051,16)
- for(let k=0;k<5;k++){
- let t=.12+k*.074
- const a=[x+s*.2*t,y-.02-.21*t,z+.36*t],b=[a[0]+s*.008,a[1]-.008,a[2]+.014]
- line(g,k===1?brown:gloves,a,b,.06+t*.044,.058+t*.045,16)
+// A sleeve pivots at the wrist independently of the hand on the weapon.
+// The elbow continues off screen even in a tall phone viewport.
+const along=new T.Vector3(0,0,1),dir=new T.Vector3(),counter=new T.Quaternion()
+const sleeves=[]
+export function jacket(parent,left){
+ const index=+left
+ if(sleeves[index]){
+  const copy=sleeves[index].clone()
+  parent.add(copy)
+  return copy
  }
- for(let j=0;j<3;j++){
-  const v=.13+j*.021
-  line(g,rubber,[x+s*.2*v,y-.02-.21*v,z+.36*v],[x+s*.2*v+s*.001,y-.022-.21*v,z+.36*v+.004],.071+v*.04,.071+v*.04,18)
+ const arm=group(parent)
+ const shape=[[.025,.051],[.061,.062],[.086,.06],[.13,.066],[.19,.068],
+  [.21,.073],[.23,.078],[.241,.073],[.268,.082],[.3,.085],[.325,.081],
+  [.34,.088],[.373,.086],[.405,.094],[.418,.089],[.45,.092],[.54,.101],[.92,.112]]
+ const cloth=new T.LatheGeometry(shape.map(([z,r])=>new T.Vector2(r,z)),24)
+ const v=cloth.attributes.position
+ for(let i=0;i<v.count;i++){
+  const z=v.getY(i),a=Math.atan2(v.getX(i),v.getZ(i))
+  const f=Math.min(1,Math.max(0,(z-.19)*12))
+  const crease=1+f*(.034*Math.sin(5*a+z*31)+.025*Math.cos(9*a-z*24))
+  v.setXYZ(i,v.getX(i)*crease,z+f*.012*Math.sin(a*2+z*29),v.getZ(i)*crease*.94)
  }
- line(g,black,[x+s*.03,y-.05,z+.066],[x,y-.01,z],.063,.056)
- oval(g,gloves,x,y,z,.061,.055,.076)
+ cloth.computeVertexNormals();cloth.rotateX(PI/2)
+ mesh(arm,cloth,sleeve)
+ tube(arm,gloves,0,0,.068,.063,.087,24)
+ tube(arm,rubber,0,0,.112,.067,.028,24)
+ for(const z of [.048,.057,.099,.121,.129])tube(arm,rubber,0,0,z,.066,.004,24)
+ tube(arm,left?rubber:gloves,0,0,.176,.073,.056,28)
+ for(const z of [.15,.201])tube(arm,black,0,0,z,.074,.004,28)
+ bevel(arm,rubber,0,.061,.078,.073,.013,.048,.006)
+ for(let i=-2;i<=2;i++)bevel(arm,gloves,i*.012,.068,.077,.008,.005,.032,.002)
  if(left){
-  line(g,rubber,[x-.073,y-.087,z+.13],[x-.1,y-.115,z+.18],.077,.081,16)
-  const watch=group(g,x-.12,y-.055,z+.132)
-  watch.rotation.z=.8;watch.rotation.x=.42
+  const watch=group(arm,0,.069,.17)
+  watch.rotation.z=.06
   cyl(watch,black,0,.009,0,.047,.052,.032,24)
   cyl(watch,alloy,0,.029,0,.046,.046,.011,28)
   cyl(watch,ink,0,.036,0,.04,.04,.004,28)
@@ -134,12 +151,60 @@ function hand(g,x,y,z,left){
   box(watch,trim,0,.04,.011,.003,.003,.025)
   box(watch,red,.008,.04,0,.022,.002,.002)
  }
- for(let i=0;i<4;i++){
- let b=z-.059+i*.026;oval(g,gloves,x-s*.031,y+.027,b,.041,.029,.017).rotation.z=s*.35
- oval(g,black,x-s*.056,y+.032,b,.022,.021,.015)
- bevel(g,rubber,x+s*.027,y+.026,b,.024,.048,.022,.008).rotation.z=s*.36
+ compact(arm)
+ sleeves[index]=arm.clone()
+ return arm
+}
+function forearm(parent,x,y,z,left){
+ const arm=jacket(parent,left),side=left?-1:1
+ arm.position.set(x,y,z)
+ const rest=new T.Vector3(side*.2,-.21,.36).normalize()
+ arm.quaternion.setFromUnitVectors(along,rest)
+ const aim=new T.Vector3(side*.36,-.56,.74).normalize(),toward=new T.Vector3()
+ return function follow(amount){
+  dir.copy(rest)
+  if(amount>0){
+   counter.copy(parent.quaternion)
+   if(left)counter.premultiply(parent.parent.quaternion)
+   counter.invert()
+   dir.lerp(toward.copy(aim).applyQuaternion(counter),amount).normalize()
+  }
+  arm.quaternion.setFromUnitVectors(along,dir)
+  if(left)arm.rotateZ(.26+amount*.33)
  }
- oval(g,gloves,x+s*.03,y+.047,z+.02,.021,.025,.058).rotation.x=.36
+}
+function hand(g,x,y,z,left){
+ if(!left){
+  // The trigger finger indexes along the receiver. The remaining fingers
+  // wrap across the front of the grip and curl back along its inner face.
+  oval(g,gloves,x+.02,y+.014,z,.039,.057,.067).rotation.x=-.22
+  oval(g,gloves,x+.015,y-.012,z+.038,.052,.048,.054)
+  for(let i=0;i<3;i++){
+   const h=y+.034-i*.024,d=z-.044+i*.007,r=.0145-i*.0007
+   line(g,gloves,[x+.024,h,d+.024],[x+.008,h,d-.012],r,r,12)
+   line(g,gloves,[x+.009,h,d-.012],[-.032,h,d-.014],r,r,12)
+   oval(g,rubber,-.033,h,d-.011,r,r,.019)
+   line(g,gloves,[-.039,h,d-.012],[-.043,h+.003,d+.027],r,r*.87,12)
+   oval(g,gloves,-.043,h+.003,d+.025,r*.88,r*.93,.014)
+   line(g,rubber,[-.043,h,d+.003],[-.044,h,d+.009],r*1.04,r*1.04,12)
+  }
+  line(g,gloves,[x+.021,y+.046,z-.018],[.044,y+.069,z-.112],.016,.012,12)
+  oval(g,gloves,.044,y+.069,z-.112,.012,.012,.018)
+  line(g,gloves,[x+.012,y+.024,z+.046],[-.035,y+.055,z+.047],.024,.02,12)
+  oval(g,gloves,-.026,y+.027,z+.057,.035,.04,.038).rotation.x=.22
+  oval(g,gloves,-.042,y+.05,z+.031,.02,.019,.041).rotation.x=.29
+  bevel(g,rubber,-.059,y+.05,z+.031,.009,.024,.027,.004).rotation.x=.29
+  return
+ }
+ oval(g,gloves,x,y,z,.061,.055,.076)
+ for(let i=0;i<4;i++){
+  const b=z-.059+i*.027
+  oval(g,gloves,x+.033,y+.022,b,.047,.029,.017).rotation.z=-.35
+  oval(g,black,x+.065,y+.038,b,.022,.027,.014)
+  bevel(g,rubber,x-.039,y+.008,b,.024,.042,.022,.008).rotation.z=-.36
+ }
+ oval(g,gloves,x-.029,y+.045,z+.016,.022,.024,.065).rotation.x=.36
+ for(let i=0;i<3;i++)bevel(g,rubber,x-.046,y+.041,z+.015+i*.011,.012,.023,.007,.003)
 }
 // The bow's hood is open in the centre. Its emitter shares the same
 // optical axis as the rifle, so the sight follows the bolt under recoil.
@@ -259,23 +324,34 @@ function handguard(p){
  bevel(p,black,0,.072,-.792,.074,.018,.062,.005)
  for(const s of [-1,1])bevel(p,black,.029*s,.099,-.79,.01,.045,.029,.004).rotation.z=-s*.31
 }
-// The first-person camera cuts off the rear stock. Complete the
-// silhouette on the rack and the bench, down to the recoil pad.
+// The stock swings into view during a shove, so use the same complete
+// receiver, trigger guard, grip and buttpad as on the armory bench.
 function furniture(p,bow,pump){
- const wood=pump||bow,base=wood?walnut:parkerized
+ const wood=pump||bow
  function contour(m,path,thickness){
   const outline=new T.Shape(path.map(([z,y])=>new T.Vector2(z,y)))
   const geo=new T.ExtrudeGeometry(outline,{depth:thickness,bevelThickness:.003,bevelSize:.003,bevelSegments:2})
   geo.translate(0,0,-thickness/2);geo.rotateY(-PI/2)
   mesh(p,geo,m)
  }
- contour(base,[[-.116,.025],[.11,.025],[.21,-.014],[.211,-.136],[.17,-.136],[.105,-.075],[.005,-.066],[-.072,-.097],[-.135,-.069]],.081)
- if(!wood){
-  bevel(p,black,0,.019,.068,.078,.043,.224,.013)
-  for(let j=0;j<5;j++)box(p,rubber,0,-.004,-.018+j*.013,.087,.058,.007)
+ if(wood){
+  contour(walnut,[[-.116,.025],[.11,.025],[.21,-.014],[.211,-.136],[.17,-.136],[.105,-.075],[.005,-.066],[-.072,-.097],[-.135,-.069]],.081)
+  for(const s of [-1,1])bevel(p,walnut,s*.036,-.015,.043,.017,.047,.148,.008)
+ }else{
+  // The cheekpiece rides on a round receiver extension. Leave daylight
+  // through the lower brace, with a recessed sling socket near the heel.
+  tube(p,gunmetal,0,-.007,-.016,.033,.174,32)
+  for(const z of [-.054,-.044,-.012,.001])tube(p,black,0,-.007,z,.036,.007,24)
+  contour(parkerized,[[.011,.029],[.157,.029],[.211,.002],[.211,-.137],
+    [.179,-.137],[.161,-.057],[.026,-.052],[.011,-.036]],.077)
+  contour(black,[[.026,-.042],[.071,-.046],[.195,-.118],[.192,-.14],[.169,-.136],[.035,-.064]],.061)
+  bevel(p,rubber,0,.026,.091,.089,.035,.163,.012)
+  bevel(p,black,0,-.057,.052,.058,.018,.065,.004)
   for(const s of [-1,1]){
-   bevel(p,black,s*.041,-.035,.124,.007,.031,.126,.003)
-   bevel(p,alloy,s*.045,-.035,.107,.005,.011,.06,.002)
+   bevel(p,black,s*.04,-.016,.083,.007,.031,.107,.003)
+   for(let j=0;j<6;j++)bevel(p,gunmetal,s*.045,-.015,.044+j*.013,.005,.019,.006,.002).rotation.x=.34
+   cyl(p,alloy,s*.042,-.028,.181,.017,.017,.009,24).rotation.z=PI/2
+   cyl(p,ink,s*.048,-.028,.181,.011,.011,.005,24).rotation.z=PI/2
   }
  }
  bevel(p,rubber,0,-.074,.217,.093,.146,.026,.008)
@@ -284,8 +360,10 @@ function furniture(p,bow,pump){
  for(let j=0;j<6;j++)bevel(p,rubber,0,-.093-.014*j,-.202+.005*j,.073,.009,.074,.004)
  bevel(p,black,0,-.173,-.172,.076,.012,.084,.005)
  for(const s of [-1,1]){
-  cyl(p,parkerized,s*.04,-.062,.123,.016,.016,.009,24).rotation.z=PI/2
-  cyl(p,ink,s*.045,-.062,.123,.01,.01,.003,18).rotation.z=PI/2
+  if(wood){
+   cyl(p,parkerized,s*.04,-.062,.123,.016,.016,.009,24).rotation.z=PI/2
+   cyl(p,ink,s*.045,-.062,.123,.01,.01,.003,18).rotation.z=PI/2
+  }
   bevel(p,black,s*.044,-.087,.174,.007,.021,.043,.003)
   for(let j=0;j<4;j++)box(p,rubber,s*.048,-.087,.16+.009*j,.003,.015,.004)
  }
@@ -295,8 +373,10 @@ function furniture(p,bow,pump){
  mesh(p,new T.TubeGeometry(trigger,8,.006,6),steel)
  if(!wood)bevel(p,parkerized,0,-.061,-.412,.104,.072,.154,.01)
  for(const s of [-1,1]){
-  cyl(p,steel,s*.048,-.023,.166,.012,.012,.014,8).rotation.z=PI/2
-  cyl(p,ink,s*.056,-.023,.166,.006,.006,.003,6).rotation.z=PI/2
+  if(wood){
+   cyl(p,steel,s*.048,-.023,.166,.012,.012,.014,8).rotation.z=PI/2
+   cyl(p,ink,s*.056,-.023,.166,.006,.006,.003,6).rotation.z=PI/2
+  }
   box(p,parkerized,s*.057,-.016,-.199,.012,.013,.066).rotation.x=-.41
  }
 }
@@ -324,10 +404,28 @@ function rifleMagazine(p){
  p.rotation.x=.13
 }
 const shellRed=std(0x701918,.23,.46),caseHead=finish(std(0xb88647,.54,.44))
+const rifleExtension=.084
+function rifleBarrel(p){
+ const tip=-1.041-rifleExtension
+ tube(p,gunmetal,0,0,-.662,.054,.34,8)
+ tube(p,black,0,.002,-.926,.021,.237,24)
+ tube(p,parkerized,0,.002,tip+.115,.027,.021,12)
+ tube(p,steel,0,.002,tip+.103,.026,.006,24)
+ tube(p,black,0,.002,tip+.055,.022,.103,32)
+ for(const z of [.007,.079,.091])tube(p,gunmetal,0,.002,tip+z,.032,.014,32)
+ for(let j=0;j<7;j++){
+  const a=j*PI*2/7
+  const rib=group(p,0,.002,tip+.044)
+  rib.rotation.z=a
+  bevel(rib,gunmetal,0,.025,0,.013,.013,.062,.003)
+ }
+ crown(p,.002,tip,.032,.012)
+}
 export function weapon(parent,bow,shotgun=false,rack=false){
  let g=group(parent),p=group(g),body=bow?walnut:parkerized
  const magazine=group(g,0,-.126,-.41),support=group(g,-.044,-.078,-.59),bolt=group(g),slide=group(g)
  const strings=[],attachment=group(g),spares=[]
+ p.name='Receiver'
  // Keep the optional hardware separate from the batched weapon. Each
  // crossbow reserve bolt disappears from its rail as it feeds the string.
  if(bow){
@@ -348,6 +446,7 @@ export function weapon(parent,bow,shotgun=false,rack=false){
   for(let i=0;i<3;i++)tube(attachment,black,0,.029,-1.09-i*.019,.043,.009,24)
   for(let i=0;i<4;i++)cyl(attachment,alloy,-.071,.026,-.232-i*.077,.023,.023,.023)
  }else{
+  attachment.position.z=-rifleExtension
   crown(attachment,.002,-1.259,.047,.012)
   tube(attachment,black,0,.002,-1.117,.047,.284,28)
   tube(attachment,steel,0,.002,-.989,.049,.022,20)
@@ -357,7 +456,7 @@ export function weapon(parent,bow,shotgun=false,rack=false){
  attachment.visible=false
  bevel(p,body,0,0,-.32,.094,.103,.46,.012)
  box(p,black,0,-.045,-.348,.1,.045,.41)
- if(!rack)box(p,black,0,-.095,-.2,.062,.16,.09).rotation.x=-.24
+ furniture(p,bow,shotgun)
  if(!bow&&!shotgun){
  rifleMagazine(magazine)
  bevel(slide,steel,-.052,.027,-.355,.01,.028,.104)
@@ -391,11 +490,7 @@ export function weapon(parent,bow,shotgun=false,rack=false){
   oval(p,red,0,.117,-.918,.006,.006,.007)
  }else if(!bow){
  handguard(p)
- crown(p,.002,-1.041,.031,.012)
- tube(p,gunmetal,0,0,-.662,.054,.34,8)
- tube(p,black,0,.002,-.88,.022,.2)
- tube(p,gunmetal,0,.002,-.989,.031,.104)
- for(let i=0;i<6;i++)tube(p,black,0,.002,-.95-.012*i,.032,.006)
+ rifleBarrel(p)
  for(let i=0;i<13;i++){
  box(p,black,0,.028,-.51-i*.024,.099,.016,.014)
  for(let s of [-1,1])box(p,ink,.051*s,-.004,-.51-i*.024,.01,.023,.014)
@@ -455,22 +550,29 @@ export function weapon(parent,bow,shotgun=false,rack=false){
  }
  if(rack){
   attachment.removeFromParent()
-  furniture(p,bow,shotgun)
   compact(g);compact(attachment);g.add(attachment);attachment.name='Modification'
   return g
  }
  hand(support,0,0,0,true);hand(p,.028,-.137,-.182,false)
  for(const part of [p,support,magazine,slide,bolt])compact(part)
+ const leftArm=forearm(support,0,-.011,.022,true)
+ const rightArm=forearm(g,.044,-.147,-.145,false)
+ function arms(amount){leftArm(amount);rightArm(amount)}
  let dot=oval(g,red,0,.142,-.204,.00125,.00125,.00125)
  red.color.setRGB(4,.095,.008)
  const halo=mesh(g,new T.RingGeometry(.0051,.0056,40),new T.MeshBasicMaterial({color:0xff3c15,transparent:true,opacity:.62}),0,.142,-.204)
  const glint=glow(g,0,.142,-.202,0xff3213,.016,.016,.53)
- let flash=group(g,0,0,-1.056);glow(flash,0,0,0,0xff952a,.64,.57,.95);glow(flash,0,0,0,0xfff3b8,.36,.36,1)
+ let flash=group(g,0,shotgun?.029:.002,0);glow(flash,0,0,0,0xff952a,.64,.57,.95);glow(flash,0,0,0,0xfff3b8,.36,.36,1)
  for(let i=0;i<7;i++){
   const tip=cyl(flash,lit(0xffcf72),0,0,-.04,.002,.033,rand(.105,.31),6)
   tip.rotation.set(-PI*.5+rand(-.55,.55),rand(-.6,.6),0)
  }
  flash.visible=false
+ function fitAttachment(enabled){
+  attachment.visible=enabled
+  if(!bow)flash.position.z=shotgun?(enabled?-1.17:-1.104):(enabled?-1.274:-1.056)-rifleExtension
+ }
+ fitAttachment(false)
  const a=new T.Vector3(),b=new T.Vector3(),up=new T.Vector3(0,1,0)
  function cycle(progress,kick,loaded){
   const smooth=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
@@ -506,7 +608,7 @@ export function weapon(parent,bow,shotgun=false,rack=false){
    }
   }
  }
- const item={g,attachment,spares,feed:0,rounds:0,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
+ const item={g,arms,fitAttachment,attachment,spares,feed:0,rounds:0,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
  return item
 }
 for(const m of [gloves,brown]){
@@ -520,6 +622,7 @@ export function stakeRig(parent){
  const g=group(parent),oak=std(0xbd7543,.02,.62)
  oak.map=tex('wood_table_001.jpg');oak.color.multiplyScalar(4.2)
  hand(g,.032,-.021,.002,false)
+ forearm(g,.043,-.037,.029,false)
  const handle=cyl(g,oak,0,.033,0,.035,.041,.39,10)
  handle.rotation.x=-.32
  line(g,oak,[0,.202,-.056],[0,.413,-.144],.035,.001,10)

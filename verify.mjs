@@ -296,6 +296,48 @@ if(!mobile){
  run(1);assert.equal(g.params().ammo[0],30);assert.equal(g.params().reserve[0],146)
  console.log('Dual mouse buttons, optic alignment through recoil and magazine exchange passed')
 }
+// The shoulder stock must be present on the actual first-person mesh.
+// A shove changes the pose alone, including when launched from the sights.
+{
+ const {shove}=await import('./docs/shove.js')
+ const {Box3,PerspectiveCamera}=await import('./docs/three.js')
+ const motion=handling()
+ for(const item of g.arsenal){
+  const {g:root,bow,flash}=item
+  const receiver=root.getObjectByName('Receiver')
+  for(const mod of [false,true]){
+   root.position.set(0,0,0);root.quaternion.identity();root.updateMatrixWorld(true)
+   item.fitAttachment(mod)
+   const body=new Box3().setFromObject(receiver,true)
+   assert(body.max.z>.225,'First-person gun missing its buttpad')
+   if(!bow){
+    const bound=mod?new Box3().setFromObject(item.attachment,true):body
+    assert(flash.position.z<bound.min.z&&bound.min.z-flash.position.z<.012,'Muzzle flash must meet the crown')
+   }
+   for(const aspect of [390/844,4/3,16/9,844/390]){
+    const cam=new PerspectiveCamera(aspect<1?86:62,aspect,.01,4)
+    const push=shove({cam,enemies:[],horde:{crowd:[]},sound(){}})
+    const hold=()=>motion.pose(item,+mod,0,0,false,0,0,Math.min(1,aspect),true)
+    hold()
+    const rest=root.position.clone(),rotation=root.quaternion.clone()
+    push.start()
+    for(const dt of [.05,.065,.11,.28]){
+     push.tick(dt);hold();item.arms(push.pose(item,aspect))
+     const pad=root.localToWorld(new V(0,-.074,.226))
+     const tip=root.localToWorld(new V(0,0,bow?-.91:flash.position.z))
+     assert(Math.abs(tip.distanceTo(pad)-Math.hypot(.074,.226-(bow?-.91:flash.position.z)))<1e-6)
+     if(dt===.065){
+      assert(tip.x<0&&pad.x>0&&pad.z<-.24,'Left hand leads without crossing the grip')
+      if(aspect>=1.7)assert(Math.abs(tip.project(cam).x)<1&&Math.abs(pad.project(cam).x)<1,'Shove cropped at contact')
+     }
+    }
+    assert(root.position.equals(rest)&&root.quaternion.equals(rotation))
+   }
+  }
+  item.fitAttachment(false)
+ }
+ console.log('Complete stocks, fixed lengths, muzzle alignment and shove recovery passed')
+}
 // Mobile uses cached sunlight, but opaque vampire meshes must still
 // participate in the lightning depth pass. Exclude the contact decal.
 for(const e of g.monsters){

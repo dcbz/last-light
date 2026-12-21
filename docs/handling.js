@@ -55,10 +55,10 @@ export function handling(){
    const dx=sway*(Math.sin(bob*.5)*pace*.012+Math.cos(time*1.65)*.002-pan*.37)
    const dy=sway*(Math.sin(bob)*pace*.01+Math.sin(time*2.01)*.002-tilt*.36)
    const pitch=hip*.124+kick*(.012+(bow?.041:.063)*hip)+reload*.15-slap*.04-down*.47-running*.27+tilt*sway
-   const yaw=hip*.141+reload*.39+running*.43+kick*twist*.014*hip+pan*sway
+   const yaw=hip*.167+reload*.39+running*.43+kick*twist*.014*hip+pan*sway
    const roll=hip*(-.042-.048*lean)-reload*.97-running*.64+twist*kick*.045*hip
    g.rotation.set(pitch,yaw,roll,'YXZ')
-   g.position.set(.216*narrow*hip+dx+reload*.028,
+   g.position.set(.233*narrow*hip+dx+reload*.028,
      -.307+.165*ads+dy+reload*.136-down*.27-running*.053,
      -.228+.096*ads+kick*.047-reload*.066)
    // Counter the sight motion around its actual optical centre in ADS.

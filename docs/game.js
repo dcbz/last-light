@@ -353,9 +353,8 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  stats={escaped:false,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
  cleared=gameOver=false;loadout=kit(load);guns=armory(loadout);bonuses=load.bonuses||{};gear.reset(loadout.tool,bonuses.duration)
  for(const [i,item] of arsenal.entries()){
-  item.attachment.visible=loadout.modified&&loadout.primary===i
+  item.fitAttachment(loadout.modified&&loadout.primary===i)
   item.feed=0
-  item.flash.position.z=item.attachment.visible&&i===0?-1.27:-1.056
  }
  ammo=guns.map(g=>g.cap);reserve=guns.map(g=>g.stock);weaponId=loadout.primary;trapCount=3
  push.reset();blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
@@ -966,7 +965,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    item.g.position.y-=.038*slideLean
    item.g.position.x-=.045*slideLean
   }
-  push.pose(item.g)
+  item.arms(push.pose(item,view.aspect))
  }
  fx.update(dt);blood.update(dt)
  for(const e of monsters)if(e.g.visible)e.ash.track()

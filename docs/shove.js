@@ -8,6 +8,7 @@ const windup=.115,duration=.49,recovery=1.32
 // One contact beat for the weapon animation, sound and crowd impulse.
 // Each displacement is swept in small steps through the movement map.
 export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
+ const pivot=new V(),offsetGrip=new V()
  const forward=new V(),offset=new V(),center=new V(),impulses=[]
  let age=recovery
  function reset(){
@@ -76,17 +77,25 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
    s.travel+=Math.hypot(p.x-px,p.z-pz)
   }
  }
- function pose(g){
-  if(age>=duration)return
-  const wind=smoothstep(age,0,.067)*(1-smoothstep(age,.067,.15))
-  const drive=smoothstep(age,.044,.138)*(1-smoothstep(age,.164,duration))
-  // Turn the weapon across the chest, then drive the fore-end forward.
-  g.rotation.y-=.84*drive+.21*wind
-  g.rotation.z+=.36*drive+.14*wind
-  g.rotation.x+=.095*drive-.08*wind
-  g.position.x-=.46*drive+.072*wind
-  g.position.y+=.155*drive+.045*wind
-  g.position.z+=.07*wind-.23*drive
+ function pose(item,aspect){
+  if(age>=duration)return 0
+  const {g,bow,shotgun}=item
+  const ready=smoothstep(age,0,.096)*(1-smoothstep(age,.196,duration))
+  const drive=smoothstep(age,.043,windup)*(1-smoothstep(age,.137,.35))
+  // Pivot between the palms instead of swinging the gun about the camera.
+  // Left hand leads, right hand stays on the trigger side. The whole weapon
+  // is rigid even on tall screens, where there's less room to turn broadside.
+  const span=Math.min(1,aspect/1.53),z=shotgun?-.445:-.405
+  pivot.set(0,0,z).applyQuaternion(g.quaternion).add(g.position)
+  const rot=g.rotation
+  rot.set(rot.x+(.16-rot.x)*ready-.043*drive,
+          rot.y+((bow?1.01:1.25)*span-rot.y)*ready+.08*drive,
+          rot.z+(-.19-rot.z)*ready+.076*drive,'YXZ')
+  pivot.lerp(offsetGrip.set(-.018,-.18,-.59),ready)
+  pivot.y+=.076*drive
+  pivot.z-=(.24+(bow?.045:0)+.17*(1-smoothstep(aspect,1.18,1.76)))*drive
+  g.position.copy(pivot).sub(offsetGrip.set(0,0,z).applyQuaternion(g.quaternion))
+  return ready
  }
  return {start,reset,tick,pose,get busy(){return age<duration},get ready(){return age>=recovery}}
 }

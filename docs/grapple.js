@@ -1,18 +1,18 @@
 import * as T from './three.js'
-import {V,group,oval,line,std,tex,compact} from './scene.js'
+import {jacket} from './models.js'
+import {V,group,oval,std,tex,compact} from './scene.js'
 
 // Keep the hunter's simulation position fixed throughout the struggle.
 // Only the temporary eye and the hands travel towards the attacker.
 export function grapple(scene){
  const camera=new T.PerspectiveCamera(68,1,.022,160)
  const front=new V(),right=new V(),up=new V(0,1,0),eye=new V(),face=new V()
- const hands=group(scene),glove=std(0x382f2b),coat=std(0x524c43),band=std(0x85643e,.68,.34)
- glove.normalMap=tex('leather-n.webp',false);coat.normalMap=tex('weave-n.webp',false)
- const grips=[-1,1].map(s=>{
+ const hands=group(scene),glove=std(0x382f2b)
+ glove.normalMap=tex('leather-n.webp',false)
+ const elbow=new V(),axis=new V(),along=new V(0,0,1),grips=[-1,1].map(s=>{
   const g=group(hands)
-  line(g,coat,[s*.075,-.24,.46],[0,-.055,.082],.092,.055,12)
-  line(g,glove,[s*.018,-.098,.16],[0,-.035,.045],.069,.056,12)
-  line(g,band,[s*.012,-.082,.13],[s*.009,-.073,.114],.07,.069,12)
+  const sleeve=jacket(hands,s<0)
+  for(const part of sleeve.children)part.castShadow=false
   oval(g,glove,0,0,0,.061,.069,.049)
   for(let i=0;i<4;i++){
    const x=s*(i-1.5)*.025,y=.084-.008*Math.abs(i-1)
@@ -21,7 +21,7 @@ export function grapple(scene){
   }
   oval(g,glove,-s*.055,.003,-.012,.022,.049,.024).rotation.z=-s*.68
   compact(g)
-  return {s,g}
+  return {s,g,sleeve}
  })
  hands.visible=false
  let enemy=null,rate,age,effort,kick,pulse,held=false,returnTime=0
@@ -69,6 +69,16 @@ export function grapple(scene){
    camera.lookAt(face);camera.quaternion.slerp(cam.quaternion,1-blend)
    if(motion)camera.rotateZ(blend*(.069*bite+.027*strain))
    camera.fov=T.MathUtils.lerp(cam.fov,Math.max(68,cam.fov),blend)
+   // During the grab the eye travels a full arm's length. Keep each cuff
+   // connected to the corresponding shoulder through the whole transition.
+   for(const {s,g,sleeve} of grips){
+    elbow.set(s*.36,-.52,.08).applyQuaternion(camera.quaternion).add(camera.position)
+    hands.worldToLocal(elbow)
+    sleeve.position.set(s*.004,-.023,.016).applyQuaternion(g.quaternion).add(g.position)
+    axis.subVectors(elbow,sleeve.position)
+    sleeve.scale.z=Math.max(1,axis.length()/.92)
+    sleeve.quaternion.setFromUnitVectors(along,axis.normalize())
+   }
   }
   camera.aspect=cam.aspect;camera.far=cam.far;camera.updateProjectionMatrix()
   return camera
