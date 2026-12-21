@@ -73,7 +73,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  let scene=new T.Scene(),cam=new T.PerspectiveCamera(71,1,.04,65)
  scene.background=new T.Color(0x282e39);scene.fog=new T.FogExp2(0x344352,.031)
  cam.rotation.order='YXZ'
- const {colliders,shutters,mounts,weather,animate}=cathedral(scene)
+ const {colliders,shutters,mounts,weather,lighting,firelight,animate}=cathedral(scene)
  const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=[weapon(rig,false),weapon(rig,true),weapon(rig,false,true)],jab=stakeRig(rig),blade=execution(scene)
  const sky=new T.HemisphereLight(0xffedde,0x9b9aaa,1.7);rig.add(sky)
  let rim=new T.DirectionalLight(0xffd5a2,3.9);rim.position.set(-4,6,-4);rig.add(rim)
@@ -81,7 +81,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  const blast=new T.PointLight(0xffae55,0,6),highlight=new T.PointLight(0xff932a,0,4)
  scene.add(blast);rig.add(highlight);highlight.position.set(.16,-.15,-1)
  const weaponMotion=handling(),fx=effects(scene,rig,touch)
- const weaponLight=new T.DirectionalLight(0xffdfb1,2.45)
+ const inverseEye=new T.Quaternion(),weaponLight=new T.DirectionalLight(0xffdfb1,2.45)
  weaponLight.position.set(-3,1,1);rig.add(weaponLight)
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
  const blood=bloodEffects(scene,touch,hero)
@@ -380,6 +380,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  Object.assign(e,{hp:maxHp,maxHp,kind:i===7?lord.name:elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
+ lighting.prepare()
  mission.reset(contract);stats.boss=monsters[7].kind;horde.reset();hunters.quiet()
  $('#notice').textContent='';$('#marker').style.opacity='0';$('#hurt').style.opacity=0
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud();resume()
@@ -972,21 +973,26 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  for(const e of monsters)if(e.g.visible)e.ash.track()
  blast.position.copy(renderCam.position).addScaledVector(renderCam.getWorldDirection(pt),muzzle?.74:.05)
  blast.color.setHex(victim&&victim.hp<=0?0xff9c5b:muzzle?0xffae55:0xc6d4ed)
- blast.intensity=victim?1.78:muzzle?muzzle*510:1.18;highlight.intensity=muzzle*31
+ blast.intensity=victim?1.78:muzzle?muzzle*510:0;highlight.intensity=muzzle*31
  weaponLight.intensity=1.75+Math.max(0,Math.cos(yaw))*.91
  weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
  for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
  const dark=animate(stats.time,mission.state.escape,dt,renderCam.position)
  const flash=weather(renderer,stats.time,renderCam.position,pref.lightning!==false,sound)
- if(dark>0&&(crackle-=dt)<=0){
+ if(firelight.warm>.13&&(crackle-=dt)<=0){
   sound('torch');crackle=rand(.34,1.14)
  }
- sky.intensity=1.7-1.58*dark;front.intensity=2.4-2.21*dark+flash*4.3;rim.intensity=3.9-3.62*dark
- weaponLight.intensity*=1-.81*dark
- weaponLight.color.setRGB(1,.717-.41*dark,.45-.39*dark)
- if(!muzzle&&!victim){
-  blast.intensity=1.18-1.051*dark
-  blast.color.setRGB(.565+.435*dark,.658-.37*dark,.847-.79*dark)
+ const irradiance=firelight.warm+firelight.cold,local=1-Math.exp(-irradiance*.78)
+ sky.intensity=1.7-1.54*dark+.17*local
+ front.intensity=2.4-2.22*dark+flash*4.3;rim.intensity=3.9-3.67*dark
+ weaponLight.intensity*=1-.87*dark
+ weaponLight.color.setHex(0xffdfb1)
+ if(irradiance>.001){
+  const cold=firelight.cold/irradiance
+  pt.copy(firelight.direction).normalize().applyQuaternion(inverseEye.copy(renderCam.quaternion).invert())
+  weaponLight.position.normalize().lerp(pt,local)
+  weaponLight.intensity+=local*3.8
+  weaponLight.color.setRGB(1-.76*cold*local,.74+local*(.26*cold-.4),.46+local*(.89*cold-.38))
  }
  cam.updateMatrixWorld();followSpeech(dt);updateHud();gear.readouts()
  // Upload the empty flock buffers and compile their material with the

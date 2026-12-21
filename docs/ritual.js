@@ -50,7 +50,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   cyl(chest,brass,i*.176,.59,0,.045,.046,.058,8)
  }
  compact(chest)
- const gleam=glow(chest,0,.45,0,0x87dfff,2.2,1.2,.66)
+ const gleam=glow(chest,0,.45,0,0x87dfff,.88,.54,.2)
  const escape=group(scene,0,0,14.5)
  for(let s of [-1,1]){
   box(escape,runes,s*2.84,2,0,.046,4,.06)
@@ -158,7 +158,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  function tick(dt,time){
   const room=sector(hero.x,hero.z)
   if(!state.supplied&&room===3){
-   gleam.material.opacity=.58+.14*Math.sin(time*3.6)
+   gleam.material.opacity=.19+.045*Math.sin(time*3.6)
    if(flat(hero,cache)<2.55){
     state.supplied=true;chest.visible=false;restore(true)
     sound('bless');burst(cache,2,15,1.6);say('Cache  ·  Supplies and one gadget charge',2.3)

@@ -101,6 +101,8 @@ export const air=`
  uniform mat4 inverseLens,viewWorld;
  uniform sampler2D mist;
  uniform float darkness;
+ uniform bool localLight;
+ uniform sampler2D field;
  float chord(vec2 a,vec2 b,float distanceToWall,out float along){
   float invLen=inversesqrt(max(dot(b,b),.00001));
   vec2 n=b*invLen;
@@ -132,9 +134,19 @@ export const air=`
   float crypt=1.-smoothstep(-18.,-14.,sampleAt.z);
   vec3 vapor=mix(vec3(.115,.164,.22),vec3(.125,.27,.39),court);
   vapor=mix(vapor,vec3(.196,.12,.11),crypt);
-  vapor=mix(vapor,vec3(.016,.009,.006),darkness);
+  // The mist picks up light along the sightline. At a threshold the
+  // courtyard can remain cool and bright behind a dark foreground arch.
+  float shade=darkness;
+  vec3 bounce=vec3(0.);
+  if(localLight){
+   vec4 airLight=texture2D(field,(sampleAt.xz+vec2(16.,40.))/64.);
+   vec4 surfaceLight=texture2D(field,(eye.xz+delta.xz+vec2(16.,40.))/64.);
+   shade=1.-mix(airLight.r,surfaceLight.r,.43);
+   bounce=airLight.b*vec3(.044,.017,.004)+airLight.a*vec3(.005,.02,.047);
+  }
+  vapor=mix(vapor,vec3(.012,.011,.014),shade)+bounce;
   c=mix(c,vapor,amount*(.49+.18*court));
-  if(darkness>.99)return c;
+  if(shade>.985)return c;
   float light=0.;
   // Light from the tall west windows falls across the nave. Destructible
   // boards below the windows have their own brighter, lethal shafts.
@@ -173,7 +185,7 @@ export const air=`
     scatter+=vec3(.033,.018,.007)*gate*beam*streaks*(1.-smoothstep(5.,13.,eye.y+dir.y*t));
    }
   }
-  return c+scatter*(1.-darkness);
+  return c+scatter*(1.-shade);
  }`
 
 // Dust catches the light independently in each bay. Cinders rise from the

@@ -1,14 +1,7 @@
 import * as T from './three.js'
-import {mesh,line,glow,cyl,pool,std,lit,PI,group} from './scene.js'
+import {mesh,line,cyl,std,lit,PI,group} from './scene.js'
 
 import {sconces,ossuaryX,ossuaryZ} from './layout.js'
-const {smoothstep}=T.MathUtils
-export function darkness(x,z){
- if(z< -25)return 1-.12*smoothstep(28-x,0,11)
- if(z>7&&x>12)return 0
- return z< -15?smoothstep(x,18.6,22.7):smoothstep(x,22.1,25.5)
-}
-
 // One camera-facing quad per flame, batched with the rising sparks.
 // Noise is sampled in the moving column, so the tongue stretches and
 // breaks up while the base stays attached to the basket.
@@ -35,7 +28,11 @@ function flames(parent,places){
    void main(){
     phase=seed;cold=shape.y;q=vec2(uv.x-.5,uv.y*1.55-.08);
     vec4 p=modelViewMatrix*vec4(position,1.);
-    p.xy+=q*shape.x;
+    // Hold the flame upright even when the hunter looks up from below.
+    vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
+    // Keep a little thickness when seen from underneath the basket.
+    vec3 axis=normalize(mix(up,vec3(0.,1.,0.),.26*abs(up.z)));
+    p.xyz+=(vec3(q.x,0.,0.)+axis*q.y)*shape.x;
     gl_Position=projectionMatrix*p;
    }`,
   fragmentShader:`
@@ -63,7 +60,9 @@ function flames(parent,places){
      vec2 b=q-vec2(.19*sin(k+t+age*3.)+.1*age*cos(k),age*1.36);
      sparks+=(1.-age)*(1.-smoothstep(.0,.014,length(b*vec2(1.,.41))));
     }
-    gl_FragColor=vec4(c*edge+mix(vec3(3.,.63,.055),vec3(.38,1.15,2.),cold)*sparks,1.);
+    float plume=exp(-10.*length(vec2(x*1.23,y-.21)))*smoothstep(-.08,.08,q.y);
+    vec3 glow=mix(vec3(1.,.34,.05),vec3(.12,.45,1.),cold)*plume;
+    gl_FragColor=vec4(c*edge+glow+mix(vec3(3.,.63,.055),vec3(.38,1.15,2.),cold)*sparks,1.);
    }`
  })
  mesh(parent,geo,mat)
@@ -107,23 +106,35 @@ export function ossuary({skull,colliders,env,fx,block,support,stone,rock,iron,br
   arch(x,3.43,z-1.15,x,3.43,z+1.15,1.25,.156)
  }
  const places=lights.filter(l=>l.flame).map(l=>l.flame),coals=lit(0xff6920)
+ const embers=lit(0xcf3911),frame=std(0x42312b,.66,.49)
+ frame.emissive.setHex(0x381407)
  coals.color.multiplyScalar(2.85)
  for(const [i,[x,z,dx,dz]] of sconces.entries()){
   const X=x+.43*dx,Z=z+.43*dz,h=1.92+.19*Math.sin(i*13.1)
   block(iron,x,h-.51,z,dx?.105:.22,.8,dx?.22:.105)
   line(env,iron,[x,h-.8,z],[X,h-.43,Z],.045)
   line(env,wood,[X,h-.69,Z],[X,h,Z],.048,.083)
-  cyl(env,iron,X,h-.13,Z,.173,.086,.28,9)
-  cyl(env,brass,X,h-.202,Z,.129,.124,.057,9)
-  cyl(env,coals,X,h,Z,.129,.127,.04,8)
-  for(let j=0;j<7;j++){
-   const a=2*PI*j/7
-   line(env,iron,[X+.11*Math.cos(a),h-.18,Z+.11*Math.sin(a)],[X+.2*Math.cos(a),h+.115,Z+.2*Math.sin(a)],.019,.01,5)
+  // An open basket lets the hot bed show between the iron bars even
+  // when you look up at the underside from right against the pillar.
+  cyl(env,iron,X,h-.218,Z,.123,.067,.124,16)
+  cyl(env,brass,X,h-.196,Z,.126,.116,.029,16)
+  cyl(env,embers,X,h-.091,Z,.128,.086,.157,14)
+  cyl(env,coals,X,h-.025,Z,.125,.121,.057,14)
+  for(const [y,r] of [[-.147,.117],[-.035,.153],[.008,.165]]){
+   mesh(env,new T.TorusGeometry(r,.012,6,24),frame,X,h+y,Z).rotation.x=PI/2
   }
-  places.push([X,h,Z])
-  const halo=glow(fx,X,h+.24,Z,0xff6d19,2.5,3.34,.58)
-  lights.push({x:X+dx*.19,y:h+.32,z:Z+dz*.19,p:17.8,color:0xff862c,r:5.18,halo})
-  pool(fx,X+.38*dx,Z+.38*dz,3.2,3.2,0xfa5310,.067)
+  for(let j=0;j<12;j++){
+   const a=2*PI*j/12,u=Math.cos(a),v=Math.sin(a)
+   const pin=(r,y)=>[X+r*u,h+y,Z+r*v]
+   line(env,frame,pin(.111,-.17),pin(.168,.016),.021,.013,6)
+   if(!(j%2)){
+    line(env,frame,pin(.167,.006),pin(.185,.092),.014,.006,6)
+    line(env,brass,pin(.15,-.035),pin(.172,-.035),.012,.009,8)
+   }
+  }
+  const flame=[X,h,Z,.89]
+  places.push(flame)
+  lights.push({x:X+dx*.16,y:h+.28,z:Z+dz*.16,p:11.4,color:0xff9a49,r:6.8,flame})
  }
  const clock=flames(fx,places)
  return t=>{clock.value=t}

@@ -96,6 +96,29 @@ const {handling}=await import('./docs/handling.js')
 const {bats}=await import('./docs/bats.js')
 const {V}=await import('./docs/scene.js')
 {
+ const {illumination,skylight}=await import('./docs/illumination.js')
+ const {Scene,ShaderLib,MeshStandardMaterial,Mesh}=await import('./docs/three.js')
+ // Daylight reaches further through the open door than through its jambs.
+ assert.ok(skylight(24,4.5)>skylight(24,2)+.4)
+ assert.ok(skylight(18,4.5)>.95&&skylight(31,4.5)<.02)
+ assert.ok(skylight(31,10)>.95&&skylight(12,-32)<.06)
+ for(const [z,x0,x1] of [[4.5,18,31],[-20,14,28],[-32,12,30]]){
+  for(let x=x0;x<x1;x+=.05)assert.ok(Math.abs(skylight(x,z)-skylight(x+.05,z))<.014)
+ }
+ const test=new Scene(),lamp={x:0,y:2,z:0,r:6,flame:[0,2,0]}
+ const mask=illumination(test,[lamp],[{x:2,z:0,w:.36,d:1,h:4}])
+ assert.equal(lamp.visible(1,0),1)
+ assert.equal(lamp.visible(3,0),0)
+ assert.equal(lamp.visible(3,3),1)
+ const m=new MeshStandardMaterial(),shader={uniforms:{},fragmentShader:ShaderLib.standard.fragmentShader}
+ test.add(new Mesh(undefined,m));mask.prepare();mask.prepare()
+ m.onBeforeCompile(shader)
+ assert.equal(shader.uniforms.lightField.value,test.userData.lightField)
+ assert.match(shader.fragmentShader,/directLight.color \*= area.g/)
+ assert.match(shader.fragmentShader,/texture2D\(lampShadow/)
+ console.log('Local daylight, both doorways, fire occlusion and shader bindings passed')
+}
+{
  const {lightning}=await import('./docs/storm.js')
  const {weatherSamples,weatherRate}=await import('./docs/weather-audio.js')
  const samples=weatherSamples()

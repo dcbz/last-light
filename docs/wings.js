@@ -40,7 +40,7 @@ export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,b
     cyl(env,iron,X,2.84,Z,.012,.156,.161,6)
     piece(a+s*.41,1.96,side*.46,.1,.189,.49,iron)
     const warm=z===-15||z===-12,nx=across?0:side,nz=across?side:0
-    lights.push({x:X+.24*nx,y:2.54,z:Z+.24*nz,nx,nz,p:warm?7.8:6.6,r:6.7,
+    lights.push({x:X+.24*nx,y:2.54,z:Z+.24*nz,p:warm?7.8:6.6,r:6.7,
      color:warm?0xff9345:0x79b7ed,flame:[X,2.37,Z,.52,warm?0:1]})
    }
   }
@@ -183,6 +183,6 @@ export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,b
  for(const [X,Z] of braziers){
   for(let k of [-1,1])line(env,iron,[X+.39*k,5.66,Z],[X,3.55,Z],.021)
   cyl(env,iron,X,3.42,Z,.37,.23,.23,9)
-  cyl(env,ember,X,3.56,Z,.289,.23,.084,9);glow(fx,X,3.61,Z,0xff7119,3,2,.72)
+  cyl(env,ember,X,3.56,Z,.289,.23,.084,9);glow(fx,X,3.61,Z,0xff8228,1.42,1.12,.29)
  }
 }

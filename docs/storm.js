@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import {handheld} from './touch.js'
-import {sector} from './layout.js'
+import {skylight} from './illumination.js'
 
 const smooth=T.MathUtils.smoothstep
 function randomSequence(seed){
@@ -177,10 +177,12 @@ export function storm(scene,gaps,sky){
  }
  return (renderer,t,eye,enabled,sound)=>{
   const {side,intensity}=strike(t,enabled,sound)
-  const zone=sector(eye.x,eye.z)
-  const power=intensity*(1-.88*smooth(-eye.z,14.75,17))*(zone===3?0:1)
+  // Rain stays in the courtyard when seen through the ossuary doorway.
+  // The local sky mask handles shelter on each receiver, not a room switch.
+  const north=smooth(-eye.z,13,20)
+  const power=intensity*(1-.81*north)*(1-smooth(eye.x,28,36)*(1-smooth(eye.z,6,8)))
   scene.fog.color.lerp(litFog,power*.65)
-  rain(t,power,zone===3)
+  rain(t,power,eye.z< -33||eye.x>42)
   sky.material.uniforms.flash.value=power
   sky.material.uniforms.sideSign.value=side
   for(const [i,arc] of forks.entries()){
@@ -191,10 +193,10 @@ export function storm(scene,gaps,sky){
    }
   }
   bolt.intensity=power*10.6
-  bolt.target.position.set(zone===1?16:0,2,zone===2?-20:0)
+  bolt.target.position.set(16*smooth(eye.x,7,15),2,-20*north)
   bolt.position.set(side*.69,.46,-.85).multiplyScalar(30).add(bolt.target.position)
   // Warm the depth shader on the first draw, well before the first flash.
   if(!primed||power>.005)shadows(renderer)
-  return power
+  return power*skylight(eye.x,eye.z)
  }
 }

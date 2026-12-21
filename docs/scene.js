@@ -3,7 +3,8 @@ import {charnel} from './bone.js'
 import {storm} from './storm.js'
 import {glassLight} from './scenery.js'
 import {dusk,particles} from './atmosphere.js'
-import {ossuary,darkness} from './ossuary.js'
+import {illumination,skylight,lampCount} from './illumination.js'
+import {ossuary} from './ossuary.js'
 import {buildAnnexes} from './annex.js'
 import {wings,braziers} from './wings.js'
 import * as T from './three.js'
@@ -292,7 +293,7 @@ export function cathedral(scene){
  }
  function candles(x,z,y,n){
  let high=0;for(let i=0;i<n;i++){let h=rand(.13,.47),a=x+rand(-.3,.3),b=z+rand(-.24,.24);high=Math.max(h,high);cyl(env,wax,a,y+h/2,b,.045,.05,h,8);oval(env,flame,a,y+h+.06,b,.029,.079,.029)}
- glow(fx,x,y+high,z,0xff8f23,1.15,1.1,.39);pool(fx,x,z,2.55,2.55,0xff8422,.32,y+.017)
+ glow(fx,x,y+high,z,0xffa254,.82,.87,.151);pool(fx,x,z,2.55,2.55,0xff8422,.158,y+.017)
  }
  for(let s of [-1,1])block(stone,-10.35,1.93,14.24*s,.7,2.76,1.54)
  // Longitudinal timbers under the damaged roof support the hanging hunters.
@@ -378,7 +379,7 @@ export function cathedral(scene){
  compact(env)
  batchPanels(scene,shutters)
  const ambient=new T.HemisphereLight(0xa7c4e3,0x463c47,1.06);scene.add(ambient)
- const sun=new T.DirectionalLight(0xffbc79,3.1);sun.position.set(-.37,24,14.58);sun.target.position.set(5,0,-5);scene.add(sun.target);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-25,right:25,top:22,bottom:-22,near:.1,far:61});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
+ const sun=new T.DirectionalLight(0xffbc79,3.5);sun.position.set(-.37,24,14.58);sun.target.position.set(5,0,-5);scene.add(sun.target);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-25,right:25,top:22,bottom:-22,near:.1,far:61});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
  for(let [x,y,z,p] of [[0,2.6,-11,38],[-8,3,5,30],[7,1.8,1,13],[0,4,11,9],[-8,3,-5,27]]){
   lights.push({x,y,z,p,r:10,color:0xff9b50})
  }
@@ -391,48 +392,53 @@ export function cathedral(scene){
  const motes=particles(dust,braziers)
  scene.add(motes)
  // Keep the number of GPU lights fixed, including on the phone. Torches
- // beyond the nearest ten still draw flames, embers and spill on the floor.
- const lamps=Array.from({length:10},()=>{
+ // beyond the nearest ten retain their baked bounce on the stone.
+ // Keep these first among the unshadowed point lights. The same slot
+ // index selects the lamp and its visibility tile in the material shader.
+ const lamps=Array.from({length:lampCount},()=>{
   const l=new T.PointLight(0,0,10,2);scene.add(l);return l
  })
  for(const [i,l] of lights.entries())l.phase=i*7.33
- const dayFog=scene.fog.color.clone(),nightFog=new T.Color(0x020101)
- return {colliders,shutters,mounts,weather,animate(t,escaped,dt,eye){
-  const dark=darkness(eye.x,eye.z)
+ const dayFog=scene.fog.color.clone()
+ const lighting=illumination(scene,lights,colliders)
+ const firelight={direction:new V(),warm:0,cold:0}
+ return {colliders,shutters,mounts,weather,lighting,firelight,animate(t,escaped,dt,eye){
+  const dark=1-skylight(eye.x,eye.z)
   skyMesh.position.copy(eye)
   skyMesh.material.uniforms.clock.value=t
   fire(t);updateSkulls(eye)
-  scene.fog.color.copy(dayFog).lerp(nightFog,dark)
-  scene.fog.density=.031+.063*dark
-  sun.intensity=3.5*(1-dark)
-  fill.intensity=.88*(1-dark)
+  scene.fog.color.copy(dayFog)
+  firelight.direction.set(0,0,0);firelight.warm=firelight.cold=0
   swing=escaped?Math.min(1,swing+dt*.74):0
   const reveal=T.MathUtils.smoothstep(swing,0,1)
   for(const {leaf,s} of doors)leaf.rotation.y=s*reveal*1.47
   yard.visible=spill.visible=opening.visible=reveal>0
   opening.material.opacity=.51*reveal
   horizon.material.opacity=.9*reveal
-  ambient.intensity=(.91-.35*reveal)*(1-dark)+.002*dark
+  ambient.intensity=.91-.35*reveal
   motes.material.uniforms.clock.value=t
   for(const l of lights){
    const phase=l.phase
-   const flutter=.96+.108*Math.sin(t*9+phase)+.07*Math.sin(t*17.8-phase)+.057*Math.cos(t*26.4+phase)
-   l.power=l.p*(l.halo||l.flame?flutter:.98+.04*Math.sin(t*9+phase)+.03*Math.sin(t*18+phase))
-   if(l.halo)l.halo.material.opacity=.6*flutter
-   l.range=Math.hypot(l.x-eye.x,l.z-eye.z,(l.y-eye.y)*.55)
-   // Doorway sconces face away from the wall. Hand their slots back
-   // gradually when the viewer crosses to the other side of the jamb.
-   if(l.nx!==undefined){
-    const side=(eye.x-l.x)*l.nx+(eye.z-l.z)*l.nz
-    const visible=T.MathUtils.smoothstep(side,-1.85,-.08)
-    l.power*=visible;l.range+=9*(1-visible)
+   const flutter=.979+.058*Math.sin(t*7+phase)+.042*Math.sin(t*13.8-phase)+.032*Math.cos(t*19.4+phase)
+   l.power=l.p*(l.flame?flutter:1)
+   const dx=l.x-eye.x,dy=l.y-eye.y,dz=l.z-eye.z
+   l.range=Math.hypot(dx,dz,dy*.55)
+   if(l.flame&&l.range<l.r){
+    const direct=l.visible(-dx,-dz)
+    const w=(.12+.88*direct)*l.power*(1-T.MathUtils.smoothstep(l.range,1,l.r))/(1.6+dx*dx+dy*dy+dz*dz)
+    if(l.flame[4])firelight.cold+=w
+    else firelight.warm+=w
+    firelight.direction.x+=dx*w;firelight.direction.y+=dy*w;firelight.direction.z+=dz*w
    }
   }
   lights.sort((a,b)=>a.range-b.range)
   // Fade out lights before a slot is reassigned at the edge of the budget.
-  const cutoff=lights[10].range
+  const cutoff=lights[lampCount].range
   for(const [i,lamp] of lamps.entries()){
    const l=lights[i]
+   const mask=lighting.slots[i]
+   if(l.mask)mask.copy(l.mask)
+   else mask.set(0,0,0,0)
    lamp.position.set(l.x,l.y,l.z)
    lamp.color.setHex(l.color);lamp.distance=l.r
    lamp.intensity=l.power*T.MathUtils.smoothstep(cutoff-l.range,0,1.55)

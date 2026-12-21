@@ -37,6 +37,8 @@ An escape earns cash, a random item and a talent point. Death pays a smaller sha
 | --- | --- |
 | ![Three seals suspended around a bronze bell above the cloister](docs/tower.webp) | ![A ward surrounds the sarcophagus in the lower crypt](docs/lower-crypt.webp) |
 
+[Walk from the cloister into the torchlit ossuary and back](https://dcbz.github.io/last-light/torchlight.mp4). This silent ten-second capture uses a scripted camera in the game. The courtyard stays bright through the doorway, while the pillars break up the firelight on the stone floor. Only sunlight through a breach burns vampires.
+
 [Watch the storm roll in](https://dcbz.github.io/last-light/storm.mp4). This 10-second in-engine montage contains lightning flashes. It uses staged encounters, slowed attacks and the game's rain and thunder with the HUD hidden.
 
 Rain falls through the broken roof and into the cloister. When lightning strikes, look for a moving shadow across the stone before the thunder reaches you. Lightning reveals vampires without burning them. **Settings → Lightning flashes** turns off the flashes while keeping rain and thunder. Flashes default to off when your device requests reduced motion.

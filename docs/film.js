@@ -6,7 +6,9 @@ import {weather,air} from './atmosphere.js'
 // All tiers use one world depth sample for the air. Only desktop adds AO.
 export function film(renderer,pref){
  const full=!handheld && renderer.extensions?.has('EXT_color_buffer_float')
- const format={type:full?T.HalfFloatType:T.UnsignedByteType}
+ // Eight-bit linear targets lose almost all shadow gradations. sRGB attachments
+ // encode on write and decode on sampling, leaving the lighting math linear.
+ const format=full?{type:T.HalfFloatType}:{type:T.UnsignedByteType,colorSpace:T.SRGBColorSpace}
  const combined=new T.WebGLRenderTarget(1,1,format)
  const world=new T.WebGLRenderTarget(1,1,{...format,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
  const bloom=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{...format,depthBuffer:false}))
@@ -20,7 +22,7 @@ export function film(renderer,pref){
  })
  const aerial=pass({
   frame:{value:world.texture},depthMap:{value:world.depthTexture},mist:{value:weather()},
-  inverseLens:{value:null},viewWorld:{value:null},darkness:{value:0},occlusion:{value:false}
+  inverseLens:{value:null},viewWorld:{value:null},darkness:{value:0},field:{value:null},localLight:{value:false},occlusion:{value:false}
  },`
   ${air}
   uniform bool occlusion;
@@ -32,7 +34,7 @@ export function film(renderer,pref){
    return 1./(inverseLens[2][3]*z+inverseLens[3][3]);
   }
   void main(){
-   vec3 c=texture2D(frame,uv0).rgb;
+   vec3 c=clamp(texture2D(frame,uv0).rgb,0.,24.);
    float d=depth(uv0);
    float occ=0.;
    if(occlusion){
@@ -52,6 +54,13 @@ export function film(renderer,pref){
   uniform sampler2D source;uniform vec2 direction;uniform float threshold;
   vec3 light(vec2 uv){
    vec3 v=texture2D(source,uv).rgb;
+   if(threshold>.5){
+    // Prefilter the quarter-resolution bloom. A hot point must not flash
+    // in and out as it crosses the gaps between downsampled texels.
+    vec2 p=px*1.13;
+    v=(v*2.+texture2D(source,uv+p).rgb+texture2D(source,uv-p).rgb
+      +texture2D(source,uv+vec2(-p.x,p.y)).rgb+texture2D(source,uv+vec2(p.x,-p.y)).rgb)/6.;
+   }
    return min(v,vec3(4.))*mix(1.,smoothstep(.29,1.08,max(v.r,max(v.g,v.b))),threshold);
   }
   void main(){
@@ -60,30 +69,32 @@ export function film(renderer,pref){
    c+=(light(uv0+direction*3.231)+light(uv0-direction*3.231))*.0705;
    gl_FragColor=vec4(c,1.);
   }`)
- const grade=pass({frame:{value:combined.texture},glowTex:{value:bloom[1].texture},strength:{value:0},dark:{value:0}},`
-  uniform sampler2D frame,glowTex;uniform float strength,dark;
+ const grade=pass({frame:{value:combined.texture},glowTex:{value:bloom[1].texture},strength:{value:0}},`
+  uniform sampler2D frame,glowTex;uniform float strength;
   float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
   void main(){
-   vec3 c=texture2D(frame,uv0).rgb;
+   vec3 c=clamp(texture2D(frame,uv0).rgb,0.,24.);
    vec3 up=texture2D(frame,uv0+vec2(0.,px.y)).rgb;
    vec3 dn=texture2D(frame,uv0-vec2(0.,px.y)).rgb;
    vec3 rt=texture2D(frame,uv0+vec2(px.x,0.)).rgb;
    vec3 lt=texture2D(frame,uv0-vec2(px.x,0.)).rgb;
-   vec3 avg=(up+dn+rt+lt)*.25;
+   vec3 avg=clamp((up+dn+rt+lt)*.25,0.,24.);
    float diff=abs(lum(avg)-lum(c));
-   c=mix(max(c+(c-avg)*.16,0.),avg,.38*smoothstep(.06,.3,diff));
+   // Limit sharpening to low contrast detail. Preserve tiny highlights,
+   // without punching black pinholes into the light beside them.
+   vec3 detail=clamp((c-avg)*.12,-c*.10,c*.12);
+   c=mix(c+detail,avg,.28*smoothstep(.06,.33,diff));
    c+=texture2D(glowTex,uv0).rgb*strength;
    vec2 mid=uv0-.5;
    c*=1.15-.64*dot(mid,mid);
    c=mix(vec3(lum(c)),c,.86);
    c=max(c,vec3(0.));
    c=c*(2.36*c+.17)/(c*(2.26*c+.83)+.178);
-   c=max(c-vec3(.0023*dark),vec3(0.));
-   c+=vec3(.002,.0037,.0057)*(1.-dark)*(1.-smoothstep(0.,.14,lum(c)));
+   c+=vec3(.00055,.00078,.00125)*(1.-smoothstep(0.,.12,lum(c)));
    gl_FragColor=vec4(c,1.);
    #include <colorspace_fragment>
    float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))+floor(time*24.)*.139));
-   gl_FragColor.rgb+=(noise-.5)*.022;
+   gl_FragColor.rgb+=(noise-.5)*.005*(1.-smoothstep(.28,.78,lum(c)));
   }`)
  function draw(mat,target){
   quad.material=mat;renderer.setRenderTarget(target);renderer.render(quad,camera)
@@ -96,7 +107,8 @@ export function film(renderer,pref){
    for(let b of bloom)b.setSize(Math.max(1,x>>2),Math.max(1,y>>2))
   },
   render(scene,cam,rig,view,t,dark=0){
-   grade.uniforms.dark.value=dark
+   aerial.uniforms.localLight.value=!!scene.userData.lightField
+   aerial.uniforms.field.value=scene.userData.lightField??null
    time.value=t
    renderer.setRenderTarget(world);renderer.clear();renderer.render(scene,cam)
    aerial.uniforms.occlusion.value=!!full&&pref.quality>=1
@@ -106,12 +118,12 @@ export function film(renderer,pref){
    draw(aerial,combined)
    renderer.clearDepth();renderer.render(rig,view)
    if(pref.quality>=1){
-    direction.value.set(5*px.value.x,0);blur.uniforms.source.value=combined.texture;blur.uniforms.threshold.value=1
+    direction.value.set(3.05*px.value.x,0);blur.uniforms.source.value=combined.texture;blur.uniforms.threshold.value=1
     draw(blur,bloom[0])
-    direction.value.set(0,5*px.value.y);blur.uniforms.source.value=bloom[0].texture;blur.uniforms.threshold.value=0
+    direction.value.set(0,3.05*px.value.y);blur.uniforms.source.value=bloom[0].texture;blur.uniforms.threshold.value=0
     draw(blur,bloom[1])
    }
-   grade.uniforms.strength.value=pref.quality>=1?.245:0
+   grade.uniforms.strength.value=pref.quality>=1?.185:0
    draw(grade,null)
   }
  }
