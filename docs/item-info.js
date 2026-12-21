@@ -1,5 +1,5 @@
 import {guns,mods,tools,damageFor} from './gear.js'
-import {inventory,grades,risk,effect,damage,armor,duration,threshold} from './progression.js'
+import {inventory,grades,risk,effect,value,band,unit,perks,worn} from './progression.js'
 
 // Individual viewports keep silhouettes centered without stretching the atlas.
 const bounds=['13 42 413 237','429 27 396 267','832 40 413 249','99 315 250 312',
@@ -12,32 +12,42 @@ export function icon(id){
 export const name=id=>id===11?'Oak stake':inventory[id]
 export const grade=t=>t?grades[t]:'Standard issue'
 const fmt=n=>Number(n.toFixed(2))
-export function details(id,t,profile,modified=false){
+export function details(id,t,profile,modified=false,piece){
+ const n=value(id,piece?.stat||0)
+ const current=worn(profile,id)
+ const delta=piece&&piece!==current?n-value(id,current?.stat||0):null
  const rows=[],label=modified?mods[id].label:name(id)
  let note
  if(id<3){
   const gun=modified?{...guns[id],...mods[id]}:guns[id]
-  const hit=zone=>fmt(damageFor(id,zone,1,modified)*(1+damage[t]/100))
+  const hit=zone=>fmt(damageFor(id,zone,1,modified)*(1+n/100))
   const pellets=id===2&&!modified?' × 10':''
   rows.push(['Body hit',hit('body')+pellets],['Headshot',hit('head')+pellets],['Magazine',gun.cap],
    ['Reload',fmt(gun.reload*(1-profile.ranks[0]*.08))+' s'])
   note=gun.desc
  }else if(id===3){
-  rows.push(['Damage blocked',armor[t]+'%'],['Health',100])
+  rows.push(['Damage blocked',n+'%'],['Health',100])
   note='Reduces damage from strikes, bites and thralls.'
  }else if(id<8){
   const tool=tools[id-4]
-  rows.push(['Charges',tool.count],['Duration',tool.time+duration[t]+' s'])
-  note=tool.desc.replace(tool.time+'s',tool.time+duration[t]+'s')
+  rows.push(['Charges',tool.count],['Duration',tool.time+n+' s'])
+  note=tool.desc.replace(tool.time+'s',tool.time+n+'s')
  }else if(id===11){
   rows.push(['Healing',15+profile.ranks[1]*5+' HP'],['Uses','Unlimited'])
   note='Finish a downed vampire at close range. Always carried with four holy water flasks.'
  }else{
-  rows.push(['Traps',3],id===8?['Knockdown',5+duration[t]+' s']:['Kill threshold',50+threshold[t]+'% HP'])
+  rows.push(['Traps',3],id===8?['Knockdown',5+n+' s']:['Kill threshold',50+n+'% HP'])
   note=id===8?'Drops nearby vampires and burns thralls. Stake them before they rise.':'Kills one weakened vampire. Healthy targets pass safely.'
  }
+ if(piece){
+  const [lo,hi]=band(id,t)
+  rows.push(['Grade range',value(id,lo)+'–'+value(id,hi)+unit(id)+(id===9?' bonus':'')])
+  if(delta!=null)rows.push(['vs '+(current?grades[current.t]:'issue')+' '+name(id),(delta>0?'+':'')+fmt(delta)+unit(id)])
+ }
  rows.push(['Loss on death',risk[t]+'%'])
- return '<div class="itemTitle">'+icon(id)+'<div><small>'+(id===11?'Permanent':grade(t))+'</small><strong>'+label+'</strong></div></div>'+
-  (t?'<div class="affix">'+effect(id,t)+'</div>':'')+
+ return '<div class="itemTitle">'+icon(id)+'<div><small>'+(id===11?'Permanent':grade(t)+(piece?.source==='bounty'?' · Bounty':''))+'</small><strong>'+label+'</strong></div></div>'+
+  (piece?'<div class="affix">'+effect(id,piece.stat)+(piece.tempered?' · Tempered':'')+'</div>':'')+
+  perks(piece).map(([title,text])=>'<p class="perk"><b>'+title+'</b> '+text+'</p>').join('')+
+  (delta!=null&&current?'<p class="current">Equipped · '+effect(id,current.stat)+' '+perks(current).map(v=>v[0]).join(' / ')+'</p>':'')+
   '<dl>'+rows.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('')+'</dl><p>'+note+'</p>'
 }

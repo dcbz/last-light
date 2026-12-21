@@ -16,7 +16,7 @@ export function skylight(x,z){
  const vault=lerp(north,s(x,16.7,24.6),link)
  const roof=lerp(door,vault,crypt)
  const outside=1-.58*crypt
- const sky=lerp(outside,.009,roof)
+ const sky=lerp(outside,.009+.15*s(x,40,46),roof)
  const cellar=1-s(z,-27,-24.6)
  return lerp(lerp(sky,1,south),.009+.039*(1-s(x,14,24)),cellar)
 }
@@ -24,14 +24,14 @@ export function skylight(x,z){
 // Store a soft visibility mask per wall lamp. Sample the actual wall, pier
 // and screen footprints once at load time instead of rendering shadow maps
 // for ten moving light slots every frame. Movable enemies are receivers.
-const tile=64
+const fieldSize=304,tile=64
 function bake(lights,colliders){
  const fires=lights.filter(l=>l.flame)
  const side=Math.ceil(Math.sqrt(fires.length)),width=side*tile
  const masks=new Uint8Array(width*width)
- const field=new Uint8Array(256*256*4)
- for(let j=0;j<256;j++)for(let i=0;i<256;i++){
-  const x=(i+.5)/4-16,z=(j+.5)/4-40,k=(j*256+i)*4
+ const field=new Uint8Array(fieldSize*fieldSize*4)
+ for(let j=0;j<fieldSize;j++)for(let i=0;i<fieldSize;i++){
+  const x=(i+.5)/4-16,z=(j+.5)/4-40,k=(j*fieldSize+i)*4
   const sky=skylight(x,z)
   field[k]=Math.round(255*sky)
   field[k+1]=Math.round(255*s(sky,.25,1))
@@ -67,11 +67,11 @@ function bake(lights,colliders){
   // time light budget. Restrict it to this side of the masonry.
   for(let j=Math.floor((l.z+40-l.r)*4);j<=(l.z+40+l.r)*4;j++)
    for(let i=Math.floor((l.x+16-l.r)*4);i<=(l.x+16+l.r)*4;i++){
-    if(i<0||j<0||i>=256||j>=256)continue
+    if(i<0||j<0||i>=fieldSize||j>=fieldSize)continue
     const dx=(i+.5)/4-16-l.x,dz=(j+.5)/4-40-l.z
     const w=Math.max(0,1-(dx*dx+dz*dz)/(l.r*l.r))
     if(!w||!lit(dx,dz))continue
-    const k=(j*256+i)*4+(l.flame[4]?3:2)
+    const k=(j*fieldSize+i)*4+(l.flame[4]?3:2)
     field[k]=Math.min(255,field[k]+Math.round(216*w*w))
    }
  }
@@ -80,7 +80,7 @@ function bake(lights,colliders){
   t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true
   return t
  }
- return {sky:texture(field,256,T.RGBAFormat),shadows:texture(masks,width,T.RedFormat)}
+ return {sky:texture(field,fieldSize,T.RGBAFormat),shadows:texture(masks,width,T.RedFormat)}
 }
 
 // Modify only the cathedral's lit materials. Preserve skin, damage and
@@ -121,7 +121,7 @@ export function illumination(scene,lights,colliders){
      .replace('max( pow( lightDistance, decayExponent ), 0.01 )','(pow( lightDistance, decayExponent ) + .125)'))
     .replace('#include <lights_fragment_begin>',`
      vec2 floorPos=(cameraPosition-vViewPosition*mat3(viewMatrix)).xz;
-     vec4 area=texture2D(lightField,(floorPos+vec2(16.,40.))/64.);
+     vec4 area=texture2D(lightField,(floorPos+vec2(16.,40.))/${fieldSize/4}.);
      ${begin}
      irradiance=irradiance*area.r+vec3(.158,.047,.013)*area.b+vec3(.025,.066,.125)*area.a;
     `)

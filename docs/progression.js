@@ -1,81 +1,203 @@
 import {guns,snares,tools} from './gear.js'
+import {hunts} from './contracts.js'
 
 export const grades=['Issue','White','Green','Blue','Purple','Red']
-export const price=[0,100,250,550,1100,2400],risk=[0,15,20,25,30,35]
-export const casePrice=200,odds=[0,43,30,17,8,2]
-export const damage=[0,5,10,16,23,32],armor=[0,6,11,16,22,30]
-export const duration=[0,1,2,3,4,6],threshold=[0,3,6,9,12,16]
+export const price=[0,100,250],risk=[0,15,20,25,30,35]
+export const resale=[0,30,75,150,300,600],casePrice=200,odds=[0,52,38,10,0,0]
 export const inventory=[...guns,{name:'Hunter armor'},...tools,...snares].map(item=>item.name)
 export const talents=[
  ['Quick hands','Reload 8% faster per rank'],
  ['Fortitude','Recover 5 more health per hand stake per rank'],
  ['Iron will','Break holds 12% faster per rank']
 ]
-export function effect(id,t){
- if(id<3)return '+'+damage[t]+'% damage'
- if(id===3)return '−'+armor[t]+'% damage taken'
- if(id===9)return 'Kills at ≤'+(50+threshold[t])+'% health'
- return '+'+duration[t]+'s '+(id===8?'knockdown':'duration')
-}
 export const slots=load=>[load.primary,load.secondary,3,4+load.tool,8+load.trap]
 export const saveKey='lastLightHunter1'
+// A key's last two digits identify the model and grade. Small keys are
+// reserved for free issue gear and for shop previews, never owned rolls.
+export const code=(id,t)=>id*grades.length+t
+export const item=key=>({id:Math.floor((key%100)/grades.length),t:(key%100)%grades.length})
 const count=n=>Number.isSafeInteger(n)&&n>=0?n:0
+const pick=(n,rng)=>Math.min(n-1,Math.floor(rng()*n))
+const bands=[
+ [[0,0],[3,7],[8,13],[14,20],[21,28],[29,38]],
+ [[0,0],[4,8],[9,13],[14,19],[20,25],[26,33]],
+ [[0,0],[7,14],[15,24],[25,36],[37,49],[50,68]],
+ [[0,0],[2,4],[5,7],[8,11],[12,15],[16,20]]
+]
+const family=id=>id<3?0:id===3?1:id===9?3:2
+export const band=(id,t)=>bands[family(id)][t]
+export const unit=id=>family(id)===2?'s':'%'
+export const value=(id,n)=>family(id)===2?n/10:n
+export function effect(id,n){
+ if(id<3)return '+'+n+'% damage'
+ if(id===3)return '−'+n+'% damage taken'
+ if(id===9)return 'Kills at ≤'+(50+n)+'% health'
+ return '+'+value(id,n)+'s '+(id===8?'knockdown':'duration')
+}
+// Primary rolls and trait strength are independent. The third trait in
+// each pool only appears in a coven cache or on a legacy trophy.
+export const traits={
+ draught:['Blood draw',n=>'Vampire headshots restore '+n+' HP. Once per shot, every 3s.'],
+ douse:['Consecrated',n=>'Deal '+n+'% extra damage to soaked vampires.'],
+ harvest:['Requiem',n=>'Down a vampire to load '+n+' rounds from reserve into this weapon.'],
+ shell:['Iron collar',n=>'Reduce bite damage by '+n+'%.'],
+ reprisal:['Reprisal',n=>'After a hand stake, block the next '+n+' damage. Shields do not stack.'],
+ revive:['Last rites',n=>'Survive one fatal hit per hunt at '+n+' HP.'],
+ respite:['Field medic',n=>'Gadget activation restores '+n+' HP.'],
+ surge:['Overdrive',n=>'While this gadget is active, reload '+n+'% faster.'],
+ recycle:['Reliquary',n=>(n===1?'Each hand stake restores':'Every two hand stakes restore')+' one spent gadget charge.'],
+ tithe:['Tithe',n=>'A triggered trap heals you for '+n+' HP.'],
+ vigil:['Vigil',n=>'A triggered trap shields you for up to '+n+' damage. Shields do not stack.'],
+ font:['Holy spring',n=>'A triggered trap returns '+n+' spent holy water flask'+(n===1?'':'s')+'.']
+}
+const pools=[['draught','douse','harvest'],['shell','reprisal','revive'],['respite','surge','recycle'],['tithe','vigil','font']]
+const pool=id=>pools[id<3?0:id===3?1:id<8?2:3]
+export const bountyTrait=id=>traits[pool(id)[2]][0]
+function power(type,t,r){
+ const n=t*2+pick(4,r)
+ return ({draught:2+Math.floor(n/2),douse:9+n*3,harvest:1+Math.floor(n/4),shell:20+n*4,
+  reprisal:5+n*2,revive:9+n*2,respite:4+n*2,surge:6+n*2,recycle:t>=4?1:2,tithe:4+n*2,vigil:6+n*2,font:t>=4?2:1})[type]
+}
+export const perks=p=>Object.entries(p?.traits||{}).map(([k,n])=>[traits[k][0],traits[k][1](n)])
+function roll(id,t,random,source){
+ const [lo,hi]=band(id,t),stat=lo+pick(hi-lo+1,random)
+ const bounty=source==='bounty',options=pool(id).slice(0,bounty||source==='hunt'?3:2),effects={}
+ const n=t>=4?2:t>1?1:0
+ for(let i=0;i<n;i++){
+  const [type]=options.splice(bounty&&i===0?2:pick(options.length,random),1)
+  effects[type]=power(type,t,random)
+ }
+ return {id,t,stat,traits:effects,source}
+}
+function add(h,p){
+ const key=100*(h.serial++)+code(p.id,p.t)
+ return h.gear[key]={...p,key}
+}
+function valid(p){
+ return p&&Number.isInteger(p.id)&&inventory[p.id]&&Number.isInteger(p.t)&&p.t>0&&p.t<grades.length
+}
 export function hunter(data={}){
- const stash=inventory.map((_,id)=>grades.map((_,t)=>count(data?.stash?.[id]?.[t])))
- const worn=stash.map((row,id)=>{
-  const t=count(data?.worn?.[id])
-  return row[t]?t:0
- })
- return {stash,worn,positions:Array.isArray(data?.positions)?data.positions.slice(0,inventory.length*grades.length):[],
-  cash:data?.cash===undefined?300:count(data.cash),points:count(data?.points),
-  ranks:talents.map((_,i)=>Math.min(3,count(data?.ranks?.[i])))}
+ const h={gear:{},serial:1,worn:inventory.map(()=>0),positions:[],cash:data?.cash===undefined?300:count(data.cash),
+  ranks:talents.map((_,i)=>Math.min(3,count(data?.ranks?.[i]))),points:count(data?.points),
+  wins:hunts.map((_,i)=>count(data?.wins?.[i])),level:0,stock:[],version:2}
+ if(data?.version===2){
+  h.serial=Math.max(1,count(data.serial))
+  for(const p of Object.values(data.gear||{})){
+   if(!valid(p)||!count(p.key)||p.key<100||p.key%100!==code(p.id,p.t))continue
+   const [lo,hi]=band(p.id,p.t),effects={}
+   for(const k of pool(p.id))if(count(p.traits?.[k]))effects[k]=Math.min(100,p.traits[k])
+   h.gear[p.key]={id:p.id,t:p.t,key:p.key,stat:Math.max(lo,Math.min(hi,count(p.stat))),traits:effects,source:p.source,tempered:!!p.tempered}
+   h.serial=Math.max(h.serial,Math.floor(p.key/100)+1)
+   if(data.worn?.[p.id]===p.key)h.worn[p.id]=p.key
+  }
+  if(Array.isArray(data.positions))h.positions=data.positions.slice()
+  if(Array.isArray(data.stock)&&data.stock.length===4)h.stock=data.stock.map(p=>valid(p)&&p.t<=2?rollOffer(p):null)
+  if(hunts[data.level]&&unlocked(h,data.level))h.level=data.level
+ }else if(data?.stash){
+  // Keep old bonuses exactly. Identical spares become separate pieces,
+  // with repeatable bonus traits so reloading an old save never rerolls it.
+  const old=[[0,5,10,16,23,32],[0,6,11,16,22,30],[0,10,20,30,40,60],[0,3,6,9,12,16]]
+  const mapped={}
+  let seed=493
+  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  for(let id=0;id<inventory.length;id++)for(let t=1;t<grades.length;t++){
+   const n=count(data.stash[id]?.[t])
+   if(n>100000)continue
+   for(let i=0;i<n;i++){
+    const p=add(h,{...roll(id,t,rng,'hunt'),stat:old[family(id)][t],source:'legacy'})
+    if(!h.worn[id]&&data.worn?.[id]===t)h.worn[id]=p.key
+    else mapped[code(id,t)]??=p.key
+   }
+  }
+  h.positions=(Array.isArray(data.positions)?data.positions:[]).map(k=>mapped[k]??k)
+ }
+ return h
 }
+export function worn(h,id){return h.gear[h.worn[id]]}
 export function bonuses(h,load){
- const [a,b,vest,tool,trap]=slots(load),tier=id=>h.worn[id]
- return {damage:{[a]:damage[tier(a)],[b]:damage[tier(b)]},armor:armor[tier(vest)],duration:duration[tier(tool)],
-  mine:duration[tier(trap)],stake:threshold[tier(trap)],reload:8*h.ranks[0],heal:5*h.ranks[1],struggle:12*h.ranks[2]}
+ const [a,b,vest,tool,trap]=slots(load),stat=id=>value(id,worn(h,id)?.stat||0)
+ return {damage:{[a]:stat(a),[b]:stat(b)},armor:stat(vest),duration:stat(tool),
+  mine:trap===8?stat(trap):0,stake:trap===9?stat(trap):0,reload:8*h.ranks[0],heal:5*h.ranks[1],struggle:12*h.ranks[2],
+  weapons:{[a]:worn(h,a)?.traits,[b]:worn(h,b)?.traits},...worn(h,vest)?.traits,...worn(h,tool)?.traits,...worn(h,trap)?.traits}
 }
-export function buy(h,id,t){
- if(!h.stash[id]||!price[t]||price[t]>h.cash)return false
- h.cash-=price[t];h.stash[id][t]++
+export const fee=[0,60,140,300,650,1200]
+export function temper(h,key,random=Math.random){
+ const p=h.gear[key]
+ if(!p||p.tempered||h.cash<fee[p.t])return false
+ const [lo,hi]=band(p.id,p.t)
+ if(p.stat===hi)return false
+ h.cash-=fee[p.t];p.tempered=true
+ p.stat=Math.max(p.stat,lo+pick(hi-lo+1,random))
  return true
+}
+function rollOffer(p){
+ const [lo,hi]=band(p.id,p.t),effects={}
+ for(const k of pool(p.id).slice(0,2))if(count(p.traits?.[k]))effects[k]=Math.min(100,p.traits[k])
+ return {id:p.id,t:p.t,stat:Math.min(hi,Math.max(lo,count(p.stat))),traits:effects,source:'shop'}
+}
+export function restock(h,random=Math.random){
+ const offset=pick(2,random)
+ h.stock=[pick(3,random),3,4+pick(4,random),8+pick(2,random)].map((id,i)=>roll(id,1+(i+offset)%2,random,'shop'))
+}
+export function buy(h,index){
+ const p=h.stock[index]
+ if(!p||price[p.t]>h.cash)return null
+ h.cash-=price[p.t];h.stock[index]=null
+ return add(h,p)
+}
+export function sell(h,key,load){
+ const p=h.gear[key]
+ if(!p)return false
+ if(h.worn[p.id]===key){
+  if(!load||slots(load).includes(p.id))return false
+  h.worn[p.id]=0
+ }
+ h.cash+=resale[p.t];delete h.gear[key];return true
 }
 export function train(h,id){
  if(!h.points||!talents[id]||h.ranks[id]>=3)return false
  h.points--;h.ranks[id]++
  return true
 }
-function award(h,random){
- const id=Math.floor(random()*inventory.length)
+function award(h,random,weights,source,id=pick(inventory.length,random)){
  let draw=random()*100,t=1
- while(t<5&&draw>=odds[t])draw-=odds[t++]
- h.stash[id][t]++
- return {id,t}
+ while(t<5&&draw>=weights[t])draw-=weights[t++]
+ return add(h,roll(id,t,random,source))
 }
 export function buyCase(h,random=Math.random){
  if(h.cash<casePrice)return null
  h.cash-=casePrice
- return award(h,random)
+ return award(h,random,odds,'case')
 }
-// Settle the run once, before the debrief UI opens. Only the five
-// deployed slots can lose a copy. A spare must be equipped explicitly.
+export function unlocked(h,i){return i===0||i===1||i===2&&h.wins[1]>0}
 export function settle(h,load,stats,random=Math.random){
  const score=stats.kills*100+stats.thralls*5+stats.heads*10+(stats.rites||0)*150+
   (stats.bossSlain?400:0)+(stats.escaped?500:0)
- const cash=Math.floor(score/(stats.escaped?4:12))
- const lost=[]
- let loot=null
+ const level=hunts[stats.level]?stats.level:0,hunt=hunts[level]
+ const cash=Math.floor(score*(stats.escaped?hunt.pay/4:1/12))
+ const lost=[],loot=[]
+ let bounty=null
  if(stats.escaped){
-  loot=award(h,random);h.points++
+  h.wins[level]++;h.points+=hunt.points
+  const types=inventory.map((_,id)=>id)
+  if(stats[hunt.bounty]>=hunt.goal&&Number.isInteger(stats.focus)&&slots(load)[stats.focus]!=null){
+   const id=slots(load)[stats.focus]
+   types.splice(types.indexOf(id),1)
+   bounty=award(h,random,hunt.odds,'bounty',id)
+   loot.push(bounty)
+  }
+  for(let i=0;i<hunt.drops;i++){
+   const [id]=types.splice(pick(types.length,random),1)
+   loot.push(award(h,random,hunt.odds,'hunt',id))
+  }
  }else{
   for(const id of slots(load)){
-   const t=h.worn[id]
-   if(t&&random()*100<risk[t]){
-    h.stash[id][t]--;h.worn[id]=0
-    lost.push({id,t})
+   const p=worn(h,id)
+   if(p&&random()*100<risk[p.t]){
+    lost.push(p);delete h.gear[p.key];h.worn[id]=0
    }
   }
  }
- h.cash+=cash
- return {score,cash,loot,lost}
+ h.cash+=cash;restock(h,random)
+ return {score,cash,loot,lost,bounty,points:stats.escaped?hunt.points:0,unlocked:stats.escaped&&level===1&&h.wins[level]===1}
 }

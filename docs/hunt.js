@@ -108,6 +108,11 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  function perch(e,type){
   const p=e.g.position,s=e.side
   const room=sector(p.x,p.z)
+  if(room===4){
+   const z=clamp(hero.z+(p.z>hero.z?3:-3),-22.44,-11.6)
+   if(type==='ceiling')return {point:new V(clamp(p.x,44.6,53.4),7.18,z),normal:roof,type}
+   return {point:new V(clamp(p.x,44.5,53),4.45,z< -17?-23.25:-10.75),normal:new V(0,0,z< -17?1:-1),type}
+  }
   if(room===3){
    // Stay in the same vault. The cross walls go right up to the roof.
    const [lo,hi]=p.z< -15?[-23.4,-16.6]:p.z< -4?[-13.4,-5.6]:[-2.4,5.5]

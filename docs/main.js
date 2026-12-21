@@ -4,7 +4,8 @@ import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots} from './layout.js'
 import {guns,snares,kit,plans,tools,mods} from './gear.js'
-import {rites,lords,rollContract} from './contracts.js'
+import {grades,slots,inventory,bountyTrait} from './progression.js'
+import {rites,lords,rollContract,atLevel,hunts,bountyText} from './contracts.js'
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -131,22 +132,23 @@ window.addEventListener('keydown',e=>{
  if(code===controls.keys.fullscreen&&(!e.ctrlKey||code==='ControlLeft')&&(!e.altKey||code==='AltLeft')){e.preventDefault();fullscreen();return}
  if(code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)enterHouse()
 })
-let contract,entry=1,load=kit(0),selected=new Set()
+let contract,focus=0,entry=1,load=kit(0),selected=new Set()
 try{
  const saved=JSON.parse(localStorage.getItem('lastLightKit'))
  if(saved&&guns[saved.primary]&&guns[saved.secondary]&&saved.primary!==saved.secondary&&snares[saved.trap]){
   load=kit(saved)
+  if(Number.isInteger(saved.focus)&&saved.focus>=0&&saved.focus<5)focus=saved.focus
   if(entries[saved.entry])entry=saved.entry
   if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(i=>Number.isInteger(i)&&spots[i]).slice(0,3))
  }
 }catch{}
 const stash=locker(()=>load,save,()=>state==='brief',brief)
 function save(){
- try{localStorage.setItem('lastLightKit',JSON.stringify({...load,entry,sites:[...selected]}))}catch{}
+ try{localStorage.setItem('lastLightKit',JSON.stringify({...load,entry,focus,sites:[...selected]}))}catch{}
  if(state==='brief')draw()
 }
 function assignment(){
- if(!contract){contract=rollContract(previous);previous=contract}
+ if(!contract){previous=rollContract(previous);contract=atLevel(previous,stash.level())}
  return contract
 }
 function brief(){
@@ -169,7 +171,9 @@ function visit(id){
  })
  if(id!=='gate')return stash.open(id)
  $('#ordersBrief').textContent=contract.required.map(id=>rites[id].label).join('   ·   ')
- const pack=[['Target',lords[contract.lord].name],['Entry',entryNames[entry]],['Primary',load.modified?mods[load.primary].label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
+ const hunt=hunts[contract.level]
+ $('#departure h2').textContent=hunt.name
+ const pack=[['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Lord’s chamber',hunt.arena],['Escape',hunt.exitName],['Target',lords[contract.lord].name],['Entry',entryNames[entry]],['Primary',load.modified?mods[load.primary].label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
  $('#packList').innerHTML=pack.map(([label,value])=>'<span>'+label+'</span><b>'+value+'</b>').join('')
  panel('departure')
 }
@@ -226,13 +230,36 @@ function selectWeapon(slot,i){
 }
 function draw(){
  stash.summary()
+ const hunt=hunts[contract.level]
+ const board=$('#hunts')
+ if(!board.children.length){
+  for(const [i,stage] of hunts.entries()){
+   const b=document.createElement('button')
+   b.innerHTML='<small>0'+(i+1)+' / '+stage.rank+'</small><strong>'+stage.name+'</strong><span></span>'
+   b.onclick=()=>{contract=atLevel(contract,stash.level(i));draw()}
+   board.append(b)
+  }
+ }
+ Array.from(board.children).forEach((b,i)=>{
+  b.setAttribute('aria-pressed',String(i===contract.level))
+  b.disabled=!stash.available(i)
+  const wins=stash.wins(i)
+  b.querySelector('span').textContent=b.disabled?'Clear Veteran':wins?'✓ '+wins+' clear'+(wins===1?'':'s'):hunts[i].drops+' drops'
+ })
+ $('#huntRule').textContent=hunt.rule
+ $('#huntPay').textContent=hunt.pay+'× pay  ·  '+hunt.drops+' drops  ·  '+hunt.points+' PT  ·  '+hunt.odds.map((n,i)=>n?grades[i]+' '+n+'%':'').filter(Boolean).join(' / ')
+ $('#bountyGoal').textContent=bountyText(hunt)+' and extract for an extra drop with '+bountyTrait(slots(load)[focus])
+ const target=$('#bountyTarget')
+ target.innerHTML=slots(load).map((id,i)=>'<option value="'+i+'">'+inventory[id]+'</option>').join('')
+ target.value=focus
+ target.onchange=()=>{focus=+target.value;save()}
  const weapons=guns.map(g=>g.name)
  const preset=plans.findIndex(p=>p.entry===entry&&Object.keys(load).every(k=>p[k]===load[k])&&p.sites.length===selected.size&&p.sites.every(i=>selected.has(i)))
  choices('plans',plans.map(p=>p.name),preset,i=>{
   const p=plans[i];entry=p.entry;load=kit(p);selected=new Set(p.sites)
  })
  $('#assignment').innerHTML=contract.required.map((id,i)=>'<span><b>0'+(i+1)+'</b>'+rites[id].label+'</span>').join('')+'<span><b>HUNT</b>'+lords[contract.lord].name+'</span>'
- $('#strategy').textContent=plans[preset]?.hint||'Complete the three rites in any order, then enter the upper crypt. Escape through the south doors.'
+ $('#strategy').textContent=plans[preset]?.hint||'Finish the three marked rites in any order. Choose an entry and place up to three traps.'
  choices('entry',entryNames,entry,i=>entry=i)
  choices('load',weapons,load.primary,i=>selectWeapon('primary',i))
  choices('second',weapons,load.secondary,i=>selectWeapon('secondary',i))
@@ -254,17 +281,19 @@ function elapsed(seconds){
  return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
 }
 function finish(stats){
+ const hunt=hunts[stats.level]||hunts[0]
  contract=null;stash.finish(stats)
  screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
- $('#end p').textContent=stats.escaped?stats.boss+' is dead. You made it out of St. Vesper before nightfall.':stats.bossSlain?'The horde caught you. Use holy water to clear the route to the south doors.':'The rite continues. Try the other approach or use the bell to stagger the pack.'
+ $('#end p').textContent=hunt.name+' · '+hunt.rank+'  /  '+(stats.escaped?stats.boss+' is dead. Select a drop to inspect it.':stats.bossSlain?'The horde caught you. Clear a path to the '+hunt.exitName.toLowerCase()+' with holy water.':'The rite continues. Try a different approach or use the bell to stagger the pack.')
  let best=0
+ const bestKey='lastLightRitualTime'+(stats.level||'')
  try{
-  best=Number(localStorage.getItem('lastLightRitualTime'))||0
+  best=Number(localStorage.getItem(bestKey))||0
   if(stats.escaped&&(!best||stats.time<best)){
-   best=stats.time;localStorage.setItem('lastLightRitualTime',String(best))
+   best=stats.time;localStorage.setItem(bestKey,String(best))
   }
  }catch{}
- const results=[['Rites complete',(stats.rites||0)+' / 3'],[stats.boss,stats.bossSlain?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Gadget uses',stats.gadgets],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
+ const results=[['Bounty',bountyText(hunt,stats)],['Rites complete',(stats.rites||0)+' / 3'],[stats.boss,stats.bossSlain?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Gadget uses',stats.gadgets],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
  if(best)results.push(['Fastest escape',elapsed(best)])
  $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
@@ -274,7 +303,7 @@ $('#depart').onclick=$('#deploy').onclick=async()=>{
  $('#brief').inert=true
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
  try{if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
- screen('play');game.start(entries[entry],{...load,contract,bonuses:stash.bonuses()},[...selected].map(i=>spots[i]));sound('start')
+ screen('play');game.start(entries[entry],{...load,contract,focus,bonuses:stash.bonuses()},[...selected].map(i=>spots[i]));sound('start')
  }catch(e){console.error(e);screen('brief');$('#weaponNote').textContent='Unable to start 3D rendering. Enable WebGL 2 or try another browser.'}
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }

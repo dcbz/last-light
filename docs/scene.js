@@ -4,6 +4,7 @@ import {storm} from './storm.js'
 import {glassLight} from './scenery.js'
 import {dusk,particles} from './atmosphere.js'
 import {illumination,skylight,lampCount} from './illumination.js'
+import {foundry} from './foundry.js'
 import {ossuary} from './ossuary.js'
 import {buildAnnexes} from './annex.js'
 import {wings,braziers} from './wings.js'
@@ -372,6 +373,7 @@ export function cathedral(scene){
  const {skull,finish}=charnel(scene)
  wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
  buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floor,arch,candles,colliders,lights,cloth})
+ const forge=foundry({scene,block,support,stone,rock,iron,brass,wood,floor,arch,lights})
  const fire=ossuary({skull,colliders,env,fx,block,support,stone,rock,wood,brass,iron,arch,lights})
  const updateSkulls=finish()
  compact(furnishings)
@@ -406,7 +408,7 @@ export function cathedral(scene){
   const dark=1-skylight(eye.x,eye.z)
   skyMesh.position.copy(eye)
   skyMesh.material.uniforms.clock.value=t
-  fire(t);updateSkulls(eye)
+  forge(t,eye);fire(t);updateSkulls(eye)
   scene.fog.color.copy(dayFog)
   firelight.direction.set(0,0,0);firelight.warm=firelight.cold=0
   swing=escaped?Math.min(1,swing+dt*.74):0

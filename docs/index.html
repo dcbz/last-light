@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=d49df737e06b">
+<link rel="stylesheet" href="style.css?v=87a43016f491">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -44,12 +44,17 @@
 <section id="brief" class="screen veil" hidden>
 <div class="plan-wrap">
 <header><div><div class="label red">St. Vesper Cathedral &nbsp; / &nbsp; 18:42</div><h2>Assault plan</h2></div><div id="assignment" aria-label="Complete three rites in any order, then hunt the boss"></div><button class="close" data-back aria-label="Back to menu"><svg><use href="#close"/></svg></button></header>
+<section class="contracts" aria-label="Hunt difficulty">
+ <div id="hunts" role="group" aria-label="Choose a hunt"></div>
+ <div class="huntIntel"><p id="huntRule"></p><strong id="huntPay"></strong></div>
+</section>
 <div class="columns">
 <div class="route">
 <div class="label">Quick plans <b>Gear, entry &amp; traps</b></div>
 <div id="plans" class="choices"></div>
 <p id="strategy"></p>
 <div class="map-panel"><div class="map-frame"><svg id="map" viewBox="0 0 512 430"></svg></div><div class="legend"><span>Entry</span><span>Trap site</span><span>Weak wall</span></div></div>
+<label class="bounty"><span><small>Optional bounty</small><span id="bountyGoal"></span></span><select aria-label="Bonus drop" id="bountyTarget"></select></label>
 <div class="label">Entry point</div><div id="entry" class="choices"></div>
 </div>
 <div class="orders">
@@ -134,7 +139,7 @@
 <div class="keys desktop-keys" id="manualKeys"></div>
 <div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b id="touchSprintHelp"></b><span>Crouch / Slide</span><b>Tap below Push</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b id="touchAimHelp">Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
 <p>At the hideout, face a station and use Stake / interact or tap the prompt. Inspect weapons at the armory, plan the hunt at the table and check your kit at the gate. You can also deploy straight from the table.</p>
-<p>Buy upgrades in the base shop with hunt earnings. Drag them from Stash onto matching loadout slots, or select an item to inspect and equip it. Death can cost one copy of each equipped upgrade. Escape for a free case and one talent point. Progress saves in this browser.</p>
+<p>Each piece rolls its own stats. Inspect gear to compare it, sell a spare or temper it once. Drag it onto a matching slot to equip it. Death risks only deployed gear. Escape for two to four pieces and one to three talent points. Choose a bounty item before deploying. Complete the bonus task and escape to earn that model with a guaranteed hunt trait. The shop stocks basic gear. Purple and Red items only drop on hunts. Progress saves in this browser.</p>
 <p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Only your primary weapon can take a modification.</p>
 <p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
 <p>Crouch to move quietly behind cover. Sprint to stand and run. While sprinting, crouch to slide. You can turn and fire while sliding. Sliding uphill slows you down. Downhill slides last to the bottom of the stairs. You stand automatically and resume sprinting if you keep moving.</p>
@@ -144,9 +149,9 @@
 <p>Watch where guards look. A single shot usually draws one investigator. Sustained fire can bring others. When a vampire breaks off, move behind cover and walk away from your last position.</p>
 <p>Ring the bell above the nave shrine with a shot or pull its rope with Stake. Each toll stuns the nave for three seconds. You can ring again after ten seconds.</p>
 <p>Stand beside the dead tree for three seconds or throw holy water at its roots. The font restores health and supplies, and slows the coven. The font, cache and bell also work when they are outside your assignment.</p>
-<p>Complete all three marked rites in any order. Shoot the red heart above the nave altar if it appears. Climb the south cloister stairs and shoot three red seals around the tower bell. For the lower crypt, go through the north ossuary door, turn left and descend. Stay inside the tomb circle for five seconds.</p>
-<p>Enter the upper crypt to wake your target. When the boss bar turns gold, save your shots. Track the bats at each phase change. When the bar turns red, a fresh holy water hit can interrupt the spell. Dodge the Cantor’s thorns, get away from the Widow’s swarm or step across the Warden’s storm path. Watch for repeat strikes. Stake your target or use sunlight, then escape south through the nave.</p>
-<p>The bell and font wake thralls in two groups. Gunfire brings the second group sooner. One hit kills a thrall. Jab to clear up to three at arm’s length. Holy water and UV mines clear groups. When the boss dies, the horde keeps coming until you reach the south doors.</p>
+<p>Complete all three marked rites in any order. Shoot the red heart above the nave altar if it appears. Climb the south cloister stairs and shoot three red seals around the tower bell. For the lower crypt, go through the north ossuary door, turn left and descend. Stay inside the tomb circle for five seconds. On Veteran, take the east opening in the northern ossuary and shoot the red seal under the great foundry bell.</p>
+<p>Check the plan for the lord’s chamber. Clear Veteran to unlock Nightmare, where all seven guards must die before the lord awakens. When the boss bar turns gold, save your shots. Track the bats at each phase change. When the bar turns red, a fresh holy water hit can interrupt the spell. Dodge the Cantor’s thorns, get away from the Widow’s swarm or step across the Warden’s storm path. Watch for repeat strikes. Stake your target or use sunlight, then follow the marker to your exit.</p>
+<p>The bell and font wake thralls in two groups. Gunfire brings the second group sooner. One hit kills a thrall. Jab to clear up to three at arm’s length. Holy water and UV mines clear groups. When the boss dies, the horde keeps coming until you reach the marked exit.</p>
 <p>Track the bats to see where a vampire reforms. Watch the rafters for flaring eyes. When you hear a shriek, sidestep the dive or draw it onto a UV trap. Headshots bring them down faster. Face a fallen vampire within two metres and stake it before it rises. Each hand stake restores up to 15 health. Use the stake against a standing enemy to jab it back if you run out of ammo.</p>
 <p>Throw holy water at a pack or a cloud of bats. The splash forces vampires back into flesh. Its glowing pool lasts seven seconds. Soaked guards move slowly, cannot vanish and take 60% more damage. Bosses resist pools and dry quickly.</p>
 <p>Vampires avoid open beams. Wait until one runs alongside the west wall, then shoot the shutters or cracked stone beside it. Sunlight stops at tombs, pillars and screens. Use the blue-lit doors to flank through the cloister, or slip behind the altar to reach the crypt. Pause to check your position.</p>
@@ -193,14 +198,15 @@
    </section>
    <section id="shop" hidden>
     <div class="baseHeading"><h3>Quartermaster</h3></div>
+    <p class="stockHelp">One of each. New stock arrives after a hunt.</p>
     <div id="wares"></div>
-    <div id="grades"></div>
     <div id="offer"></div>
     <div class="caseOffer"><div id="caseArt"></div><div><strong>Supply case</strong><p id="odds"></p></div><button id="roll"></button></div>
+    <div class="huntGoods"><small>Found on hunts</small><p>Extract for two or more pieces. Purple and Red gear carry two traits. Only hunts can yield Requiem, Last rites, Reliquary or Holy spring.</p></div>
    </section>
    <section id="training" hidden>
     <div class="baseHeading"><h3>Talents</h3></div>
-    <p>Each successful extraction earns one talent point. Training stays with you after death.</p>
+    <p>Extract for 1–3 talent points depending on difficulty. Training stays with you after death.</p>
     <div id="skills"></div>
    </section>
   </div>
@@ -234,59 +240,60 @@
     "./cast-shadows.js": "./cast-shadows.js?v=5e6e6395d3a1",
     "./chapter-house.js": "./chapter-house.js?v=84d405b26187",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
-    "./contracts.js": "./contracts.js?v=f48ff37405cc",
+    "./contracts.js": "./contracts.js?v=8cc00b73ab6f",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
     "./coven.js": "./coven.js?v=35352d0230c4",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
-    "./duel.js": "./duel.js?v=895a624a2b1c",
+    "./duel.js": "./duel.js?v=8121caa36648",
     "./film.js": "./film.js?v=82b5e16edc99",
     "./finish-metal.js": "./finish-metal.js?v=a1c1c063898f",
     "./finish.js": "./finish.js?v=9dd506f97502",
+    "./foundry.js": "./foundry.js?v=f7e2e84b882e",
     "./gadgets.js": "./gadgets.js?v=f706ea885d46",
-    "./game.js": "./game.js?v=cc08587f245e",
-    "./gear.js": "./gear.js?v=7350678ad0b2",
+    "./game.js": "./game.js?v=9192c9ded6a7",
+    "./gear.js": "./gear.js?v=813ceda646c3",
     "./grapple.js": "./grapple.js?v=be20994848d2",
     "./handling.js": "./handling.js?v=7404a9a03765",
-    "./hideout.js": "./hideout.js?v=240ac3481a0e",
+    "./hideout.js": "./hideout.js?v=4ddc7c6bfb7b",
     "./holy.js": "./holy.js?v=e39e72a49a6f",
-    "./hunt.js": "./hunt.js?v=077f9da81585",
-    "./illumination.js": "./illumination.js?v=cf1a8c366f35",
-    "./item-info.js": "./item-info.js?v=6a9c4966328d",
-    "./layout.js": "./layout.js?v=6e2f264600c4",
+    "./hunt.js": "./hunt.js?v=a61d752e2c32",
+    "./illumination.js": "./illumination.js?v=fec21258c610",
+    "./item-info.js": "./item-info.js?v=6de85d09392d",
+    "./layout.js": "./layout.js?v=d821708309e7",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=5c04cb5a13a6",
     "./motion.js": "./motion.js?v=363740624cd9",
     "./movement.js": "./movement.js?v=8c71f6525df5",
-    "./ossuary.js": "./ossuary.js?v=74bb6a91764f",
+    "./ossuary.js": "./ossuary.js?v=1c6e3c8aae06",
     "./patrol.js": "./patrol.js?v=5c1769fcedce",
-    "./plan.js": "./plan.js?v=a79512e54c92",
-    "./progression.js": "./progression.js?v=bf709d9bc31d",
-    "./refuge-art.js": "./refuge-art.js?v=2fbbdf18ccee",
+    "./plan.js": "./plan.js?v=f710cc21370a",
+    "./progression.js": "./progression.js?v=c2835fc5dc2d",
+    "./refuge-art.js": "./refuge-art.js?v=493ce6594ed7",
     "./refuge-plan.js": "./refuge-plan.js?v=7b043ea378ad",
     "./report.js": "./report.js?v=2acadc5c2f66",
-    "./ritual.js": "./ritual.js?v=bc428b5230d5",
+    "./ritual.js": "./ritual.js?v=905e65b8486d",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
-    "./scene.js": "./scene.js?v=1c56c0b490ae",
+    "./scene.js": "./scene.js?v=453e763ad41c",
     "./scenery.js": "./scenery.js?v=3217aff69c87",
     "./shove.js": "./shove.js?v=df689cc35665",
     "./solids.js": "./solids.js?v=19fea5fe4055",
     "./soundtrack.js": "./soundtrack.js?v=45fe0f1d9ca7",
     "./spatial.js": "./spatial.js?v=fb94d83ae68c",
     "./stagger.js": "./stagger.js?v=317992bfae43",
-    "./stash.js": "./stash.js?v=2f8d854c1488",
-    "./storage.js": "./storage.js?v=cf7cbc37ffca",
+    "./stash.js": "./stash.js?v=35e6c738279d",
+    "./storage.js": "./storage.js?v=432f23d32ffa",
     "./storm.js": "./storm.js?v=03b78f6489e4",
     "./thrall-fall.js": "./thrall-fall.js?v=c5fa0274539a",
     "./thrall-model.js": "./thrall-model.js?v=bf53d5e6962c",
-    "./thralls.js": "./thralls.js?v=c5ee46580994",
+    "./thralls.js": "./thralls.js?v=b7bd1aa8060d",
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=7d912d25f78a",
-    "./weather-audio.js": "./weather-audio.js?v=71a5660365dd",
+    "./weather-audio.js": "./weather-audio.js?v=e47617ee4ad2",
     "./wings.js": "./wings.js?v=df50ed887144",
     "./yew.js": "./yew.js?v=cb9306341de0"
   }
 }
 </script>
-<script type="module" src="main.js?v=3312d8b43a24"></script>
+<script type="module" src="main.js?v=8524c40adcc5"></script>
 </body></html>

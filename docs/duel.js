@@ -1,6 +1,6 @@
 import {Vector3 as V} from './three.js'
 import {annex,floorY,sector} from './layout.js'
-import {lords} from './contracts.js'
+import {lords,hunts} from './contracts.js'
 import {bossMagic} from './boss-magic.js'
 
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -16,6 +16,7 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
  function begin(e){
   const lord=state.lord,phase=state.phase
   span=repeat?1.14:opener?2.36-.12*phase:2.15-.18*phase
+  span/=hunts[state.level||0].tempo
   castPhase=phase
   after=0
   state.chant=e.chant=span
@@ -47,6 +48,7 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   magic.hide()
   e.torso.getWorldPosition(center)
   burst(center,3,26,2.2);sound('shriek',e)
+  if(state.level===2)horde.brood(sector(hero.x,hero.z),state.phase*3)
   hunters.relocate(e,state.phase)
   say(e.kind+'  ·  Phase '+state.phase+'  ·  Track the bats',1.45)
   return true

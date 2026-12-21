@@ -2,7 +2,7 @@
 
 **[Play Last Light on GitHub Pages](https://dcbz.github.io/last-light/)**
 
-A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws three objectives and one vampire lord. Study the map, choose an entry and customize your gear. Only the marked lord has to die.
+A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws three objectives and one vampire lord. Study the map, choose an entry and customize your gear. On Nightmare you must also eliminate all seven guards.
 
 [Read the long-term game plan](GAME_PLAN.md) for the co-op hideout, new coven missions, equipment progression, talent trees and endgame boss hunt.
 
@@ -12,7 +12,7 @@ A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws thre
 
 Choose **Enter hideout** to walk around the chapter house. Approach a station and face it, then press **E** (Stake / interact), click, or tap the prompt. On a phone, drag on the left to move and on the right to look.
 
-- At the **table**, check the three rites and the vampire lord. Choose an entrance and place traps. Leaving the table keeps the same assignment.
+- At the **table**, select a hunt, check the three rites and choose a bounty reward. Choose an entrance and place traps. Leaving the table keeps the same assignment.
 - At the **armory**, drag to turn the rifle, crossbow or shotgun. Preview its modification and press **Equip primary** to carry it into the hunt. Choosing your current secondary swaps the two weapons.
 - Use the **supply counter** to buy gear and the **talents** altar to spend points.
 - Walk around the table to the **gate** to review your orders and deploy. You can also start at the table or use **Plan assault** directly from the title screen.
@@ -25,11 +25,21 @@ Choose **Enter hideout** to walk around the chapter house. Approach a station an
 
 Open **Stash & shop** from the main menu, or **Stash** from the assault plan or results. Hover over an item to see its stats. Click or tap it for actions. Drag a weapon onto either weapon slot, or drop armor, a gadget or a trap into its matching slot. Drag an equipped upgrade back to an empty cell to use standard issue again.
 
-You can swap grid positions, move whole stacks and hold a dragged item over a page arrow to change shelves. Your layout saves automatically. An equipped copy is counted separately from the spares in your stash. The oak stake is permanent.
+Each piece has a permanent roll within its grade. Two blue rifles can play differently. Blood draw restores health on headshots, while Consecrated rewards soaking targets with holy water. Purple and Red pieces carry two traits. You can sell spares, temper each piece once to try for a higher base roll, or drag an item over a page arrow to move it between shelves.
 
-You start with $300. The **Shop** sells individual upgrades and $200 supply cases. Select **View in stash** after a purchase to find it. Check your loadout before deploying, especially after changing quick plans.
+You start with $300 and free issue gear. The **Shop** offers four White or Green pieces and restocks after a hunt. A $200 supply case can roll up to Blue. Extract for the rarest grades and hunt-exclusive traits. Select a drop on the results screen to inspect or equip that exact piece. Death risks each deployed upgrade separately. Spares stay safe. The [campaign plan](GAME_PLAN.md) lists stat ranges, traits, cash payouts and loss rates. Progress saves in this browser on this device.
 
-An escape earns cash, a random item and a talent point. Death pays a smaller share of the score and rolls a separate loss chance for each deployed upgrade. Spare copies stay in the stash. Progress is local to this browser and device. The [campaign plan](GAME_PLAN.md) lists prices, case odds and loss rates.
+## Choose a hunt
+
+| Hunt | Lord’s chamber | Escape | Guaranteed haul | Optional bounty |
+| --- | --- | --- | --- | --- |
+| Vespers · Standard | Upper crypt | South doors | 2 Green or better | 3 hand stakes |
+| Iron Choir · Veteran | Bell foundry | Bell tower | 3 Blue or better | 1 sunlight kill |
+| Last Mass · Nightmare | Nave | Lower crypt | 4 Purple or better | 5 hand stakes |
+
+Pick a loadout item under **Optional bounty**. Meet the condition and escape for an extra copy with a guaranteed hunt trait. Try armor for Last rites, which saves you from a fatal blow once per hunt. Veteran draws a pack at every rite. Extract on Veteran to unlock Nightmare, where the lord calls reinforcements at each phase change.
+
+![The foundry seal beneath a bronze bell between two burning kilns](docs/foundry.webp)
 
 ## Inside St. Vesper
 
@@ -61,12 +71,13 @@ Audio starts after your first tap or click. Use **Settings → Music volume** to
 
 ## The mission
 
-Each briefing picks three of six rites, always including the tower or the lower crypt. The next briefing changes both the trio and the boss. Gear changes keep your assignment intact. Complete the gold diamonds in any order. Pause and open **Field map** to check the list.
+Each briefing picks three rites, including the tower or the lower crypt. Veteran reserves one objective for the foundry. Each new assignment changes the boss. Gear changes keep your assignment intact. Complete the gold diamonds in any order. Pause and open **Field map** to check the list.
 
 - **Nave bell** — Shoot the bronze bell above the shrine or pull its rope with the stake control. Ring it every ten seconds to stagger the nave guards.
 - **Altar heart** — Destroy the ruby suspended over the altar. Watch the flanking doors for thralls.
 - **Cloister font** — Stay beside the dead tree for three seconds or throw holy water at its roots. The font restores health, water and ammunition.
 - **Ossuary cache** — Recover the blue vials on the central tomb. The bell, cache and font still work as optional aids on other assignments.
+- **Bell foundry** — Take the east passage from the northern ossuary and shoot the red seal below the largest bell. Save a trap for the trip back.
 - **Bell tower** — Take the south cloister passage, turn east and climb the stairs. Shoot the three hanging seals while fighting off a pack.
 - **Lower crypt** — Enter the dark tunnel at the north end of the ossuary, turn west and descend. Defend the blue circle for five seconds. Progress drains if you leave.
 
@@ -74,7 +85,7 @@ Each briefing picks three of six rites, always including the tower or the lower 
 
 [Watch all three spell attacks](https://dcbz.github.io/last-light/coven.mp4) in a nine-second in-engine preview with staged cameras and the game’s score. The clip contains bright flashes.
 
-Enter the **upper crypt** after the third rite. When spectral wings open and the health bar turns gold, save your ammunition. Listen for the falling chime and watch the bar turn red. Land a fresh holy water splash before the thin casting bar fills to interrupt the spell. A pool left on the floor won’t do it.
+Enter the marked chamber after the third rite. On Nightmare, follow the marker to any surviving guards first. When spectral wings open and the health bar turns gold, save your ammunition. Listen for the falling chime and watch the bar turn red. Land a fresh holy water splash before the thin casting bar fills to interrupt the spell. A pool left on the floor won’t do it.
 
 - **The Cantor** calls up blood thorns under your feet. Sprint out of the glowing cracks. In the last phase he can mark three positions in succession.
 - **The Widow** surrounds herself with a violet vortex. Stay more than three metres away and save a mine for the four, six or eight thralls she calls in.
@@ -82,7 +93,7 @@ Enter the **upper crypt** after the third rite. When spectral wings open and the
 
 At each break in the health bar, the boss sheds pins and holy water and tries to fly to a new flank. A spell already on the ground can still erupt. UV mines can wound the boss in the first two phases. In the final phase they can knock the boss down and a stake trap can finish the fight. You can also drive the boss into sunlight or stake it by hand.
 
-When the boss falls, the south doors swing open. Sprint through the nave to the lit churchyard entrance. The game records your fastest successful escape on this device.
+When the boss falls, follow the escape marker. Run through the south doors on Standard or reach the golden seal on the designated landing on Veteran and Nightmare. The game records your fastest escape for each hunt on this device.
 
 ## The thrall horde
 
@@ -118,7 +129,7 @@ Vampires shield their eyes and retreat from a nearby beam. They can run around i
 - Pass through either blue-lit east door to reach the roofless cloister. Use its central stone font and arcades for cover.
 - Go behind the altar through the amber-lit passages, or come in through the north end of the cloister to flank the crypt.
 - In the west aisle, shoot the wooden shutters or glowing cracks. Sunlight reaches at most 6.83 metres and stops at masonry, tombs and other solid cover. The crypt and cloister stay dark even if you open all 63 panels.
-- Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 25 trap sites.
+- Pause and choose **Field map** to see your position, remaining vampires by area, armed traps and open beams. The planning screen has 28 trap sites.
 
 ![A Ravager winding up for a claw strike in the nave](docs/ambush.webp)
 
@@ -224,13 +235,13 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 ## Verification
 
+Run `node verify-progression.mjs` for save migration, item rolls, bounty targeting, shop limits, tempering, death losses and inventory transfers. The gameplay simulations cover all nine hunt and lord pairings, the foundry seal, extraction paths and equipment traits.
+
 Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js version. The harness uses the Three.js scene and gameplay simulation with a stub renderer. It checks lightning timing, stereo weather samples, vampire shadow layers, world depth and weapon separation on both camera types, recoil at three frame rates, red-dot alignment, stereo audio envelopes, numeric Web Audio timing for all cues, interrupted audio and WebGL recovery, geometry, weapon switching, firing, reloading, both breach types, light avoidance, detours, timed breaches, light damage, trap placement, stalking, compatibility with cached swarm calls, interrupted pounces, four face variants, jaw motion, foot contact, stride timing and claw reach at 30, 60 and 120 Hz, landing poses, hit reactions, collapse, standing height, shoulder position, knee bend, wall and ceiling movement, airborne shots, dodging, intercepted dives, pursuit from each starting position, all 63 breaches at once, connected routes and trap sites, knockdowns, revival, stake finishers, loadout slots, shotgun spread, holy water, defeat and physical stake contact and camera framing, the ossuary’s alternate passages, shadow detection, one-use resupply, seven complete patrol circuits, idle gestures, directional detection, noise investigation, pursuit and disengagement, melee shoves, hit markers, staggered waves, all 48 assignment and boss combinations, the two stairways, tomb defence, tower seals, weapon modifications, gadgets, three boss powers and a crossbow and stake escape. Both runs check one-hit thrall kills, directional impacts and falls at 30, 60 and 120 Hz, cover, crowd pressure, area damage, the reinforcement limit, extraction and restart. The phone run also simulates multi-touch events, rotation, 20 control layouts and wall geometry restoration. Neither run exercises GPU rendering or physical touch hardware.
 
 The geometry checks cover column footprints, shots past the shafts, clearance through the vaults and stairs, solid burial niches and textured skulls. The pursuit tests require enemies to land a hit after taking each stairway in both directions. They also check crowded landings, shoves and stake finishers on slopes.
 
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
-
-Run `node verify-progression.mjs` for loot odds, purchases, death rolls, talents, inventory placement, equipment transfers and save round trips.
 
 Run `node verify-audio.mjs` to check loop synchronization, mix transitions, stereo calls, playback limits and missing-file fallback with a simulated Web Audio context.
 

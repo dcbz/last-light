@@ -1,6 +1,6 @@
-import {rites,lords} from './contracts.js'
+import {rites,lords,hunts} from './contracts.js'
 import {boundaries,vaultPiers,cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,sconces} from './layout.js'
-const scale=7.68,X=x=>135+x*scale,Z=z=>296+z*scale
+const scale=7.4,X=x=>88+x*scale,Z=z=>293+z*scale
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
 const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="13" letter-spacing="1.6" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width=".35">'+str+'</text>'
@@ -8,7 +8,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  let m=''
  for(const [x,z,r,b] of floors){
   const i=sector((x+r)/2,(z+b)/2)
-  m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18'][i])
+  m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18','#35211b'][i])
  }
  for(const c of walls)if(!c.base)m+=rect(c.x,c.z,2*c.w,2*c.d,'#aa9e89')
  for(const [x,z,X,Z] of boundaries)m+=rect((x+X)/2,(z+Z)/2,X-x||.5,Z-z||.5,'#aa9e89')
@@ -30,26 +30,34 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   if(!hero)m+='<path stroke="#f6ac59" stroke-opacity=".68" stroke-dasharray="3 3" d="M'+X(-9.7)+' '+Z(z)+'H'+X(beam.end)+'"/>'
  }
  for(const [x,z] of sconces)m+=circle(x,z,2.35,'#ff9038')
- for(const [i,[x,z]] of [[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]]]){
+ for(const [i,[x,z]] of [[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]],[4,[49,-22.1]]]){
   const count=hero?enemies.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===i).length:0
-  const text=(i===2?'Upper crypt':names[i]).toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
+  const text=(i===2?'Upper crypt':i===4?'Foundry':names[i]).toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
   const w=text.length*.96+1.48
   m+=rect(x,z-.55,w,1.74,'#111418d9')+label(x,z,text,hero&&!count?'#99d9b3':'#fff3de')
  }
- m+='<path fill="#caaf88" d="M39 46l6-19 6 19-6-3z"/>'+label(-11.7,-30.3,'N')
+ m+='<path fill="#caaf88" d="M39 46l6-19 6 19-6-3z"/>'+label(-5.8,-31.3,'N')
  const markers=(mission?.required||[]).map(id=>{
   const {x,z,map}=rites[id]
   return [x,z,map,!mission[id]]
  })
- if(mission?.count===3&&!mission.escape){
-  const target=mission.awakened?enemies[7].g.position:{x:12.3,z:-21.8}
+ const hunt=hunts[mission?.level]||hunts[0]
+ if(mission?.count===3&&!mission.escape&&!mission.guards){
+  const target=mission.awakened?enemies[7].g.position:{x:hunt.boss[0],z:hunt.boss[1]}
   markers.push([target.x,target.z,lords[mission.lord].name,true])
  }
- if(mission?.escape)markers.push([0,14.5,'Exit',true])
+ if(mission?.escape)markers.push([...hunt.exit,'Exit',true])
+ if(!hero&&mission){
+  for(const [i,[x,z]] of [hunt.boss,hunt.exit].entries()){
+   const color=i?'#a5e7bc':'#ff8265'
+   m+='<path d="M'+X(x)+' '+Z(z)+'m0 -10 10 10 -10 10 -10 -10Z" fill="none" stroke="'+color+'" stroke-width="2"/>'
+   m+=label(43.5,i?-30.5:-33.4,'◇ '+(i?'EXIT   '+hunt.exitName:'LORD   '+hunt.arena).toUpperCase(),color)
+  }
+ }
  for(const [x,z,name,show] of markers){
   if(!show)continue
-  const u=X(x),v=Z(z),left=name==='Cache'||name==='Seals'
-  m+='<g transform="translate('+u+' '+v+')"><path fill="#ffd78a" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="'+(left?-10:10)+'" text-anchor="'+(left?'end':'start')+'" y="4" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="#ffd78a" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
+  const u=X(x),v=Z(z),left=x>44||name==='Cache'
+  m+='<g transform="translate('+u+' '+v+')"><path fill="#ffd78a" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="'+(left?-10:10)+'" text-anchor="'+(left?'end':'start')+'" y="'+(name==='Seals'?-7:4)+'" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="#ffd78a" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
  }
  if(hero){
   if(gear?.location){

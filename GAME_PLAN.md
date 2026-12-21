@@ -12,30 +12,49 @@ The goal is a campaign of planned vampire hunts, playable solo or in co-op. St. 
 
 ## Persistent progression
 
-- **Equipment** — Players spend money on increasingly capable tiers of armor, weapons and tools. Purchases expand their loadout choices for later missions.
+- **Equipment** — Hunters buy basic supplies and earn rare equipment through successful assaults. Individual traits let them build around the way they fight.
 - **Talents** — Each player has a talent tree. Players spend points earned from successful missions to develop their hunter over time.
 
-### First playable progression loop
+### Playable solo campaign
 
-St. Vesper now saves a solo hunter in the current browser. Start with $300 and free standard equipment. A hunt scores 100 per vampire, 5 per thrall, 10 per headshot, 150 per rite, 400 for killing the lord and 500 for extracting. Escape pays one dollar per four points. A fallen hunter earns one per twelve points, rounded down.
+The chapter house is the home base. Inspect and equip weapons, visit the supply counter and talent altar, then choose a contract at the table. The gate shows your entry, equipment, target and escape route. All three hunts share St. Vesper’s grounds. The Iron Choir route leads into a bell foundry east of the ossuary.
 
-The solo hideout is playable. Walk through the chapter house to inspect and equip weapons, visit the supply counter and talent altar, and mark traps on the planning table. The table and departure gate share the same contract. The gate shows the chosen entry, target and equipment before deployment.
+| Hunt | Conditions and escape | Cash | Talent points | Drops and odds per piece |
+| --- | --- | ---: | ---: | --- |
+| Vespers · Standard | Hunt the lord in the upper crypt. Leave through the south doors. | 1× | 1 | 2 · Green 54%, Blue 34%, Purple 10%, Red 2% |
+| Iron Choir · Veteran | Rites draw packs. Shoot the seal under the foundry bell, defeat the lord there and climb the tower. | 1.5× | 2 | 3 · Blue 65%, Purple 29%, Red 6% |
+| Last Mass · Nightmare | Clear all seven guards. Survive reinforcements at each phase change in the nave and escape into the lower crypt. | 2× | 3 | 4 · Purple 80%, Red 20% |
 
-The Hunter’s Base screen groups the stash, shop and training beside the character loadout. Hunters can inspect items, arrange stacks and drag equipment onto their character. The stash stores spare copies. Only your primary, secondary, armor, gadget and trap enter the hunt. Each upgraded piece rolls independently on death. Losing it restores the free version, and you can equip another copy for the next hunt. Upgrades boost weapon damage, reduce incoming damage, extend gadget or UV mine duration, or raise the stake trap kill threshold.
+Survive Veteran to unlock Nightmare. The table rolls a lord and three rites, including a trip to the tower or lower crypt. Changing gear keeps the assignment. The higher difficulties also increase enemy health, damage and boss casting speed.
 
-| Grade | Buy price | Chance in a case | Loss on death |
-| --- | ---: | ---: | ---: |
-| White | $100 | 43% | 15% |
-| Green | $250 | 30% | 20% |
-| Blue | $550 | 17% | 25% |
-| Purple | $1,100 | 8% | 30% |
-| Red | $2,400 | 2% | 35% |
+A hunt scores 100 per vampire, 5 per thrall, 10 per headshot, 150 per rite, 400 for killing the lord and 500 for extracting. Escape pays a quarter of the score in dollars times the contract multiplier. Death pays a twelfth of the score, with no multiplier, talent points or drops. Round payouts down. Quick Hands, Fortitude and Iron Will each have three ranks for faster reloads, more healing from hand stakes and quicker escapes from bites.
 
-Each escape opens one free supply case and grants one talent point. Extra cases cost $200 in hunt earnings. Each case rolls one of ten equipment types with equal odds, then a grade. Quick Hands, Fortitude and Iron Will each have three ranks for faster reloads, more healing from hand stakes and quicker escapes from bites.
+### Gear rolls and bounties
+
+Every piece keeps its own roll, traits and stash location in this browser. Existing saves keep their cash, ranks, equipment and original bonuses. Identical spares become individual items. A hunter starts with $300 and free issue gear. Only the deployed primary, secondary, armor, gadget and trap risk loss. Each lost piece reverts to free issue.
+
+| Grade | Weapon damage | Damage blocked | Gadget duration or UV knockdown | Stake trap kill threshold | Traits | Loss on death |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| White | +3–7% | 4–8% | +0.7–1.4 s | 52–54% HP | 0 | 15% |
+| Green | +8–13% | 9–13% | +1.5–2.4 s | 55–57% HP | 1 | 20% |
+| Blue | +14–20% | 14–19% | +2.5–3.6 s | 58–61% HP | 1 | 25% |
+| Purple | +21–28% | 20–25% | +3.7–4.9 s | 62–65% HP | 2 | 30% |
+| Red | +29–38% | 26–33% | +5.0–6.8 s | 66–70% HP | 2 | 35% |
+
+The quartermaster offers four individual White ($100) or Green ($250) pieces per hunt. A $200 supply case yields White (52%), Green (38%) or Blue (10%). Purple and Red gear only come from successful hunts. Inspect a piece to compare it with your equipped roll. Sell a spare or pay to temper the base stat once, keeping the higher value and all traits.
+
+The optional bounty adds one extra drop of the selected loadout model. Extract after three hand stakes on Standard, one sunlight kill on Veteran or five hand stakes on Nightmare. Each reward in a haul is a different model. Bounties guarantee the matching hunt trait, which can also roll on ordinary extraction drops.
+
+| Target | Guaranteed bounty trait | Other possible traits |
+| --- | --- | --- |
+| Weapon | Requiem loads rounds from reserve when you down a vampire | Blood draw heals on headshots. Consecrated rewards soaking enemies first. |
+| Armor | Last rites saves you from one fatal hit per hunt | Iron collar reduces bite damage. Reprisal grants a shield after staking. |
+| Gadget | Reliquary replenishes charges through hand stakes | Field medic heals on activation. Overdrive speeds up reloads during use. |
+| Trap | Holy spring restores spent holy water on activation | Tithe heals you. Vigil grants a shield. |
 
 ### Next campaign milestones
 
-1. Add a second building with a distinct coven, objectives and extraction route. Let hunters choose the building at the hideout table.
+1. Add a standalone level beyond St. Vesper with a distinct coven, objectives and extraction route. Let hunters choose the building at the hideout table.
 2. Expand the three talent lines into branching specializations. Tune rewards and risk across consecutive levels.
 3. Add co-op planning and shared hunts with persistent player inventories and individual reward rolls.
 

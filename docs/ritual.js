@@ -1,14 +1,16 @@
 import {duel} from './duel.js'
 import * as T from './three.js'
 import {V,PI,mesh,cyl,line,box,oval,group,lit,std,glow,pool,compact,tex} from './scene.js'
-import {rites,lords} from './contracts.js'
-import {sector,relic,annex} from './layout.js'
+import {rites,lords,hunts} from './contracts.js'
+import {sector,relic,annex,floorY} from './layout.js'
 
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-const bell=new V(0,5.58,-4.95),font=new V(16.7,1.34,-2.4),gate=new V(0,1.3,14.42)
-const crypt=new V(12.3,1.25,-21.8)
+const bell=new V(0,5.58,-4.95),font=new V(16.7,1.34,-2.4)
+
 const cache=new V(relic[0],1.63,relic[1])
 export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hunters,horde}){
+ let hunt=hunts[0]
+ const gate=new V(),arena=new V()
  const state={},brass=std(0xb6773e,.54,.44),iron=std(0x30252a,.63,.38)
  brass.normalMap=tex('leather-n.webp',false)
  const assembly=group(scene,0,6.65,bell.z),bowl=group(assembly),runes=lit(0xffc36a)
@@ -57,6 +59,20 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   glow(escape,s*2.84,2,.01,0xffac47,1,6,.88)
  }
  pool(escape,0,-1.3,7,5,0xffbe63,.88)
+ // On the upper and lower landings the way out is a consecrated seal.
+ const seal=group(scene),gold=lit(0xffcd73)
+ for(const r of [1.57,1.84,1.91])mesh(seal,new T.RingGeometry(r-.026,r,72),gold,0,.027,0).rotation.x=-PI/2
+ for(let i=0;i<24;i++){
+  const a=i*PI/12
+  const spoke=group(seal,1.71*Math.sin(a),.032,1.71*Math.cos(a))
+  spoke.rotation.y=a
+  box(spoke,runes,0,0,0,.033,.012,i%3?.135:.38)
+  if(i%3===0)box(spoke,runes,0,0,.055,.17,.012,.03)
+ }
+ for(const x of [-.36,.36])box(seal,runes,x,.026,0,.046,.016,2.14).rotation.y=x>0?.38:-.38
+ box(seal,gold,0,.027,.43,1.34,.018,.062)
+ compact(seal)
+ pool(seal,0,0,5.4,5.4,0xffc862,.5,.026)
  const ash=group(scene),sparks=lit(0xffbf63)
  for(let i=0;i<98;i++){
   const a=i*2.4,r=1+2*Math.sin(i*.37)**2
@@ -68,7 +84,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  const boss=()=>enemies[7]
  // Shootable reliquaries exist only on their assigned runs.
  const targets=[]
- for(const [id,x,y,z] of [['heart',0,2.58,-12.23],['tower',33.5,7.53,8.15],['tower',37.75,8.14,11.5],['tower',33.5,7.53,14.85]]){
+ for(const [id,x,y,z] of [['heart',0,2.58,-12.23],['tower',33.5,7.53,8.15],['tower',37.75,8.14,11.5],['tower',33.5,7.53,14.85],['forge',50,3.15,-17.4]]){
   const g=group(scene,x,y,z),red=std(0xa31318,.31,.23)
   red.emissive.setHex(0xb50d00)
   if(id==='tower')for(const side of [-1,1]){
@@ -79,7 +95,8 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
     oval(g,brass,a[0]*(1-u)+b[0]*u,a[1]*(1-u)+b[1]*u,b[2]*u,.042,.067,.042)
    }
   }
-  g.rotation.y=z===11.5?-PI/2:z===14.85?PI:0
+  if(id==='forge')line(g,iron,[0,.55,0],[0,1.5,0],.047)
+  g.rotation.y=id==='forge'||z===11.5?-PI/2:z===14.85?PI:0
   const gem=mesh(g,new T.OctahedronGeometry(.36),red)
   gem.scale.set(.82,1.23,.82);gem.rotation.y=.46
   for(const r of [.49,.55])mesh(g,new T.TorusGeometry(r,.027,6,36),brass)
@@ -99,11 +116,15 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  }
  compact(ward)
  const fight=duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,boss)
- const ground={heart:targets[0].g.position,tower:targets[1].g.position,vault:tomb,supplied:cache,bell,font}
+ const ground={forge:targets.find(t=>t.id==='forge').g.position,heart:targets[0].g.position,tower:targets[1].g.position,vault:tomb,supplied:cache,bell,font}
  function reset(contract){
-  Object.assign(state,contract,{heart:false,tower:false,vault:false,seals:0,hold:0,ambush:false,defend:false,count:0})
+  hunt=hunts[contract.level]||hunts[0]
+  const [x,z]=hunt.exit
+  gate.set(x,1.3+floorY(x,z),z);arena.set(hunt.boss[0],1.25,hunt.boss[1])
+  seal.visible=false;seal.position.set(x,floorY(x,z),z)
+  Object.assign(state,{level:0},contract,{guards:0,forge:false,heart:false,tower:false,vault:false,seals:0,hold:0,ambush:false,defend:false,count:0})
   const lord=lords[state.lord]
-  boss().kind=lord.name;boss().maxHp=lord.hp
+  boss().kind=lord.name;boss().maxHp=Math.round(lord.hp*hunt.bossHp)
   state.warning=lord.warning
   for(const t of targets)t.g.visible=state.required.includes(t.id)
   fight.clear();ward.visible=state.required.includes('vault')
@@ -117,7 +138,10 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  function shatter(t){
   if(!t.g.visible)return
   t.g.visible=false;burst(t.g.position,3,33,2.7);sound('glass')
-  if(t.id==='heart'){
+  if(t.id==='forge'){
+   state.forge=true;sound('bell');horde.purge(t.g.position,5)
+   say('Foundry seal broken  ·  The iron choir falls silent')
+  }else if(t.id==='heart'){
    state.heart=true;say('Heart destroyed  ·  The choir stirs')
    horde.spawn(-4.5,-13.8);horde.spawn(4.5,-13.8)
   }else{
@@ -144,15 +168,15 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   say('Font restored  ·  Health, water and ammunition',2.3)
  }
  function escaped(){
-  state.escape=escape.visible=true;fight.clear()
+  state.escape=true;escape.visible=!state.level;seal.visible=!!state.level;fight.clear()
   sound('bell');sound('escape')
   for(const e of enemies)if(e.hp>0){e.active=true;e.guard=9}
-  say('Thrall horde  ·  Run for the south doors',3.1)
+  say('Thrall horde  ·  Run for the '+hunt.exitName.toLowerCase(),3.1)
  }
  function wake(){
   const e=boss()
   state.awakened=true;e.sealed=false;e.g.visible=true;e.hp=e.maxHp;e.active=true;fight.wake()
-  fx.smoke(crypt,3.4,0x581119,.93);burst(crypt,3,36,1.61)
+  fx.smoke(arena,3.4,0x581119,.93);burst(arena,3,36,1.61)
   sound('cantor',e);say(e.kind+'  ·  '+state.warning,2.4)
  }
  function spawnWave(sites){
@@ -178,7 +202,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   wave.visible=age<1.37;wave.scale.setScalar(.4+age*12);wave.material.opacity=Math.max(0,.78-age*.57)
   halo.material.opacity=state.cool?.13:.49+.16*Math.sin(time*3)
   light.material.opacity=.51+.19*Math.sin(time*3.75)
-  ash.position.copy(state.escape?gate:font).setY(state.escape?.1:1.22+.21*Math.sin(time*1.85))
+  ash.position.copy(state.escape?gate:font).setY(state.escape?gate.y-1.2:1.22+.21*Math.sin(time*1.85))
   ash.rotation.y=time*.38
   sparks.color.setHex(state.escape?0xffc259:state.font?0x81eaff:0xff3a11)
   if(!state.font){
@@ -204,22 +228,30 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
    }
   }
   const count=state.required.reduce((n,key)=>n+Number(state[key]),0)
-  if(count===3&&state.count<3)say('Rites complete  ·  Enter the upper crypt',2.4)
+  const previous=state.guards
+  state.guards=state.level===2?enemies.filter(e=>e.id!==7&&e.hp>0).length:0
+  if(count>state.count&&state.level)horde.brood(room,3+state.level*2)
+  if(count===3&&(state.count<3||previous&&!state.guards))say(state.guards?'Break the ward  ·  Hunt the remaining guards':'Rites complete  ·  Enter the '+hunt.arena.toLowerCase(),2.4)
   state.count=count
-  if(count===3&&!state.awakened&&room===2)wake()
+  if(count===3&&!state.guards&&!state.awakened&&room===hunt.room&&!annex(hero.x,hero.z))wake()
   if(state.awakened&&!state.escape)fight.tick(dt,time,room)
   if((state.beat-=dt)<=0){
-   const chase=state.escape||state.awakened&&room===2
+   const chase=state.escape||state.awakened&&room===hunt.room
    const near=horde.near||enemies.some(f=>f.hp>0&&f.active&&f.state!=='search'&&f.state!=='withdraw'&&flat(hero,f.g.position)<9)
    state.beat=chase?.68:near?1.05:1.45
    sound(chase?'pursuit':near?'pulse':'choir')
   }
  }
  function goal(){
-  if(state.escape)return ['Escape south',gate]
+  if(state.escape)return [state.level?'Escape  ·  '+hunt.exitName:'Escape south',gate]
   if(state.awakened)return ['Slay '+boss().kind,boss().g.position]
   const pending=state.required.filter(id=>!state[id])
-  if(!pending.length)return ['3/3  ·  Enter the upper crypt',crypt]
+  if(!pending.length&&state.guards){
+   let target=null
+   for(const e of enemies)if(e.id!==7&&e.hp>0&&(!target||flat(e.g.position,hero)<flat(target,hero)))target=e.g.position
+   if(target)return ['Break the ward  ·  '+state.guards+' left',target]
+  }
+  if(!pending.length)return ['3/3  ·  Enter the '+hunt.arena.toLowerCase(),arena]
   const area=annex(hero.x,hero.z),room=sector(hero.x,hero.z)
   const score=id=>flat(hero,ground[id])+(area===id?-100:rites[id].room===room?-15:0)
   const id=pending.reduce((a,b)=>score(a)<score(b)?a:b)
@@ -233,5 +265,5 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   splash(p){if(flat(p,font)<2.55&&p.y<3.5)bless()},
   nearCord:()=>flat(hero,{x:.64,z:-3.94})<1.55&&hero.z>bell.z&&!state.cool,
   nearFont:()=>!state.font&&flat(hero,font)<3.85,
-  atExit:()=>state.escape&&flat(hero,gate)<2.45}
+  atExit:()=>state.escape&&flat(hero,gate)<(state.level?1.9:2.45)}
 }

@@ -688,3 +688,70 @@ b[data-tier]{color:var(--grade);font-weight:500}
  .benchTop,#benchTabs{gap:3px}
  #inspection .benchTop button{padding:0 .4em;font-size:11px}
 }
+
+/* Contracts, the quartermaster and individual drops */
+.contracts{margin-top:16px}
+#hunts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#hunts button{display:grid;text-align:left;grid-template-columns:1fr auto;gap:5px 10px;padding:12px 15px;border:1px solid var(--line);background:#121213b0;min-width:0}
+#hunts button[aria-pressed=true]{background:linear-gradient(110deg,#7d302673,#451b1330);border-color:#f36847;box-shadow:inset 3px 0 #ef5433}
+#hunts button:disabled{opacity:.58;cursor:default}
+#hunts small{color:#e8ac72;font-size:11px;grid-column:1/-1}
+#hunts strong{font:normal clamp(18px,1.6vw,24px) Anton,sans-serif;letter-spacing:.04em}
+#hunts span{color:#dbd0be;font:13px Barlow,sans-serif;letter-spacing:.05em}
+.huntIntel{display:flex;align-items:center;gap:12px;margin-top:10px;justify-content:space-between}
+#brief .huntIntel p{font-size:14px}
+#huntPay{color:#e5b879;text-align:right;font:15px/1.25 Barlow,sans-serif;letter-spacing:.03em;min-width:37%}
+#brief .columns{margin-top:16px}
+#locker #wares{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:clamp(90px,13vw,166px)}
+#locker .sold{border:1px dashed var(--edgeLine);color:#90897e;display:grid;place-items:center;text-transform:uppercase;letter-spacing:.12em;font-size:15px}
+#locker .huntGoods{margin-top:20px;border-left:2px solid #ca95ff;padding:4px 16px;background:linear-gradient(90deg,#c594ff09,transparent)}
+.huntGoods small{color:#dcb5ff}
+#locker [data-key] b.rollValue{color:var(--grade);background:#0d0e11c9;padding:2px 4px;border-radius:2px}
+#locker #loadSlots b.rollValue{top:auto;bottom:22%;font-size:11px}
+#locker .perk{padding:6px 0;border-top:1px solid #ffffff18;font-size:14px}
+#locker .perk b{color:var(--grade);font:17px Barlow,sans-serif;letter-spacing:.025em;text-transform:uppercase;margin-right:5px}
+#locker #inspect .current,#locker #inspect .forge{font-size:12px;color:#e1c69c;margin-top:8px}
+#locker #inspect{width:min(344px,94vw)}
+#locker .itemActions{flex-wrap:wrap}
+#locker .itemActions button{flex:auto;white-space:nowrap;min-height:36px}
+#locker [data-confirm-sale]{background:#7e271a}
+#payout .reward{border:1px solid var(--line);border-left:3px solid var(--grade);background:linear-gradient(100deg,color-mix(in srgb,var(--grade) 12%,transparent),transparent);padding:6px 12px;gap:12px;margin:8px 0;text-align:left;font-size:17px}
+#payout .reward .gearArt{width:74px;height:48px}
+#payout .reward span{flex:1}
+#payout .reward small{display:block;color:#d1c7b9;margin-top:3px;font:14px Barlow,sans-serif;letter-spacing:.055em}
+@media(max-width:860px){
+ #hunts button{display:flex;align-items:flex-start;flex-direction:column;justify-content:space-between;padding:9px 7px;gap:4px}
+ #hunts small,#hunts span{font-size:10px;letter-spacing:.04em}
+ #hunts strong{font-size:16px;line-height:1.2}
+ #hunts{gap:5px}
+ .huntIntel{display:block}
+ #huntPay{display:block;font-size:14px;margin-top:4px;text-align:left}
+ #locker #loadSlots b.rollValue{font-size:10px;bottom:24%;right:3px}
+ #locker #wares{grid-auto-rows:95px}
+ #locker #inspect .perk{font-size:13px}
+ #locker #inspect dl{margin:5px 0}
+}
+@media(max-width:520px){
+ #locker #loadSlots i{display:none}
+ #locker #loadSlots b.rollValue{bottom:16%}
+ #locker #wares span{font-size:10px}
+ #locker #offer strong{font-size:17px}
+ #locker #inspect{max-height:85dvh}
+ #locker #inspect.locked{max-height:90dvh}
+ #payout .reward{font-size:14px}
+ #payout .reward .gearArt{width:54px}
+}
+.bounty{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid #f5c48738;background:#edb16a09}
+.bounty small{display:block;color:#eab374;font-size:11px;margin-bottom:3px}
+#bountyGoal{display:block;color:#d1cac1;font:14px/1.25 Arial,sans-serif}
+#bountyTarget{display:block;border:1px solid #e7c29355;background:#191816;color:#f8d69f;padding:0 8px;font-size:15px;letter-spacing:.03em;max-width:45%}
+#locker #cells em{position:absolute;bottom:23%;left:50%;transform:translateX(-50%);font:13px Barlow,sans-serif;color:var(--grade);background:#0e0f11d9;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;padding:1px 5px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#locker #cells .gearArt{transform:translateY(-9%);height:56%}
+@media(max-width:850px),(max-height:570px){
+ #locker #cells em{font-size:10px;padding:1px 3px}
+ .bounty{padding:6px}
+ #bountyGoal{font-size:13px}
+}
+@media(max-height:460px) and (orientation:landscape){
+ #locker #cells em{display:none}
+}

@@ -1024,7 +1024,7 @@ g.monsters[0].g.position.set(-5,0,0);g.monsters[1].g.position.set(-3,0,0)
 run(.4)
 assert.equal(g.monsters[0].hp,0);assert.equal(g.monsters[1].hp,100)
 assert(g.monsters.slice(4).every(e=>(e.hp===e.maxHp||e.sealed)&&!e.active))
-console.log('Connected floor plan, doors, 25 trap sites, bullet cover and all 63 simultaneous breaches passed')
+console.log('Connected floor plan, doors, '+spots.length+' trap sites, bullet cover and all 63 simultaneous breaches passed')
 for(let ent of entries){
  g.start(ent,0,[]);result=null;run(75)
  console.log('Enemy pursuit from',ent,'ended at',result?.time,'health',g.params().hp)
@@ -1898,7 +1898,10 @@ for(const hz of [30,60,120]){
  const {hunter,bonuses}=await import('./docs/progression.js')
  const h=hunter({ranks:[2,2,2]})
  const kit={primary:0,secondary:1,trap:1,tool:1}
- h.worn.fill(5)
+ for(const [id,stat] of [[0,32],[1,32],[3,30],[5,60],[9,16]]){
+  const key=100+id*6+5
+  h.gear[key]={key,id,t:5,stat,traits:{}};h.worn[id]=key
+ }
  const equipped={...kit,bonuses:bonuses(h,kit)}
  let e=solo(2,equipped)
  g.damage(e,50);assert.equal(g.params().hp,65)
@@ -1910,5 +1913,74 @@ for(const hz of [30,60,120]){
  e=solo(2,kit);g.damage(e,50);assert.equal(g.params().hp,50)
  g.useGear();assert.equal(g.gear.left,10)
  console.log('Armor, gadget duration, stake trap threshold, stake healing and issue fallback passed')
+}
+{
+ const {hunts}=await import('./docs/contracts.js')
+ for(const level of [1,2,0])for(const lord of [0,1,2]){
+  const operation=hunts[level],contract={required:[level===1?'forge':'bell','vault','tower'],lord,level}
+  g.start([0,13],{...makeKit(0),contract,focus:3},[])
+  const m=g.mission.state,boss=g.monsters[7]
+  const landing=level?operation.exit:[0,13.6] // South door is inset into the wall.
+  assert(g.open(...landing,.32)&&g.open(...operation.boss,.32),operation.name+' anchors')
+  assert.equal(boss.maxHp,Math.round(lords[lord].hp*operation.bossHp))
+  assert.equal(g.monsters[1].hp,Math.round(100*operation.hp))
+  const [x,z]=operation.boss,[ex,ez]=landing
+  assert.equal(g.stats().level,level)
+  assert.equal(g.stats().focus,3)
+  if(level===1){
+   for(let u=37;u<=51;u+=.25)assert(g.open(u,-17.4,.33),'Foundry passage '+u)
+   g.hero.set(45,1.65,-17.4);run(.05)
+   const gem=g.mission.targets.find(t=>t.id==='forge')
+   g.aim(...gem.g.position.toArray());assert.equal(g.aimHit().target,gem)
+   g.fire();assert(m.forge&&!m.tower&&!gem.g.visible)
+  }
+  Object.assign(m,{bell:true,vault:true,tower:true})
+  g.hero.set(x,1.65,z+.9)
+  g.mission.tick(.01,1)
+  if(level===2){
+   assert(!m.awakened&&m.guards===7)
+   for(const guard of g.monsters.slice(0,7))g.kill(guard,'sun')
+   g.mission.tick(.01,1)
+  }
+  assert(m.awakened&&boss.ward&&boss.hp===boss.maxHp)
+  if(level)assert(g.horde.alive>0)
+  g.hero.set(x,1.65,z)
+  g.flow(g.hero)
+  assert(g.field[g.idx(ex,ez)]<9999,'Unreachable exit '+operation.name)
+  g.kill(boss,'stake')
+  assert(m.escape)
+  if(level){g.hero.set(0,1.65,13.8);assert(!g.mission.atExit())}
+  const walker={}
+  for(let i=0;i<1900&&!g.mission.atExit();i++)g.navigate(g.hero,{x:ex,z:ez},.09,walker)
+  assert(g.mission.atExit(),'No escape route '+operation.name)
+  run(.05);assert(g.stats().escaped)
+ }
+ console.log('All nine hunt and lord pairings, seals, reinforcements, escape routes and reset passed')
+}
+{
+ const kit={...makeKit(0),tool:1,trap:0,bonuses:{reprisal:19,revive:23,respite:12,recycle:1,vigil:10,tithe:6,font:1,surge:20}}
+ let e=solo(2,kit)
+ g.damage(e,50);g.useGear();assert.equal(g.params().hp,62)
+ assert.equal(g.gear.charges,2)
+ g.kill(e,'stake');assert.equal(g.gear.charges,3)
+ g.damage(e,20);assert.equal(g.params().hp,76)
+ g.damage(e,120);assert.equal(g.params().hp,23)
+ g.damage(e,120);assert.equal(g.params().hp,0)
+ e=solo(2,kit)
+ g.damage(e,41);g.cast();assert.equal(g.params().flasks,3)
+ g.triggerTrap(g.traps[0],e)
+ assert.equal(g.params().flasks,4);assert.equal(g.params().hp,65)
+ g.damage(e,11);assert.equal(g.params().hp,64)
+ e=solo(2,{...makeKit(0),bonuses:{shell:50}})
+ e.g.position.set(0,0,11.65);assert(g.grab(e));assert.equal(g.params().hp,97)
+ e=solo(2,{...makeKit(0),bonuses:{weapons:{0:{harvest:2,draught:5,douse:30}}}})
+ e.g.position.set(0,0,10.5);e.wet=4;e.stun=4;run(.2)
+ g.damage(e,10);pointAt(e.head);g.fire()
+ assert.equal(g.params().hp,95)
+ assert(Math.abs(e.hp-(100-24*1.6*1.3))<.01)
+ e.hp=2;run(.14);pointAt(e.head);g.fire()
+ assert.equal(g.params().hp,95);assert.equal(e.state,'down')
+ assert.equal(g.params().ammo[0],30);assert.equal(g.params().reserve[0],148)
+ console.log('Vampire headshot, soaked damage, reserve transfer, fatal hit, bite, stake and trap traits passed')
 }
 }finally{unlinkSync('docs/test-module.mjs')}

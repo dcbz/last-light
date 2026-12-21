@@ -3,7 +3,7 @@ import {lines} from './ambush.js'
 import {bloodEffects} from './blood.js'
 import {profile,inputCode,keyName} from './controls.js'
 import {solidBox,hitSolid} from './solids.js'
-import {rollContract,lords,rites} from './contracts.js'
+import {rollContract,lords,rites,hunts,bountyText} from './contracts.js'
 import {movement} from './movement.js'
 import {shove} from './shove.js'
 import {thralls} from './thralls.js'
@@ -85,11 +85,12 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  const blood=bloodEffects(scene,touch,hero)
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
  let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,held=false,aiming=false,pad,hadLock=false,cleared,gameOver,baseFov=71
+ let operation=hunts[0],shield=0,revive=0,nextDraw=0
  let bonuses={},guns,loadout,flasks,stab,victim,focus,focusTime
  let firstDraw=true,contextLost=false,frameFailures=0
  let hurtAngle=0,muzzle=0,lastSector=-1,crackle=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
- const gridW=102,gridH=112,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
+ const gridW=136,gridH=112,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
  const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int16Array(total)
  const sun=daylight(breaches),shade=new Uint8Array(total)
  let cell=-1,revision=0
@@ -188,7 +189,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  }
  function bite(e){
   const before=hp
-  damage(e,6);e.hp=Math.min(e.maxHp,e.hp+before-hp)
+  damage(e,6);e.hp=Math.min(e.maxHp,e.hp+Math.max(0,before-hp))
   grip.bite();sound('bite',e);nextBite=stats.time+.68
  }
  function struggleTick(dt){
@@ -219,7 +220,17 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   if(gameOver||victim||grip.enemy&&grip.enemy!==e)return
   const p=e.g.position
   hurtAngle=Math.atan2(p.x-hero.x,hero.z-p.z)
-  hp=Math.max(0,hp-Math.max(1,Math.round(amount*(1-(bonuses.armor||0)/100))));sound('pain');damageTime=.58
+  const collar=grip.enemy===e?(bonuses.shell||0):0
+  const hit=Math.max(1,Math.round(amount*operation.hit*(1-(bonuses.armor||0)/100)*(1-collar/100)))
+  const absorbed=Math.min(shield,hit)
+  shield-=absorbed
+  hp=Math.max(0,hp-hit+absorbed)
+  if(!hp&&revive){
+   hp=revive;revive=0;nextGrab=stats.time+4
+   if(grip.enemy)e.stun=Math.max(.8,e.stun)
+   say('Last rites  ·  Death averted',1.6);sound('bless')
+  }else if(absorbed)say('Ward blocked '+absorbed+'  ·  '+shield+' left',.95)
+  sound('pain');damageTime=.58
   if(!hp)gameOver=.78
  }
  const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,grab,warning:e=>{danger=e}})
@@ -233,7 +244,10 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    stats.bestStreak=Math.max(stats.bestStreak,streak)
   }})
  function useGear(){
-  if(playing&&!gameOver&&!stab&&!victim&&gear.use())stats.gadgets++
+  if(playing&&!gameOver&&!stab&&!victim&&gear.use()){
+   stats.gadgets++
+   if(bonuses.respite)hp=Math.min(100,hp+bonuses.respite)
+  }
  }
  const push=shove({hero,cam,enemies:monsters,horde,hunters,moveBy,sound})
  function crouch(){
@@ -327,6 +341,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   stop()
   const ms=mission.state
   $('#checklist').textContent=ms.required.map(id=>(ms[id]?'✓ ':'◇ ')+rites[id].label).join('   ·   ')+'   /   '+monsters[7].kind
+  $('#checklist').textContent+='  /  '+operation.rank+' · '+bountyText(operation,stats)+' · Exit via '+operation.exitName
   $('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state,gear});onPause()
  }
  // Three restores its WebGL state before our restoration listener runs.
@@ -368,18 +383,21 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  for(let [x,z] of placed)trapAt(x,z)
 
  const contract=load.contract||rollContract(mission.state.required?mission.state:null)
+ stats.focus=load.focus??0
+ stats.level=hunts[contract.level]?contract.level:0
+ operation=hunts[stats.level];shield=nextDraw=0;revive=bonuses.revive||0
  monsters[7].g.visible=false
  if(monsters[7].flock)monsters[7].flock.cloud.visible=false
  monsters[7]=bosses[contract.lord]??=makeEnemy(7,contract.lord)
  const lord=lords[contract.lord]
  for(let [i,e] of monsters.entries()){
- let [x,z]=spawns[i];e.g.position.set(x,0,z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
- const elder=i===3||i===7,maxHp=i===7?lord.hp:elder?145:100
+ let [x,z]=i===7?operation.boss:spawns[i];e.g.position.set(x,0,z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
+ const elder=i===3||i===7,maxHp=Math.round(i===7?lord.hp*operation.bossHp:(elder?145:100)*operation.hp)
  Object.assign(e,{hp:maxHp,maxHp,kind:i===7?lord.name:elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
  lighting.prepare()
- mission.reset(contract);stats.boss=monsters[7].kind;horde.reset();hunters.quiet()
+ mission.reset({...contract,level:stats.level});stats.boss=monsters[7].kind;horde.reset();hunters.quiet()
  $('#notice').textContent='';$('#marker').style.opacity='0';$('#hurt').style.opacity=0
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud();resume()
  }
@@ -387,13 +405,18 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  function change(n){if(n===weaponId||gameOver||stab||n!==loadout.primary&&n!==loadout.secondary)return;weaponId=n;reload=0;swapTime=.36;fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
  function reloadNow(){
  let id=weaponId;if(stab||reload>0||ammo[id]===guns[id].cap||!reserve[id]||gameOver)return
- reload=reloadLength=guns[id].reload*(1-(bonuses.reload||0)/100);sound(id===1?'nock':'reload')
+ const speed=(bonuses.reload||0)+(gear.left?bonuses.surge||0:0)
+ reload=reloadLength=guns[id].reload*(1-speed/100);sound(id===1?'nock':'reload')
  }
  function kill(e,how){
  if(e.hp<=0)return
  e.hp=0;e.death=1.06;e.savePose();e.burn.visible=how==='sun'
  stats.kills++;stats[how]++
- if(how==='stake')hp=Math.min(100,hp+15+(bonuses.heal||0))
+ if(how==='stake'){
+  hp=Math.min(100,hp+15+(bonuses.heal||0))
+  shield=Math.max(shield,bonuses.reprisal||0)
+  if(bonuses.recycle&&stats.stake%bonuses.recycle===0)gear.resupply()
+ }
  e.flock.cloud.visible=false;e.g.visible=true
  e.lastPose=e.g.quaternion.clone();e.lastHeight=e.g.position.y
  const p=how==='stake'?blade.heart:e.torso.getWorldPosition(new V())
@@ -403,6 +426,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  sound(e.burn.visible?'burn':'stake',e)
  sound(e.burn.visible?'sear':'death',e)
  say(({sun:'Sunlight',trap:'Stake trap',stake:'Staked'})[how]+'  ·  '+stats.kills+' / 8',1.1)
+ if(operation.bounty===how&&stats[how]===operation.goal)say('Bounty met  ·  Extract for bonus gear',2.2)
  if(e.id===7){stats.bossSlain=true;mission.escaped()}
  }
  function breach(a){
@@ -500,7 +524,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   test(center.x,center.y,center.z,half.x,half.y,half.z,null)
   if(best<old)part=a
  }
- for(const [k,low,high] of [['x',-10,39],['z',-37,15.5],['y',-4.5,14]]){
+ for(const [k,low,high] of [['x',-10,55],['z',-37,15.5],['y',-4.5,14]]){
  let t=((aimDir[k]>0?high:low)-hero[k])/aimDir[k]
  if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);wood=false}
  }
@@ -621,7 +645,8 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   hunters.hear(hero,reach);horde.hear(hero,reach)
  }
  cam.rotation.set(clamp(pitch+weaponMotion.lift,-1.557,1.557),yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
- let hit=false,head=false,finishHit=false,impact,reactions=0
+ const traits=bonuses.weapons?.[weaponId]||{}
+ let hit=false,head=false,finishHit=false,impact,reactions=0,drawn=false
  const count=buckshot()?10:1
  for(let pellet=0;pellet<count;pellet++){
  const {target:e,part,point,normal,wood,zone,bone}=aimHit(shotSpread(pellet>0))
@@ -648,7 +673,17 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    e.ash.wound(bone,point,aimDir,force)
    reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)
   }
-  wound(e,damageFor(weaponId,zone,point.distanceTo(hero),modified)*(1+(bonuses.damage?.[weaponId]||0)/100)*(e.wet>0?(e.id===7?1.25:1.6):1),bow?.42:pump?.25:.084)
+  const soaked=e.wet>0?(e.id===7?1.25:1.6)*(1+(traits.douse||0)/100):1
+  wound(e,damageFor(weaponId,zone,point.distanceTo(hero),modified)*(1+(bonuses.damage?.[weaponId]||0)/100)*soaked,bow?.42:pump?.25:.084)
+  if(zone==='head'&&traits.draught&&!drawn&&stats.time>=nextDraw&&hp<100){
+   drawn=true;nextDraw=stats.time+3
+   say('Blood draw  ·  +'+Math.min(100-hp,traits.draught)+' HP',.9)
+   hp=Math.min(100,hp+traits.draught)
+  }
+  if(e.state==='down'&&traits.harvest){
+   const n=Math.min(guns[weaponId].cap-ammo[weaponId],reserve[weaponId],traits.harvest)
+   ammo[weaponId]+=n;reserve[weaponId]-=n
+  }
   finishHit||=e.state==='down'
   if(!pellet&&e.id!==7&&!e.anchor&&heightAboveFloor(e.g.position)<.01&&e.state!=='down')moveHunter(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
   burst(point,1,pump?3:12,1.6)
@@ -704,6 +739,9 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    }
    say(resisted?'UV burst  ·  Boss wounded':swept?'UV burst  ·  '+swept+' thralls slain':'UV burst  ·  Stake them before they rise')
   }
+  hp=Math.min(100,hp+(bonuses.tithe||0))
+  shield=Math.max(shield,bonuses.vigil||0)
+  flasks=Math.min(4,flasks+(bonuses.font||0))
   return true
  }
  function tickEnemy(e,dt){
@@ -808,7 +846,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  const marker=$('#waypoint')
  marker.style.left=(behind?(Math.sin(delta)>0?92:8):clamp(50+v.x*50,8,92))+'%'
  marker.style.top=(behind?48:clamp(50-v.y*50,23,73))+'%'
- marker.hidden=!!victim||!!gameOver||ms.awakened&&!ms.escape&&sector(hero.x,hero.z)===2&&monsters[7].state!=='down'
+ marker.hidden=!!victim||!!gameOver||ms.awakened&&!ms.escape&&!annex(hero.x,hero.z)&&sector(hero.x,hero.z)===sector(monsters[7].g.position.x,monsters[7].g.position.z)&&monsters[7].state!=='down'
  writeHud('#wayDist',Math.ceil(hero.distanceTo(waypoint))+' m')
  writeHud('#wayGlyph',behind||Math.abs(v.x)>.84?(Math.sin(delta)>0?'›':'‹'):'◇')
  const boss=monsters[7]
@@ -825,7 +863,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  writeHud('#riteName',defending?'Consecrating the tomb':'Restoring the font')
  $('#riteBar').style.width=100*(defending?ms.hold:ms.progress)+'%'
 
- writeHud('#hp',hp);$('.meter div').style.width=hp+'%';writeHud('#remaining',ms.escape?horde.alive:8-stats.kills)
+ writeHud('#hp',shield?hp+' +'+shield:hp);$('.meter div').style.width=hp+'%';writeHud('#remaining',ms.escape?horde.alive:8-stats.kills)
  writeHud('#enemyType',ms.escape?'THRALLS':'VAMPIRES')
  const ready=closeTarget()
  const target=ready||(focusTime>0&&focus?.hp>0?focus:null)
@@ -883,8 +921,8 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  else if(reload>0)hint=weaponId===1?'Loading bolt':'Reloading'
  else if(!ammo[weaponId])hint='Empty · switch weapons'
  else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?walkKeys()+'  Move    ·    '+key('primary')+' / '+key('secondary')+'  Weapons    ·    '+key('trap')+'  Trap':key('aim')+' to aim  ·  Drag to look  ·  '+walkKeys()+' to move'
- else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the south doors of the nave'
- else if(ms.font&&ms.bell&&!ms.awakened)hint='Follow the amber lamps into the crypt'
+ else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the '+operation.exitName.toLowerCase()
+ else if(ms.count===3&&!ms.awakened)hint=ms.guards?'Hunt the remaining guards':'Enter the '+operation.arena.toLowerCase()
  else if(!ms.font&&area===1)hint='Hold the tree or cleanse it with holy water'
  else if(ms.bell&&!ms.font)hint='Blue lamps mark the cloister doors'
  else if(flasks===4&&stats.time<10)hint=touch?'Tap Water to scatter bats':key('water')+'  ·  Throw holy water at bats or vampires'
@@ -975,7 +1013,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  weaponLight.intensity=1.75+Math.max(0,Math.cos(yaw))*.91
  weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
  for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
- const dark=animate(stats.time,mission.state.escape,dt,renderCam.position,monsters)
+ const dark=animate(stats.time,mission.state.escape&&!stats.level,dt,renderCam.position,monsters)
  const flash=weather(renderer,stats.time,renderCam.position,pref.lightning!==false,sound)
  if(firelight.warm>.13&&(crackle-=dt)<=0){
   sound('torch');crackle=rand(.34,1.14)

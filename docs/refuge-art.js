@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import {entries,entryNames,spots,walls,floors,boundaries} from './layout.js'
-import {lords,rites} from './contracts.js'
+import {lords,rites,hunts} from './contracts.js'
 
 // Physical charts and fabric are drawn at print resolution, independent
 // of screen size. The brass pins refer to the actual mission coordinates.
@@ -22,24 +22,27 @@ export function chart(){
  const texture=print(1024,768,()=>{})
  function update({entry,contract,selected}){
   const g=texture.image.getContext('2d')
-  const ink='#362417',blood='#92281e',x=a=>195+11.8*a,y=b=>492+11.8*b
+  const ink='#362417',blood='#92281e',x=a=>142+9.88*a,y=b=>492+11.8*b
   g.fillStyle='#c9af82';g.fillRect(0,0,1024,768)
   g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(22,22,980,724);g.strokeRect(29,29,966,710)
   g.fillStyle='#ae966e'
-  for(const [a,b,c,d] of floors)g.fillRect(x(a),y(b),11.8*(c-a),11.8*(d-b))
+  for(const [a,b,c,d] of floors)g.fillRect(x(a),y(b),9.88*(c-a),11.8*(d-b))
   g.lineWidth=1;g.strokeStyle='#493a2438'
   for(let i=0;i<20;i++){
    g.beginPath();g.moveTo(48+34*i,43);g.lineTo(48+34*i,708);g.stroke()
    g.beginPath();g.moveTo(47,49+34*i);g.lineTo(699,49+34*i);g.stroke()
   }
   g.fillStyle=ink
-  for(const c of walls)if(!c.base)g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*23.6,c.d*23.6)
-  for(const [a,b,c,d] of boundaries)g.fillRect(x(a),y(b),(c-a)*11.8||6,(d-b)*11.8||6)
+  for(const c of walls)if(!c.base)g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*23.6)
+  for(const [a,b,c,d] of boundaries)g.fillRect(x(a),y(b),(c-a)*9.88||6,(d-b)*11.8||6)
   const text=(str,X,Y,size=22,color=ink)=>{
    g.fillStyle=color;g.font='bold '+size+'px Georgia,serif';g.fillText(str,X,Y,266)
   }
   text('ST. VESPER',718,115,43);text('CATHEDRAL',720,148,21)
+  const hunt=hunts[contract.level||0]
+  text(hunt.name.toUpperCase(),720,183,23,blood)
   text('TARGET',720,233,18,blood);text(lords[contract.lord].name,720,273,35)
+  text(hunt.arena,720,307,21)
   text('RITES',720,350,18,blood)
   function pin([a,b],color,r){
    g.fillStyle=color;g.beginPath();g.arc(x(a),y(b),r,0,2*Math.PI);g.fill()
@@ -50,9 +53,11 @@ export function chart(){
   }
   for(const i of selected)pin(spots[i],'#214e61',10)
   pin(entries[entry],'#253a25',13)
+  text('EXIT   '+hunt.exitName.toUpperCase(),720,526,19,blood)
+  pin(hunt.boss,blood,12);pin(hunt.exit,'#416c51',12)
   text('ENTRY',720,572,18,blood);text(entryNames[entry],720,614,32)
   text(selected.length+' / 3 traps placed',720,678,21)
-  text('N',74,97,22);text('NAVE',154,504,19);text('CHOIR',188,277,17)
+  text('N',74,97,22);text('NAVE',117,504,19);text('CHOIR',157,277,17)
   grain(g,1024,768,.15);texture.needsUpdate=true
  }
  return {texture,update}
