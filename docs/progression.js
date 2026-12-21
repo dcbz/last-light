@@ -3,8 +3,8 @@ import {guns,snares,tools} from './gear.js'
 export const grades=['Issue','White','Green','Blue','Purple','Red']
 export const price=[0,100,250,550,1100,2400],risk=[0,15,20,25,30,35]
 export const casePrice=200,odds=[0,43,30,17,8,2]
-const damage=[0,5,10,16,23,32],armor=[0,6,11,16,22,30]
-const duration=[0,1,2,3,4,6],threshold=[0,3,6,9,12,16]
+export const damage=[0,5,10,16,23,32],armor=[0,6,11,16,22,30]
+export const duration=[0,1,2,3,4,6],threshold=[0,3,6,9,12,16]
 export const inventory=[...guns,{name:'Hunter armor'},...tools,...snares].map(item=>item.name)
 export const talents=[
  ['Quick hands','Reload 8% faster per rank'],
@@ -26,7 +26,8 @@ export function hunter(data={}){
   const t=count(data?.worn?.[id])
   return row[t]?t:0
  })
- return {stash,worn,cash:data?.cash===undefined?300:count(data.cash),points:count(data?.points),
+ return {stash,worn,positions:Array.isArray(data?.positions)?data.positions.slice(0,inventory.length*grades.length):[],
+  cash:data?.cash===undefined?300:count(data.cash),points:count(data?.points),
   ranks:talents.map((_,i)=>Math.min(3,count(data?.ranks?.[i])))}
 }
 export function bonuses(h,load){

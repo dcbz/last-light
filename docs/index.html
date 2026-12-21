@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=b7f0933a9df7">
+<link rel="stylesheet" href="style.css?v=3f845f1947bf">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -31,7 +31,7 @@
 <h1 aria-label="Last Light"><canvas id="title" width="960" height="942"></canvas></h1>
 <nav>
 <button id="plan" class="primary"><svg><use href="#play"/></svg>Plan assault<i></i></button>
-<button data-locker><svg><use href="#chest"/></svg>Stash</button>
+<button data-locker><svg><use href="#chest"/></svg>Base &amp; stash</button>
 <button data-panel="controls"><svg><use href="#keyboard"/></svg>Controls</button>
 <button data-panel="manual"><svg><use href="#book"/></svg>Field manual</button>
 <button data-panel="settings"><svg><use href="#gear"/></svg>Settings</button>
@@ -112,7 +112,7 @@
 <div id="manual" hidden><h2>Field manual</h2>
 <div class="keys desktop-keys" id="manualKeys"></div>
 <div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Crouch / Slide</span><b>Tap below Push</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b id="touchAimHelp">Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
-<p>Buy upgrades with hunt earnings in Stash. Equip them before deploying. Death can cost one copy of each equipped upgrade. Escape for a free case and one talent point. Progress saves in this browser.</p>
+<p>Buy upgrades in the base shop with hunt earnings. Drag them from Stash onto matching loadout slots, or select an item to inspect and equip it. Death can cost one copy of each equipped upgrade. Escape for a free case and one talent point. Progress saves in this browser.</p>
 <p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Only your primary weapon can take a modification.</p>
 <p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
 <p>Crouch to move quietly behind cover. During a sprint, use the same control to slide. You can turn and fire while sliding. Downhill slides last to the bottom of the stairs. You stand automatically and resume sprinting if you keep moving.</p>
@@ -142,26 +142,51 @@
 <div id="end" hidden><h2></h2><p></p><div id="payout"></div><button data-locker><svg><use href="#chest"/></svg>Visit stash</button><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
 </div></section>
 <dialog id="locker" aria-labelledby="stashTitle">
-<header><h2 id="stashTitle">Stash</h2><span id="balance"></span><button id="closeLocker" aria-label="Close stash">✕</button></header>
-<div class="lockerGrid">
-<section>
-<div class="rack"><select id="inventory" aria-label="Equipment"></select><button id="stow">Stow</button></div>
-<div id="equipped"></div>
-<p id="equipHint"></p>
-<div class="tierRow tierHead"><span>Grade / Owned</span><span>Loss</span><span>Shop</span><span>Loadout</span></div>
-<div id="tiers"></div>
-<p>On death, each piece in your loadout rolls its own loss chance. Stowed gear and spare copies are safe. Standard issue is always free.</p>
-</section>
-<section>
-<div class="label">Supply case</div>
-<p>One random piece of gear. Earn a free case and a talent point every time you escape.</p>
-<button id="roll" class="primary"></button>
-<small id="odds"></small>
-<div class="label training">Talents <b id="points"></b></div>
-<div id="skills"></div>
-</section>
+<div class="baseShell">
+ <header class="baseHeader">
+  <div class="baseTitle"><svg viewBox="0 0 44 52" aria-hidden="true"><path d="M22 2 41 10v18L22 50 3 28V10Z M22 10v29M11 20h22M16 6l6 6 6-6M7 25l15 17 15-17"/></svg><h2 id="stashTitle">Hunter’s base</h2></div>
+  <div class="baseTabs" aria-label="Base sections" role="group">
+   <button data-section="storage"><svg><use href="#chest"/></svg>Stash</button>
+   <button data-section="shop"><svg viewBox="0 0 24 24"><path d="M4 9v12h16V9M2 9l3-6h14l3 6M2 9q3 5 7 0 3 5 6 0 4 5 7 0M9 21v-6h6v6"/></svg>Shop</button>
+   <button data-section="training"><svg viewBox="0 0 24 24"><path d="M12 3l4 4-4 4-4-4zM5 14l4 4-4 4-4-4zM19 14l4 4-4 4-4-4zM12 11v2H5v1m7-1h7v1"/></svg>Talents</button>
+  </div>
+  <div class="baseFunds"><span id="balance"></span><span id="points"></span></div>
+  <button id="closeLocker" aria-label="Close base" autofocus><svg><use href="#close"/></svg></button>
+ </header>
+ <div class="baseBody">
+  <section class="mannequin" aria-label="Hunter loadout">
+   <div class="hunterArt"></div>
+   <div class="baseHeading"><h3>Loadout</h3><span id="atRisk"></span></div>
+   <div id="loadSlots"></div>
+  </section>
+  <div class="baseBench">
+   <section id="storage">
+    <div class="baseHeading"><h3>Stash</h3><span id="quantity"></span>
+     <div class="shelves"><button data-page="-1" aria-label="Previous stash page">‹</button><span id="pageNum"></span><button data-page="1" aria-label="Next stash page">›</button></div>
+    </div>
+    <div id="cells" role="group" aria-label="Stash grid"></div>
+    <div class="baseHint"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg>Drag to move or equip. Select an item to inspect it.</div>
+   </section>
+   <section id="shop" hidden>
+    <div class="baseHeading"><h3>Quartermaster</h3></div>
+    <div id="wares"></div>
+    <div id="grades"></div>
+    <div id="offer"></div>
+    <div class="caseOffer"><div id="caseArt"></div><div><strong>Supply case</strong><p id="odds"></p></div><button id="roll"></button></div>
+   </section>
+   <section id="training" hidden>
+    <div class="baseHeading"><h3>Talents</h3></div>
+    <p>Each successful extraction earns one talent point. Training stays with you after death.</p>
+    <div id="skills"></div>
+   </section>
+  </div>
+ </div>
+ <footer class="baseFooter">
+  <div><span id="purchase" role="status"></span><span id="volatile" hidden>Storage unavailable · This session only</span></div>
+  <button class="primary" id="basePlan"><svg><use href="#play"/></svg><span>Plan assault</span><i></i></button>
+ </footer>
 </div>
-<footer><span id="purchase" role="status"></span><span id="volatile" hidden>Storage unavailable · This session only</span></footer>
+<aside id="inspect" hidden></aside><div id="dragGear" hidden></div>
 </dialog>
 <dialog id="captureKey" aria-labelledby="captureName" aria-describedby="captureHint">
 <div class="label red">Assign control</div>
@@ -194,6 +219,7 @@
     "./handling.js": "./handling.js?v=aa64caffe94e",
     "./holy.js": "./holy.js?v=e39e72a49a6f",
     "./hunt.js": "./hunt.js?v=709741983c60",
+    "./item-info.js": "./item-info.js?v=6a9c4966328d",
     "./layout.js": "./layout.js?v=6e2f264600c4",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
@@ -203,7 +229,7 @@
     "./ossuary.js": "./ossuary.js?v=c0c27482c713",
     "./patrol.js": "./patrol.js?v=5c1769fcedce",
     "./plan.js": "./plan.js?v=a79512e54c92",
-    "./progression.js": "./progression.js?v=c7e6e3b25286",
+    "./progression.js": "./progression.js?v=bf709d9bc31d",
     "./report.js": "./report.js?v=df177f62c79c",
     "./ritual.js": "./ritual.js?v=67e3423036d9",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
@@ -212,7 +238,8 @@
     "./shove.js": "./shove.js?v=ebd388f8f8ba",
     "./solids.js": "./solids.js?v=19fea5fe4055",
     "./soundtrack.js": "./soundtrack.js?v=0513ed5ff344",
-    "./stash.js": "./stash.js?v=834a4d174993",
+    "./stash.js": "./stash.js?v=a4569254ac04",
+    "./storage.js": "./storage.js?v=cf7cbc37ffca",
     "./storm.js": "./storm.js?v=c90c4e6be1e2",
     "./thrall-fall.js": "./thrall-fall.js?v=ce6e7a734911",
     "./thrall-model.js": "./thrall-model.js?v=fde0067df23e",
@@ -225,5 +252,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=547d103a2501"></script>
+<script type="module" src="main.js?v=c4a8dbed003c"></script>
 </body></html>

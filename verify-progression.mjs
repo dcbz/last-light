@@ -52,3 +52,57 @@ for(let t=1;t<=5;t++){
  assert(!settle(safe,load,stats,()=>0).lost.length)
 }
 console.log('Purchases, all loot tiers, per-piece risk, reserves, payouts, talents and save reload passed')
+
+// Old saves have no position array. Every issued item exists once and
+// upgraded copies are counted only once across the rack and all shelves.
+{
+ const {arrange,transfer,capacity,code}=await import('./docs/storage.js')
+ const {kit}=await import('./docs/gear.js')
+ const owner=hunter(),plan=kit(0)
+ const layout=()=>arrange(owner,plan)
+ const move=(from,to)=>transfer(owner,plan,from,to)
+ const position=(id,t=0)=>({cell:layout().cells.indexOf(code(id,t))})
+ assert.deepEqual(layout().equipped,[0,6,18,24,48])
+ assert.equal(layout().cells.filter(x=>x!==null).length,5)
+ assert(move(position(2),{cell:41}))
+ assert.equal(copy(owner).positions[41],code(2,0))
+ assert(move({cell:41},position(6)))
+ assert.equal(position(6).cell,41)
+ assert(!move(position(6),{slot:0}))
+ plan.modified=true
+ assert(move(position(2),{slot:1}))
+ assert(plan.modified&&plan.secondary===2)
+ assert(move({slot:1},{slot:0}))
+ assert(!plan.modified&&plan.secondary===0&&plan.primary===2)
+ assert(buy(owner,0,1));assert(buy(owner,0,1))
+ assert(move(position(0,1),{slot:0}))
+ assert.equal(plan.primary,0);assert.equal(plan.secondary,2)
+ assert.equal(layout().counts[1],1)
+ assert(move({slot:0},{cell:42}))
+ assert.equal(layout().counts[1],2)
+ assert.equal(position(0,1).cell,42)
+ assert.equal(owner.worn[0],0)
+ assert(!move({slot:0},{cell:40}))
+ owner.cash=10000
+ assert(buy(owner,3,3));assert(move(position(3,3),{slot:2}))
+ assert.equal(bonuses(owner,plan).armor,16)
+ settle(owner,plan,stats,()=>0)
+ assert.equal(position(3,3).cell,-1)
+ assert.equal(layout().equipped[2],18)
+ assert.equal(position(0,1).cell,42)
+ owner.positions=[1,1,99,-1,'2',null,0]
+ assert.equal(layout().cells.filter(k=>k===1).length,1)
+ for(let id=0;id<10;id++)owner.stash[id].fill(2,1)
+ for(let i=0;i<300;i++){
+  const {cells}=layout(),from=(17*i+7)%capacity
+  if(cells[from]!=null){
+   const slot=slots(plan).indexOf(Math.floor(cells[from]/6))
+   move({cell:from},slot<0?{cell:(i*13)%capacity}:{slot})
+  }
+  const {counts,equipped}=layout()
+  assert.equal(counts.reduce((a,n)=>a+n)+equipped.length,110)
+  assert.equal(new Set(layout().cells.filter(k=>k!=null)).size,counts.filter(n=>n>0).length)
+  assert.notEqual(plan.primary,plan.secondary)
+ }
+ console.log('Grid placement, save migration, slot swaps, gear stacks, death and capacity checks passed')
+}

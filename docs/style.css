@@ -371,53 +371,11 @@ body{touch-action:auto}
 
 /* The stash shares the briefing palette and uses labels alongside rarity colors. */
 [data-tier="1"]{--grade:#f6f2e9}[data-tier="2"]{--grade:#8fd99b}[data-tier="3"]{--grade:#78beff}[data-tier="4"]{--grade:#cc9afe}[data-tier="5"]{--grade:#ff766a}
-b[data-tier],.tierRow strong{color:var(--grade);font-weight:500}
+b[data-tier]{color:var(--grade);font-weight:500}
 .carry{font-size:16px;letter-spacing:.06em;text-align:left;gap:8px;background:#ffffff09;border:1px solid var(--line);padding:6px 12px}
 #carried{font:13px/1.4 Arial,sans-serif;letter-spacing:0;text-transform:none;margin-left:auto;text-align:right;color:#d0c9bb}
 #payout{border-block:1px solid var(--line);padding:12px 0;line-height:1.45}
 #payout strong,#balance,#points{color:#ffc582;font-weight:500}
-#locker{color:var(--paper);background:linear-gradient(115deg,#1c1916f7,#0e0e0dfc),url(assets/rough_block_wall.jpg) center/cover;border:1px solid #936e49;width:min(890px,94vw);max-width:94vw;max-height:92dvh;padding:0 28px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
-#locker::backdrop{background:#060506c9;backdrop-filter:blur(6px)}
-#locker header,#locker footer{position:sticky;z-index:2;background:#151411}
-#locker header{top:0;padding:13px 0;gap:18px}
-#locker h2{font-size:38px;margin:0}
-#balance{margin-left:auto;font-size:26px}
-#locker button,#inventory{min-height:44px;font-size:16px;letter-spacing:.035em;border:1px solid var(--line);justify-content:center;padding:0 9px}
-#locker button:disabled{opacity:.48;cursor:default;background:transparent}
-#locker #closeLocker{width:44px}
-#locker #inventory{height:44px}
-.lockerGrid{display:grid;grid-template-columns:1.45fr 1fr;gap:32px;padding:22px 0}
-.lockerGrid section{min-width:0}
-.rack,#skills>div,.training{display:flex;justify-content:space-between;align-items:center;gap:9px}
-#inventory{background:#26231f;min-width:0;flex:1;width:100%;text-overflow:ellipsis}
-#equipped{margin:10px 0;font-size:17px}
-#locker p,#locker small{font:14px/1.4 Arial,sans-serif;color:#c5c1b9;text-transform:none;letter-spacing:0}
-#locker p{margin-top:10px}
-#locker small{display:block;font-size:13px;margin-top:3px}
-#locker #equipHint:empty{display:none}
-.tierRow{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 46px 94px 86px;gap:6px;padding:9px 0 9px 9px;border-bottom:1px solid var(--line);border-left:3px solid var(--grade);font-size:17px}
-.tierRow:not(.tierHead){background:linear-gradient(90deg,color-mix(in srgb,var(--grade) 7%,transparent),transparent 65%)}
-.tierHead{font:12px monospace;text-transform:uppercase;color:#d2bca4;border-left-color:transparent}
-.tierHead span:not(:first-child),.risk{text-align:center}
-#locker [data-equip]:enabled,#locker [data-train]:enabled{color:#ffac79;border-color:#e9744785}
-#locker [data-equip]:disabled{font-size:14px}
-#locker #roll{width:100%;margin:12px 0 8px}
-.training{margin-top:25px;border-top:1px solid var(--line);padding-top:18px}
-#skills>div{padding:12px 0;border-bottom:1px solid var(--line)}
-#skills button{flex-shrink:0;min-width:98px}
-#locker footer{bottom:0;min-height:46px;display:grid;align-items:center;border-top:1px solid var(--line);font-size:16px}
-#locker footer:has(#purchase:empty):has(#volatile[hidden]){display:none}
-#volatile{color:#ff9b79}
-@media(max-width:780px){
- #locker{padding:0 14px}
- .lockerGrid{grid-template-columns:1fr;gap:25px;padding:14px 0}
- #locker header{padding:7px 0}
- #locker h2{font-size:30px}
- .tierRow{grid-template-columns:minmax(0,1fr) 34px 76px 68px;padding:7px 0 7px 6px;gap:3px;font-size:15px}
- #locker .tierRow button{font-size:14px;padding:0 2px}
- #locker .tierRow small{font-size:12px}
- .tierHead{font-size:10px}
-}
 @media(orientation:landscape) and (max-height:480px){
  .handheld .hero{display:flex;align-items:center;gap:5vw;width:auto}
  .handheld .hero h1{width:26vw;margin:0}
@@ -430,4 +388,219 @@ b[data-tier],.tierRow strong{color:var(--grade);font-weight:500}
 @media(max-height:670px) and (min-width:781px){
  html:not(.handheld) .hero h1{width:min(100%,36vh);margin-bottom:5%}
  html:not(.handheld) .insignia{display:none}
+}
+
+/* Hunter's base */
+#locker{--brass:#efbb78;--muted:#b5b1a7;--edgeLine:#d8c8ae36;--pad:clamp(16px,3.1vw,55px);
+ position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;color:var(--paper);background:#101113;touch-action:pan-y}
+#locker::backdrop{background:#090a0b}
+.baseShell{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:linear-gradient(115deg,#0f1011ef,#121315f5),url(assets/rough_block_wall.jpg) center/cover}
+#locker button{font:normal clamp(15px,1.3vw,21px) Barlow,sans-serif;min-width:0;min-height:40px;letter-spacing:.065em;padding:0 .85em;justify-content:center;gap:.5em}
+#locker button:disabled{cursor:default;opacity:.42}
+#locker svg,#locker button>*{pointer-events:none}
+#locker button:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+.baseHeader,.baseFooter,.baseTitle,.baseTabs,.baseFunds,.baseHeading,.shelves,.baseHint,.itemTitle,.itemActions,#offer,.caseOffer,#skills>div{display:flex;align-items:center}
+#locker .baseHeader,.baseFooter{gap:2.2vw;justify-content:space-between;padding:0 var(--pad);background:#0b0b0ce6;border-color:var(--edgeLine)}
+#locker .baseHeader{min-height:clamp(64px,9.6dvh,94px)}
+.baseTitle{gap:14px;flex:1}
+.baseTitle svg{color:var(--brass);width:34px;height:42px}
+#locker h2,#locker h3{margin:0;white-space:nowrap;text-transform:uppercase;font:normal clamp(23px,2.2vw,39px)/1 Anton,sans-serif;letter-spacing:.035em}
+.baseTabs{gap:1.2vw;align-self:stretch}
+#locker [data-section]{height:100%;color:#bbb9b5;border-bottom:3px solid transparent;padding-top:3px}
+#locker [data-section][aria-pressed=true]{color:#ffdb9d;background:linear-gradient(transparent 10%,#d2944624);border-color:#e3ad65}
+.baseFunds{margin-left:auto;gap:20px;justify-content:end;font-size:clamp(18px,1.6vw,26px);flex:1}
+#balance,#points{white-space:nowrap}
+#points{color:#e8ddd1;font-size:.8em;border-left:1px solid var(--edgeLine);padding-left:20px}
+#locker #closeLocker{width:42px;height:42px;border:1px solid var(--edgeLine);padding:0}
+.baseBody{min-height:0;display:grid;grid-template-columns:50% 50%;width:min(100%,1840px);justify-self:center}
+.mannequin,.baseBench{min-height:0;min-width:0;padding:clamp(14px,3.6dvh,46px) var(--pad)}
+.mannequin{position:relative;isolation:isolate;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;background:#101011}
+.hunterArt,.hunterArt:before,.hunterArt:after{position:absolute;inset:0;z-index:-1}
+.hunterArt:before,.hunterArt:after{content:''}
+.hunterArt:before{background:url(assets/safehouse.webp) center/cover;filter:blur(13px) brightness(.36)}
+.hunterArt:after{background:linear-gradient(90deg,#0c0c0ee0,transparent 29% 70%,#101113f0),linear-gradient(#0a0a0c77,transparent 12% 84%,#0c0d0fba),url(assets/safehouse.webp) center bottom/auto 100% no-repeat;mask-image:linear-gradient(to right,transparent 14%,#000 35% 65%,transparent 86%)}
+.baseHeading{gap:16px;min-height:42px}
+#locker h3{font-size:clamp(22px,2.05vw,38px);text-shadow:0 2px 10px black}
+.baseHeading>span,.shelves span,#locker [data-key] small,#inspect small,.baseHint{font:600 12px/1.2 'Courier New',monospace;text-transform:uppercase;color:#c5c0b7;letter-spacing:.08em}
+#atRisk{margin-left:auto}
+#loadSlots{min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));grid-auto-flow:column;gap:clamp(8px,2dvh,23px);height:min(92%,580px);align-self:center;align-items:center}
+#locker [data-tier="0"]{--grade:#bda98c}
+#locker [data-key],#locker [data-cell]{border:1px solid #978d7c4a;padding:0;letter-spacing:.04em;background:linear-gradient(135deg,#f1e3c309,#11121646);min-height:0;position:relative;isolation:isolate;flex-direction:column;gap:0;min-width:0;overflow:hidden}
+#locker [data-key]{background:linear-gradient(145deg,#252527db,#121315f5);border-color:color-mix(in srgb,var(--grade) 42%,transparent)}
+#locker [data-key]:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 93%,color-mix(in srgb,var(--grade) 19%,transparent),transparent 78%);border-bottom:2px solid var(--grade);opacity:.96}
+#locker [data-tier="0"]:before{opacity:.4}
+#locker [data-key]:is(:hover,.chosen,[aria-pressed=true]),#locker .shelves button:not(:disabled):hover{border-color:var(--brass);box-shadow:inset 0 0 26px #fbb65c24;color:#ffe6b8}
+#locker [data-cell][data-key],#locker [data-slot]{touch-action:none;cursor:grab}
+#locker [data-fixed]{cursor:help}
+#locker #loadSlots button{width:min(26%,140px);min-width:clamp(106px,10.3vw,160px);height:min(100%,17.7dvh,168px);background:linear-gradient(135deg,#18191ade,#111214ea);box-shadow:0 6px 16px #0004}
+#loadSlots button:nth-child(n+4){justify-self:end}
+#locker [data-key] small{position:absolute;top:8%;font-size:clamp(10px,.86vw,14px);color:var(--grade);letter-spacing:.09em}
+#locker [data-key] span{position:absolute;bottom:7%;line-height:1;color:#ece7de;font-size:clamp(14px,1.15vw,20px);white-space:nowrap}
+#locker [data-key] b,#locker [data-key] i{position:absolute;right:7px;top:6px;font:600 13px monospace;text-shadow:1px 1px 3px black}
+#locker [data-key] i{left:6px;right:auto;color:var(--grade)}
+#locker #loadSlots i{top:auto;bottom:22%;font-size:10px}
+#locker .gearArt{width:87%;height:69%;overflow:hidden;display:block;filter:drop-shadow(0 4px 3px #0008)}
+#locker #loadSlots .gearArt{height:57%}
+.baseBench{border-left:1px solid var(--edgeLine);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.baseBench>section{width:100%;max-width:840px;margin:auto}
+#storage{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(12px,2.7dvh,30px)}
+.shelves{margin-left:auto;gap:12px}
+#locker .shelves button{font:26px/1 Arial,sans-serif;border:1px solid var(--edgeLine);width:40px;padding:0 0 3px}
+#cells,#wares,#grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(5px,.7vw,12px)}
+#cells{grid-template-rows:repeat(3,minmax(0,1fr));max-height:42vw;align-self:center;height:100%}
+#cells [data-key] .gearArt,#wares [data-key] .gearArt{transform:translateY(-9%)}
+#locker [data-cell]:not([data-key]){background:linear-gradient(135deg,#fff1da03,#06060621);border-color:#d8cab51c}
+#locker [data-cell]:not([data-key]):after{content:'+';font:20px monospace;color:#b8afa432}
+.baseHint{font:15px/1.35 Arial,sans-serif;text-transform:none;letter-spacing:0;gap:9px}
+.baseHint svg{color:var(--brass)}
+.baseFooter{min-height:clamp(68px,10dvh,102px);border-top:1px solid var(--edgeLine)}
+#purchase,#volatile{font:15px/1.3 Arial,sans-serif;color:#d2c8b9}
+#volatile{display:block;color:#ffa380}
+#locker [data-view]{display:inline-flex;color:var(--brass);font-size:14px;padding:0 6px;min-height:24px}
+#locker #basePlan{width:clamp(186px,20vw,312px);min-height:clamp(46px,6.5dvh,62px);flex-shrink:0}
+#locker #basePlan i{left:auto}
+#locker p{font:15px/1.42 Arial,sans-serif;color:#c5c1b9;margin:4px 0 0}
+#wares,#grades{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:clamp(12px,2dvh,22px)}
+#wares{grid-auto-rows:clamp(80px,min(9vw,14dvh),152px)}
+#locker #wares span{font-size:clamp(12px,1vw,16px)}
+#locker #wares i{display:none}
+#locker #grades button{color:var(--grade);min-height:42px;font-size:clamp(13px,1.05vw,18px)}
+#locker #grades [aria-pressed=true]{border-color:var(--grade)}
+#locker #wares [aria-pressed=true]{outline:2px solid var(--brass);outline-offset:1px}
+#offer,.caseOffer,#skills>div{justify-content:space-between;gap:12px;padding:clamp(12px,2.5dvh,26px) 0;border-bottom:1px solid var(--edgeLine)}
+#locker :is(#offer,#skills,.caseOffer) strong{font-weight:normal;font-size:clamp(19px,1.6vw,28px);color:var(--grade,var(--paper));text-transform:uppercase;letter-spacing:.045em}
+#locker :is(.caseOffer,#skills,#offer) button{min-width:104px;border:1px solid var(--edgeLine);min-height:46px;flex-shrink:0}
+#caseArt{width:19%;flex-shrink:0;height:74px;display:grid;place-items:center}
+#locker #caseArt svg{width:100%;height:100%}
+#locker #odds{font-size:13px}
+#training>p{margin:16px 0}
+#skills>div{padding:clamp(18px,4.3dvh,50px) 0}
+.ranks{display:flex;max-width:220px;gap:6px;margin-top:16px}
+.ranks i{height:5px;flex:1;background:#ffffff22}
+.ranks i.lit{background:var(--brass)}
+#inspect,#dragGear{position:fixed;z-index:10;pointer-events:none;background:linear-gradient(140deg,#242425,#0f1011 75%);border:1px solid var(--grade);box-shadow:0 12px 44px #000b}
+#inspect{width:min(304px,95vw);padding:16px;overflow:auto;max-height:94dvh;overscroll-behavior:contain}
+#inspect.locked{pointer-events:auto}
+.itemTitle{gap:13px}
+.itemTitle strong{font-size:24px;font-weight:normal;display:block;line-height:1.1;text-transform:uppercase;letter-spacing:.035em}
+#inspect small,.affix{color:var(--grade)}
+#inspect .gearArt{width:70px;height:60px}
+.affix{margin-top:8px}
+#inspect dl{padding:8px 0;margin:10px 0;border-block:1px solid var(--edgeLine)}
+#inspect dl div{display:flex;justify-content:space-between;font:14px/1.65 Arial,sans-serif;color:#c6c3bc}
+#inspect dd{color:#fff1d7;margin:0;font-weight:600}
+#locker #inspect p{font-size:14px}
+.itemActions{gap:6px;margin-top:13px}
+#locker .itemActions button{border:1px solid var(--edgeLine);flex:1;font-size:14px;padding:0 5px}
+#locker .itemActions button:first-child{color:var(--brass)}
+#dragGear{width:112px;height:88px;top:-44px;left:-56px;display:grid;place-items:center;opacity:.95}
+#locker.carrying,#locker.carrying button{cursor:grabbing}
+#locker #loadSlots .accept{outline:2px solid #f1c47d;outline-offset:2px}
+#locker .moving{opacity:.32}
+#locker.carrying :is(#cells,#loadSlots,.shelves) .drop{background:#665135;outline:2px solid #ffe5ab;outline-offset:-2px}
+@media(max-width:1050px){
+ #locker{--pad:18px}
+ #locker .baseHeader{gap:12px}
+ .baseTabs{gap:4px}
+ .baseFunds{gap:10px}
+ #points{padding-left:10px}
+ #locker [data-section]{padding-inline:12px}
+ #locker #loadSlots button{min-width:clamp(88px,10.8vw,116px)}
+ .baseHeading{gap:10px}
+ #locker [data-key] span{font-size:13px}
+ #locker #wares span{font-size:11px}
+ #locker .baseHint{font-size:13px}
+}
+@media(max-width:780px),(max-height:540px){
+ #locker{--pad:12px}
+ .baseTitle{gap:6px}
+ .baseTitle svg{height:30px;width:25px}
+ #locker h2,#locker h3{font-size:19px}
+ #locker .baseHeader{min-height:48px;gap:7px}
+ #locker [data-section]{font-size:14px;padding-inline:8px}
+ #locker #closeLocker{width:36px;height:36px;min-height:36px}
+ .baseFunds{font-size:17px}
+ .baseFooter{min-height:48px}
+ #locker #basePlan{width:152px;font-size:13px;min-height:38px}
+ #purchase,#volatile{font-size:12px}
+ .mannequin,.baseBench{padding:9px var(--pad)}
+ .baseHeading{min-height:30px;gap:7px}
+ .baseHeading>span,.shelves span,#locker [data-key] small{font-size:10px}
+ .shelves{gap:6px}
+ #locker .shelves button{width:34px;min-height:32px;font-size:23px}
+ #storage{gap:8px}
+ #locker #loadSlots button{min-width:clamp(78px,11.8vw,106px)}
+ #loadSlots{height:97%;gap:6px}
+ #cells,#wares,#grades{gap:5px}
+ #locker #wares span,#locker [data-key] span{font-size:11px;letter-spacing:.025em}
+ #locker #wares span{white-space:normal;bottom:4%}
+ #locker #grades button{min-height:36px;font-size:12px}
+ #locker [data-key] b,#locker [data-key] i{top:3px;font-size:10px}
+ #locker #loadSlots i{top:auto}
+ #locker p{font-size:13px}
+ #locker :is(.caseOffer,#skills,#offer) button{min-width:82px;padding-inline:5px;font-size:14px}
+ #locker #odds{font-size:12px}
+ #locker #inspect p{font-size:13px}
+ #inspect dl div{line-height:1.45}
+}
+@media(orientation:portrait) and (max-width:920px){
+ .baseBody{grid-template-columns:1fr;grid-template-rows:46% 54%}
+ #locker .baseHeader{display:grid;grid-template-columns:1fr auto auto;padding-top:5px;row-gap:0}
+ .baseTabs{grid-row:2;grid-column:1/-1;justify-content:space-between}
+ #locker [data-section]{flex:1}
+ .baseFunds{grid-column:2}
+ #locker #closeLocker{grid-column:3}
+ .mannequin{padding:7px var(--pad)}
+ .hunterArt:after{mask-image:linear-gradient(to right,transparent 23%,#000 39% 61%,transparent 77%)}
+ #locker #loadSlots button{height:100%;min-width:0;width:48%;max-width:156px}
+ #loadSlots{height:100%}
+ .mannequin .baseHeading{min-height:24px;margin-bottom:4px}
+ #locker [data-key] small{font-size:9px;top:5%}
+ #locker #loadSlots .gearArt{height:52%}
+ #locker #loadSlots [data-key] span{bottom:5%}
+ .baseBench{border-top:1px solid var(--edgeLine);border-left:0}
+ #cells{max-height:76vw}
+ .baseFooter{gap:10px;padding-block:4px}
+ #locker #basePlan{width:134px}
+ #locker #basePlan i{display:none}
+ #locker [data-view]{display:block;min-height:18px;padding:0}
+ #locker #loadSlots button:nth-child(n+4){justify-self:end}
+ #locker #inspect.locked{left:50%!important;top:50%!important;transform:translate(-50%,-50%);box-shadow:0 0 0 100vmax #0006}
+ #locker .baseHint{font-size:12px}
+}
+@media(max-height:715px) and (orientation:portrait),(max-height:460px) and (orientation:landscape){
+ .baseHint{display:none}
+ #storage{grid-template-rows:auto minmax(0,1fr)}
+ #locker #loadSlots button span{display:none}
+ #locker #loadSlots .gearArt{height:65%;transform:translateY(10%)}
+ #locker #cells [data-key] span{font-size:10px}
+ #locker #cells .gearArt{height:62%;transform:translateY(-15%)}
+ #locker #loadSlots [data-key] small{font-size:9px;top:4%}
+ #locker #loadSlots button{height:100%}
+ #locker #inspect{padding:10px 14px}
+ #locker .itemTitle .gearArt{height:38px}
+ .itemTitle strong{font-size:19px}
+ .itemActions{margin-top:7px}
+ #inspect dl{margin:6px 0;padding:4px 0}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #locker #basePlan i,.baseTitle svg{display:none}
+ .baseBody{grid-template-columns:46% 54%}
+ #cells{max-height:none}
+ #locker .baseHeader{min-height:44px}
+ #locker .baseFooter{min-height:44px}
+ .hunterArt:after{mask-image:linear-gradient(to right,transparent 23%,#000 40% 60%,transparent 77%)}
+ .mannequin,.baseBench{padding-block:4px}
+ #locker .baseHeading{min-height:27px}
+ #locker .baseHeading h3{font-size:17px}
+ #locker #loadSlots button{min-width:0;width:54%;max-width:128px}
+ #locker .baseHint{font-size:12px}
+ #locker #loadSlots .gearArt{max-width:74%}
+}
+@media(max-width:710px) and (orientation:landscape){
+ #locker .baseTitle,#locker [data-section] svg{display:none}
+ #locker .baseHeading>span{font-size:9px;letter-spacing:0}
+ #locker .shelves{gap:3px}
+ #locker .shelves button{width:28px;min-height:26px}
+ #locker .baseBench,#locker .mannequin{padding-inline:7px}
 }

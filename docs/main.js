@@ -129,7 +129,7 @@ try{
   if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(i=>Number.isInteger(i)&&spots[i]).slice(0,3))
  }
 }catch{}
-const stash=locker(()=>load,save)
+const stash=locker(()=>load,save,()=>state==='brief',brief)
 function save(){
  try{localStorage.setItem('lastLightKit',JSON.stringify({...load,entry,sites:[...selected]}))}catch{}
  if(state==='brief')draw()

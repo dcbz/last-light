@@ -8,7 +8,13 @@ A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws thre
 
 ## Between hunts
 
-Open **Stash** from the main menu, assault plan or results. You start with $300. Buy individual upgrades or open a $200 supply case, then choose **Equip**. Choose **Stow** to keep that piece safe. Check the loadout summary before deploying, especially after changing quick plans.
+![Hunter’s base with a sample loadout and a stash of graded equipment](base.webp)
+
+Open **Base & stash** from the main menu, or **Stash** from the assault plan or results. Hover over an item to see its stats. Click or tap it for actions. Drag a weapon onto either weapon slot, or drop armor, a gadget or a trap into its matching slot. Drag an equipped upgrade back to an empty cell to use standard issue again.
+
+You can swap grid positions, move whole stacks and hold a dragged item over a page arrow to change shelves. Your layout saves automatically. An equipped copy is counted separately from the spares in your stash. The oak stake is permanent.
+
+You start with $300. The **Shop** sells individual upgrades and $200 supply cases. Select **View in stash** after a purchase to find it. Check your loadout before deploying, especially after changing quick plans.
 
 An escape earns cash, a random item and a talent point. Death pays a smaller share of the score and rolls a separate loss chance for each deployed upgrade. Spare copies stay in the stash. Progress is local to this browser and device. The [campaign plan](GAME_PLAN.md) lists prices, case odds and loss rates.
 
@@ -193,7 +199,7 @@ The geometry checks cover column footprints, shots past the shafts, clearance th
 
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
 
-Run `node verify-progression.mjs` for loot odds, purchases, death rolls, talents and save round trips.
+Run `node verify-progression.mjs` for loot odds, purchases, death rolls, talents, inventory placement, equipment transfers and save round trips.
 
 Run `node verify-audio.mjs` to check loop synchronization, mix transitions, stereo calls, playback limits and missing-file fallback with a simulated Web Audio context.
 

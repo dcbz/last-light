@@ -19,7 +19,7 @@ The goal is a campaign of planned vampire hunts, playable solo or in co-op. St. 
 
 St. Vesper now saves a solo hunter in the current browser. Start with $300 and free standard equipment. A hunt scores 100 per vampire, 5 per thrall, 10 per headshot, 150 per rite, 400 for killing the lord and 500 for extracting. Escape pays one dollar per four points. A fallen hunter earns one per twelve points, rounded down.
 
-The stash stores spare copies. Only your primary, secondary, armor, gadget and trap enter the hunt. Each upgraded piece rolls independently on death. Losing it restores the free version, and you can equip another copy for the next hunt. Upgrades boost weapon damage, reduce incoming damage, extend gadget or UV mine duration, or raise the stake trap kill threshold.
+The Hunter’s Base screen groups the stash, shop and training beside the character loadout. Hunters can inspect items, arrange stacks and drag equipment onto their character. The stash stores spare copies. Only your primary, secondary, armor, gadget and trap enter the hunt. Each upgraded piece rolls independently on death. Losing it restores the free version, and you can equip another copy for the next hunt. Upgrades boost weapon damage, reduce incoming damage, extend gadget or UV mine duration, or raise the stake trap kill threshold.
 
 | Grade | Buy price | Chance in a case | Loss on death |
 | --- | ---: | ---: | ---: |
