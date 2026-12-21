@@ -13,11 +13,12 @@ const links=[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2],[2,4],[3,4],
  [0,11,.35,.836],[1,12,.35,.836],[2,7,.225,.65],[3,8,.225,.65],
  [9,10,.139,.77],[11,12,.114,1.13],[5,3,.39,.69],[6,2,.39,.69]]
 const bones=[[2,5],[5,7],[0,9],[9,11],[3,6],[6,8],[1,10],[10,12]]
+const supports=bones.concat([[0,2],[1,3],[2,3]])
 const mass=[1,1,.8,.8,1.4,2,2,3,3,1.65,1.65,2.2,2.2]
 
 // A bounded, fixed-step solver. Each pool slot owns its joints and
 // constraints for the whole mission, even when a mine hits a full pack.
-export function fallRig(){
+export function fallRig(pile){
  const p=radius.map(()=>new V()),last=radius.map(()=>new V())
  const bind=bones.map(()=>({dir:new V(),q:new T.Quaternion()}))
  const constraints=links.map(([a,b])=>({a,b,share:mass[a]/(mass[a]+mass[b])}))
@@ -81,6 +82,7 @@ export function fallRig(){
    for(let i=0;i<p.length;i++){
     const pt=p[i],prev=last[i],r=radius[i]*size
     let floor=r+floorY(pt.x,pt.z)
+    if(pile.size&&pass===4)floor=Math.max(floor,pile.top(pt.x,pt.z)+r)
     if(pass===4)for(const c of barriers){
      if(pt.y>c.h+r)continue
      const dx=pt.x-c.x,dz=pt.z-c.z,x=c.w+r-Math.abs(dx),z=c.d+r-Math.abs(dz)
@@ -134,5 +136,38 @@ export function fallRig(){
    segment(l.arm,k);segment(l.wrist,k+1);segment(l.hip,k+2);segment(l.knee,k+3)
   }
  }
- return {start,advance,apply,joints:p}
+ function rest(){
+  // Several bodies from a single blast can settle on the same tick.
+  // Relax the later ones over their neighbours before baking the pose.
+  if(p.some((q,i)=>q.y<pile.top(q.x,q.z)+radius[i]*size-.01)){
+   for(let i=0;i<p.length;i++)last[i].copy(p[i])
+   for(let i=0;i<8;i++)simulate()
+  }
+  for(let i=0;i<p.length;i++)pile.stamp(p[i],radius[i]*size)
+  for(const [a,b] of supports){
+   v.lerpVectors(p[a],p[b],.5)
+   pile.stamp(v,(radius[a]+radius[b])*.5*size)
+  }
+ }
+ return {start,advance,apply,rest,joints:p}
+}
+
+// A sparse height field lets new ragdolls drape over shoulders and limbs.
+// It never participates in player navigation, targeting or live AI.
+export function bodyPile(){
+ const cells=new Map(),key=(x,z)=>x*2048+z
+ return {
+  get size(){return cells.size},
+  clear(){cells.clear()},
+  top(x,z){return cells.get(key(Math.round(x*8),Math.round(z*8)))??-Infinity},
+  stamp(p,r){
+   const x=p.x*8,z=p.z*8
+   for(let i=Math.round(x)-2;i<=Math.round(x)+2;i++)for(let j=Math.round(z)-2;j<=Math.round(z)+2;j++){
+    const d=Math.hypot(x-i,z-j)/8
+    if(d>r+.085)continue
+    const k=key(i,j),y=p.y+r*.88-Math.max(0,d-r*.5)*.84
+    if(y>(cells.get(k)??-Infinity))cells.set(k,y)
+   }
+  }
+ }
 }

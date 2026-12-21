@@ -55,7 +55,17 @@ Each briefing picks three of six rites, always including the tower or the lower 
 - **Bell tower** — Take the south cloister passage, turn east and climb the stairs. Shoot the three hanging seals while fighting off a pack.
 - **Lower crypt** — Enter the dark tunnel at the north end of the ossuary, turn west and descend. Defend the blue circle for five seconds. Progress drains if you leave.
 
-Enter the **upper crypt** after the third rite. The Cantor marks a red circle underfoot. The Widow summons thralls. The Warden lines up a blue beam you can sidestep. Holy water interrupts all three. UV mines wound a boss above half health. Finish the fight with a stake or sunlight.
+### Fighting the coven leader
+
+[Watch all three spell attacks](https://dcbz.github.io/last-light/coven.mp4) in a nine-second in-engine preview with staged cameras and the game’s score. The clip contains bright flashes.
+
+Enter the **upper crypt** after the third rite. When spectral wings open and the health bar turns gold, save your ammunition. Listen for the falling chime and watch the bar turn red. Land a fresh holy water splash before the thin casting bar fills to interrupt the spell. A pool left on the floor won’t do it.
+
+- **The Cantor** calls up blood thorns under your feet. Sprint out of the glowing cracks. In the last phase he can mark three positions in succession.
+- **The Widow** surrounds herself with a violet vortex. Stay more than three metres away and save a mine for the four, six or eight thralls she calls in.
+- **The Warden** splits the floor with lightning. Sidestep the blue fault, then watch for the next strike running across your path.
+
+At each break in the health bar, the boss sheds pins and holy water and tries to fly to a new flank. A spell already on the ground can still erupt. UV mines can wound the boss in the first two phases. In the final phase they can knock the boss down and a stake trap can finish the fight. You can also drive the boss into sunlight or stake it by hand.
 
 When the boss falls, the south doors swing open. Sprint through the nave to the lit churchyard entrance. The game records your fastest successful escape on this device.
 
@@ -63,7 +73,7 @@ When the boss falls, the south doors swing open. Sprint through the nave to the 
 
 [Watch the new thralls in action](https://dcbz.github.io/last-light/horde.mp4). The ten-second in-engine clip opens with slow-motion rifle impacts, then switches to a full-speed shotgun and holy water encounter. Enemy placements in the opening, aim and firing are scripted. The HUD is hidden.
 
-Look for empty eye slits in a stitched linen sack, rope bindings and ragged work clothes. These are the one-hit thralls. The fanged vampires can recover from gunfire, so keep a stake ready for them. A thrall’s stride, the weapon and where the shot lands determine how it falls. Bodies settle on the floor and fade after a short delay.
+Look for empty eye slits in a stitched linen sack, rope bindings and ragged work clothes. These are the one-hit thralls. The fanged vampires can recover from gunfire, so keep a stake ready for them. A thrall’s stride, the weapon and where the shot lands determine how it falls. Bodies settle over earlier kills and stay until the next mission. You can cross a pile without getting stuck or wasting shots on the dead.
 
 The bell and font each wake two waves. Whichever you trigger first wakes four thralls followed by three more. The other wakes seven followed by four. Local gunfire shortens the gap. Before the final escape, break sight and move quietly to shake a pack. Any bullet, pellet or bolt kills a thrall. A stake jab can sweep up to three in front of you. Ring the bell again to stun the nave, or lead the pack into sunlight, a UV mine or the pool left by a flask of holy water.
 
@@ -145,7 +155,7 @@ Your primary can take a suppressor, a repeating bow mechanism or silver slugs. T
 - Choose two of the rifle, crossbow and pump shotgun. The shotgun fires ten pellets and loses power beyond five metres. Silver bolts wound and briefly stagger vampires in the open. Line up a wall or ceiling within one metre behind the hit to pin a vampire for 3.6 seconds. Shooting up at a hanging vampire can pin it to its support. Breaking a panel releases a vampire pinned to it. Your selections are saved on this device.
 - Shooting downs a vampire for eight seconds. Approach, face it and stake it to recover up to 15 health. Survivors rise with over half their health. Elders take more punishment and Ravagers strike harder. Wounded vampires look for cover, and pack members may rush you during a reload or finisher.
 - Place three UV mines to knock down groups for five seconds, or take three stake traps to finish individual vampires at half health or less. You can carry any traps you leave off the map.
-- Four flasks of holy water can interrupt bat flight. The splash hurts vampires and leaves a seven-second pool. Soaked vampires move slowly, cannot turn into bats and take 60% more weapon damage.
+- Four flasks of holy water can interrupt bat flight. The splash hurts vampires and leaves a seven-second pool. Soaked guards move slowly, cannot turn into bats and take 60% more weapon damage. An unwarded boss takes 25% more weapon damage for 1.3 seconds after a splash and resists another splash for 3.25 seconds.
 - When a vampire gets hold of you, tap or hold **Space** (your Shove binding) or the **Struggle** button. Each bite heals the attacker. A successful escape staggers it and briefly prevents another grab.
 - Press **Space** or tap **Push** to shove enemies in front of you. The shove interrupts swipes. Enemies reel, backstep and brace before attacking again. Thralls stumble farther than vampires. The boss resists most of the push. Recovery takes about 1.3 seconds.
 - A stake jab can push back a standing attacker. Sunlight can kill a vampire even at full health.
@@ -160,9 +170,11 @@ Balanced and High add bloom. On supported desktops they also add HDR lighting an
 
 ## Customize controls
 
-Open **Controls** on the title or pause screen. Select an action, then press a key or mouse button. On a phone you can also choose the binding from a list. An occupied binding swaps the two actions. Escape cancels capture and remains available to pause. Changes take effect immediately and are saved in this browser. **Restore defaults** resets bindings and aim mode.
+Open **Controls** on the title or pause screen. Select an action, then press a key or mouse button. On a phone you can also choose the binding from a list. An occupied binding swaps the two actions. Escape cancels capture and remains available to pause. Changes take effect immediately and are saved in this browser. **Restore defaults** resets bindings, aim mode and sprint mode.
 
 Under **Aim down sights**, choose **Hold** to aim until you release the control or **Toggle** to stay aimed until the next press. Desktop defaults to Hold and touch defaults to Toggle.
+
+Under **Sprint**, **Hold** is the default. Choose **Toggle** to press Sprint once to run and again to walk. On touch, push the stick fully forward, ease back, then push fully forward again to switch off. Aiming temporarily slows you down. A slide keeps your sprint setting, including any change you make mid-slide. Pausing clears the active sprint.
 
 ## Play on a phone
 

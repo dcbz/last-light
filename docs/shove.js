@@ -20,7 +20,7 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
   return true
  }
  function contact(e){
-  if(e.thrall?!e.live||e.age<.53:e.hp<=0||e.anchor||e.state==='down'||e.state==='swarm'||e.state==='jump'||e.state==='dive'||e.state==='drop'||heightAboveFloor(e.g.position)>.32)return
+  if(e.thrall?!e.live||e.age<.53:e.hp<=0||e.ward||e.anchor||e.state==='down'||e.state==='swarm'||e.state==='jump'||e.state==='dive'||e.state==='drop'||heightAboveFloor(e.g.position)>.32)return
   offset.subVectors(e.g.position,hero).setY(0)
   const distance=offset.length()
   if(distance>2.35||offset.normalize().dot(forward)<.48)return

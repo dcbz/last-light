@@ -94,24 +94,11 @@ function hands(){
 export function thrallModel(scene,capacity){
  const cloth=new T.MeshLambertMaterial({map:tex('shroud.webp'),side:T.DoubleSide})
  const rope=new T.MeshLambertMaterial({map:tex('vestment.webp'),color:0x5e432d})
- // Dither only at the end of a fall, keeping bodies opaque for depth
- // testing. The edge burns through like ash instead of sinking away.
- for(const m of [cloth,rope])m.onBeforeCompile=shader=>{
-  shader.vertexShader='attribute float decay; varying float ash;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n ash=decay;')
-  shader.fragmentShader='varying float ash;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   if(ash>0.){
-    float grain=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
-    float edge=grain-ash;
-    if(edge<0.)discard;
-    diffuseColor.rgb*=1.-smoothstep(0.,.45,ash)*.82;
-   }`)
- }
  const bone=()=>new T.Object3D(),root=bone(),body=bone(),head=bone(),shadow=bone()
  root.add(body);body.add(head)
  const batches=[]
  function batch(geometry,material=cloth,multiple=1){
   const m=new T.InstancedMesh(geometry,material,capacity*multiple)
-  geometry.setAttribute('decay',new T.InstancedBufferAttribute(new Float32Array(capacity*multiple),1).setUsage(T.DynamicDrawUsage))
   m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.frustumCulled=false
   m.count=0;scene.add(m);batches.push(m)
   return m
@@ -138,9 +125,9 @@ export function thrallModel(scene,capacity){
  })
  const tints=[0xfff3d9,0xa4b0ae,0x9e6749,0xe2d3af,0x6c716c,0x74291e,0x493c32].map(c=>new T.Color(c))
  const linen=new T.Color(0xfff6dd),skin=new T.Color(0xc3cacc)
- let ash=0
+ let archive=null
  function put(batch,node,tint){
-  batch.geometry.attributes.decay.setX(batch.count,ash)
+  if(archive)batch=archive.get(batch)
   if(tint)batch.setColorAt(batch.count,tint)
   batch.setMatrixAt(batch.count++,node.matrixWorld)
  }
@@ -198,7 +185,6 @@ export function thrallModel(scene,capacity){
  }
  function pose(e){
   const tint=tints[e.id%5]
-  ash=T.MathUtils.smoothstep(e.fall,1.45,2.04)
   if(e.live)running(e)
   else e.rag.apply(body,head,limbs)
   put(tunic,body,tint);put(tatters,body,tint);put(neck,head);put(cord,body)
@@ -217,10 +203,10 @@ export function thrallModel(scene,capacity){
    put(arms,wrist,skin);put(pants,hip,linen);put(boots,knee,tints[1])
   }
   shadow.position.setFromMatrixPosition(body.matrixWorld).setY(e.g.position.y+.021);shadow.rotation.x=-PI/2
-  shadow.scale.set(1.57,1.18,1).multiplyScalar(1-ash);shadow.updateMatrixWorld();put(shadows,shadow)
+  shadow.scale.set(1.57,1.18,1);shadow.updateMatrixWorld();put(shadows,shadow)
   if(!e.live){
    shadow.position.setFromMatrixPosition(head.matrixWorld)
-   const width=1.28*(1-ash)*clamp(1+e.g.position.y-shadow.position.y,0,1)
+   const width=1.28*clamp(1+e.g.position.y-shadow.position.y,0,1)
    shadow.position.y=e.g.position.y+.019;shadow.scale.set(width,width,1);shadow.updateMatrixWorld();put(shadows,shadow)
   }
   e.head.setFromMatrixPosition(head.matrixWorld)
@@ -234,10 +220,38 @@ export function thrallModel(scene,capacity){
   for(const b of batches)b.count=0
   for(const e of crowd)if(e.live||e.fall>0)pose(e)
   for(const b of batches){
-   b.geometry.attributes.decay.needsUpdate=true
    b.instanceMatrix.needsUpdate=true
    if(b.instanceColor)b.instanceColor.needsUpdate=true
   }
  }
- return {draw,drop}
+ // Freeze final bone transforms once. Live slots can be reused immediately
+ // without reskinning, simulating or uploading the dead on every frame.
+ const pages=[],pageSize=32
+ let count=0
+ function settle(e){
+  if(count%pageSize===0){
+   const page=new Map()
+   for(const b of batches){
+    const m=new T.InstancedMesh(b.geometry,b.material,pageSize*b.instanceMatrix.count/capacity)
+    m.count=0;m.name='Fallen thralls'
+    page.set(b,m);scene.add(m)
+   }
+   pages.push(page)
+  }
+  archive=pages[pages.length-1]
+  pose(e)
+  for(const m of archive.values()){
+   m.boundingSphere=null
+   m.instanceMatrix.needsUpdate=true
+   if(m.instanceColor)m.instanceColor.needsUpdate=true
+  }
+  archive=null;count++
+ }
+ function clear(){
+  for(const page of pages)for(const m of page.values()){
+   scene.remove(m);m.dispose()
+  }
+  pages.length=count=0
+ }
+ return {draw,drop,settle,clear}
 }

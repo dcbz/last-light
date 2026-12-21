@@ -277,7 +277,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  for(let i=0;i<8;i++)monsters.push(makeEnemy(i,0))
  const bosses=[monsters[7]]
  const gear=gadgets({scene,hero,cam,keyHint:()=>key('gadget'),monsters,horde,hunters,open,sound,say,heal(n){hp=Math.min(100,hp+n)}})
- const stride=movement({hero,moveBy,gear,horde,hunters,sound})
+ const stride=movement({hero,moveBy,gear,horde,hunters,sound,controls})
  for(let i=0;i<3;i++){
  let g=group(scene);cyl(g,barrelMat,0,.044,0,.195,.234,.082);cyl(g,uvMat,0,.091,0,.16,.16,.02);cyl(g,barrelMat,0,.106,0,.12,.12,.02)
  for(let j=0;j<4;j++)box(g,uvMat,Math.cos(j*PI/2)*.079,.121,Math.sin(j*PI/2)*.079,.021,.012,.021)
@@ -529,16 +529,17 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  return {target,part,zone,bone,normal,wood,point:ray.at(best,new V())}
  }
  function wound(e,amount,stun){
-  if(e.hp<=0||e.state==='down')return
+  if(e.hp<=0||e.ward||e.state==='down')return
   focus=e;focusTime=2.8;e.active=true;e.memory.copy(hero);e.lost=0
-  e.stun=Math.max(stun,e.stun)
+  e.stun=Math.max(e.id===7?Math.min(stun,.055):stun,e.stun)
   e.ignoreLure=2.5;e.hp-=amount
+  if(e.id===7&&mission.fight.breakPhase(e))return
   if(e.hp<=0){
    hunters.down(e,8);focusTime=8;stats.downs++;sound('downed',e)
    say(touch?'Downed  ·  Move close and tap Stake':'Downed  ·  Move close and press '+key('stake'))
   }else{
    sound('flinch',e)
-   if(e.state==='rush'||e.state==='stalk')e.flinch=true
+   if(e.id!==7&&(e.state==='rush'||e.state==='stalk'))e.flinch=true
   }
  }
  const vTarget=new V(),facing=new V()
@@ -565,11 +566,12 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
     held=false;aiming=false;syncAim();stab=.64;sound('hit');return
    }
    if(!live)return say('Face an enemy within 2 m')
+   if(live.ward)return say('Warded')
    // The butt of the stake can fend off a pursuer if both guns run dry.
    wound(live,16,.21);sound('hit')
    const p=live.g.position
    vTarget.subVectors(p,hero).setY(0).normalize().multiplyScalar(.31)
-   if(live.state!=='down'){moveBy(p,vTarget.x,vTarget.z,.28);p.y=floorY(p.x,p.z)}
+   if(!live.ward&&live.state!=='down'){moveBy(p,vTarget.x,vTarget.z,.28);p.y=floorY(p.x,p.z)}
   }else{
    stride.stop();blade.begin(victim,cam,hunters.visible)
    victim.down=Math.max(duration,victim.down);sound('draw')
@@ -590,8 +592,10 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
    e.torso.getWorldPosition(vTarget)
    if(e.state==='swarm')hunters.swarmCenter(e,vTarget)
    if(vTarget.distanceTo(p)>3.2||!hunters.visible(p,vTarget))continue
+   if(e.id===7&&!mission.fight.soak(e))continue
    if(e.state==='swarm')hunters.reform(e,vTarget)
-   e.wet=5;wound(e,24,.53);caught++
+   if(e.id!==7)e.wet=5
+   wound(e,24,.53);caught++
   }
   if(swept)say('Holy water  ·  '+swept+' thralls slain')
   else if(caught)say('Consecrated  ·  '+caught+' soaked')
@@ -632,11 +636,12 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  if(e?.seal){mission.shatter(e);hit=true;continue}
  if(e){
   if(e.state==='down')continue
+  if(e.ward){if(!pellet){burst(point,2,7,1.7);sound('impact')}continue}
   hit=true;head||=zone==='head'
   if(e.thrall){finishHit=true;horde.drop(e,'hit',point,aimDir,pump?4.3:bow?2.8:3.45);continue}
   if(bow&&!modified&&e.state!=='down'){
    const anchor=boltAnchor(e,point)
-   if(anchor){e.anchor=anchor;e.pin=3.6}
+   if(anchor){e.anchor=anchor;e.pin=e.id===7?.65:3.6}
   }
   if(!(reactions&(1<<e.id))){
    const force=pump?1.48:zone==='head'?1.24:bow?.85:1
@@ -644,9 +649,9 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
    e.ash.wound(bone,point,aimDir,force)
    reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)
   }
-  wound(e,damageFor(weaponId,zone,point.distanceTo(hero),modified)*(1+(bonuses.damage?.[weaponId]||0)/100)*(e.wet>0?1.6:1),bow?.42:pump?.25:.084)
+  wound(e,damageFor(weaponId,zone,point.distanceTo(hero),modified)*(1+(bonuses.damage?.[weaponId]||0)/100)*(e.wet>0?(e.id===7?1.25:1.6):1),bow?.42:pump?.25:.084)
   finishHit||=e.state==='down'
-  if(!pellet&&!e.anchor&&heightAboveFloor(e.g.position)<.01&&e.state!=='down')moveHunter(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
+  if(!pellet&&e.id!==7&&!e.anchor&&heightAboveFloor(e.g.position)<.01&&e.state!=='down')moveHunter(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
   burst(point,1,pump?3:12,1.6)
  }else if(part)breach(part)
  else if(pellet<4){
@@ -675,7 +680,9 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  if(!ammo[weaponId]&&reserve[weaponId])reloadNow()
  }
  function triggerTrap(t,e){
+  if(e.ward)return false
   if(loadout.trap){
+   if(e.id===7&&!e.thrall&&mission.state.phase<3)return false
    if(!e.thrall&&e.hp>e.maxHp*(50+(bonuses.stake||0))/100)return false
    t.active=t.g.visible=false
    if(e.thrall){horde.drop(e,'stake');sound('stake')}
@@ -685,13 +692,18 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
    t.active=t.g.visible=false;burst(t.g.position,2,42,2.5);sound('burn')
    const origin=vTarget.copy(t.g.position).setY(t.g.position.y+.28)
    const swept=horde.purge(origin,3.25)
-   for(const f of monsters)if(f.hp>0&&f.state!=='swarm'&&f.state!=='down'&&
+   let resisted=false
+   for(const f of monsters)if(f.hp>0&&!f.ward&&f.state!=='swarm'&&f.state!=='down'&&
     f.g.position.distanceTo(t.g.position)<3.25&&hunters.visible(origin,f.torso.getWorldPosition(pt))){
-    if(f.id===7&&f.hp>f.maxHp*.5){wound(f,75,1.6);f.pin=3;continue}
+    if(f.id===7&&mission.state.phase<3){
+     resisted=true;wound(f,75,.3)
+     if(!f.ward)f.pin=.65
+     continue
+    }
     const seconds=5+(bonuses.mine||0)
     hunters.down(f,seconds);stats.downs++;focus=f;focusTime=seconds
    }
-   say(swept?'UV burst  ·  '+swept+' thralls slain':'UV burst  ·  Stake them before they rise')
+   say(resisted?'UV burst  ·  Boss wounded':swept?'UV burst  ·  '+swept+' thralls slain':'UV burst  ·  Stake them before they rise')
   }
   return true
  }
@@ -719,7 +731,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   if(!e.pin)e.anchor=null
   if(e.state!=='swarm'){
    const height=heightAboveFloor(p)
-   if(height<.55)for(const a of water.pools){
+   if(e.id!==7&&height<.55)for(const a of water.pools){
     if(a.life>0&&dist(a.g.position,p)<2.3&&hunters.visible(vTarget.copy(a.g.position).setY(a.g.position.y+.35),e.torso.getWorldPosition(pt))){
      e.wet=Math.max(e.wet,1.6)
     }
@@ -804,7 +816,9 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  const battle=ms.awakened&&!ms.escape&&sector(hero.x,hero.z)===sector(boss.g.position.x,boss.g.position.z)
  $('#boss').hidden=!battle
  if(battle){
-  writeHud('#bossName',boss.kind+(ms.chant?'  /  '+ms.warning:''))
+  writeHud('#bossName',boss.kind+'  '+['I','II','III'][ms.phase-1]+(boss.ward?'  /  Warded':'')+(ms.chant?'  /  '+ms.warning:''))
+  $('#bossBar').style.background=boss.ward?'#ffe6a2':'#ce3726'
+  $('#castBar').style.transform='scaleX('+ms.castProgress+')'
   $('#bossBar').style.width=100*boss.hp/boss.maxHp+'%'
  }
  const defending=mission.nearTomb()
@@ -819,13 +833,14 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  $('#prey').hidden=!target||gameOver>0
  if(target){
   const down=target.state==='down'
-  const status=ready?(touch?'Tap Stake':key('stake')+'  /  Stake'):down?'Close in':target.wet?'Soaked':target.pin?'Pinned':target.kind
+  const status=ready?(touch?'Tap Stake':key('stake')+'  /  Stake'):down?'Close in':target.ward?'Warded':target.wet?'Soaked':target.pin?'Pinned':target.kind
   writeHud('#preyName',status+(down?'  ·  '+Math.ceil(target.down)+'s':''))
   $('#preyBar').style.width=(down?target.down/8:target.hp/target.maxHp)*100+'%'
   $('#preyBar').style.background=ready?'#ffe4a3':target.wet?'#90edff':'#ef5842'
  }
  if(touch){
   $('#stick').classList.toggle('running',stride.sprint)
+  $('#stick').classList.toggle('latched',stride.latched)
   writeHud('#crouch',stride.sliding?'Rise':stride.low?'Stand':stride.sprint?'Slide':'Crouch')
   $('#crouch').setAttribute('aria-disabled',String(stride.sprint&&!stride.canSlide))
   $('#crouch').setAttribute('aria-pressed',String(stride.low||stride.sliding))
@@ -833,7 +848,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   writeHud('#water','Water '+flasks)
   writeHud('#stake',!ready&&mission.nearCord()?'Pull':!ready&&horde.near?'Jab':'Stake')
   $('#stake').setAttribute('aria-pressed',String(!!ready))
- }else writeHud('#stance',stride.sliding?'SLIDING':stride.low?'CROUCHED  ·  '+key('crouch')+' TO STAND':stride.canSlide?key('crouch')+'  /  SLIDE':'')
+ }else writeHud('#stance',stride.sliding?'SLIDING':stride.low?'CROUCHED  ·  '+key('crouch')+' TO STAND':(stride.latched?'SPRINT ON  ':'')+(stride.canSlide?key('crouch')+'  /  SLIDE':''))
  writeHud('#traps',(touch?'':key('trap')+'  /  ')+snares[loadout.trap].name.toUpperCase()+' × '+trapCount+(touch?'':'     '+key('water')+'  /  HOLY WATER × '+flasks))
  writeHud('#gun',(touch?'':key(weaponId===loadout.primary?'primary':'secondary')+'  /  ')+guns[weaponId].name.toUpperCase())
  writeHud('#rounds',String(ammo[weaponId]).padStart(2,'0'));writeHud('#reserve','/ '+reserve[weaponId])
@@ -858,7 +873,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  let hint=''
  const alert=hunters.alertLevel()
  if(ready&&!stab)hint=touch?'Tap Stake to finish':key('stake')+'   Stake  ·  Restore '+(15+(bonuses.heal||0))+' health'
- else if(ms.chant>0)hint=ms.warning+' or interrupt with holy water'
+ else if(ms.chant>0)hint=boss.ward?ms.warning+'  ·  Save your flask':ms.warning+' or interrupt with holy water'
  else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':key('stake')+'   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
  else if(danger?.hp>0)hint='Incoming dive  ·  Sidestep'
@@ -901,7 +916,6 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
  let x=+!!keys[binds.right]-!!keys[binds.left]+move.x,z=+!!keys[binds.back]-!!keys[binds.forward]+move.z
  if(!gameOver&&!victim&&!grip.enemy){
  yaw+=dt*1.7*(+!!keys[binds.lookLeft]-!!keys[binds.lookRight]);pitch=clamp(pitch+dt*1.3*(+!!keys[binds.lookUp]-!!keys[binds.lookDown]),-1.557,1.557)
- if(move.sprint&&stride.low)riseToSprint()
  stride.tick(dt,x,z,yaw,!!(keys[binds.sprint]||move.sprint),aiming,pref.motion)
  }else if(gameOver){
  gameOver-=dt;if(!cleared)hero.y=Math.max(floorY(hero.x,hero.z)+.34,hero.y-2.5*dt)
@@ -995,9 +1009,10 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   }else aiming=pressed
   syncAim()
  }
- function riseToSprint(){
-  if(!stride.low||victim||gameOver)return
-  stride.stand();aiming=false;syncAim()
+ function sprintInput(){
+  if(victim||gameOver)return
+  if(stride.low){aiming=false;syncAim()}
+  stride.pressSprint()
  }
  function press(code){
   if(grip.enemy){if(code===binds.push)grip.press();return}
@@ -1014,7 +1029,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
    case binds.swap:swap();break
    case binds.gadget:useGear();break
    case binds.push:bash();break
-   case binds.sprint:riseToSprint();break
+   case binds.sprint:sprintInput();break
    case binds.crouch:crouch();break
   }
  }
@@ -1040,7 +1055,7 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
   const controls=Object.fromEntries(['stick','fire','swap','trap','reload','aim','stake','water','push','crouch','gadget'].map(id=>[id,$('#'+id)]))
   pad=bindTouch({canvas,controls,pad:$('#touch'),move,look,active:()=>playing&&!gameOver&&!grip.enemy,
    shoot(pressed){held=pressed;if(pressed)fire()},
-   actions:{swap,crouch,gadget:useGear,push:bash,water:cast,stake,trap:deploy,reload:reloadNow,
+   actions:{swap,crouch,sprint:sprintInput,gadget:useGear,push:bash,water:cast,stake,trap:deploy,reload:reloadNow,
     aim:aimInput}
   })
   // iOS can change the visible canvas as the address bar expands or collapses.

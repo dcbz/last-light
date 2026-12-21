@@ -61,7 +61,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -1134,6 +1134,28 @@ console.log('Traversed nave → cloister → crypt → nave')
  assert.equal(g.stats().thralls,9);assert.equal(g.stats().kills,1)
  g.hero.set(0,1.65,13.9);run(.12);assert(g.stats().escaped)
  clearRoom();run(3);assert.equal(h.alive,0)
+ // Freeze more than a whole wave, recycle the same slots, and verify
+ // that the first body is still rendered, with later bodies above it.
+ const bodies=()=>g.scene.children.filter(m=>m.name==='Fallen thralls')
+ assert.equal(bodies().length,0)
+ for(let wave=0;wave<3;wave++){
+  for(let i=0;i<30;i++){
+   const e=stand(i%6-2.5,2+Math.floor(i/6))
+   e.phase=i;e.angle=0;h.drop(e,'hit',e.chest,g.hero.clone().set(0,0,-1),1)
+  }
+  run(1.54)
+  assert(!h.crowd.some(e=>e.live||e.fall))
+ }
+ run(3)
+ const pages=bodies(),tunic=pages[0],second=pages[pages.length/3]
+ assert.equal(tunic.count,32);assert.equal(pages.at(-1).count,52)
+ const heights=m=>Array.from({length:m.count},(_,i)=>m.instanceMatrix.array[16*i+13])
+ assert(heights(second).some(y=>y>.225))
+ assert.equal(h.alive,0);assert.equal(g.stats().thralls,90)
+ for(let i=0;i<cap;i++)assert(h.spawn(0,5))
+ assert.equal(tunic.count,32)
+ clearRoom();assert.equal(bodies().length,0)
+ console.log('90 persistent corpses, stacked poses, full live pool reuse and mission cleanup passed')
  console.log('Thrall one-hit weapons, cover, jab, traps, water, sunlight, both rites, bell stun, '+cap+' runners, reinforcement, extraction and reset passed')
 }
 // Exercise every draw and all three signature attacks without relying on
@@ -1189,14 +1211,50 @@ console.log('Traversed nave → cloister → crypt → nave')
   const tick=dt=>g.mission.tick(dt,1)
   tick(.01)
   assert(ms.awakened&&ms.chant>0&&boss.hp===definition.hp&&boss.kind===definition.name)
-  boss.wet=1;tick(.1);assert.equal(ms.chant,0)
-  boss.wet=0;ms.next=0;tick(.01);tick(2.1)
+  // The first flask and a lethal burst must bounce off the opening ward.
+  const point=boss.torso.getWorldPosition(g.hero.clone())
+  g.splash(point);g.wound(boss,9999,8)
+  assert(boss.ward&&ms.chant>0&&!boss.wet&&boss.hp===definition.hp)
+  tick(1.51);assert(!boss.ward&&ms.chant>0)
+  g.splash(point);assert.equal(ms.chant,0);assert(boss.wet>0)
+  const health=boss.hp;g.splash(point);assert.equal(boss.hp,health)
+  boss.wet=boss.stun=0;ms.next=0;tick(.01);tick(2.1)
   if(lord===1)assert.equal(g.horde.alive,4)
-  else assert.equal(g.params().hp,lord===0?74:66)
+  assert.equal(g.params().hp,[74,80,66][lord])
   if(lord===2){
    ms.next=0;tick(.02);g.hero.set(16,1.65,-19);tick(2.1)
    assert.equal(g.params().hp,66)
   }
+  // Walk through both breaks with actual AI, including flight and
+  // landing. A volley cannot remove two health segments in one frame.
+  for(const phase of [2,3]){
+   const origin=boss.g.position.clone()
+   for(let i=0;i<10;i++)g.wound(boss,1000,.5)
+   assert.equal(ms.phase,phase);assert.equal(boss.hp,Math.ceil(definition.hp*(4-phase)/3))
+   assert(boss.ward&&boss.state==='swarm'&&!boss.wet&&!boss.pin,JSON.stringify({phase,lord,origin,state:boss.state,ward:boss.ward,hero:g.hero}))
+   if(phase===3)assert(ms.chant>0,'Fleeing as bats must not cancel a marked strike')
+   for(let i=0;i<240&&boss.ward;i++)run(1/60)
+   assert(!boss.ward&&ms.chant>0&&boss.g.position.distanceTo(origin)>1.9)
+   assert(g.open(boss.g.position.x,boss.g.position.z,.31))
+  }
+  // The last phase adds two freshly aimed strikes, or a larger brood.
+  const brood=g.horde.alive
+  tick(2.2)
+  assert(!ms.chant)
+  if(lord===1)assert.equal(g.horde.alive,brood+8)
+  else{
+   for(let i=0;i<2;i++){
+    tick(.86);assert(ms.chant>1)
+    const hp=g.params().hp
+    const left=g.hero.x<14
+    g.hero.set(left?17.2:10.8,1.65,left?-18.6:-21.7)
+    tick(1.2);assert(!ms.chant)
+    if(lord===0)assert.equal(g.params().hp,hp)
+   }
+   tick(.86);assert(!ms.chant)
+  }
+  g.wound(boss,1000,.1)
+  assert.equal(boss.state,'down')
   g.kill(boss,'trap');assert(ms.escape)
  }
  console.log('48 mission draws, both stairs, seal shots, tomb defence, holy water and three boss powers passed')
@@ -1218,8 +1276,10 @@ console.log('Traversed nave → cloister → crypt → nave')
  g.hero.set(0,1.65,-10);run(.06);g.aim(0,2.58,-12.23);g.fire();run(.12);assert(ms.heart)
  g.hero.set(11,1.65,-20);run(.1);assert(ms.awakened&&boss.hp===lords[0].hp)
  ms.next=0;run(.1);assert(ms.chant>0)
- boss.wet=2;run(.1);assert.equal(ms.chant,0)
- boss.wet=0;ms.next=0;run(.1)
+ const pool=g.water.pools[0];pool.life=7;pool.g.position.copy(boss.g.position)
+ run(1.38);assert(!boss.ward&&!boss.wet&&ms.chant>0)
+ g.splash(boss.torso.getWorldPosition(g.hero.clone()));assert.equal(ms.chant,0)
+ boss.wet=boss.stun=0;ms.next=0;run(.1)
  const hp=g.params().hp
  g.hero.set(16,1.65,-19);run(2.1)
  assert.equal(g.params().hp,hp)
@@ -1227,17 +1287,24 @@ console.log('Traversed nave → cloister → crypt → nave')
  g.hero.set(0,1.65,13.7);run(.1);assert(g.stats().escaped)
  console.log('Font first, ritual gate, curse cancellation, dodge and extraction passed')
 }
-g.start([0,13],{...makeKit(1),contract:{required:['bell','font','tower'],lord:0}},[]);result=null
+g.start([0,13],{...makeKit(1),tool:3,contract:{required:['bell','font','tower'],lord:0}},[]);result=null
 g.aim(0,5.58,-4.95);g.fire();run(.12)
 assert(g.mission.state.bell)
 const visited=new Set(),walker={}
 for(let attempt=0;attempt<1000&&!result;attempt++){
  const room=sector(g.hero.x,g.hero.z),ms=g.mission.state
  visited.add(room)
+ if(ms.awakened&&g.params().hp<=65&&!g.gear.left)g.useGear()
  let live=g.monsters.filter(e=>e.hp>0).sort((a,b)=>a.g.position.distanceTo(g.hero)-b.g.position.distanceTo(g.hero))
  const down=live.find(e=>e.state==='down'&&e.clock<=0&&e.g.position.distanceTo(g.hero)<12)
  let target=live.find(e=>e.state!=='down'&&(pointAt(e.head).target===e||pointAt(e.torso).target===e))
- if(target)g.fire()
+ if(target&&!target.ward){
+  if(target.chant&&g.params().flasks&&target.g.position.distanceTo(g.hero)<8){
+   pointAt(target.torso);g.cast()
+  }
+  if(pointAt(target.head).target!==target)pointAt(target.torso)
+  g.fire()
+ }
  if(down){
   pointAt(down.torso)
   if(g.closeTarget())g.stake()
@@ -1260,7 +1327,7 @@ for(let attempt=0;attempt<1000&&!result;attempt++){
 }
 // Pursuit can take a detour into the ossuary. All three objectives still matter.
 assert([0,1,2].every(room=>visited.has(room)))
-assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extraction via the direct route',result)
+assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stats:g.stats(),boss:g.monsters[7].hp}));console.log('Crossbow and stake extraction via the direct route',result)
 // A connected grid alone doesn't prove actors can use a flight. Run the
 // chase around each bend in both directions and require an actual hit.
 {
@@ -1478,6 +1545,8 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
 {
  const {keys}=controls
  assert.equal(controls.toggleAim,mobile)
+ assert.equal(controls.toggleSprint,false)
+ assert.equal(profile(mobile,{toggleSprint:'false'}).toggleSprint,false)
  assert.equal(inputCode('ShiftRight'),'ShiftLeft')
  assert.equal(assign(keys,'water','Escape'),false)
  assert.equal(assign(keys,'trap','KeyG'),'water')
@@ -1525,6 +1594,51 @@ assert(result?.escaped&&result.bossSlain);console.log('Crossbow and stake extrac
   assert(button['aria-pressed']==='false'&&Math.abs(normal-g.cam.fov)<.1)
  }
  console.log('Live key changes, swaps, saved controls, HUD prompts and hold / toggle aim passed')
+}
+// Toggle mode uses a press edge, independent of repeats, release and ADS.
+{
+ const {keys}=controls
+ const down=(code,repeat=false)=>events.keydown({code,repeat,preventDefault(){}})
+ const up=code=>events.keyup({code})
+ const tap=code=>{down(code);up(code)}
+ const surface=elements['#world'].child
+ solo().hp=0;g.pause()
+ controls.toggleSprint=true
+ assign(keys,'sprint','KeyX')
+ assert.deepEqual(profile(mobile,JSON.parse(JSON.stringify(controls))),controls)
+ g.resume();tap(keys.crouch);run(.12)
+ assert(g.stride.low)
+ down(keys.forward);down('KeyX');down('KeyX',true);up('KeyX');run(.15)
+ assert(g.stride.sprint&&!g.stride.low)
+ if(!mobile)assert(elements['#stance'].textContent.includes('SPRINT ON'))
+ down(keys.aim);run(.09);assert(!g.stride.sprint)
+ up(keys.aim);run(.08);assert(g.stride.sprint)
+ up(keys.forward);run(.08);assert(!g.stride.moving)
+ down(keys.forward);run(.08);assert(g.stride.sprint)
+ tap('KeyX');run(.06);assert(!g.stride.sprint)
+ tap('KeyX');run(.1);tap(keys.crouch);run(.18)
+ assert(g.stride.sliding);tap('KeyX');run(.62)
+ assert(!g.stride.sliding&&!g.stride.sprint&&!g.stride.low)
+ g.hero.set(0,1.65,13)
+ tap('KeyX');run(.12);tap(keys.crouch);run(.78)
+ assert(g.stride.sprint&&!g.stride.sliding)
+ g.pause();g.resume();down(keys.forward);run(.1)
+ assert(!g.stride.sprint&&!g.stride.latched)
+ up(keys.forward)
+ if(mobile){
+  // A little jitter at the edge of the sprint threshold is still one push.
+  surface.pointer('down',21,95,210)
+  for(const y of [135,155,161,150])surface.pointer('move',21,95,y)
+  run(.08);assert(g.stride.sprint)
+  surface.pointer('move',21,95,175);run(.08);assert(g.stride.sprint)
+  surface.pointer('move',21,95,135);run(.08);assert(!g.stride.sprint)
+  surface.pointer('up',21,95,135)
+ }
+ g.pause();controls.toggleSprint=false;g.resume()
+ down(keys.forward);down('KeyX');run(.08);assert(g.stride.sprint)
+ up('KeyX');run(.08);assert(!g.stride.sprint)
+ up(keys.forward)
+ console.log('Sprint hold, toggle, rebind, saved mode, crouch, aiming, slide exit and pause passed')
 }
 // Compare actual shot rays with no player correction, at the same aim point.
 {

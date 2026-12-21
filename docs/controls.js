@@ -47,7 +47,7 @@ export function profile(touch,saved){
    for(const id in keys)keys[id]=custom[id]
   }
  }
- return {keys,toggleAim:typeof saved?.toggleAim==='boolean'?saved.toggleAim:touch}
+ return {keys,toggleAim:typeof saved?.toggleAim==='boolean'?saved.toggleAim:touch,toggleSprint:saved?.toggleSprint===true}
 }
 export function assign(keys,id,code){
  if(!Object.hasOwn(initial,id)||!valid(code))return false
@@ -90,18 +90,25 @@ export function setupControls(touch){
   $('bindings').append(section)
  }
  function refresh(){
-  const toggle=controls.toggleAim
+  const {toggleAim:toggle,toggleSprint}=controls
   for(const id of Object.keys(keys))buttons[id].lastElementChild.textContent=keyName(keys[id])
   $('aimHold').setAttribute('aria-pressed',String(!toggle))
   $('aimToggle').setAttribute('aria-pressed',String(toggle))
   $('aimHelp').textContent=toggle?'Press once to aim and again to lower your weapon.':'Keep the aim control pressed to stay zoomed in.'
   $('touchAimHelp').textContent=toggle?'Tap Aim':'Hold Aim'
+  $('sprintHold').setAttribute('aria-pressed',String(!toggleSprint))
+  $('sprintToggle').setAttribute('aria-pressed',String(toggleSprint))
+  $('sprintHelp').textContent=touch
+   ?toggleSprint?'Push the stick fully forward once to sprint. Ease back and push again to walk.':'Keep the stick fully forward to sprint.'
+   :toggleSprint?'Press once to sprint and again to walk.':'Keep the sprint control pressed while moving.'
+  $('touchSprintHelp').textContent=toggleSprint?'Push fully forward to switch on or off':'Hold fully forward'
   $('wide').title='Fullscreen ('+keyName(keys.fullscreen)+')'
   const manual=$('manualKeys')
   manual.replaceChildren()
   for(const [id,name] of rows){
    const label=document.createElement('span'),key=document.createElement('b')
-   label.textContent=name+(id==='aim'?(toggle?' (toggle)':' (hold)'):'')
+   const mode=id==='aim'?toggle:id==='sprint'?toggleSprint:null
+   label.textContent=name+(mode===null?'':mode?' (toggle)':' (hold)')
    key.textContent=keyName(keys[id])+(id==='pause'?' / Esc':id==='swap'?' / Wheel':'')
    manual.append(label,key)
   }
@@ -113,8 +120,10 @@ export function setupControls(touch){
  }
  $('aimHold').onclick=()=>{controls.toggleAim=false;save()}
  $('aimToggle').onclick=()=>{controls.toggleAim=true;save()}
+ $('sprintHold').onclick=()=>{controls.toggleSprint=false;save()}
+ $('sprintToggle').onclick=()=>{controls.toggleSprint=true;save()}
  $('resetControls').onclick=()=>{
-  Object.assign(keys,initial);controls.toggleAim=touch;save('Defaults restored')
+  Object.assign(keys,initial);controls.toggleAim=touch;controls.toggleSprint=false;save('Defaults restored')
  }
  function bind(code){
   const swapped=assign(keys,selected,code)

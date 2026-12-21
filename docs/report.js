@@ -160,6 +160,22 @@ export function makeSoundBank(ac,master,noise){
    if(loud){hiss(570,75,.32,.4);tone(73.42,73.15,.57,.14,.1,'triangle')}
   }
   if(type==='choir')for(const f of [146.83,219.6,220.8,261.63])tone(f,f*.993,4.3,.03,.1,'triangle')
+  if(type==='wardBreak'){
+   for(const [i,f] of [1175,880,587].entries())tone(f,f*.95,.39,.095,i*.053)
+   hiss(7200,930,.34,.18)
+  }
+  if(type==='broodCall'){
+   for(const f of [147,220,293])tone(f,f*.47,1.4,.11,0,'triangle')
+   for(let i=0;i<7;i++)hiss(410,1800,.29,.15,i*.115)
+  }
+  if(type==='stormCall'){
+   tone(73,293,1.47,.16,0,'sawtooth')
+   for(let i=0;i<6;i++)hiss(6700,1500,.16,.23,.24*i)
+  }
+  if(type==='thunderclap'){
+   hiss(9300,110,.62,.71);hiss(1800,46,1.57,.61,.055)
+   tone(125,31,.78,.64);tone(69,27,1.14,.38,.18)
+  }
   if(type==='curse'){tone(147,497,1.91,.21,0,'triangle');hiss(440,4020,1.92,.25)}
   if(type==='cantor'||type==='escape'){
    for(let j=0;j<3;j++){tone(98-j*8,29,1.25,.37,j*.33,'triangle');hiss(990,46,.99,.44,j*.33)}

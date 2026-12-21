@@ -213,6 +213,24 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.shadow.visible=false
   change(e,mode,mode==='swarm'?clamp(.95+length*.054,1.25,1.95):clamp(length/13,.51,1.12))
  }
+ // Use a clear, shaded arc to a flank. If the room is too tight,
+ // fall back to casting in place or returning to the nearest floor.
+ function relocate(e,phase){
+  const p=e.g.position,a=Math.atan2(p.x-hero.x,p.z-hero.z),room=sector(p.x,p.z)
+  if(!inAnnex(p)&&room===sector(hero.x,hero.z)){
+   for(const r of [5.6,4.1,3.2])for(let i=0;i<24;i++){
+    const delta=(i*7%24+5)*Math.PI/12
+    const angle=a+delta*(phase===2?1:-1),x=hero.x+r*Math.sin(angle),z=hero.z+r*Math.cos(angle)
+    if(sector(x,z)!==room||!open(x,z,.48)||inAnnex({x,z})||sun.unsafe(x,z,.55))continue
+    const point=new V(x,floorY(x,z),z)
+    if(flat(point,p)<2||!visible(hero,tmp.copy(point).add(ground)))continue
+    const bend=corridor(p,point,room>=2?.27:1.24)
+    if(bend){travel(e,{point,normal:ground,type:'ground',bend},'swarm');return}
+   }
+  }
+  if(heightAboveFloor(p)>.1)drop(e)
+  else change(e,'rush',2.5)
+ }
  function vanish(e){
   if(inAnnex(hero)||inAnnex(e.g.position)||sector(hero.x,hero.z)!==sector(e.g.position.x,e.g.position.z)){
    e.cooldown=2;change(e,'rush',2.8);return
@@ -378,6 +396,12 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.hush=Math.max(0,e.hush-dt);e.rethink=Math.max(0,e.rethink-dt)
   e.ignoreLure=Math.max(0,e.ignoreLure-dt)
   if(e.state==='down'){recover(e,dt);return}
+  if(e.chant>0){
+   e.anim+=dt*2.9;e.pace*=Math.exp(-dt*10);e.stun=Math.max(0,e.stun-dt)
+   turn(e,ground,dt)
+   e.pose(e.anim,e.pace,0,0,0,0,0,0,dt)
+   return
+  }
   if(e.anchor&&e.pin>0){
    // Hold the contact point and pause the attack clock. Keep breathing
    // and playing hit reactions, even while attached to the ceiling.
@@ -709,5 +733,5 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.position.copy(point);e.g.position.y=Math.max(floorY(point.x,point.z),point.y-.82)
   drop(e)
  }
- return {reset,step,visible,down,swarmCenter,reform,hear,update,alertLevel,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
+ return {reset,step,relocate,visible,down,swarmCenter,reform,hear,update,alertLevel,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
 }

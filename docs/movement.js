@@ -1,11 +1,11 @@
 import {floorY} from './layout.js'
 
 const duration=.68,coast=.18,runSpeed=6.5
-export function movement({hero,moveBy,gear,horde,hunters,sound}){
+export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
  let low,eye,slide,rest,dirX,dirZ,sprint,moving,bob,foot,lean
- let speed,carry,autoRun,scrape
+ let speed,carry,autoRun,latched,scrape
  function reset(){
-  low=sprint=moving=autoRun=false;eye=1.65
+  low=sprint=moving=autoRun=latched=false;eye=1.65
   slide=rest=dirX=dirZ=bob=foot=lean=speed=carry=scrape=0
  }
  function noise(radius){
@@ -15,7 +15,7 @@ export function movement({hero,moveBy,gear,horde,hunters,sound}){
  function finishSlide(blocked=false,uphill=false){
   slide=0;rest=.28
   carry=blocked?0:uphill?.08:coast
-  autoRun=!blocked
+  autoRun=!blocked&&!controls?.toggleSprint
  }
  function toggle(){
   // A sprint slide is a one-shot action, independent of the crouch toggle.
@@ -26,19 +26,22 @@ export function movement({hero,moveBy,gear,horde,hunters,sound}){
    carry=0;sprint=autoRun=false;scrape=.33
    sound('slide');noise(7.5)
   }else{
-   low=!low;autoRun=false;carry=0
+   low=!low;autoRun=latched=false;carry=0
   }
  }
- function stand(){
+ function pressSprint(){
+  if(controls?.toggleSprint)latched=!latched
   low=false
  }
  function stop(){
   // Pause and finishers should never resume a stored sprint or slide.
-  slide=carry=lean=0;sprint=moving=autoRun=false
+  slide=carry=lean=0;sprint=moving=autoRun=latched=false
  }
  function tick(dt,x,z,yaw,run,aiming,motion){
   rest=Math.max(0,rest-dt)
-  if(run&&low&&!aiming)stand()
+  // A slide never overwrites a toggle change made while sliding.
+  if(controls?.toggleSprint)run=latched
+  if(run&&low&&!aiming)low=false
   const x0=hero.x,z0=hero.z,input=Math.hypot(x,z)
   const dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=z*Math.cos(yaw)-x*Math.sin(yaw)
   const sliding=slide>0
@@ -114,7 +117,7 @@ export function movement({hero,moveBy,gear,horde,hunters,sound}){
   hero.y=floorY(hero.x,hero.z)+eye+sway
  }
  reset()
- return {reset,stop,stand,toggle,tick,get moving(){return moving},get sprint(){return sprint},
+ return {reset,stop,pressSprint,toggle,tick,get latched(){return latched},get moving(){return moving},get sprint(){return sprint},
   get low(){return low},get sliding(){return slide>0},get canSlide(){return sprint&&!rest},
   get bob(){return bob},get lean(){return lean}}
 }

@@ -8,9 +8,9 @@ export const rites={
  vault:{label:'Defend the tomb',map:'Tomb',x:11,z:-32,room:3}
 }
 export const lords=[
- {name:'The Cantor',warning:'Leave the red circle',hp:380,color:0xff3217},
- {name:'The Widow',warning:'Kill the brood',hp:310,color:0xcf65ff},
- {name:'The Warden',warning:'Step out of the beam',hp:455,color:0x80deff}
+ {name:'The Cantor',warning:'Dodge the thorns',hp:380,color:0xff3217},
+ {name:'The Widow',warning:'Flee the brood',hp:310,color:0xcf65ff},
+ {name:'The Warden',warning:'Sidestep the storm',hp:455,color:0x80deff}
 ]
 export function rollContract(last,random=Math.random){
  const choices=Object.keys(rites),sets=[]

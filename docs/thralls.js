@@ -1,4 +1,4 @@
-import {fallRig} from './thrall-fall.js'
+import {fallRig,bodyPile} from './thrall-fall.js'
 import * as T from './three.js'
 import {annex,floorY,sector,inLight,inTorchlight} from './layout.js'
 import {thrallModel} from './thrall-model.js'
@@ -17,9 +17,9 @@ const graves=[
 // ground packs use one distance field and steer apart at close range.
 export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,
  sound,burst,blood,say,breaches,water,traps,trigger,onKill}){
- const capacity=mobile?56:80,{draw,drop:collapse}=thrallModel(scene,capacity)
+ const capacity=mobile?56:80,pile=bodyPile(),{draw,drop:collapse,settle,clear}=thrallModel(scene,capacity)
  const crowd=Array.from({length:capacity},(_,id)=>({
-  id,thrall:true,live:false,rag:fallRig(),fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
+  id,thrall:true,live:false,rag:fallRig(pile),fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
   g:{position:new V()},head:new V(),chest:new V(),trail:new V(),
   limbs:[0,1].map(()=>({shoulder:new V(),elbow:new V(),hand:new V(),knee:new V(),foot:new V()})),
   size:.95+.11*((id*7%13)/12)
@@ -29,6 +29,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  let landDelay,cell,alive,serial,damageDelay,callDelay,escapeDelay,tide,events,near
  const pending=[]
  function reset(){
+  clear();pile.clear()
   cell=-1;landDelay=alive=serial=damageDelay=callDelay=escapeDelay=tide=events=0
   near=false;pending.length=0
   for(const e of crowd){e.live=false;e.fall=0}
@@ -291,7 +292,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
      sound('thud',e);landDelay=.16
      burst(e.rag.joints[0],4,4,.45)
     }
-    if(e.fall>=2.05)e.fall=0
+    if(e.fall>=1.36){e.rag.rest();settle(e);e.fall=0}
    }
   }
   for(const e of crowd)if(e.live){separate(e);const p=e.g.position;p.y=floorY(p.x,p.z)}

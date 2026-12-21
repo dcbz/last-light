@@ -28,7 +28,7 @@ export function layout(width,height){
 
 export function bindTouch({canvas,pad,controls,move,active,look,shoot,actions}){
  const {stick,fire}=controls, knob=stick.firstElementChild
- let center,home,walking=null,trigger=null,tracking=null
+ let center,home,extended=false,walking=null,trigger=null,tracking=null
  const down=new Map()
  function place(el,p){
   el.style.left=p.x+'px'
@@ -49,7 +49,7 @@ export function bindTouch({canvas,pad,controls,move,active,look,shoot,actions}){
   down.delete(id)
   finger.el.classList.remove('pressed')
   if(id===walking){
-   walking=null;move.x=move.z=0;move.sprint=false
+   walking=null;extended=false;move.x=move.z=0;move.sprint=false
    knob.style.transform='none'
    stick.classList.remove('running')
    if(home)place(stick,home)
@@ -66,6 +66,10 @@ export function bindTouch({canvas,pad,controls,move,active,look,shoot,actions}){
   const speed=clamp((d-5)/(radius-5),0,1)
   move.x=dx/Math.max(1,d)*speed;move.z=dy/Math.max(1,d)*speed
   move.sprint=d>radius*1.38 && move.z<-.55
+  // Re-arm below the outer threshold so small finger movements cannot
+  // toggle sprint repeatedly during the same forward push.
+  if(move.sprint&&!extended){extended=true;actions.sprint()}
+  if(d<radius*1.1||move.z>-.35)extended=false
   knob.style.transform='translate('+move.x*radius+'px,'+move.z*radius+'px)'
  }
  function begin(e,kind,el){

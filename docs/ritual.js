@@ -1,7 +1,8 @@
+import {duel} from './duel.js'
 import * as T from './three.js'
 import {V,PI,mesh,cyl,line,box,oval,group,lit,std,glow,pool,compact,tex} from './scene.js'
 import {rites,lords} from './contracts.js'
-import {sector,relic,annex,floorY} from './layout.js'
+import {sector,relic,annex} from './layout.js'
 
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const bell=new V(0,5.58,-4.95),font=new V(16.7,1.34,-2.4),gate=new V(0,1.3,14.42)
@@ -64,16 +65,6 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
  compact(ash)
  const wave=mesh(scene,new T.RingGeometry(.94,1,64),new T.MeshBasicMaterial({color:0xffd380,transparent:true,depthWrite:false}),0,.08,bell.z)
  wave.rotation.x=-PI/2
- const curse=group(scene),ruby=lit(0xff301a)
- for(const r of [1.88,2.09])mesh(curse,new T.RingGeometry(r-.037,r,72),ruby,0,.056,0).rotation.x=-PI/2
- for(let i=0;i<24;i++){
-  const a=i*PI/12
-  box(curse,ruby,Math.sin(a)*1.99,.063,Math.cos(a)*1.99,.023,.026,i%3?.12:.35).rotation.y=a
- }
- compact(curse)
- const aura=pool(curse,0,0,5.9,5.9,0xff1503,.98,.04)
- const shroud=glow(curse,0,.26,0,0xff2106,4.8,1.56,.48)
- const flare=glow(scene,crypt.x,1.64,crypt.z,0xeb1900,5,4,.9)
  const boss=()=>enemies[7]
  // Shootable reliquaries exist only on their assigned runs.
  const targets=[]
@@ -107,9 +98,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   box(ward,glass,3.25*Math.sin(a),0,3.25*Math.cos(a),.032,.019,i%4?.23:.6).rotation.y=a
  }
  compact(ward)
- const lane=group(scene),blue=lit(0x98eeff),axis=new V(),offset=new V()
- for(const s of [-1,1])box(lane,blue,s*.94,.052,0,.066,.043,16)
- box(lane,new T.MeshBasicMaterial({color:0x55bfff,transparent:true,opacity:.31,depthWrite:false}),0,.041,0,1.88,.02,16)
+ const fight=duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,boss)
  const ground={heart:targets[0].g.position,tower:targets[1].g.position,vault:tomb,supplied:cache,bell,font}
  function reset(contract){
   Object.assign(state,contract,{heart:false,tower:false,vault:false,seals:0,hold:0,ambush:false,defend:false,count:0})
@@ -117,11 +106,10 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   boss().kind=lord.name;boss().maxHp=lord.hp
   state.warning=lord.warning
   for(const t of targets)t.g.visible=state.required.includes(t.id)
-  lane.visible=false;ward.visible=state.required.includes('vault')
-  ruby.color.setHex(lord.color);aura.material.color.setHex(lord.color);shroud.material.color.setHex(lord.color);flare.material.color.setHex(lord.color)
+  fight.clear();ward.visible=state.required.includes('vault')
   chest.visible=true
   Object.assign(state,{supplied:false,bell:false,font:false,progress:0,cool:0,awakened:false,escape:false,chant:0,next:3.8,beat:3})
-  wave.visible=curse.visible=escape.visible=flare.visible=false
+  wave.visible=escape.visible=false
   assembly.rotation.x=0
   surface.color.setHex(0x970d10);light.material.color.setHex(0xff2408);court.material.color.setHex(0xff3422)
   const e=boss();e.hp=0;e.g.visible=false;e.sealed=true;e.chant=0
@@ -142,7 +130,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   if(state.cool>0)return
   state.bell=true;state.cool=10;horde.toll()
   sound('bell');burst(bell,0,24,2.6);say('The bell tolls  ·  The nave is stunned',2)
-  for(const e of enemies)if(e.hp>0&&e.state!=='down'&&sector(e.g.position.x,e.g.position.z)===0){
+  for(const e of enemies)if(e.hp>0&&!e.ward&&e.state!=='down'&&sector(e.g.position.x,e.g.position.z)===0){
    if(e.state==='swarm'){const p=new V();hunters.swarmCenter(e,p);hunters.reform(e,p)}
    // The bell stuns the nave without identifying who rang it.
    e.pin=4.4;e.stun=3.3
@@ -156,19 +144,19 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   say('Font restored  ·  Health, water and ammunition',2.3)
  }
  function escaped(){
-  state.escape=escape.visible=true;state.chant=0;curse.visible=lane.visible=false
+  state.escape=escape.visible=true;fight.clear()
   sound('bell');sound('escape')
   for(const e of enemies)if(e.hp>0){e.active=true;e.guard=9}
   say('Thrall horde  ·  Run for the south doors',3.1)
  }
  function wake(){
   const e=boss()
-  state.awakened=true;e.sealed=false;e.g.visible=true;e.hp=e.maxHp;e.active=true;e.stun=1.15
-  flare.visible=true;fx.smoke(crypt,3.4,0x581119,.93);burst(crypt,3,36,1.61)
+  state.awakened=true;e.sealed=false;e.g.visible=true;e.hp=e.maxHp;e.active=true;fight.wake()
+  fx.smoke(crypt,3.4,0x581119,.93);burst(crypt,3,36,1.61)
   sound('cantor',e);say(e.kind+'  ·  '+state.warning,2.4)
  }
  function tick(dt,time){
-  const room=sector(hero.x,hero.z),e=boss()
+  const room=sector(hero.x,hero.z)
   if(!state.supplied&&room===3){
    gleam.material.opacity=.58+.14*Math.sin(time*3.6)
    if(flat(hero,cache)<2.55){
@@ -188,7 +176,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   if(!state.font){
    state.progress=T.MathUtils.clamp(state.progress+dt*(flat(hero,font)<3.85?.355:-.48),0,1)
    if(state.progress>=1)bless()
-  }else for(const f of enemies)if(f.hp>0&&f.g.position.y<1&&flat(f.g.position,font)<5.5)f.wet=Math.max(f.wet,1.9)
+  }else for(const f of enemies)if(f.id!==7&&f.hp>0&&f.g.position.y<1&&flat(f.g.position,font)<5.5)f.wet=Math.max(f.wet,1.9)
   for(const t of targets)if(t.g.visible)t.halo.material.opacity=.49+.18*Math.sin(5*time)
   if(!state.ambush&&annex(hero.x,hero.z)==='tower'&&hero.x>24){
    state.ambush=true;sound('horde')
@@ -211,40 +199,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   if(count===3&&state.count<3)say('Rites complete  ·  Enter the upper crypt',2.4)
   state.count=count
   if(count===3&&!state.awakened&&room===2)wake()
-  if(state.awakened&&!state.escape){
-   flare.visible=e.stun>0&&e.state==='idle'
-   const rage=e.hp<e.maxHp*.5
-   if(e.wet||e.state==='down'||annex(hero.x,hero.z)||room!==sector(e.g.position.x,e.g.position.z)){
-    if(state.chant)sound('glass')
-    state.chant=0;state.next=3.25;curse.visible=lane.visible=false
-   }else if(state.chant){
-    state.chant=Math.max(0,state.chant-dt)
-    curse.rotation.y=time*2.6;aura.material.opacity=.75+.25*Math.sin(time*16)
-    shroud.material.opacity=.13+.47*(1-state.chant/2)
-    if(!state.chant){
-     curse.visible=lane.visible=false;burst(curse.position,3,52,2.6);sound('burn')
-     fx.smoke(curse.position,3,0x912211,.9)
-     if(state.lord===1)horde.brood(room,rage?6:4)
-     else if(state.lord===2){
-      offset.subVectors(hero,lane.position).setY(0)
-      if(Math.abs(offset.dot(axis))<8&&Math.abs(offset.x*axis.z-offset.z*axis.x)<.94)damage(e,34)
-     }else if(flat(hero,curse.position)<2.09)damage(e,26)
-     state.next=rage?3.7:5
-    }
-   }else if((state.next-=dt)<=0){
-    state.chant=rage?1.48:2
-    curse.position.copy(state.lord===1?e.g.position:hero)
-    curse.position.y=floorY(curse.position.x,curse.position.z)
-    if(state.lord===2){
-     lane.visible=true;lane.position.copy(curse.position)
-     axis.subVectors(hero,e.g.position).setY(0).normalize()
-     if(!axis.lengthSq())axis.z=1
-     lane.rotation.y=Math.atan2(axis.x,axis.z)
-    }else curse.visible=true
-    sound('curse');say(state.warning,1.4)
-   }
-  }
-  e.chant=state.chant
+  if(state.awakened&&!state.escape)fight.tick(dt,time,room)
   if((state.beat-=dt)<=0){
    const chase=state.escape||state.awakened&&room===2
    const near=horde.near||enemies.some(f=>f.hp>0&&f.active&&f.state!=='search'&&f.state!=='withdraw'&&flat(hero,f.g.position)<9)
@@ -265,7 +220,7 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   const label=seals&&area===id?'Shoot seals '+state.seals+'/3':rites[id].label
   return [state.count+'/3  ·  '+label,pos]
  }
- return {reset,tick,state,goal,ring,escaped,bell,font,gate,targets,shatter,
+ return {reset,tick,state,fight,goal,ring,escaped,bell,font,gate,targets,shatter,
   nearTomb:()=>ward.visible&&flat(hero,tomb)<3.35,
   splash(p){if(flat(p,font)<2.55&&p.y<3.5)bless()},
   nearCord:()=>flat(hero,{x:.64,z:-3.94})<1.55&&hero.z>bell.z&&!state.cool,

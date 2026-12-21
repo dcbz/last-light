@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=3f845f1947bf">
+<link rel="stylesheet" href="style.css?v=8cfd02568979">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -73,7 +73,7 @@
 <div id="compass"></div>
 <div id="order"><i></i><span id="objective"></span></div>
 <div id="waypoint"><b id="wayGlyph"></b><span id="wayDist"></span></div>
-<div id="boss" hidden><span id="bossName"></span><div><div id="bossBar"></div></div></div>
+<div id="boss" hidden><span id="bossName"></span><div><div id="bossBar"></div><div id="castBar"></div></div></div>
 <div id="rite" hidden><span id="riteName">Restoring the font</span><div><div id="riteBar"></div></div></div>
 <button id="wide" data-full title="Fullscreen (M)"><svg><use href="#full"/></svg><span>Fullscreen</span></button>
 <div id="prey" hidden><span id="preyName"></span><div><div id="preyBar"></div></div></div>
@@ -101,9 +101,13 @@
 <div class="label red">Last Light &nbsp; / &nbsp; St. Vesper</div>
 <section id="controls" aria-labelledby="controlsTitle" hidden>
 <h2 id="controlsTitle">Controls</h2>
-<div class="aimChoice">
+<div class="controlMode">
 <div><strong>Aim down sights</strong><div id="aimHelp"></div></div>
 <div class="choices" role="group" aria-label="Aim down sights"><button id="aimHold">Hold</button><button id="aimToggle">Toggle</button></div>
+</div>
+<div class="controlMode">
+<div><strong>Sprint</strong><div id="sprintHelp"></div></div>
+<div class="choices" role="group" aria-label="Sprint"><button id="sprintHold">Hold</button><button id="sprintToggle">Toggle</button></div>
 </div>
 <p class="bindHelp">Select an action, then press a key or mouse button. Assigning a used key swaps the two actions.</p>
 <div id="bindings"></div>
@@ -111,7 +115,7 @@
 </section>
 <div id="manual" hidden><h2>Field manual</h2>
 <div class="keys desktop-keys" id="manualKeys"></div>
-<div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b>Push forward fully</b><span>Crouch / Slide</span><b>Tap below Push</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b id="touchAimHelp">Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
+<div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b id="touchSprintHelp"></b><span>Crouch / Slide</span><b>Tap below Push</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b id="touchAimHelp">Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
 <p>Buy upgrades in the base shop with hunt earnings. Drag them from Stash onto matching loadout slots, or select an item to inspect and equip it. Death can cost one copy of each equipped upgrade. Escape for a free case and one talent point. Progress saves in this browser.</p>
 <p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Only your primary weapon can take a modification.</p>
 <p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
@@ -123,10 +127,10 @@
 <p>Ring the bell above the nave shrine with a shot or pull its rope with Stake. Each toll stuns the nave for three seconds. You can ring again after ten seconds.</p>
 <p>Stand beside the dead tree for three seconds or throw holy water at its roots. The font restores health and supplies, and slows the coven. The font, cache and bell also work when they are outside your assignment.</p>
 <p>Complete all three marked rites in any order. Shoot the red heart above the nave altar if it appears. Climb the south cloister stairs and shoot three red seals around the tower bell. For the lower crypt, go through the north ossuary door, turn left and descend. Stay inside the tomb circle for five seconds.</p>
-<p>Enter the upper crypt to wake your target. Dodge the Cantor’s circle, clear the Widow’s brood or sidestep the Warden’s blue beam. Holy water interrupts all three. Stake your target or use sunlight, then escape south through the nave.</p>
+<p>Enter the upper crypt to wake your target. When the boss bar turns gold, save your shots. Track the bats at each phase change. When the bar turns red, a fresh holy water hit can interrupt the spell. Dodge the Cantor’s thorns, get away from the Widow’s swarm or step across the Warden’s storm path. Watch for repeat strikes. Stake your target or use sunlight, then escape south through the nave.</p>
 <p>The bell and font wake thralls in two groups. Gunfire brings the second group sooner. One hit kills a thrall. Jab to clear up to three at arm’s length. Holy water and UV mines clear groups. When the boss dies, the horde keeps coming until you reach the south doors.</p>
 <p>Track the bats to see where a vampire reforms. Watch the rafters for flaring eyes. When you hear a shriek, sidestep the dive or draw it onto a UV trap. Headshots bring them down faster. Face a fallen vampire within two metres and stake it before it rises. Each hand stake restores up to 15 health. Use the stake against a standing enemy to jab it back if you run out of ammo.</p>
-<p>Throw holy water at a pack or a cloud of bats. The splash forces vampires back into flesh. Its glowing pool lasts seven seconds. Soaked vampires move slowly, cannot vanish and take 60% more damage.</p>
+<p>Throw holy water at a pack or a cloud of bats. The splash forces vampires back into flesh. Its glowing pool lasts seven seconds. Soaked guards move slowly, cannot vanish and take 60% more damage. Bosses resist pools and dry quickly.</p>
 <p>Vampires avoid open beams. Wait until one runs alongside the west wall, then shoot the shutters or cracked stone beside it. Sunlight stops at tombs, pillars and screens. Use the blue-lit doors to flank through the cloister, or slip behind the altar to reach the crypt. Pause to check your position.</p>
 <p class="touch-help">Turn your phone sideways for a wider view. Drag on Fire to adjust your aim while shooting.</p></div>
 <div id="settings" hidden><h2>Settings</h2>
@@ -205,48 +209,50 @@
     "./blood.js": "./blood.js?v=6077c4b19ce2",
     "./bone-mesh.js": "./bone-mesh.js?v=a4d6f5ef5c18",
     "./bone.js": "./bone.js?v=9a077d3672d3",
+    "./boss-magic.js": "./boss-magic.js?v=34564e03f323",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
-    "./contracts.js": "./contracts.js?v=4c3ce6379d90",
-    "./controls.js": "./controls.js?v=5f9bda9d183c",
+    "./contracts.js": "./contracts.js?v=f48ff37405cc",
+    "./controls.js": "./controls.js?v=4e89d7eaf58f",
     "./coven.js": "./coven.js?v=bb2824c7a1a5",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
+    "./duel.js": "./duel.js?v=a690e0824805",
     "./film.js": "./film.js?v=ec67c628d0d3",
     "./finish.js": "./finish.js?v=9dd506f97502",
     "./gadgets.js": "./gadgets.js?v=f706ea885d46",
-    "./game.js": "./game.js?v=d61b4dd1c212",
+    "./game.js": "./game.js?v=c78cdca7db5c",
     "./gear.js": "./gear.js?v=7350678ad0b2",
     "./grapple.js": "./grapple.js?v=05b0681c7989",
     "./handling.js": "./handling.js?v=aa64caffe94e",
     "./holy.js": "./holy.js?v=e39e72a49a6f",
-    "./hunt.js": "./hunt.js?v=709741983c60",
+    "./hunt.js": "./hunt.js?v=d0858c5d37a4",
     "./item-info.js": "./item-info.js?v=6a9c4966328d",
     "./layout.js": "./layout.js?v=6e2f264600c4",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=94215322d1ec",
     "./motion.js": "./motion.js?v=363740624cd9",
-    "./movement.js": "./movement.js?v=61ef9eae997d",
+    "./movement.js": "./movement.js?v=8c71f6525df5",
     "./ossuary.js": "./ossuary.js?v=c0c27482c713",
     "./patrol.js": "./patrol.js?v=5c1769fcedce",
     "./plan.js": "./plan.js?v=a79512e54c92",
     "./progression.js": "./progression.js?v=bf709d9bc31d",
-    "./report.js": "./report.js?v=df177f62c79c",
-    "./ritual.js": "./ritual.js?v=67e3423036d9",
+    "./report.js": "./report.js?v=feb36a6a7dfc",
+    "./ritual.js": "./ritual.js?v=fc3b83d3ea9f",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./scene.js": "./scene.js?v=413703404c19",
     "./scenery.js": "./scenery.js?v=3217aff69c87",
-    "./shove.js": "./shove.js?v=ea17fc26ef38",
+    "./shove.js": "./shove.js?v=36c0632d0a23",
     "./solids.js": "./solids.js?v=19fea5fe4055",
     "./soundtrack.js": "./soundtrack.js?v=0513ed5ff344",
     "./stagger.js": "./stagger.js?v=317992bfae43",
     "./stash.js": "./stash.js?v=a4569254ac04",
     "./storage.js": "./storage.js?v=cf7cbc37ffca",
     "./storm.js": "./storm.js?v=c90c4e6be1e2",
-    "./thrall-fall.js": "./thrall-fall.js?v=ce6e7a734911",
-    "./thrall-model.js": "./thrall-model.js?v=060e27d1e9e1",
-    "./thralls.js": "./thralls.js?v=54b890d04034",
+    "./thrall-fall.js": "./thrall-fall.js?v=c5fa0274539a",
+    "./thrall-model.js": "./thrall-model.js?v=bf53d5e6962c",
+    "./thralls.js": "./thralls.js?v=3ccedd5fca0c",
     "./three.js": "./three.js?v=f7cee3c75334",
-    "./touch.js": "./touch.js?v=93822c2a3962",
+    "./touch.js": "./touch.js?v=0159dc24255e",
     "./weather-audio.js": "./weather-audio.js?v=fb337dcccca2",
     "./wings.js": "./wings.js?v=7213011a15bb",
     "./yew.js": "./yew.js?v=cb9306341de0"
