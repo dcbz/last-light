@@ -1,3 +1,4 @@
+import {acoustics} from './spatial.js'
 import {lines} from './ambush.js'
 import {bloodEffects} from './blood.js'
 import {profile,inputCode,keyName} from './controls.js'
@@ -55,10 +56,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   try{
    if(type==='weather')return playSound(type,{area:e})
    if(!e)return playSound(type)
-   const p=e.g.position,dx=p.x-hero.x,dz=p.z-hero.z,right=cam.matrixWorld.elements
-   const distance=Math.hypot(dx,dz)
-   const pan=clamp((dx*right[0]+dz*right[8])/Math.max(.1,distance),-1,1)
-   playSound(type,{distance,pan,kind:e.kind,line:e.line})
+   playSound(type,hearing.locate(type,e))
   }catch(error){
    if(!audioWarning)console.warn('Game audio unavailable',error)
    audioWarning=true
@@ -191,7 +189,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  function bite(e){
   const before=hp
   damage(e,6);e.hp=Math.min(e.maxHp,e.hp+before-hp)
-  grip.bite();sound('bite');nextBite=stats.time+.68
+  grip.bite();sound('bite',e);nextBite=stats.time+.68
  }
  function struggleTick(dt){
   const e=grip.enemy
@@ -203,7 +201,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
      const p=e.g.position,d=new V().subVectors(p,hero).setY(0).normalize()
      for(let i=0;i<14;i++)moveHunter(p,d.x*.08,d.z*.08,.28)
     }
-    nextGrab=stats.time+10;grip.reset(true);sound('push');sound('thud')
+    nextGrab=stats.time+10;grip.reset(true);sound('push');sound('thud',e)
    }else if(stats.time>=nextBite)bite(e)
   }
   struggle.hidden=!grip.enemy||!!gameOver
@@ -226,6 +224,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  }
  const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,grab,warning:e=>{danger=e}})
  const water=holyWater(scene,colliders,splash)
+ const hearing=acoustics(cam,hunters)
  const horde=thralls({scene,mobile:touch,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
   sound,burst,blood,say,breaches,water,traps,trigger:triggerTrap,onKill(){
    stats.thralls++
@@ -322,7 +321,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   if(contextLost)return
   pauseMessage('');frameFailures=0;audioWarning=false
   resetInput();gear.hud();playing=true;last=performance.now();resize();lock();cancelAnimationFrame(frame);frame=requestAnimationFrame(loop)}
- function stop(){stopSpeech();playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
+ function stop(){stopSpeech();hearing.reset();playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
  function pause(){
   if(!playing)return
   stop()
@@ -402,7 +401,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  burst(p,how==='sun'?3:1,42,1.6)
  if(how!=='sun')blood.hit(p,vTarget.subVectors(p,hero),1.52)
  if(how==='stake'){burst(p,3,12,.75);fx.smoke(p,.53,0x7d2c1e,.48)}
- sound(e.burn.visible?'burn':'stake')
+ sound(e.burn.visible?'burn':'stake',e)
  sound(e.burn.visible?'sear':'death',e)
  say(({sun:'Sunlight',trap:'Stake trap',stake:'Staked'})[how]+'  ·  '+stats.kills+' / 8',1.1)
  if(e.id===7){stats.bossSlain=true;mission.escaped()}
@@ -686,11 +685,11 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    if(e.id===7&&!e.thrall&&mission.state.phase<3)return false
    if(!e.thrall&&e.hp>e.maxHp*(50+(bonuses.stake||0))/100)return false
    t.active=t.g.visible=false
-   if(e.thrall){horde.drop(e,'stake');sound('stake')}
+   if(e.thrall){horde.drop(e,'stake');sound('stake',e)}
    else kill(e,'trap')
   }else{
    if(e.state==='down')return false
-   t.active=t.g.visible=false;burst(t.g.position,2,42,2.5);sound('burn')
+   t.active=t.g.visible=false;burst(t.g.position,2,42,2.5);sound('burn',t.g.position)
    const origin=vTarget.copy(t.g.position).setY(t.g.position.y+.28)
    const swept=horde.purge(origin,3.25)
    let resisted=false
@@ -977,7 +976,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  weaponLight.intensity=1.75+Math.max(0,Math.cos(yaw))*.91
  weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
  for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
- const dark=animate(stats.time,mission.state.escape,dt,renderCam.position)
+ const dark=animate(stats.time,mission.state.escape,dt,renderCam.position,monsters)
  const flash=weather(renderer,stats.time,renderCam.position,pref.lightning!==false,sound)
  if(firelight.warm>.13&&(crackle-=dt)<=0){
   sound('torch');crackle=rand(.34,1.14)
@@ -994,7 +993,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   weaponLight.intensity+=local*3.8
   weaponLight.color.setRGB(1-.76*cold*local,.74+local*(.26*cold-.4),.46+local*(.89*cold-.38))
  }
- cam.updateMatrixWorld();followSpeech(dt);updateHud();gear.readouts()
+ hearing.frame(renderCam,dt);followSpeech(dt);updateHud();gear.readouts()
  // Upload the empty flock buffers and compile their material with the
  // opening scene. All wing vertices are coincident until the first flight.
  if(firstDraw){

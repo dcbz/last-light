@@ -155,6 +155,14 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   fx.smoke(crypt,3.4,0x581119,.93);burst(crypt,3,36,1.61)
   sound('cantor',e);say(e.kind+'  ·  '+state.warning,2.4)
  }
+ function spawnWave(sites){
+  let leader
+  for(const [x,z] of sites){
+   const e=horde.spawn(x,z)
+   if(e&&(!leader||flat(e.g.position,hero)<flat(leader.g.position,hero)))leader=e
+  }
+  if(leader)sound('horde',leader)
+ }
  function tick(dt,time){
   const room=sector(hero.x,hero.z)
   if(!state.supplied&&room===3){
@@ -179,15 +187,15 @@ export function ritual({scene,hero,enemies,sound,say,burst,fx,damage,restore,hun
   }else for(const f of enemies)if(f.id!==7&&f.hp>0&&f.g.position.y<1&&flat(f.g.position,font)<5.5)f.wet=Math.max(f.wet,1.9)
   for(const t of targets)if(t.g.visible)t.halo.material.opacity=.49+.18*Math.sin(5*time)
   if(!state.ambush&&annex(hero.x,hero.z)==='tower'&&hero.x>24){
-   state.ambush=true;sound('horde')
-   for(const [x,z] of [[31.4,9],[31.4,14],[35,10],[35,13],[37,11.5]])horde.spawn(x,z)
+   state.ambush=true
+   spawnWave([[31.4,9],[31.4,14],[35,10],[35,13],[37,11.5]])
   }
   if(ward.visible){
    ward.rotation.y=time*.16
    const near=flat(hero,tomb)<3.35
    if(!state.defend&&near){
-    state.defend=true;sound('horde');say('Stay inside the blue circle',1.8)
-    for(const [x,z] of [[16.9,-32],[15,-35.6],[14.3,-28.2],[8,-34],[8,-30],[18.4,-32]])horde.spawn(x,z)
+    state.defend=true;say('Stay inside the blue circle',1.8)
+    spawnWave([[16.9,-32],[15,-35.6],[14.3,-28.2],[8,-34],[8,-30],[18.4,-32]])
    }
    state.hold=T.MathUtils.clamp(state.hold+dt*(near?.2:-.095),0,1)
    if(state.hold===1){

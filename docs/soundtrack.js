@@ -1,3 +1,4 @@
+import {emitter,levelAt} from './spatial.js'
 // Each pair in coven.mp3 occupies two consecutive two-second slots.
 // [first take, level, minimum seconds between calls, attack warning]
 const voices={
@@ -58,9 +59,9 @@ export function createSoundtrack(ac,master,initialScreen,level){
   source.stop(ac.currentTime+.12)
   fade(duck.gain,1,.21)
  }
- function speech(type,line,distance,pan){
+ function speech(type,{line,distance,pan,...where}){
   if(type==='silence'){silence();return true}
-  const gain=1.175/(1+.081*Math.max(0,distance-2))
+  const gain=1.175*levelAt(where,true)/(1+.081*Math.max(0,distance-2))
   if(type==='whisperMove'){
    if(voice){
     fade(voice.volume.gain,gain,.045)
@@ -83,8 +84,9 @@ export function createSoundtrack(ac,master,initialScreen,level){
   duck.gain.setTargetAtTime(1,ac.currentTime+2.22,.32)
   return true
  }
- function cue(type,{distance=0,pan=0,kind,line}={}){
-  if(type==='whisper'||type==='whisperMove'||type==='silence')return speech(type,line,distance,pan)
+ function cue(type,location={}){
+  const {distance=0,pan=0,kind}=location
+  if(type==='whisper'||type==='whisperMove'||type==='silence')return speech(type,{...location,distance,pan})
   if(Object.hasOwn(intensity,type)){
    if(drive!==intensity[type]){drive=intensity[type];balance()}
    return playing
@@ -93,20 +95,16 @@ export function createSoundtrack(ac,master,initialScreen,level){
   const [first,gain,cooldown,warning]=voices[type],now=ac.currentTime
   // Reserve two channels for the wind-up of a swipe or a dive.
   if(now<(last.get(type)??0)||active.size>=(warning?7:5))return true
-  const source=ac.createBufferSource(),volume=ac.createGain()
+  const source=ac.createBufferSource()
   const variation=take.has(type)?1-take.get(type):Math.floor(Math.random()*2)
   const offset=(first+variation)*2
   if(offset+1.95>bank.duration)return false
   source.buffer=bank
   source.playbackRate.value=(kind==='The Cantor'?.77:kind==='Ravager'?.88:kind==='Thrall'?1.18:1)*(.95+Math.random()*.1)
-  volume.gain.value=gain/(1+Math.max(0,distance-2)*(warning?.086:.16))
+  const {volume,release}=emitter(ac,master,{...location,pan,distance},
+   p=>gain*levelAt(p,warning)/(1+Math.max(0,p.distance-2)*(warning?.086:.16)),.91,2.8)
   source.connect(volume)
-  if(ac.createStereoPanner){
-   const stereo=ac.createStereoPanner()
-   stereo.pan.value=pan*.87
-   volume.connect(stereo).connect(master)
-  }else volume.connect(master)
-  source.onended=()=>active.delete(source)
+  source.onended=()=>{release?.();active.delete(source)}
   source.start(now,offset,1.95)
   active.add(source);last.set(type,now+cooldown);take.set(type,variation)
   if(warning){

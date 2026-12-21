@@ -1,3 +1,4 @@
+import {emitter,levelAt} from './spatial.js'
 // Bake the close crack, action, wall reflections and decay into a small stereo
 // sample bank. A long burst only needs one new buffer source per round.
 export function report(rate,variant){
@@ -104,22 +105,31 @@ export function loadAttacks(context){
 }
 
 // All cue scheduling, including the no-delay climb, uses numeric times.
-export function makeSoundBank(ac,master,noise){
+export function makeSoundBank(ac,mix,noise){
  const rifle=loadReports(ac),attacks=loadAttacks(ac)
- function tone(f,to,d,v,delay=0,w='sine',output=master){
-  const t=ac.currentTime+delay,g=ac.createGain()
-  const o=w==='noise'?ac.createBufferSource():ac.createOscillator()
-  let osc=o
-  if(w==='noise'){
-   o.buffer=noise;osc=ac.createBiquadFilter();osc.type='lowpass';o.connect(osc)
-  }else o.type=w
-  osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(to,t+d)
-  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d)
-  osc.connect(g).connect(output);o.start(t);o.stop(t+d)
- }
- // Keep the wave type in the sixth argument, even with no delay.
- const hiss=(f,to,d,v,delay=0)=>tone(f,to,d,v,delay,'noise')
- return function play(type,{distance=0,pan=0}={}){
+ return function play(type,location){
+  let master=mix
+  if(location&&Number.isFinite(location.pan)){
+   const step=type==='paceL'||type==='paceR'
+   const warning=type==='shriek'||type==='wings'||type==='claw'
+   const life=step?.23:type.startsWith('stride')?.18:type==='land'||type==='climb'||type==='thud'?.43:2.2
+   const attenuation=p=>levelAt(p,warning)/(step?1+.074*p.distance*p.distance:
+    1+Math.max(0,p.distance-1.8)*(warning?.10:.195))
+   master=emitter(ac,mix,location,attenuation,.91,life).volume
+  }
+  function tone(f,to,d,v,delay=0,w='sine'){
+   const t=ac.currentTime+delay,g=ac.createGain()
+   const o=w==='noise'?ac.createBufferSource():ac.createOscillator()
+   let osc=o
+   if(w==='noise'){
+    o.buffer=noise;osc=ac.createBiquadFilter();osc.type='lowpass';o.connect(osc)
+   }else o.type=w
+   osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(to,t+d)
+   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d)
+   osc.connect(g).connect(master);o.start(t);o.stop(t+d)
+  }
+  // Keep the wave type in the sixth argument, even with no delay.
+  const hiss=(f,to,d,v,delay=0)=>tone(f,to,d,v,delay,'noise')
   if(type==='bite'){
    tone(90,33,.23,.29);tone(77,29,.25,.18,.16)
    hiss(3400,320,.29,.34);hiss(440,158,.38,.48,.08)
@@ -128,15 +138,8 @@ export function makeSoundBank(ac,master,noise){
   // A heel and a soft scrape mark the actual planted foot. Keep these
   // quieter than a charge and audible from behind nearby cover.
   if(type==='paceL'||type==='paceR'){
-   const level=1/(1+.074*distance*distance)
-   let output=master
-   if(ac.createStereoPanner){
-    output=ac.createStereoPanner()
-    output.pan.value=pan*.84
-    output.connect(master)
-   }
-   tone(type==='paceL'?111:98,54,.12,.078*level,0,'sine',output)
-   tone(1750,290,.19,.086*level,.019,'noise',output)
+   tone(type==='paceL'?111:98,54,.12,.078)
+   tone(1750,290,.19,.086,.019,'noise')
    return
   }
   if(type==='wings'||type==='shriek')return attacks?.(type,master)

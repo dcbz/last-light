@@ -308,6 +308,51 @@ for(const e of g.monsters){
  })
  assert(casters>10&&!e.shadow.layers.isEnabled(3))
 }
+{
+ const {castShadows}=await import('./docs/cast-shadows.js')
+ const {PointLight,Vector4}=await import('./docs/three.js')
+ const {acoustics}=await import('./docs/spatial.js')
+ const e=g.monsters[0],light=new PointLight(0xffffff,8,7),tile=new Vector4(0,0,0,0)
+ const {map,update}=castShadows(1)
+ const trace=()=>update([e],[light],[tile])
+ light.position.set(0,2,0)
+ const {data,width,height}=map.image
+ const shadowAt=u=>{
+  const i=Math.floor(u*width)
+  for(let j=0;j<height;j++)if(data[(j*width+i)*2+1])return true
+  return false
+ }
+ e.g.position.set(0,0,2);e.g.visible=e.shadow.visible=true;e.state='idle';e.hp=100
+ trace()
+ assert(tile.w===2&&shadowAt(.75)&&!shadowAt(.25))
+ e.g.position.z=-2;trace()
+ assert(shadowAt(.25)&&!shadowAt(.75))
+ e.state='swarm';e.g.visible=false;trace()
+ assert(tile.w===0,'No ghost silhouette after turning to bats')
+ const audio=acoustics(g.cam,g.hunters)
+ g.cam.position.set(0,1.6,0);g.cam.rotation.set(0,0,0)
+ Object.assign(e,{source:new V(-3,1.6,-4),sink:new V(3,1.6,-4),bend:new V(),arc:.6,duration:2,clock:2})
+ const wings=audio.locate('wings',e)
+ assert(wings.pan<-.59)
+ let pan
+ wings.track(loc=>{pan=loc?.pan},2)
+ e.clock=1;audio.frame(g.cam,.05)
+ assert(Math.abs(pan)<.001,'Bat audio should cross the middle of the flight path')
+ e.clock=.05;audio.frame(g.cam,.05);assert(pan>.59)
+ audio.reset();assert.equal(pan,undefined)
+ e.g.visible=e.shadow.visible=true;e.state='rush'
+ for(const [x,z] of [[23,11.5],[24.8,-32]]){
+  e.g.position.set(x,floorY(x,z),z);e.resetMotion();e.pose(.7,0,0,0)
+  trace()
+  for(const {contact,foot} of e.legs){
+   const sole=new V(0,-.09,.054).applyMatrix4(foot.matrixWorld)
+   const spot=contact.getWorldPosition(new V())
+   assert(contact.visible&&Math.abs(sole.x-spot.x)<=.201&&Math.abs(sole.z-spot.z)<.001)
+   assert(Math.abs(spot.y-floorY(spot.x,spot.z)-.016)<.001)
+  }
+ }
+ console.log('Moving lamp silhouettes, both stairways, disappearing casters and live bat audio passed')
+}
 let stats={meshCount:0,triangles:0}
 for(let scene of [g.scene,g.rig])scene.traverse(o=>{if(!o.isMesh)return;stats.meshCount++;stats.triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;assert.ok([...o.geometry.attributes.position.array].every(Number.isFinite))})
 console.log('Geometry',stats)

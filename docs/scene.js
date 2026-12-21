@@ -402,7 +402,7 @@ export function cathedral(scene){
  const dayFog=scene.fog.color.clone()
  const lighting=illumination(scene,lights,colliders)
  const firelight={direction:new V(),warm:0,cold:0}
- return {colliders,shutters,mounts,weather,lighting,firelight,animate(t,escaped,dt,eye){
+ return {colliders,shutters,mounts,weather,lighting,firelight,animate(t,escaped,dt,eye,actors=[]){
   const dark=1-skylight(eye.x,eye.z)
   skyMesh.position.copy(eye)
   skyMesh.material.uniforms.clock.value=t
@@ -439,10 +439,12 @@ export function cathedral(scene){
    const mask=lighting.slots[i]
    if(l.mask)mask.copy(l.mask)
    else mask.set(0,0,0,0)
+   lamp.userData.clearPath=l.visible
    lamp.position.set(l.x,l.y,l.z)
    lamp.color.setHex(l.color);lamp.distance=l.r
    lamp.intensity=l.power*T.MathUtils.smoothstep(cutoff-l.range,0,1.55)
   }
+  lighting.project(actors,lamps)
   return dark
  }}
 }

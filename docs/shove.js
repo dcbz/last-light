@@ -54,7 +54,7 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
    cam.getWorldDirection(forward).setY(0).normalize()
    for(const e of enemies)contact(e)
    for(const e of horde.crowd)contact(e)
-   if(impulses.length)sound('thud')
+   if(impulses.length)sound('thud',impulses[0].e)
   }
   for(let i=impulses.length-1;i>=0;i--){
    const {e,stagger:s,power,travelTime}=impulses[i]

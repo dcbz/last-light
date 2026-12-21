@@ -25,7 +25,7 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   if(!axis.lengthSq())axis.z=1
   if(lord===2&&repeat)axis.set(axis.z,0,-axis.x)
   state.warning=lords[lord].warning
-  sound(['curse','broodCall','stormCall'][lord]);say(state.warning,1.35)
+  sound(['curse','broodCall','stormCall'][lord],e);say(state.warning,1.35)
   opener=false
  }
  function wake(){
@@ -66,7 +66,7 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   after=.8
   burst(mark,lord===2?2:3,30,2.15)
   fx.smoke(mark,3.5,[0x891c12,0x52225d,0x22557a][lord],.72)
-  sound(['burn','wings','thunderclap'][lord]);sound('thud')
+  sound(['burn','wings','thunderclap'][lord],mark);sound('thud',mark)
   if(lord===1){
    horde.brood(room,2+phase*2)
    if(flat(hero,mark)<3.1)damage(e,18+phase*2)
@@ -86,7 +86,7 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   rinse=Math.max(0,rinse-dt);after=Math.max(0,after-dt)
   if(e.ward&&e.state!=='swarm'&&!(state.chant&&castPhase!==state.phase)){
    e.ward=Math.max(0,e.ward-dt)
-   if(!e.ward)sound('wardBreak')
+   if(!e.ward)sound('wardBreak',e)
   }
   if(e.state==='down'||annex(hero.x,hero.z)||room!==sector(p.x,p.z)){
    e.chant=state.chant=state.castProgress=repeat=after=0;state.next=.8

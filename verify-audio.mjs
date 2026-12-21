@@ -1,7 +1,29 @@
+import {PerspectiveCamera,Vector3} from './docs/three.js'
+import {bearing,levelAt} from './docs/spatial.js'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createSoundtrack} from './docs/soundtrack.js'
 
+// A sound straight ahead must stay centred at diagonal bearings. North
+// and south alone cannot catch a transposed camera basis.
+{
+ const cam=new PerspectiveCamera(),source=new Vector3()
+ cam.position.set(4,1.64,-7)
+ for(let i=0;i<16;i++){
+  cam.rotation.set(.28,i*Math.PI/8,-.066,'YXZ');cam.updateMatrixWorld()
+  for(const side of [-1,0,1]){
+   source.set(side*3,0,-4).applyMatrix4(cam.matrixWorld)
+   const place=bearing(cam,source)
+   assert(Math.abs(place.pan-side*.6)<1e-6)
+   assert(Math.abs(place.distance-(side===0?4:5))<1e-6)
+  }
+ }
+ source.set(0,0,5).applyMatrix4(cam.matrixWorld)
+ const back=bearing(cam,source)
+ assert(back.behind>.99&&levelAt(back)<1)
+ assert(levelAt({blocked:true})<levelAt({blocked:true},true))
+ console.log('16 listener bearings, rolled camera, elevation and obstruction passed')
+}
 const param=()=>({
  value:1,
  cancelScheduledValues(time){assert(Number.isFinite(time))},
@@ -76,6 +98,14 @@ try{
   }
   assert.deepEqual(offsets.sort((a,b)=>a-b),[i*4,i*4+2])
  }
+ ac.currentTime+=5
+ let follow,released=false
+ assert(score.cue('growl',{pan:-.7,distance:3,track(update){follow=update;return ()=>{released=true}}}))
+ const call=sources.at(-1),start=call.bus.gain.value
+ assert(pans.at(-1).pan.value<0)
+ follow({pan:.6,distance:7,blocked:true})
+ assert(call.bus.gain.value<start&&pans.at(-1).pan.value>.5&&sources.at(-1)===call)
+ call.onended();assert(released)
  ac.currentTime+=5
  const count=sources.length
  for(const name of ['stalk','growl','flinch','downed','sear','death','recoil'])score.cue(name)

@@ -1,3 +1,4 @@
+import {castShadows} from './cast-shadows.js'
 import * as T from './three.js'
 
 const {smoothstep:s,lerp}=T.MathUtils
@@ -86,15 +87,18 @@ function bake(lights,colliders){
 // dissolve shaders, and keep local light separate from the sun and sky.
 const registered=new WeakSet()
 export function illumination(scene,lights,colliders){
- const {sky,shadows}=bake(lights,colliders)
+ const {sky,shadows}=bake(lights,colliders),casters=castShadows(lampCount)
  const slots=Array.from({length:lampCount},()=>new T.Vector4(0,0,0,0))
  scene.userData.lightField=sky
  const begin=T.ShaderChunk.lights_fragment_begin
   .replace('getDirectionalLightInfo( directionalLight, directLight );','$&\n directLight.color *= area.g;')
   .replace('getPointLightInfo( pointLight, geometryPosition, directLight );',`$&
    #if UNROLLED_LOOP_INDEX < ${lampCount}
-    if(directLight.visible && lampUV[ i ].w > .5){
+    if(directLight.visible && lampUV[ i ].z > 0.){
      directLight.color *= .035+.965*texture2D(lampShadow,lampUV[ i ].xy+floorPos*lampUV[ i ].z).r;
+    }
+    if(directLight.visible && lampUV[ i ].w > 1.5){
+     directLight.color *= bodyShadow((geometryPosition-pointLight.position)*mat3(viewMatrix),float(UNROLLED_LOOP_INDEX));
     }
    #endif`)
  function mount(m){
@@ -106,9 +110,11 @@ export function illumination(scene,lights,colliders){
    previous.call(this,shader,renderer)
    if(shader.uniforms.lightField)return
    shader.uniforms.lightField={value:sky}
+   shader.uniforms.movingDepth={value:casters.map}
    shader.uniforms.lampShadow={value:shadows}
    shader.uniforms.lampUV={value:slots}
-   shader.fragmentShader=`uniform sampler2D lightField,lampShadow;
+   shader.fragmentShader=`${casters.glsl}
+    uniform sampler2D lightField,lampShadow;
     uniform vec4 lampUV[${lampCount}];\n`+shader.fragmentShader
     .replace('#include <lights_pars_begin>',T.ShaderChunk.lights_pars_begin
      .replace('normalize( lVector )','lVector * inversesqrt(max(.00001,dot(lVector,lVector)))')
@@ -124,5 +130,5 @@ export function illumination(scene,lights,colliders){
   }
   m.needsUpdate=true
  }
- return {slots,prepare(){scene.traverse(o=>mount(o.material))}}
+ return {slots,project(actors,lamps){casters.update(actors,lamps,slots)},prepare(){scene.traverse(o=>mount(o.material))}}
 }

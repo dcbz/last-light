@@ -460,7 +460,7 @@ export function vampire(scene,id,lord=0){
   for(const [p,child] of [[b,el],[el,wrist],[a,k],[k,foot]]){p.remove(child);compact(p);p.add(child)}
   for(const trouser of a.children)if(trouser.isMesh)trouser.geometry.scale(.9,thigh/.428,.9)
   for(const boot of k.children)if(boot.isMesh)boot.geometry.scale(.91,shin/.417,.91)
-  arms.push({b,el,wrist,flex,s});legs.push({a,k,foot,s,thigh,shin})
+  arms.push({b,el,wrist,flex,s});legs.push({a,k,foot,s,thigh,shin,contact:pool(g,0,0,.48,.71,0,.9)})
   zone(a,0,-thigh*.5,0,.135,'limb');zone(k,0,-shin*.5,-.02,.116,'limb')
   zone(b,0,-.166,0,.14,'limb');zone(el,0,-.165,0,.114,'limb')
  }

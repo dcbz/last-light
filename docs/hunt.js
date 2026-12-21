@@ -208,8 +208,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    e.skipFlock=false
    e.source=e.torso.getWorldPosition(new V())
    e.sink=e.to.clone().addScaledVector(e.arrive,.82)
-   e.cooldown=rand(7,10);sound('wings');fx.smoke(e.source,2.65,0x271824,.89)
-  }else if(mode==='jump')sound('climb')
+   e.cooldown=rand(7,10);sound('wings',e);fx.smoke(e.source,2.65,0x271824,.89)
+  }else if(mode==='jump')sound('climb',e)
   e.shadow.visible=false
   change(e,mode,mode==='swarm'?clamp(.95+length*.054,1.25,1.95):clamp(length/13,.51,1.12))
  }
@@ -262,7 +262,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.position.copy(e.to);turn(e,e.normal,1)
   if(e.state==='swarm')fx.smoke(e.sink,1.65,0x332330,.79)
   if(surface(e.destination)){
-   change(e,e.destination,rand(1.18,2.14));sound('climb')
+   change(e,e.destination,rand(1.18,2.14));sound('climb',e)
    e.crawl=e.g.position.clone()
    if(e.state==='wall')e.crawl.y+=e.crawl.y<4.5?1.03:-1.21
    else e.crawl.z+=Math.sign(hero.z-e.crawl.z)*2.43
@@ -272,7 +272,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    e.connected=e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(e.goal.y+1.05))
    if(e.connected)damage(e,e.kind==='Elder'?26:22)
    e.landed=true;e.wait=1.45;change(e,'recover',.82)
-   if(flat(e.g.position,hero)<7)sound('land')
+   if(flat(e.g.position,hero)<7)sound('land',e)
   }
  }
  function flight(e,t){
@@ -607,7 +607,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     attack=Math.sin(Math.PI*clamp(1-e.clock/e.duration,0,1))
     if(e.clock<=e.duration*(1-contact)&&!e.struck){
      e.struck=true
-     if(d<3&&!e.stun)sound('claw')
+     if(d<3&&!e.stun)sound('claw',e)
      e.connected=d<1.85&&!e.stun&&visible(hero,center)
      if(e.connected&&!grab(e))damage(e,e.kind==='Ravager'?20:17)
     }
@@ -713,7 +713,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.reachLimit=clamp(flat(p,hero)-.48,.34,1.25)
   e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='idle'?e.scanPitch:e.state==='dive'||e.state==='search'?0:look*.73,dt)
   if(e.footfall&&d<8&&!e.fear){
-   if(e.state==='rush'&&sight)sound(e.footfall<0?'strideL':'strideR')
+   if(e.state==='rush'&&sight)sound(e.footfall<0?'strideL':'strideR',e)
    else if((e.state==='idle'||e.state==='search')&&room===sector(p.x,p.z)){
     sound(e.footfall<0?'paceL':'paceR',e)
    }

@@ -130,7 +130,7 @@ Look for a heel strike and a push off the toes as a guard walks past. A bullet h
 
 Listen before you give chase. A guard may slip behind a screen or tomb, whisper from cover and circle around the last place it saw you. You can move quietly during that pause or set a trap on the way out. In an open aisle, watch for a sideways approach. Reloading in sight of a hunter can provoke a taunt and an immediate rush.
 
-The voices move in stereo as you turn. A vampire above you can call down from the rafters. Only one vampire speaks at a time, and attack warnings interrupt dialogue. Toggle **Whisper subtitles** in Settings.
+Voices track the vampire’s head as you turn. Footsteps come from the foot that touched the ground, and wingbeats follow the flock as it crosses the room. Walls muffle these sounds. A vampire above you can call down from the rafters. Only one vampire speaks at a time, and attack warnings interrupt dialogue. Toggle **Whisper subtitles** in Settings.
 
 Watch the shoulders. A raised claw signals a downward rake. If the vampire dips one shoulder and draws its other hand back low, expect a rising hook. Back out of reach during the wind-up. The crowned Cantor lifts both arms when he calls down a curse.
 
@@ -181,7 +181,7 @@ The hit marker pulses on each shot that deals damage. White indicates a body or 
 
 Hip fire works best up close. The rifle climbs and pulls sideways as you hold the trigger. Watch the crosshair widen as you move or keep firing. Pause between bursts to let it settle. Aim down sights to steady the rifle or shotgun and tighten your grouping at range. The crossbow stays quiet, with a single silver bolt per reload. Check your accuracy and headshots in the debrief.
 
-Balanced and High add bloom. On supported desktops they also add HDR lighting and screen-space contact shadows. Performance skips those passes. Phones use lower-resolution textures and cached shadows.
+Balanced and High add bloom. On supported desktops they also add HDR lighting and screen-space contact shadows. Performance skips those passes. Phones use lower-resolution textures and cache the building’s sunlight shadows. On phones and desktops, nearby torches cast moving shadows from the vampire’s animated joints. Each foot has its own contact shadow on the stairs. Both shadows disappear when the vampire turns into bats.
 
 ## Customize controls
 
