@@ -41,7 +41,7 @@ export function bindTouch({canvas,pad,controls,move,active,look,shoot,actions}){
   if(!rect.width||!rect.height)return
   const positions=layout(rect.width,rect.height)
   home=positions.stick
-  for(const [id,point] of Object.entries(positions))place(controls[id],point)
+  for(const [id,point] of Object.entries(positions))if(controls[id])place(controls[id],point)
  }
  function release(id){
   const finger=down.get(id)

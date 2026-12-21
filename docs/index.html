@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=8cfd02568979">
+<link rel="stylesheet" href="style.css?v=d49df737e06b">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -30,14 +30,15 @@
 <div class="insignia" aria-hidden="true"><span></span><svg viewBox="0 0 100 94"><g stroke="currentColor" fill="none" stroke-width="2"><circle cx="50" cy="41" r="24"/><circle cx="50" cy="41" r="29" stroke-dasharray="1 4.06" stroke-width="5"/><path d="M50 5v74M14 41h72M26 17l48 48M26 65l48-48"/></g><path fill="currentColor" d="M50 0l5 10-2 21 33-3 7 5-8 4-32-2 1 31-4 28-4-28 1-31-32 2-8-4 7-5 33 3-2-21z"/></svg><span></span></div>
 <h1 aria-label="Last Light"><canvas id="title" width="960" height="942"></canvas></h1>
 <nav>
-<button id="plan" class="primary"><svg><use href="#play"/></svg>Plan assault<i></i></button>
-<button data-locker><svg><use href="#chest"/></svg>Base &amp; stash</button>
+<button id="enterRefuge" class="primary"><svg><use href="#play"/></svg><span>Enter hideout</span><i></i></button>
+<button id="plan"><svg><use href="#pin"/></svg>Plan assault</button>
+<button data-locker><svg><use href="#chest"/></svg>Stash &amp; shop</button>
 <button data-panel="controls"><svg><use href="#keyboard"/></svg>Controls</button>
 <button data-panel="manual"><svg><use href="#book"/></svg>Field manual</button>
 <button data-panel="settings"><svg><use href="#gear"/></svg>Settings</button>
 </nav>
 </div>
-<div class="location"><div><svg><use href="#pin"/></svg>St. Vesper Cathedral</div><small>CARPATHIANS &nbsp; / &nbsp; 18:42 LOCAL</small></div>
+<p id="startError" role="status" hidden></p><div class="location"><div><svg><use href="#pin"/></svg>St. Vesper Cathedral</div><small>CARPATHIANS &nbsp; / &nbsp; 18:42 LOCAL</small></div>
 </main>
 <div id="utility"><button id="audio" title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button><button id="fullscreen" data-full title="Toggle fullscreen" aria-label="Toggle fullscreen"><svg><use href="#full"/></svg><span>Fullscreen</span></button></div>
 <section id="brief" class="screen veil" hidden>
@@ -63,9 +64,25 @@
 <p id="trapNote"></p>
 <button data-locker class="carry"><svg><use href="#chest"/></svg>Stash <span id="carried"></span></button>
 <div class="kit">Oak stake <span>+</span> 4 holy water flasks</div>
+<button id="returnPlan" hidden>Save &amp; return to hideout</button>
 <button id="deploy" class="primary"><svg><use href="#play"/></svg><span>Begin assault</span><i></i></button>
 </div></div></div></section>
 <div id="world" hidden></div>
+<section id="inspection" class="screen" aria-label="Armory" hidden>
+ <div class="benchTop"><div id="benchTabs"></div><button id="benchStash">Stash</button><button id="benchClose" aria-label="Return to hideout">×</button></div>
+ <div class="benchLens"><span>Drag to rotate</span><button id="benchZoom">Zoom</button><button id="benchReset">Reset</button></div>
+ <div class="benchInfo">
+  <div aria-live="polite"><h2 id="benchType"></h2><div id="benchNumbers"></div><p id="benchNote"></p></div>
+  <div class="benchActions"><button id="benchMod"></button><button class="primary" id="benchEquip"></button></div>
+ </div>
+</section>
+<div id="refuge" class="screen" hidden>
+ <div class="refugeTitle"><small>Hunter’s hideout</small><strong>St. Vesper</strong><span id="nextHunt"></span></div>
+ <div class="refugeMenu"><small id="funds"></small><button id="refugePause" aria-label="Hideout menu">Ⅱ</button></div>
+ <div id="places"></div><i class="centerDot"></i>
+ <div id="refugeStick"><div></div></div>
+ <button id="interact" hidden></button><small id="guide"></small>
+</div>
 <div id="hud" class="screen" hidden>
 <button id="struggle" hidden><small>Blood draining</small><strong>Struggle</strong><span id="resist"></span><i><b id="escapeBar"></b></i></button>
 <div id="shade"></div><div id="hurt"></div><div id="direction"></div><div id="warning"></div>
@@ -116,6 +133,7 @@
 <div id="manual" hidden><h2>Field manual</h2>
 <div class="keys desktop-keys" id="manualKeys"></div>
 <div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b id="touchSprintHelp"></b><span>Crouch / Slide</span><b>Tap below Push</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b id="touchAimHelp">Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
+<p>At the hideout, face a station and use Stake / interact or tap the prompt. Inspect weapons at the armory, plan the hunt at the table and check your kit at the gate. You can also deploy straight from the table.</p>
 <p>Buy upgrades in the base shop with hunt earnings. Drag them from Stash onto matching loadout slots, or select an item to inspect and equip it. Death can cost one copy of each equipped upgrade. Escape for a free case and one talent point. Progress saves in this browser.</p>
 <p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Only your primary weapon can take a modification.</p>
 <p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
@@ -142,8 +160,10 @@
 <label class="toggle">Camera motion<input type="checkbox" id="motion"></label>
 <label class="toggle">Lightning flashes<input type="checkbox" id="lightning"></label></div>
 <div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
-<div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button data-back>Abandon assault</button></div>
-<div id="end" hidden><h2></h2><p></p><div id="payout"></div><button data-locker><svg><use href="#chest"/></svg>Visit stash</button><div class="keys" id="results"></div><button class="primary" id="again">Plan another assault</button><button data-back>Main menu</button></div>
+<div id="refugeMenu" hidden><h2>Hideout</h2><button class="primary" id="backToHouse">Resume</button><button id="deskShortcut">Plan assault</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="settings">Settings</button><button data-back>Main menu</button></div>
+<div id="departure" hidden><h2>St. Vesper</h2><p id="ordersBrief"></p><div class="keys" id="packList"></div><button class="primary" id="depart">Begin assault</button><button id="editPlan">Edit plan</button><button id="stay">Back to hideout</button></div>
+<div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button id="retreat">Abandon to hideout</button><button data-back>Abandon to menu</button></div>
+<div id="end" hidden><h2></h2><p></p><div id="payout"></div><button data-locker><svg><use href="#chest"/></svg>Visit stash</button><div class="keys" id="results"></div><button class="primary" id="again">Return to hideout</button><button data-back>Main menu</button></div>
 </div></section>
 <dialog id="locker" aria-labelledby="stashTitle">
 <div class="baseShell">
@@ -204,12 +224,14 @@
   "imports": {
     "./ambush.js": "./ambush.js?v=de9b86256b1d",
     "./annex.js": "./annex.js?v=8196efb733ea",
+    "./armory-bench.js": "./armory-bench.js?v=73b3c2048380",
     "./atmosphere.js": "./atmosphere.js?v=41a093db4913",
     "./bats.js": "./bats.js?v=2bdc969cfb4e",
     "./blood.js": "./blood.js?v=6077c4b19ce2",
     "./bone-mesh.js": "./bone-mesh.js?v=a4d6f5ef5c18",
     "./bone.js": "./bone.js?v=9a077d3672d3",
     "./boss-magic.js": "./boss-magic.js?v=34564e03f323",
+    "./chapter-house.js": "./chapter-house.js?v=84d405b26187",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
     "./contracts.js": "./contracts.js?v=f48ff37405cc",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
@@ -217,25 +239,29 @@
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
     "./duel.js": "./duel.js?v=a690e0824805",
     "./film.js": "./film.js?v=ec67c628d0d3",
+    "./finish-metal.js": "./finish-metal.js?v=a1c1c063898f",
     "./finish.js": "./finish.js?v=9dd506f97502",
     "./gadgets.js": "./gadgets.js?v=f706ea885d46",
-    "./game.js": "./game.js?v=c78cdca7db5c",
+    "./game.js": "./game.js?v=c06e761559fe",
     "./gear.js": "./gear.js?v=7350678ad0b2",
     "./grapple.js": "./grapple.js?v=05b0681c7989",
     "./handling.js": "./handling.js?v=aa64caffe94e",
+    "./hideout.js": "./hideout.js?v=240ac3481a0e",
     "./holy.js": "./holy.js?v=e39e72a49a6f",
     "./hunt.js": "./hunt.js?v=d0858c5d37a4",
     "./item-info.js": "./item-info.js?v=6a9c4966328d",
     "./layout.js": "./layout.js?v=6e2f264600c4",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
-    "./models.js": "./models.js?v=94215322d1ec",
+    "./models.js": "./models.js?v=efa1c4eac0c2",
     "./motion.js": "./motion.js?v=363740624cd9",
     "./movement.js": "./movement.js?v=8c71f6525df5",
     "./ossuary.js": "./ossuary.js?v=c0c27482c713",
     "./patrol.js": "./patrol.js?v=5c1769fcedce",
     "./plan.js": "./plan.js?v=a79512e54c92",
     "./progression.js": "./progression.js?v=bf709d9bc31d",
+    "./refuge-art.js": "./refuge-art.js?v=2fbbdf18ccee",
+    "./refuge-plan.js": "./refuge-plan.js?v=7b043ea378ad",
     "./report.js": "./report.js?v=feb36a6a7dfc",
     "./ritual.js": "./ritual.js?v=fc3b83d3ea9f",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
@@ -245,19 +271,19 @@
     "./solids.js": "./solids.js?v=19fea5fe4055",
     "./soundtrack.js": "./soundtrack.js?v=0513ed5ff344",
     "./stagger.js": "./stagger.js?v=317992bfae43",
-    "./stash.js": "./stash.js?v=a4569254ac04",
+    "./stash.js": "./stash.js?v=2f8d854c1488",
     "./storage.js": "./storage.js?v=cf7cbc37ffca",
     "./storm.js": "./storm.js?v=c90c4e6be1e2",
     "./thrall-fall.js": "./thrall-fall.js?v=c5fa0274539a",
     "./thrall-model.js": "./thrall-model.js?v=bf53d5e6962c",
     "./thralls.js": "./thralls.js?v=3ccedd5fca0c",
     "./three.js": "./three.js?v=f7cee3c75334",
-    "./touch.js": "./touch.js?v=0159dc24255e",
-    "./weather-audio.js": "./weather-audio.js?v=fb337dcccca2",
+    "./touch.js": "./touch.js?v=7d912d25f78a",
+    "./weather-audio.js": "./weather-audio.js?v=71a5660365dd",
     "./wings.js": "./wings.js?v=7213011a15bb",
     "./yew.js": "./yew.js?v=cb9306341de0"
   }
 }
 </script>
-<script type="module" src="main.js?v=c4a8dbed003c"></script>
+<script type="module" src="main.js?v=3312d8b43a24"></script>
 </body></html>

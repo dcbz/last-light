@@ -226,8 +226,9 @@ export function locker(load,save,planning,brief){
  $('#odds').textContent=grades.slice(1).map((g,i)=>g+' '+odds[i+1]+'%').join(' · ')
  $('#caseArt').innerHTML=icon(10)
  $('#roll').textContent='Open $'+casePrice
- for(const button of all('[data-locker]'))button.onclick=()=>{
-  section='storage';message();refresh();persist()
+ for(const button of all('[data-locker]'))button.onclick=()=>open()
+ function open(tab='storage'){
+  section=tab;message();refresh();persist()
   $('#basePlan span').textContent=planning()?'Return to plan':'Plan assault'
   dialog.showModal();$('.baseBench').scrollTop=0
  }
@@ -239,5 +240,5 @@ export function locker(load,save,planning,brief){
   const line=loot?'Case opened · '+piece(loot)+' added to stash':lost.length?'Lost · '+lost.map(piece).join(', '):'No equipment lost'
   $('#payout').innerHTML='<strong>'+score+' points &nbsp; +$'+cash+(loot?' &nbsp; +1 talent point':'')+'</strong><div>'+line+'</div>'
  }
- return {summary,finish,bonuses:()=>bonuses(profile,load())}
+ return {open,summary,finish,funds:()=>({cash:profile.cash,points:profile.points}),bonuses:()=>bonuses(profile,load())}
 }

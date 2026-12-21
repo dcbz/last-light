@@ -54,7 +54,7 @@ export function weatherAudio(ac,master){
   volume.gain.setTargetAtTime(playing?[.64,.92,.29,.11][area]:0,ac.currentTime,playing?.28:.055)
  }
  return {
-  screen(name){playing=name==='play';mix()},
+  screen(name){playing=name==='play'||name==='hideout';if(name==='hideout')area=2;mix()},
   zone(i){area=i;mix()},
   thunder(){
    if(!playing)return

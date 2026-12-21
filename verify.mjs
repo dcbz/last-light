@@ -1,3 +1,4 @@
+import {clear,walk,nearby,stations,piers,shelves} from './docs/refuge-plan.js'
 import {assign,profile,inputCode} from './docs/controls.js'
 import {lords,rollContract} from './docs/contracts.js'
 import {kit as makeKit} from './docs/gear.js'
@@ -13,9 +14,30 @@ Math.random=()=>((simulationSeed=Math.imul(1664525,simulationSeed)+1013904223|0)
 const mobile=process.argv.includes('--phone')
 const {execFileSync}=await import('node:child_process')
 execFileSync(process.execPath,['versions.mjs','--check'])
+// Walk from the south aisle, past the map table, to each station. Check
+// both the interaction cone and long steps across the solid footprints.
+{
+ const p={x:0,z:4.45}
+ assert.equal(nearby(p,0),undefined)
+ walk(p,0,-9)
+ assert.ok(p.z>=1.25&&p.z<1.35)
+ assert.equal(nearby(p,0)?.id,'plan')
+ assert.equal(nearby(p,Math.PI),undefined)
+ for(const b of [...stations,...piers,...shelves])assert.ok(!clear(b.x,b.z))
+ for(const s of stations.slice(1)){
+  const sign=Math.sign(s.x)||1,q={x:0,z:4.45}
+  walk(q,sign*3,0)
+  walk(q,0,(s.x?s.z:-5)-q.z)
+  walk(q,s.x?s.x: -3,0)
+  const yaw=-Math.sign(s.x)*Math.PI/2
+  assert.ok(clear(q.x,q.z))
+  assert.equal(nearby(q,yaw)?.id,s.id)
+  assert.notEqual(nearby(q,yaw+Math.PI)?.id,s.id)
+ }
+}
 const elements={},events={},captures=new Map()
 class MockElement {
- style={setProperty(k,v){this[k]=v}};getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillRect(){}}}
+ style={setProperty(k,v){this[k]=v}};getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillText(){},fillRect(){}}}
  append(child){this.child=child}
  listeners={};firstElementChild={style:{}};classList={add(){},remove(){},toggle(){}}
  getBoundingClientRect(){return {left:0,top:0,width:innerWidth,height:innerHeight}}

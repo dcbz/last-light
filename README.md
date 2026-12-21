@@ -6,11 +6,24 @@ A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws thre
 
 [Read the long-term game plan](GAME_PLAN.md) for the co-op hideout, new coven missions, equipment progression, talent trees and endgame boss hunt.
 
+## Hunter’s hideout
+
+![Inside the St. Vesper chapter house](hideout.webp)
+
+Choose **Enter hideout** to walk around the chapter house. Approach a station and face it, then press **E** (Stake / interact), click, or tap the prompt. On a phone, drag on the left to move and on the right to look.
+
+- At the **table**, check the three rites and the vampire lord. Choose an entrance and place traps. Leaving the table keeps the same assignment.
+- At the **armory**, drag to turn the rifle, crossbow or shotgun. Preview its modification and press **Equip primary** to carry it into the hunt. Choosing your current secondary swaps the two weapons.
+- Use the **supply counter** to buy gear and the **talents** altar to spend points.
+- Walk around the table to the **gate** to review your orders and deploy. You can also start at the table or use **Plan assault** directly from the title screen.
+
+![Rifle on the armory bench with the suppressor option and ammunition details](armory.webp)
+
 ## Between hunts
 
 ![Hunter’s base with a sample loadout and a stash of graded equipment](base.webp)
 
-Open **Base & stash** from the main menu, or **Stash** from the assault plan or results. Hover over an item to see its stats. Click or tap it for actions. Drag a weapon onto either weapon slot, or drop armor, a gadget or a trap into its matching slot. Drag an equipped upgrade back to an empty cell to use standard issue again.
+Open **Stash & shop** from the main menu, or **Stash** from the assault plan or results. Hover over an item to see its stats. Click or tap it for actions. Drag a weapon onto either weapon slot, or drop armor, a gadget or a trap into its matching slot. Drag an equipped upgrade back to an empty cell to use standard issue again.
 
 You can swap grid positions, move whole stacks and hold a dragged item over a page arrow to change shelves. Your layout saves automatically. An equipped copy is counted separately from the spares in your stash. The oak stake is permanent.
 

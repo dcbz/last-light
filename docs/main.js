@@ -49,7 +49,7 @@ function sound(type,location){
 }
 function volume(){if(master)master.gain.value=muted?0:pref.vol*.007;$('#audio use').setAttribute('href',muted||!pref.vol?'#mute':'#sound')}
 for(let key in pref){let el=$('#'+key),out=$('#'+key+'Out');if(el.type==='checkbox')el.checked=pref[key];else el.value=pref[key];if(out)out.value=pref[key]+'%'
- el.oninput=()=>{pref[key]=el.type==='checkbox'?el.checked:+el.value;if(out)out.value=el.value+'%';try{localStorage.setItem('lastLightSettings',JSON.stringify(pref))}catch{}if(key==='vol'){muted=false;volume();sound('ui')}else if(key==='music')soundtrack?.volume(pref.music);else game?.resize()}}
+ el.oninput=()=>{pref[key]=el.type==='checkbox'?el.checked:+el.value;if(out)out.value=el.value+'%';try{localStorage.setItem('lastLightSettings',JSON.stringify(pref))}catch{}if(key==='vol'){muted=false;volume();sound('ui')}else if(key==='music')soundtrack?.volume(pref.music);else if(state==='hideout')house.resize();else game?.resize()}}
 volume()
 document.addEventListener('pointerdown',audioInit,{capture:true})
 document.addEventListener('visibilitychange',()=>{
@@ -84,15 +84,16 @@ for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEve
  reflectFullscreen();game?.resize()
 })
 reflectFullscreen()
-let state='home',game,sub,loading=false
+const display={}
+let state='home',game,sub,loading=false,house,fromHouse=false,previous
 function screen(name){
- state=name;soundtrack?.screen(name);rain?.screen(name);for(let id of ['home','brief','world','hud','utility','art','ash'])$('#'+id).hidden=!({home:['home','utility','art','ash'],brief:['brief','art'],play:['world','hud'],paused:['world'],end:['world']}[name].includes(id))
+ state=name;soundtrack?.screen(name);rain?.screen(name);for(let id of ['home','brief','world','hud','utility','art','ash','refuge'])$('#'+id).hidden=!({home:['home','utility','art','ash'],brief:['brief','art'],hideout:['world','refuge'],rest:['world'],play:['world','hud'],paused:['world'],end:['world']}[name].includes(id))
  panel(['paused','end'].includes(name)?name:null)
 }
 function panel(name){
  sub=name;$('#overlay').hidden=!name;$('#dismiss').hidden=name==='end'
  $('#overlay').classList.toggle('editing',name==='controls')
- for(let id of ['controls','manual','settings','mapView','paused','end'])$('#'+id).hidden=name!==id
+ for(let id of ['controls','manual','settings','mapView','paused','end','refugeMenu','departure'])$('#'+id).hidden=name!==id
  $('#overlay').scrollTop=0
  if(name==='controls'){
   $('#controlsStatus').textContent=''
@@ -101,9 +102,19 @@ function panel(name){
  $('#home').inert=!!name;$('#utility').inert=!!name
 }
 all('[data-panel]').forEach(e=>e.onclick=()=>panel(e.dataset.panel))
-all('[data-back]').forEach(e=>e.onclick=()=>{game?.stop();screen('home')})
+all('[data-back]').forEach(e=>e.onclick=()=>{
+ if(state==='brief'&&fromHouse)return returnToHouse()
+ if(state==='paused')contract=null
+ game?.stop();house?.stop();screen('home')
+})
 function back(){
  if(loading)return
+ if(state==='hideout')return houseMenu()
+ if(state==='rest'){
+  if(!$('#inspection').hidden||sub==='refugeMenu'||sub==='departure')return returnToHouse()
+  return panel('refugeMenu')
+ }
+ if(state==='brief'&&fromHouse)return returnToHouse()
  if(state==='play'){game.pause();return}
  if(sub==='paused'){resume();return}
  if(sub==='end'||state==='brief'){screen('home');return}
@@ -114,11 +125,11 @@ window.addEventListener('keydown',e=>{
  if($('#locker').open||e.repeat||e.defaultPrevented||e.metaKey)return
  const code=inputCode(e.code)
  if(code==='Escape'){back();return}
- if(sub&&sub!=='paused')return
- if(state!=='play'&&['Tab','Space','Enter'].includes(code)&&e.target.closest?.('button,select,input'))return
- if(code===controls.keys.pause&&(state==='play'||state==='paused')){e.preventDefault();back();return}
+ if(sub&&sub!=='paused'&&sub!=='refugeMenu')return
+ if(!['play','hideout'].includes(state)&&['Tab','Space','Enter'].includes(code)&&e.target.closest?.('button,select,input'))return
+ if(code===controls.keys.pause&&['play','paused','hideout','rest'].includes(state)){e.preventDefault();back();return}
  if(code===controls.keys.fullscreen&&(!e.ctrlKey||code==='ControlLeft')&&(!e.altKey||code==='AltLeft')){e.preventDefault();fullscreen();return}
- if(code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)brief()
+ if(code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)enterHouse()
 })
 let contract,entry=1,load=kit(0),selected=new Set()
 try{
@@ -134,8 +145,61 @@ function save(){
  try{localStorage.setItem('lastLightKit',JSON.stringify({...load,entry,sites:[...selected]}))}catch{}
  if(state==='brief')draw()
 }
-function brief(){contract=rollContract(contract);screen('brief');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})}
-$('#plan').onclick=brief;$('#again').onclick=brief
+function assignment(){
+ if(!contract){contract=rollContract(previous);previous=contract}
+ return contract
+}
+function brief(){
+ if(loading)return
+ fromHouse=state==='rest'||state==='hideout'
+ house?.stop();assignment();screen('brief')
+ $('#returnPlan').hidden=!fromHouse
+ $('#brief .close').setAttribute('aria-label',fromHouse?'Back to hideout':'Back to menu')
+ draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})
+}
+function houseMenu(){
+ if(state!=='hideout')return
+ house.stop();screen('rest');panel('refugeMenu')
+}
+function visit(id){
+ screen('rest')
+ if(id==='plan')return brief()
+ if(id==='storage')return house.armory.open(load,stash.bonuses().reload,(i,modified)=>{
+  selectWeapon('primary',i);load.modified=modified;save();sound('ui')
+ })
+ if(id!=='gate')return stash.open(id)
+ $('#ordersBrief').textContent=contract.required.map(id=>rites[id].label).join('   ·   ')
+ const pack=[['Target',lords[contract.lord].name],['Entry',entryNames[entry]],['Primary',load.modified?mods[load.primary].label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
+ $('#packList').innerHTML=pack.map(([label,value])=>'<span>'+label+'</span><b>'+value+'</b>').join('')
+ panel('departure')
+}
+function returnToHouse(fresh=false){
+ house.armory.close()
+ screen('hideout')
+ house.enter({contract:assignment(),entry,selected,...stash.funds()},fresh)
+}
+async function enterHouse(){
+ if(loading)return
+ loading=true;$('#startError').hidden=true
+ $('#enterRefuge span').textContent='Entering…';$('#home').inert=true
+ try{
+  game?.stop()
+  if(!house)house=(await import('./hideout.js')).hideout({display,pref,controls,sound,visit,pause:houseMenu,fullscreen})
+  returnToHouse(true)
+ }catch(e){
+  console.error(e);house?.stop();screen('home')
+  $('#startError').hidden=false;$('#startError').textContent='Could not open the hideout. Check WebGL 2 or use Plan assault.'
+ }finally{
+  loading=false;$('#home').inert=false;$('#enterRefuge span').textContent='Enter hideout'
+ }
+}
+$('#benchClose').onclick=()=>returnToHouse()
+$('#benchStash').onclick=()=>{house.armory.close();stash.open()}
+$('#locker').addEventListener('close',()=>{if(state==='rest'&&!sub)returnToHouse()})
+$('#returnPlan').onclick=$('#backToHouse').onclick=$('#stay').onclick=()=>returnToHouse()
+$('#deskShortcut').onclick=$('#editPlan').onclick=$('#plan').onclick=brief
+$('#again').onclick=$('#enterRefuge').onclick=enterHouse
+$('#retreat').onclick=()=>{contract=null;enterHouse()}
 const toolIcons=[
  '<path d="M14 3h12v4H14zM16 7v6L9 24a9 9 0 0 0 8 13h6a9 9 0 0 0 8-13l-7-11V7M11 21h18"/><path fill="currentColor" d="M20 24l-3 5a3.4 3.4 0 1 0 6 0z"/>',
  '<circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="10"/><path d="M20 20L30 8M4 20h5m22 0h5M20 4v5m0 22v5"/><circle cx="20" cy="20" r="2"/>',
@@ -153,6 +217,13 @@ function choices(id,labels,current,select){
   b.onclick=()=>{select(i);save()}
  })
 }
+function selectWeapon(slot,i){
+ const other=slot==='primary'?'secondary':'primary'
+ if(i===load[slot])return
+ if(i===load[other])load[other]=load[slot]
+ if(slot==='primary'||i===load.primary)load.modified=false
+ load[slot]=i
+}
 function draw(){
  stash.summary()
  const weapons=guns.map(g=>g.name)
@@ -163,14 +234,8 @@ function draw(){
  $('#assignment').innerHTML=contract.required.map((id,i)=>'<span><b>0'+(i+1)+'</b>'+rites[id].label+'</span>').join('')+'<span><b>HUNT</b>'+lords[contract.lord].name+'</span>'
  $('#strategy').textContent=plans[preset]?.hint||'Complete the three rites in any order, then enter the upper crypt. Escape through the south doors.'
  choices('entry',entryNames,entry,i=>entry=i)
- for(const [id,slot,other] of [['load','primary','secondary'],['second','secondary','primary']]){
-  choices(id,weapons,load[slot],i=>{
-   if(i===load[slot])return
-   if(i===load[other])load[other]=load[slot]
-   if(slot==='primary'||i===load.primary)load.modified=false
-   load[slot]=i
-  })
- }
+ choices('load',weapons,load.primary,i=>selectWeapon('primary',i))
+ choices('second',weapons,load.secondary,i=>selectWeapon('secondary',i))
  const mod=mods[load.primary],tool=tools[load.tool]
  choices('tuning',['Standard',mod.name],Number(load.modified),i=>load.modified=!!i)
  choices('tools',tools.map(t=>t.name),load.tool,i=>load.tool=i)
@@ -189,7 +254,7 @@ function elapsed(seconds){
  return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
 }
 function finish(stats){
- stash.finish(stats)
+ contract=null;stash.finish(stats)
  screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
  $('#end p').textContent=stats.escaped?stats.boss+' is dead. You made it out of St. Vesper before nightfall.':stats.bossSlain?'The horde caught you. Use holy water to clear the route to the south doors.':'The rite continues. Try the other approach or use the bell to stagger the pack.'
  let best=0
@@ -203,11 +268,12 @@ function finish(stats){
  if(best)results.push(['Fastest escape',elapsed(best)])
  $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
-$('#deploy').onclick=async()=>{
+$('#depart').onclick=$('#deploy').onclick=async()=>{
+ if(state==='rest')brief()
  if(loading)return;loading=true;$('#deploy span').textContent='Entering cathedral…'
  $('#brief').inert=true
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
- try{if(!game)game=(await import('./game.js')).createGame({pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
+ try{if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
  screen('play');game.start(entries[entry],{...load,contract,bonuses:stash.bonuses()},[...selected].map(i=>spots[i]));sound('start')
  }catch(e){console.error(e);screen('brief');$('#weaponNote').textContent='Unable to start 3D rendering. Enable WebGL 2 or try another browser.'}
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}

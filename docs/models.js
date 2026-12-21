@@ -1,31 +1,33 @@
+import {finish,stamp} from './finish-metal.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import * as T from './three.js'
 import {group,mesh,box,oval,cyl,line,std,lit,compact,pool,glow,tex,PI,rand} from './scene.js'
 const black=std(0x17181b,.42,.52),gunmetal=std(0x383b3c,.61,.4),steel=std(0x686962,.68,.32),brass=std(0xb0955a,.6,.33),brown=std(0x532d1c,.03,.62),gloves=std(0x282322),sleeve=std(0x292927),red=lit(0xff4315),ink=std(0x09090b)
-// Local-space grain keeps the metal finish fixed as the weapon moves.
-for(const material of [gunmetal,steel,black,gloves,sleeve,brown]){
- material.onBeforeCompile=shader=>{
- shader.vertexShader='varying vec3 partPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n partPos=position;')
- shader.fragmentShader='varying vec3 partPos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
- vec3 tooth=floor(partPos*vec3(1450.,1450.,1120.));
- float grain=fract(sin(dot(tooth,vec3(12.43,56.77,24.81)))*42372.3);
- float score=fract(sin(dot(floor(partPos*vec3(550.,550.,14.)),vec3(17.31,9.42,2.01)))*2344.);
- diffuseColor.rgb*=.74+.4*grain+.14*score;
- diffuseColor.rgb+=vec3(.024)*smoothstep(.975,1.,score)*grain;`)
- }
-}
 function tube(p,m,x,y,z,r,l,n=16){let o=cyl(p,m,x,y,z,r,r,l,n);o.rotation.x=PI/2;return o}
 function screw(p,x,y,z,r=.004){tube(p,steel,x,y,z,r,.004,8);box(p,ink,x,y,z+.0025,r*1.5,r*.32,.001).rotation.z=.55}
+// Recess the bore behind a turned crown so the front of each barrel reads
+// correctly when the weapon is turned around on the bench.
+function crown(p,y,z,outer,bore){
+ const rim=mesh(p,new T.RingGeometry(bore,outer,32),parkerized,0,y,z-.008)
+ rim.rotation.y=PI
+ const barrel=mesh(p,new T.CylinderGeometry(outer,outer,.009,32,1,true),gunmetal,0,y,z-.0035)
+ barrel.rotation.x=PI/2
+ const throat=mesh(p,new T.CylinderGeometry(bore,bore,.009,32,1,true),ink,0,y,z-.0035)
+ throat.rotation.x=PI/2
+ throat.geometry.scale(-1,1,1)
+ tube(p,ink,0,y,z-.0004,bore,.001,32)
+ mesh(p,new T.TorusGeometry(bore+.001,.001,6,32),alloy,0,y,z-.008)
+}
 // Machined reflex sight with a recessed, coated lens and a ribbed turret.
 function bevel(p,m,x,y,z,w,h,d,r=.002){
  return mesh(p,new RoundedBoxGeometry(w,h,d,1,r),m,x,y,z)
 }
 const alloy=std(0x60656a,.5,.36),rubber=std(0x191b1b,.065,.77),trim=std(0xa7997e,.68,.36)
-for(const m of [alloy,steel,gunmetal,black,trim]){
- m.roughnessMap=tex('pitted-r.webp',false);m.roughness=.84
- m.map=tex('pitted.webp')
- m.color.multiplyScalar(6.2)
-}
+for(const m of [alloy,steel,gunmetal,black,trim])finish(m)
+const walnut=std(0x714129,.06,.46),parkerized=finish(std(0x313740,.54,.49))
+walnut.map=tex('wood_table_001.jpg');walnut.color.multiplyScalar(3.2)
+walnut.normalMap=tex('wood_table_001-n.jpg',false);walnut.normalScale.set(.42,.42)
+rubber.normalMap=tex('weave-n.webp',false);rubber.normalScale.set(.25,.25)
 function optic(p){
  const y=.142
  const ring=(r,b,z,m)=>{
@@ -37,10 +39,10 @@ function optic(p){
  }
  // The central bore is open all the way through the optic.
  const lining=std(0x08090a,.06,.75);lining.side=T.DoubleSide
- housing(.061,.144,-.279,gunmetal)
+ housing(.061,.144,-.279,parkerized)
  housing(.049,.151,-.28,lining)
  for(let z of [-.354,-.207]){
-  ring(.055,.0065,z,alloy);ring(.05,.0028,z+.002,black)
+  ring(.055,.0065,z,parkerized);ring(.05,.0028,z+.002,black)
   ring(.058,.006,z-.008,black)
  }
  for(let i=0;i<5;i++)ring(.049,.0014,-.215-i*.005,black)
@@ -69,22 +71,37 @@ function optic(p){
    box(turret,black,.021*Math.cos(t),.013,.021*Math.sin(t),.002,.013,.0025).rotation.y=-t
   }
  }
+ // Rear diopter index, battery cap and a recessed clamp on the rail.
+ for(let j=-11;j<=11;j++){
+  const a=j*.086
+  box(p,j===0?trim:steel,.056*Math.sin(a),y+.056*Math.cos(a),-.1996,.0011,j%5?.003:.006,.0007).rotation.z=-a
+ }
+ for(const s of [-1,1]){
+  tube(p,black,s*.058,.104,-.274,.006,.125)
+  screw(p,s*.058,.104,-.21,.005)
+  for(const z of [-.265,-.297]){
+   cyl(p,brass,s*.058,.077,z,.006,.006,.008,6).rotation.z=PI/2
+  }
+ }
+ stamp(p,'VSR  •  1×24',-.0616,y,-.28,.069,.013,-PI/2)
+ stamp(p,'01  /  24',.003,.09,-.1868,.048,.009)
  // An etched elevation marker and a shielded status LED.
  for(let j=-2;j<=2;j++)box(p,j?steel:trim,j*.005,.081,-.188,.0017,j?.004:.009,.0012)
  oval(p,red,-.019,.081,-.187,.002,.002,.001)
 }
-function lens(g){
+function lens(g,bow){
  const glass=new T.ShaderMaterial({
   transparent:true,depthWrite:false,
   vertexShader:'varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec2 q;void main(){
-   float edge=pow(length(q),3.);
-   vec3 tint=mix(vec3(.012,.066,.073),vec3(.066,.127,.143),edge);
+   float edge=pow(min(1.,${bow?'max(abs(q.x),abs(q.y))':'length(q)'}),3.);
+   vec3 tint=mix(vec3(.008,.019,.038),vec3(.045,.142,.225),edge);
    float glint=pow(max(0.,dot(q,vec2(-.65,.76))),5.);
-   gl_FragColor=vec4(tint+glint*vec3(.27,.19,.08),.08+.18*edge);
+   float film=exp(-19.*abs(q.y-.26*q.x-.64));
+   gl_FragColor=vec4(tint+glint*vec3(.32,.23,.11)+film*vec3(.042,.082,.136),.045+.4*edge);
   }`
  })
- mesh(g,new T.CircleGeometry(.048,48),glass,0,.142,-.214)
+ mesh(g,bow?new T.PlaneGeometry(.124,.106):new T.CircleGeometry(.048,48),glass,0,.142,bow?-.251:-.214)
 }
 
 function hand(g,x,y,z,left){
@@ -94,6 +111,10 @@ function hand(g,x,y,z,left){
  let t=.12+k*.074
  const a=[x+s*.2*t,y-.02-.21*t,z+.36*t],b=[a[0]+s*.008,a[1]-.008,a[2]+.014]
  line(g,k===1?brown:gloves,a,b,.06+t*.044,.058+t*.045,16)
+ }
+ for(let j=0;j<3;j++){
+  const v=.13+j*.021
+  line(g,rubber,[x+s*.2*v,y-.02-.21*v,z+.36*v],[x+s*.2*v+s*.001,y-.022-.21*v,z+.36*v+.004],.071+v*.04,.071+v*.04,18)
  }
  line(g,black,[x+s*.03,y-.05,z+.066],[x,y-.01,z],.063,.056)
  oval(g,gloves,x,y,z,.061,.055,.076)
@@ -105,6 +126,11 @@ function hand(g,x,y,z,left){
   cyl(watch,alloy,0,.029,0,.046,.046,.011,28)
   cyl(watch,ink,0,.036,0,.04,.04,.004,28)
   for(let i=0;i<12;i++)box(watch,steel,Math.sin(i*PI/6)*.033,.039,Math.cos(i*PI/6)*.033,.002,.002,.006).rotation.y=i*PI/6
+  for(let i=0;i<60;i++){
+   const a=i*PI/30
+   box(watch,trim,.036*Math.sin(a),.039,.036*Math.cos(a),.0008,.001,.002).rotation.y=a
+  }
+  stamp(watch,'VIGIL',0,.039,-.014,.031,.008,0,-PI/2)
   box(watch,trim,0,.04,.011,.003,.003,.025)
   box(watch,red,.008,.04,0,.022,.002,.002)
  }
@@ -115,9 +141,191 @@ function hand(g,x,y,z,left){
  }
  oval(g,gloves,x+s*.03,y+.047,z+.02,.021,.025,.058).rotation.x=.36
 }
-const shellRed=std(0x881716,.12,.37)
-export function weapon(parent,bow,shotgun=false){
- let g=group(parent),p=group(g),body=bow?brown:gunmetal
+// The bow's hood is open in the centre. Its emitter shares the same
+// optical axis as the rifle, so the sight follows the bolt under recoil.
+function reflex(p){
+ const y=.142
+ bevel(p,black,0,.081,-.258,.146,.04,.147,.008)
+ bevel(p,parkerized,0,.089,-.243,.133,.022,.134,.004)
+ for(const s of [-1,1]){
+  bevel(p,parkerized,s*.068,y-.011,-.25,.015,.093,.069,.004)
+  bevel(p,black,s*.063,y+.035,-.25,.017,.045,.065,.005).rotation.z=.4*s
+  bevel(p,steel,s*.069,y+.033,-.218,.0025,.045,.003,.001).rotation.z=.4*s
+  bevel(p,black,s*.046,.107,-.241,.047,.022,.086,.006).rotation.z=s*.49
+  screw(p,s*.052,.093,-.176,.006)
+  for(let i=0;i<4;i++)box(p,ink,.076*s,.116+i*.014,-.254,.002,.006,.044)
+ }
+ bevel(p,parkerized,0,.201,-.25,.132,.016,.069,.005)
+ bevel(p,black,0,.196,-.215,.109,.005,.003,.001)
+ stamp(p,'VESPERS',0,.202,-.2151,.079,.012)
+ stamp(p,'−    3    +',0,.086,-.184,.065,.013)
+ oval(p,red,0,.098,-.18,.002,.002,.002)
+}
+function cams(p){
+ for(const s of [-1,1]){
+  const x=.47*s,z=-.54
+  for(const y of [.077,.111]){
+   const wheel=mesh(p,new T.TorusGeometry(.052,.006,7,36),parkerized,x,y,z)
+   wheel.rotation.x=PI/2
+   for(let j=0;j<6;j++){
+    const a=j*PI/3
+    bevel(p,alloy,x+.032*Math.sin(a),y,z+.032*Math.cos(a),.009,.007,.042,.002).rotation.y=a
+   }
+  }
+  cyl(p,brass,x,.095,z,.018,.018,.05,16)
+  cyl(p,black,x,.12,z,.013,.013,.009,6)
+  cyl(p,steel,x,.126,z,.006,.006,.005,6)
+  for(const y of [.089,.095,.102])mesh(p,new T.TorusGeometry(.051,.002,5,32),rubber,x,y,z).rotation.x=PI/2
+  for(const f of [-1,1])line(p,rubber,[x,.09+f*.007,z],[s*.066,.063+f*.005,-.849],.0025)
+  for(const j of [0,1,2]){
+   const xx=s*(.246+.014*j)
+   box(p,j===1?trim:rubber,xx,.066,-.836+j*.007,.009,.039,.06).rotation.set(.3,-s*.56,-s*.06)
+  }
+  bevel(p,black,.076*s,.037,-.832,.074,.099,.138,.014)
+  for(const z of [-.791,-.86]){
+   cyl(p,steel,.076*s,.09,z,.012,.012,.014,8)
+   cyl(p,ink,.076*s,.098,z,.006,.006,.003,6)
+  }
+  for(let j=0;j<6;j++)bevel(p,walnut,s*.057,-.011,-.45-j*.036,.022,.072,.028,.006).rotation.x=-.34
+ }
+}
+function ghostSight(p){
+ // Protected aperture with a raised windage drum and luminous inserts.
+ bevel(p,gunmetal,0,.077,-.236,.147,.031,.096,.005)
+ rubber.side=T.DoubleSide
+ const aperture=mesh(p,new T.CylinderGeometry(.044,.044,.043,48,1,true),rubber,0,.142,-.239)
+ aperture.rotation.x=PI/2
+ for(const z of [-.218,-.259])mesh(p,new T.TorusGeometry(.044,.006,8,48),parkerized,0,.142,z)
+ for(const s of [-1,1]){
+  bevel(p,parkerized,.059*s,.13,-.236,.02,.101,.09,.009)
+  bevel(p,black,s*.043,.104,-.235,.04,.057,.065,.006).rotation.z=-s*.63
+  cyl(p,gunmetal,s*.075,.13,-.236,.023,.023,.016,28).rotation.z=PI/2
+  cyl(p,alloy,s*.085,.13,-.236,.018,.018,.004,10).rotation.z=PI/2
+  for(let j=0;j<20;j++){
+   const a=j*PI/10
+   box(p,black,.076*s,.13+.023*Math.sin(a),-.236+.023*Math.cos(a),.014,.003,.003).rotation.x=-a
+  }
+  tube(p,steel,s*.058,.137,-.188,.006,.006)
+  tube(p,ivory,s*.058,.137,-.184,.0027,.003)
+  screw(p,s*.055,.085,-.186,.005)
+  bevel(p,parkerized,.024*s,.125,-.918,.008,.067,.039,.002).rotation.z=-.21*s
+ }
+ stamp(p,'12   /   76',0,.078,-.187,.062,.014)
+}
+const ivory=lit(0xcce4bd)
+function saddle(p){
+ bevel(p,parkerized,-.063,-.009,-.347,.026,.136,.335,.007)
+ for(let j=0;j<4;j++){
+  const x=-.094,z=-.232-j*.077
+  cyl(p,shellRed,x,-.024,z,.031,.031,.12,28)
+  for(let k=0;k<24;k++){
+   const a=PI*k/12
+   cyl(p,shellRed,x+.03*Math.sin(a),-.025,z+.03*Math.cos(a),.0013,.0013,.12,4)
+  }
+  cyl(p,caseHead,x,.053,z,.0325,.0325,.035,32)
+  cyl(p,caseHead,x,.071,z,.034,.034,.005,32)
+  cyl(p,caseHead,x,.074,z,.029,.029,.002,32)
+  cyl(p,ink,x,.076,z,.012,.012,.002,24)
+  cyl(p,steel,x,.078,z,.009,.009,.003,20)
+  for(const r of [.013,.028])mesh(p,new T.TorusGeometry(r,.0012,5,28),trim,x,.076,z).rotation.x=PI/2
+  for(const s of [-1,1])stamp(p,'12',x,.0768,z+s*.02,.026,.012,s===1?0:PI,-PI/2)
+  for(const y of [-.033,.001]){
+   cyl(p,rubber,x,y,z,.034,.034,.03,28)
+   mesh(p,new T.TorusGeometry(.034,.0016,5,24),brown,x,y+.012,z).rotation.x=PI/2
+  }
+ }
+}
+function handguard(p){
+ bevel(p,parkerized,0,-.002,-.675,.127,.119,.325,.022)
+ for(const s of [-1,1]){
+  const rail=group(p,s*.048,.04,-.68);rail.rotation.z=-s*.78
+  for(let j=-2;j<=2;j++){
+   const z=j*.059
+   bevel(rail,alloy,0,.006,z,.028,.005,.051,.002)
+   bevel(rail,ink,0,.01,z,.024,.006,.047,.003)
+   bevel(rail,black,0,.011,z,.013,.005,.038,.002)
+  }
+  for(let j=0;j<4;j++)bevel(p,ink,s*.063,-.013,-.568-j*.067,.004,.023,.051,.002)
+  bevel(p,black,s*.056,.001,-.355,.021,.05,.187,.007)
+  bevel(p,alloy,s*.067,.008,-.355,.006,.027,.158,.003)
+  for(let j=0;j<7;j++)bevel(p,gunmetal,s*.07,.009,-.291-j*.012,.004,.031,.006,.002)
+  for(const z of [-.228,-.437,-.498]){
+   cyl(p,steel,s*.058,-.031,z,.009,.009,.012,8).rotation.z=PI/2
+   cyl(p,ink,s*.065,-.031,z,.005,.005,.004,6).rotation.z=PI/2
+  }
+  stamp(p,'STV  5.56   •   0614',s*.058,-.029,-.323,.131,.018,s*PI/2)
+ }
+ for(const z of [-.852,-.862,-.977])tube(p,parkerized,0,0,z,.032,.008,24)
+ bevel(p,black,0,.072,-.792,.074,.018,.062,.005)
+ for(const s of [-1,1])bevel(p,black,.029*s,.099,-.79,.01,.045,.029,.004).rotation.z=-s*.31
+}
+// The first-person camera cuts off the rear stock. Complete the
+// silhouette on the rack and the bench, down to the recoil pad.
+function furniture(p,bow,pump){
+ const wood=pump||bow,base=wood?walnut:parkerized
+ function contour(m,path,thickness){
+  const outline=new T.Shape(path.map(([z,y])=>new T.Vector2(z,y)))
+  const geo=new T.ExtrudeGeometry(outline,{depth:thickness,bevelThickness:.003,bevelSize:.003,bevelSegments:2})
+  geo.translate(0,0,-thickness/2);geo.rotateY(-PI/2)
+  mesh(p,geo,m)
+ }
+ contour(base,[[-.116,.025],[.11,.025],[.21,-.014],[.211,-.136],[.17,-.136],[.105,-.075],[.005,-.066],[-.072,-.097],[-.135,-.069]],.081)
+ if(!wood){
+  bevel(p,black,0,.019,.068,.078,.043,.224,.013)
+  for(let j=0;j<5;j++)box(p,rubber,0,-.004,-.018+j*.013,.087,.058,.007)
+  for(const s of [-1,1]){
+   bevel(p,black,s*.041,-.035,.124,.007,.031,.126,.003)
+   bevel(p,alloy,s*.045,-.035,.107,.005,.011,.06,.002)
+  }
+ }
+ bevel(p,rubber,0,-.074,.217,.093,.146,.026,.008)
+ for(let j=0;j<12;j++)box(p,black,0,-.127+j*.01,.231,.077,.004,.004)
+ contour(black,[[-.13,-.032],[-.331,-.041],[-.327,-.08],[-.262,-.084],[-.208,-.173],[-.141,-.173],[-.132,-.158],[-.166,-.076]],.067)
+ for(let j=0;j<6;j++)bevel(p,rubber,0,-.093-.014*j,-.202+.005*j,.073,.009,.074,.004)
+ bevel(p,black,0,-.173,-.172,.076,.012,.084,.005)
+ for(const s of [-1,1]){
+  cyl(p,parkerized,s*.04,-.062,.123,.016,.016,.009,24).rotation.z=PI/2
+  cyl(p,ink,s*.045,-.062,.123,.01,.01,.003,18).rotation.z=PI/2
+  bevel(p,black,s*.044,-.087,.174,.007,.021,.043,.003)
+  for(let j=0;j<4;j++)box(p,rubber,s*.048,-.087,.16+.009*j,.003,.015,.004)
+ }
+ const loop=new T.CatmullRomCurve3([new T.Vector3(0,-.062,-.219),new T.Vector3(0,-.123,-.239),new T.Vector3(0,-.121,-.31),new T.Vector3(0,-.056,-.34)])
+ mesh(p,new T.TubeGeometry(loop,14,.007,7),black)
+ const trigger=new T.CatmullRomCurve3([new T.Vector3(0,-.054,-.274),new T.Vector3(0,-.093,-.283),new T.Vector3(0,-.109,-.272)])
+ mesh(p,new T.TubeGeometry(trigger,8,.006,6),steel)
+ if(!wood)bevel(p,parkerized,0,-.061,-.412,.104,.072,.154,.01)
+ for(const s of [-1,1]){
+  cyl(p,steel,s*.048,-.023,.166,.012,.012,.014,8).rotation.z=PI/2
+  cyl(p,ink,s*.056,-.023,.166,.006,.006,.003,6).rotation.z=PI/2
+  box(p,parkerized,s*.057,-.016,-.199,.012,.013,.066).rotation.x=-.41
+ }
+}
+// Form the polymer body, ribs and witness window together. The curve stays
+// attached to the magazine when the reload animation drops it out of the well.
+function rifleMagazine(p){
+ bevel(p,black,0,-.013,0,.078,.216,.119,.01)
+ for(const y of [-.101,-.032,.034])bevel(p,parkerized,0,y,0,.082,.009,.124,.003)
+ bevel(p,rubber,0,-.124,0,.089,.016,.131,.005)
+ for(const s of [-1,1]){
+  for(const z of [-.047,-.029,.022,.044])bevel(p,parkerized,s*.04,-.039,z,.006,.151,.008,.003)
+  bevel(p,rubber,s*.041,-.043,-.005,.005,.121,.03,.002)
+  bevel(p,ink,s*.044,-.048,-.005,.003,.084,.017,.001)
+  for(let i=0;i<5;i++)bevel(p,i===4?trim:brass,s*.046,-.015-.016*i,-.005,.002,.008,.013,.001)
+ }
+ p.traverse(o=>{
+  if(!o.isMesh)return
+  const v=o.geometry.attributes.position
+  for(let j=0;j<v.count;j++){
+   const d=Math.max(0,-v.getY(j)-o.position.y+.026)
+   v.setZ(j,v.getZ(j)-1.18*d*d)
+  }
+  o.geometry.computeVertexNormals()
+ })
+ p.rotation.x=.13
+}
+const shellRed=std(0x701918,.23,.46),caseHead=finish(std(0xb88647,.54,.44))
+export function weapon(parent,bow,shotgun=false,rack=false){
+ let g=group(parent),p=group(g),body=bow?walnut:parkerized
  const magazine=group(g,0,-.126,-.41),support=group(g,-.044,-.078,-.59),bolt=group(g),slide=group(g)
  const strings=[],attachment=group(g),spares=[]
  // Keep the optional hardware separate from the batched weapon. Each
@@ -135,10 +343,12 @@ export function weapon(parent,bow,shotgun=false){
    spares.push(spare)
   }
  }else if(shotgun){
+  crown(attachment,.029,-1.1545,.042,.026)
   tube(attachment,steel,0,.029,-1.112,.042,.085,24)
   for(let i=0;i<3;i++)tube(attachment,black,0,.029,-1.09-i*.019,.043,.009,24)
   for(let i=0;i<4;i++)cyl(attachment,alloy,-.071,.026,-.232-i*.077,.023,.023,.023)
  }else{
+  crown(attachment,.002,-1.259,.047,.012)
   tube(attachment,black,0,.002,-1.117,.047,.284,28)
   tube(attachment,steel,0,.002,-.989,.049,.022,20)
   for(let j=0;j<9;j++)tube(attachment,gunmetal,0,.002,-1.035-j*.023,.048,.011,24)
@@ -147,12 +357,9 @@ export function weapon(parent,bow,shotgun=false){
  attachment.visible=false
  bevel(p,body,0,0,-.32,.094,.103,.46,.012)
  box(p,black,0,-.045,-.348,.1,.045,.41)
- box(p,black,0,-.095,-.2,.062,.16,.09).rotation.x=-.24
+ if(!rack)box(p,black,0,-.095,-.2,.062,.16,.09).rotation.x=-.24
  if(!bow&&!shotgun){
- bevel(magazine,black,0,0,0,.079,.204,.124,.007)
- bevel(magazine,rubber,0,-.106,0,.085,.016,.136,.004)
- for(let i=0;i<6;i++)bevel(magazine,gunmetal,0,.04-i*.022,0,.082,.006,.127,.002)
- for(let s of [-1,1])for(let j=-2;j<=2;j++)bevel(magazine,gunmetal,s*.041,-.027,j*.021,.005,.137,.008)
+ rifleMagazine(magazine)
  bevel(slide,steel,-.052,.027,-.355,.01,.028,.104)
  bevel(slide,black,-.073,.024,-.32,.05,.018,.025)
  for(let i=0;i<5;i++)box(slide,alloy,-.093+i*.006,.034,-.32,.003,.004,.024)
@@ -164,8 +371,8 @@ export function weapon(parent,bow,shotgun=false){
  for(let z of [-.16,-.32,-.45])line(p,steel,[s*.055,0,z],[s*.06,0,z],.007,.007,8)
  }
  if(shotgun){
-  const walnut=std(0x73381e,.02,.48)
-  walnut.map=tex('wood_table_001.jpg');walnut.color.multiplyScalar(3.8)
+  saddle(p)
+  crown(p,.029,-1.088,.032,.023)
   bevel(p,walnut,0,-.021,-.13,.106,.13,.218,.018)
   bevel(p,gunmetal,0,.006,-.37,.122,.122,.405,.014)
   tube(p,gunmetal,0,.029,-.803,.037,.56,24)
@@ -175,16 +382,16 @@ export function weapon(parent,bow,shotgun=false){
   for(let j=0;j<6;j++)tube(p,black,0,.029,-.968-j*.012,.038,.006)
   bevel(slide,walnut,0,-.048,-.736,.108,.083,.302,.022)
   for(let j=0;j<11;j++)bevel(slide,brown,0,-.052,-.627-j*.021,.114,.083,.01,.004)
-  for(let j=0;j<4;j++){
-   const z=-.232-j*.077
-   cyl(p,brass,-.071,.047,z,.022,.022,.029)
-   cyl(p,shellRed,-.071,-.006,z,.021,.021,.083)
-   cyl(p,black,-.071,-.001,z,.023,.023,.023)
-   cyl(p,ink,-.071,.062,z,.007,.007,.003)
+  for(const s of [-1,1]){
+   bevel(p,parkerized,s*.052,.048,-.391,.021,.036,.348,.01)
+   for(let i=0;i<6;i++)box(p,steel,s*.046,.067,-.262-.013*i,.014,.002,.004)
   }
+  for(let i=0;i<2;i++)tube(slide,black,0,-.047,-.598-i*.275,.061,.012,24)
   bevel(p,black,0,.088,-.917,.022,.062,.029)
   oval(p,red,0,.117,-.918,.006,.006,.007)
  }else if(!bow){
+ handguard(p)
+ crown(p,.002,-1.041,.031,.012)
  tube(p,gunmetal,0,0,-.662,.054,.34,8)
  tube(p,black,0,.002,-.88,.022,.2)
  tube(p,gunmetal,0,.002,-.989,.031,.104)
@@ -195,30 +402,38 @@ export function weapon(parent,bow,shotgun=false){
  }
  box(p,gunmetal,0,.06,-.8,.026,.093,.028)
  }else{
+ cams(p)
  box(p,black,0,.032,-.575,.074,.053,.69)
  for(let s of [-1,1]){
  let pts=[[s*.02,.033,-.86],[s*.16,.04,-.884],[s*.34,.059,-.78],[s*.45,.083,-.60],[s*.47,.096,-.54]]
- for(let i=0;i<4;i++){line(p,black,pts[i],pts[i+1],.028,.021,8);line(p,brown,pts[i].map((v,j)=>j===1?v+.014:v),pts[i+1].map((v,j)=>j===1?v+.014:v),.019,.014,8)}
- cyl(p,gunmetal,s*.47,.096,-.54,.055,.055,.027,24)
- cyl(p,brass,s*.47,.11,-.54,.031,.031,.009)
+ for(let i=0;i<4;i++){line(p,black,pts[i],pts[i+1],.028,.021,8);line(p,walnut,pts[i].map((v,j)=>j===1?v+.014:v),pts[i+1].map((v,j)=>j===1?v+.014:v),.019,.014,8)}
  const string=line(g,steel,[s*.47,.099,-.5],[0,.076,-.24],.003)
  strings.push({string,s})
  line(p,black,[s*.49,.09,-.555],[0,.064,-.84],.004)
  }
- tube(bolt,brass,0,.076,-.584,.007,.725)
- for(let s of [-1,1])box(bolt,red,.009*s,.08,-.32,.002,.033,.094).rotation.z=-s*.6
+ tube(bolt,parkerized,0,.076,-.584,.008,.725)
+ for(let j=0;j<3;j++)tube(bolt,trim,0,.076,-.83+j*.025,.009,.008)
+ for(let s of [-1,1])box(bolt,shellRed,.009*s,.08,-.32,.002,.033,.094).rotation.z=-s*.6
  cyl(bolt,steel,0,.076,-.966,0,.021,.083,4).rotation.x=-PI/2
  }
- for(let k of [-1,1]){box(p,gunmetal,k*.034,.053,-.465,.013,.017,.661);for(let i=0;i<34;i++)box(p,black,k*.032,.066,-.139-.019*i,.022,.012,.012)}
- if(shotgun){
-  for(const z of [-.223,-.247]){
-   mesh(p,new T.TorusGeometry(.055,.007,8,40),gunmetal,0,.142,z)
-   for(const s of [-1,1])bevel(p,black,.046*s,.101,z,.012,.072,.023)
-  }
- }else {optic(p);lens(g)}
+ for(const s of [-1,1]){
+  bevel(p,parkerized,s*.034,.053,-.465,.013,.018,.661,.004)
+  for(let i=0;i<30;i++)bevel(p,black,s*.032,.065,-.186-.02*i,.024,.012,.013,.002)
+ }
+ if(shotgun)ghostSight(p)
+ else{
+  if(bow)reflex(p)
+  else optic(p)
+  if(!rack)lens(g,bow)
+ }
  bevel(p,gunmetal,0,.006,-.13,.105,.106,.13,.018)
  bevel(p,black,0,.052,-.135,.124,.017,.102,.005)
- for(let k=0;k<8;k++)bevel(p,alloy,0,.066,-.093-k*.011,.081,.008,.006,.001)
+ for(let k=0;k<7;k++)bevel(p,parkerized,0,.064,-.093-k*.014,.093,.013,.009,.002)
+ for(const s of [-1,1]){
+  bevel(p,black,s*.058,.039,-.118,.02,.043,.098,.007)
+  for(let i=0;i<5;i++)box(p,alloy,s*.067,.04,-.082-.016*i,.004,.025,.005)
+ }
+ stamp(p,shotgun?'V–12':bow?'V–09':'V–56',0,.071,-.124,.044,.011,0,-PI/2)
  bevel(p,black,0,.009,-.062,.083,.079,.016,.012)
  for(let s of [-1,1]){
   bevel(p,gunmetal,s*.051,.036,-.104,.023,.022,.075)
@@ -226,12 +441,23 @@ export function weapon(parent,bow,shotgun=false){
   for(let k=0;k<6;k++)box(p,ink,s*.059,.014,-.148-k*.013,.006,.026,.005).rotation.x=-.15
  }
  if(!bow&&!shotgun){
-  tube(p,black,-.074,.012,-.685,.025,.186)
+  tube(p,parkerized,-.074,.012,-.685,.025,.186)
+  for(let j=0;j<17;j++){
+   const a=j*2*PI/17
+   box(p,black,-.074+.025*Math.cos(a),.012+.025*Math.sin(a),-.703,.004,.004,.068).rotation.z=a
+  }
+  for(const z of [-.76,-.747,-.654])tube(p,alloy,-.074,.012,z,.027,.006,24)
   tube(p,alloy,-.074,.012,-.587,.026,.019)
   tube(p,rubber,-.074,.012,-.575,.021,.014)
   for(let i=0;i<8;i++)tube(p,gunmetal,-.074,.012,-.65-i*.01,.026,.005)
   const wire=new T.CatmullRomCurve3([new T.Vector3(-.074,.012,-.567),new T.Vector3(-.083,.018,-.53),new T.Vector3(-.065,.042,-.48),new T.Vector3(-.039,.059,-.443)])
   mesh(p,new T.TubeGeometry(wire,16,.004,6),rubber)
+ }
+ if(rack){
+  attachment.removeFromParent()
+  furniture(p,bow,shotgun)
+  compact(g);compact(attachment);g.add(attachment);attachment.name='Modification'
+  return g
  }
  hand(support,0,0,0,true);hand(p,.028,-.137,-.182,false)
  for(const part of [p,support,magazine,slide,bolt])compact(part)
@@ -283,7 +509,7 @@ export function weapon(parent,bow,shotgun=false){
  const item={g,attachment,spares,feed:0,rounds:0,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
  return item
 }
-for(const m of [gloves,brown,black]){
+for(const m of [gloves,brown]){
  m.normalMap=tex('leather-n.webp',false);m.normalScale.set(.38,.38)
 }
 sleeve.normalMap=tex('weave-n.webp',false);sleeve.normalScale.set(.46,.46)

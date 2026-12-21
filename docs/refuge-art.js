@@ -1,0 +1,92 @@
+import * as T from './three.js'
+import {entries,entryNames,spots,walls,floors,boundaries} from './layout.js'
+import {lords,rites} from './contracts.js'
+
+// Physical charts and fabric are drawn at print resolution, independent
+// of screen size. The brass pins refer to the actual mission coordinates.
+export function print(w,h,draw){
+ const c=document.createElement('canvas');c.width=w;c.height=h
+ draw(c.getContext('2d'),w,h)
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
+ return t
+}
+function grain(g,w,h,amount){
+ let seed=7357
+ const rnd=()=>(seed=Math.imul(seed,16807)>>>0)/4294967296
+ for(let i=0;i<w*h/7;i++){
+  g.fillStyle=rnd()<.5?'rgba(30,11,6,'+amount+')':'rgba(255,225,173,'+amount+')'
+  g.fillRect(w*rnd(),h*rnd(),2,1)
+ }
+}
+export function chart(){
+ const texture=print(1024,768,()=>{})
+ function update({entry,contract,selected}){
+  const g=texture.image.getContext('2d')
+  const ink='#362417',blood='#92281e',x=a=>195+11.8*a,y=b=>492+11.8*b
+  g.fillStyle='#c9af82';g.fillRect(0,0,1024,768)
+  g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(22,22,980,724);g.strokeRect(29,29,966,710)
+  g.fillStyle='#ae966e'
+  for(const [a,b,c,d] of floors)g.fillRect(x(a),y(b),11.8*(c-a),11.8*(d-b))
+  g.lineWidth=1;g.strokeStyle='#493a2438'
+  for(let i=0;i<20;i++){
+   g.beginPath();g.moveTo(48+34*i,43);g.lineTo(48+34*i,708);g.stroke()
+   g.beginPath();g.moveTo(47,49+34*i);g.lineTo(699,49+34*i);g.stroke()
+  }
+  g.fillStyle=ink
+  for(const c of walls)if(!c.base)g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*23.6,c.d*23.6)
+  for(const [a,b,c,d] of boundaries)g.fillRect(x(a),y(b),(c-a)*11.8||6,(d-b)*11.8||6)
+  const text=(str,X,Y,size=22,color=ink)=>{
+   g.fillStyle=color;g.font='bold '+size+'px Georgia,serif';g.fillText(str,X,Y,266)
+  }
+  text('ST. VESPER',718,115,43);text('CATHEDRAL',720,148,21)
+  text('TARGET',720,233,18,blood);text(lords[contract.lord].name,720,273,35)
+  text('RITES',720,350,18,blood)
+  function pin([a,b],color,r){
+   g.fillStyle=color;g.beginPath();g.arc(x(a),y(b),r,0,2*Math.PI);g.fill()
+  }
+  for(const [i,id] of contract.required.entries()){
+   const r=rites[id];text((i+1)+'   '+r.map,720,389+39*i,26)
+   pin([r.x,r.z],blood,17);text(i+1,x(r.x)-6,y(r.z)+7,21,'#fff1ca')
+  }
+  for(const i of selected)pin(spots[i],'#214e61',10)
+  pin(entries[entry],'#253a25',13)
+  text('ENTRY',720,572,18,blood);text(entryNames[entry],720,614,32)
+  text(selected.length+' / 3 traps placed',720,678,21)
+  text('N',74,97,22);text('NAVE',154,504,19);text('CHOIR',188,277,17)
+  grain(g,1024,768,.15);texture.needsUpdate=true
+ }
+ return {texture,update}
+}
+export function carpet(g,w,h){
+ g.fillStyle='#491516';g.fillRect(0,0,w,h)
+ g.translate(w/2,h/2)
+ function diamond(x,y,r,fill){
+  g.save();g.translate(x,y);g.rotate(Math.PI/4);g.fillStyle=fill
+  g.fillRect(-r,-r,r*2,r*2);g.restore()
+ }
+ for(let i=-6;i<=6;i++)for(let j=-2;j<=2;j++){
+  diamond(j*82,i*84,28,'#69231e');diamond(j*82,i*84,19,'#4a1715');diamond(j*82,i*84,6,'#8e5032')
+ }
+ for(const d of [5,11,20,45,51,59]){
+  g.strokeStyle=d===20?'#301d1c':'#9e693d';g.lineWidth=d===20?11:3;g.strokeRect(-w/2+d,-h/2+d,w-d*2,h-d*2)
+ }
+ for(const s of [-1,1])for(let i=-12;i<=12;i++){
+  diamond(s*(w/2-32),40*i,10,'#b58a4a');diamond(s*(w/2-32),40*i,6,'#351e19')
+ }
+ for(const [r,c] of [[118,'#92613f'],[112,'#2a1719'],[101,'#84422c'],[92,'#421617'],[64,'#271918']])diamond(0,0,r,c)
+ g.fillStyle='#b78149';g.fillRect(-6,-75,12,151);g.fillRect(-45,-33,90,11)
+ g.translate(w/2,h/2);grain(g,w,h,.2)
+}
+export function glass(g,w,h){
+ const grad=g.createLinearGradient(0,0,0,h)
+ grad.addColorStop(0,'#284568');grad.addColorStop(.45,'#9abfe4');grad.addColorStop(1,'#23334e')
+ g.fillStyle=grad;g.fillRect(0,0,w,h)
+ g.lineWidth=3;g.strokeStyle='#17232d'
+ for(let i=-8;i<25;i++)for(let s of [-1,1]){
+  g.beginPath();g.moveTo(0,i*82);g.lineTo(w,i*82+s*w*1.55);g.stroke()
+ }
+ for(let i=0;i<350;i++){
+  g.fillStyle='#caebff40';g.fillRect((i*117.3)%w,(i*253.4)%h,1,2+Math.sin(i*49)**2*50)
+ }
+ grain(g,w,h,.25)
+}

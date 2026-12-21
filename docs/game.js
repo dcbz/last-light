@@ -25,7 +25,7 @@ import {weapon,stakeRig} from './models.js'
 const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 import {handheld as touch, bindTouch} from './touch.js'
 const compass=['N','NE','E','SE','S','SW','W','NW']
-export function createGame({pref,controls=profile(touch),sound:playSound,onPause,onFullscreen,finish}){
+export function createGame({pref,display={},controls=profile(touch),sound:playSound,onPause,onFullscreen,finish}){
  const binds=controls.keys,key=id=>keyName(binds[id])
  const walkKeys=()=>['forward','left','back','right'].map(key).join(' ')
  // Audio can be interrupted by a phone call or route change independently
@@ -64,11 +64,11 @@ export function createGame({pref,controls=profile(touch),sound:playSound,onPause
    audioWarning=true
   }
  }
- const renderer=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'})
+ const renderer=display.renderer??=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'})
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.autoClear=false
  // Cache static sunlight on mobile. Vampires have their own moving contact shadows.
  if(touch){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true}
- const lens=film(renderer,pref)
+ const lens=display.lens??=film(renderer,pref)
  let canvas=renderer.domElement;$('#world').append(canvas)
  let scene=new T.Scene(),cam=new T.PerspectiveCamera(71,1,.04,65)
  scene.background=new T.Color(0x282e39);scene.fog=new T.FogExp2(0x344352,.031)

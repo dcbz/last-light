@@ -19,6 +19,8 @@ The goal is a campaign of planned vampire hunts, playable solo or in co-op. St. 
 
 St. Vesper now saves a solo hunter in the current browser. Start with $300 and free standard equipment. A hunt scores 100 per vampire, 5 per thrall, 10 per headshot, 150 per rite, 400 for killing the lord and 500 for extracting. Escape pays one dollar per four points. A fallen hunter earns one per twelve points, rounded down.
 
+The solo hideout is playable. Walk through the chapter house to inspect and equip weapons, visit the supply counter and talent altar, and mark traps on the planning table. The table and departure gate share the same contract. The gate shows the chosen entry, target and equipment before deployment.
+
 The Hunter’s Base screen groups the stash, shop and training beside the character loadout. Hunters can inspect items, arrange stacks and drag equipment onto their character. The stash stores spare copies. Only your primary, secondary, armor, gadget and trap enter the hunt. Each upgraded piece rolls independently on death. Losing it restores the free version, and you can equip another copy for the next hunt. Upgrades boost weapon damage, reduce incoming damage, extend gadget or UV mine duration, or raise the stake trap kill threshold.
 
 | Grade | Buy price | Chance in a case | Loss on death |
@@ -33,7 +35,7 @@ Each escape opens one free supply case and grants one talent point. Extra cases 
 
 ### Next campaign milestones
 
-1. Move mission selection, equipment and training into a playable hideout. Add a second building with a distinct coven, objectives and extraction route.
+1. Add a second building with a distinct coven, objectives and extraction route. Let hunters choose the building at the hideout table.
 2. Expand the three talent lines into branching specializations. Tune rewards and risk across consecutive levels.
 3. Add co-op planning and shared hunts with persistent player inventories and individual reward rolls.
 
