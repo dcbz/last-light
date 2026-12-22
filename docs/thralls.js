@@ -22,6 +22,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  const capacity=mobile?56:80,pile=bodyPile(),{draw,drop:collapse,settle,clear}=thrallModel(scene,capacity)
  const crowd=Array.from({length:capacity},(_,id)=>({
   id,thrall:true,live:false,rag:fallRig(pile),fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
+  down:0,rise:1,land:0,pushes:0,roaming:false,fade:0,
   g:{position:new V()},head:new V(),chest:new V(),trail:new V(),
   limbs:[0,1].map(()=>({shoulder:new V(),elbow:new V(),hand:new V(),knee:new V(),foot:new V()})),
   size:.95+.11*((id*7%13)/12)
@@ -29,11 +30,13 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  const field=new Int16Array(walkable.length)
  const push=new V(),origin=new V(),hit=new V(),sphere=new T.Sphere(),box=new T.Box3()
  let landDelay,cell,alive,serial,damageDelay,callDelay,escapeDelay,tide,events,near
+ let drifters=0,roamDelay=1.8,ambient=true
  const pending=[]
  function reset(){
   clear();pile.clear()
   cell=-1;landDelay=alive=serial=damageDelay=callDelay=escapeDelay=tide=events=0
   near=false;pending.length=0
+  drifters=0;roamDelay=1.8
   for(const e of crowd){e.live=false;e.fall=0}
   draw(crowd)
  }
@@ -46,6 +49,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   }
   collapse(e,dir,point,how,force,groundCover)
   e.live=false;e.fall=.001;alive--;onKill()
+  if(e.roaming){e.roaming=false;drifters--}
   burst(point,how==='sun'?3:how==='holy'?2:1,7,1.38)
   if(how==='hit'||how==='stake'){
    blood.hit(point,dir,force>4?1.65:1.28)
@@ -78,7 +82,9 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   if(!e)return
   const p=e.g.position
   p.set(x,floorY(x,z),z)
-  Object.assign(e,{live:true,spawnId:serial,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,angle:atan2(hero.x-x,hero.z-z),
+  Object.assign(e,{live:true,spawnId:serial,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,
+   down:0,rise:1,land:0,pushes:0,roaming:false,fade:0,
+   angle:atan2(hero.x-x,hero.z-z),
    phase:serial*2.41,speed:3.13+.94*((serial*7%17)/16),bias:sin(serial*52.7)})
   remember(e,hero,3.1)
   e.head.set(x,p.y+1.53,z);e.chest.set(x,p.y+1.18,z)
@@ -116,6 +122,36 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   cell=idx(hero.x,hero.z)
   pack(room,n,3.5)
  }
+ // Drifters patrol the far halls between alarms. Unseen for six seconds
+ // they melt back into the crypt: no corpse, no credit, slot released.
+ function despawn(e){
+  if(!e.live)return
+  e.live=false;e.roaming=false;e.fade=0;alive--
+  if(drifters)drifters--
+  roar(e);burst(e.chest,4,6,.7)
+ }
+ function wander(count){
+  flood(idx(hero.x,hero.z),walkable,field)
+  cell=idx(hero.x,hero.z)
+  const here=sector(hero.x,hero.z)
+  for(let i=0;i<count;i++){
+   let done=false
+   for(let k=1;k<6&&!done;k++){
+    const room=(here+k+serial*2%5)%6,sites=graves[room],at=sites[(serial*3+k)%sites.length]
+    const j=idx(at.x,at.z)
+    if(!walkable[j]||field[j]===9999||distance(at,hero)<11)continue
+    const e=spawn(cx(j),cz(j))
+    if(!e)break
+    done=true;drifters++
+    e.roaming=true;e.fade=6
+    remember(e,sites[(serial+k+4)%sites.length],9+sin(serial*11.3)*2)
+   }
+   if(!done)serial++
+  }
+ }
+ function roar(e){
+  if(sector(e.g.position.x,e.g.position.z)===sector(hero.x,hero.z))sound('growl',e)
+ }
  function director(dt,ms){
   if(ms.escape){
    escapeDelay-=dt
@@ -146,6 +182,12 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    pack(next.room,next.count)
    if(!next.second)say(next.count===4?'Thralls rising  ·  One hit kills':'Thralls rising  ·  Use holy water',2)
   }
+  // Between alarms the wings stay busy. The first pair arrives within two
+  // seconds of entry, then every 6.4 s, with more running deeper hunts.
+  if(ambient&&!tide&&!ms.escape&&(roamDelay-=dt)<=0){
+   roamDelay=6.4
+   if(drifters<4+(ms.level||0)*2)wander(2+(ms.level?2:0))
+  }
  }
  function hear(point,radius){
   if(tide)return
@@ -157,6 +199,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    const p=e.g.position
    if(distance(p,point)<radius*(room===sector(p.x,p.z)?1:.35)){
     remember(e,point,2.8)
+    if(e.roaming)e.fade=6
    }
   }
  }
@@ -235,7 +278,21 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    trigger(t,e)
    if(!e.live)return
   }
+  if(e.down>0){
+   // Flattened by a solid shove. The stagger engine slides them while
+   // they are on their back; the last half-second is the struggle up.
+   const before=e.down
+   e.down=max(0,before-dt);e.stun=e.down;e.land+=dt
+   if(before>.95&&e.down<=.95){sound('thud',e);burst(e.chest,4,4,.5)}
+   e.rise=1-min(1,e.down/.45)
+   e.pace=0
+   return
+  }
+  e.rise=1
   if(e.stun>0){e.stun=max(0,e.stun-dt);e.pace=0;return}
+  // Drifters stay while they haunt the hunter's thoughts; once the hunt
+  // is loud they are ordinary runners.
+  if(e.roaming&&!tide&&(d>24||!visible(e.chest,hero)&&(e.fade-=dt)<=0))return despawn(e)
   if(lure&&!e.swing&&d>1.7&&distance(lure,p)<12&&sector(lure.x,lure.z)===sector(p.x,p.z)&&
     visible(e.chest,origin.copy(lure).setY(lure.y+.45))){
    e.trail.copy(lure);e.track=.45;sniff(e,dt);return
@@ -244,7 +301,10 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    e.track=max(0,e.track-dt)
    const room=sector(hero.x,hero.z)
    const reach=room!==sector(p.x,p.z)?4:room===3&&!inTorchlight(hero.x,hero.z)?5.5:11
-   if(d<reach&&visible(e.chest,hero)){remember(e,hero,2.6)}
+   if(d<reach&&visible(e.chest,hero)){
+    if(e.roaming){e.roaming=false;if(drifters)drifters--;roar(e)}
+    remember(e,hero,2.6)
+   }
    else if(!e.swing){sniff(e,dt);return}
   }
   if(d<7){
@@ -354,5 +414,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   return count
  }
  reset()
- return {crowd,reset,tick,brood,hear,drop,purge,toll,trace,jab,stride,spawn,get near(){return near},get alive(){return alive}}
+ return {crowd,reset,tick,brood,hear,drop,purge,toll,trace,jab,stride,spawn,
+  get near(){return near},get alive(){return alive},
+  get ambient(){return ambient},set ambient(v){ambient=!!v}}
 }

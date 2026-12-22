@@ -142,6 +142,8 @@ export function thrallModel(scene,capacity){
   const swing=stagger?stagger.swing:e.swing
   const strike=sin(PI*clamp((.62-swing)/.62,0,1))*(stagger?1-T.MathUtils.smoothstep(stagger.time,0,.085):1)
   const sway=sin(phase)*pace
+  // A toppled runner lies along the shove direction until rise returns it.
+  const toppled=e.down>0?1-clamp(e.rise,0,1):0
   const idle=(1-pace)*(1-strike)*(1-rise)
   const breath=e.age*(3.41+variant*.27)+e.id*1.77
   const heave=idle*sin(breath),lurch=idle*sin(.62*breath+variant)
@@ -154,6 +156,11 @@ export function thrallModel(scene,capacity){
   body.rotation.set(.185+.079*heave+.113*idle+.24*pace+.045*sin(phase*2)+.3*strike+.52*rise+.21*e.stun,.137*lurch-.21*sway+strike*e.side*.41,.051*sin(phase+.74)+e.lean)
   head.position.set(0,.692,.102)
   head.rotation.set(.18*twitch+.077*heave-body.rotation.x*.74+.09*sin(phase+.23),-.78*body.rotation.y+.32*lurch+.27*twitch,.15*twitch+.095*sin(e.age*3+variant)+e.lean)
+  if(toppled){
+   root.position.y+=.3*toppled;root.rotation.x=1.25*toppled
+   body.rotation.x-=.45*toppled;body.rotation.z+=.24*toppled*e.side
+   head.rotation.x-=.5*toppled
+  }
   if(stagger){
    const {x,z,lead,recoil,twist,catch:brace}=stagger
    body.rotation.x+=recoil*(.77*z-.4)+.44*brace
@@ -179,6 +186,12 @@ export function thrallModel(scene,capacity){
     solveLeg(hip,knee,footTarget,kneePole.set(s*.2,0,1),.407,.436)
     hip.quaternion.slerp(thighPose,1-stagger.weight)
     knee.quaternion.slerp(kneePose,1-stagger.weight)
+   }
+   if(toppled){
+    hip.rotation.x=hip.rotation.x*(1-toppled)+toppled*(.42*s+.18)
+    knee.rotation.x=knee.rotation.x*(1-toppled)+toppled*.3
+    arm.rotation.x=arm.rotation.x*(1-toppled)+toppled*(s>0?-2.05:-1.6)
+    arm.rotation.z+=toppled*s*1.05
    }
   }
   root.updateMatrixWorld(true)

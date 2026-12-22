@@ -882,6 +882,46 @@ function pointAt(bone){
  shove();run(.41);assert.equal(blocked.g.position.x,10.76)
  console.log('Shove input, attack interruption, front arc, no ammo use, recovery and solid cover passed')
 }
+// Shoving thralls: a full follow-through flattens them and they haul back
+// up; the third shove folds them for good. Unnoticed drifters roam the far
+// halls between alarms and melt away without bodies.
+{
+ const push=()=>{events.keydown({code:'Space',preventDefault(){}});events.keyup({code:'Space'})}
+ g.horde.ambient=false
+ const e=solo(1)
+ g.hero.set(0,1.65,10.2);g.aim(0,1.65,11.1)
+ const th=g.horde.spawn(0,11.1);th.age=1;th.stun=.4
+ push();run(.2)
+ assert(th.live&&th.down>0&&th.pushes===1,'a close shove must topple')
+ const slid=th.g.position.z
+ run(.6)
+ assert(th.g.position.z>slid+.35&&th.down>0&&th.rise===0,'the toppled runner must slide and lie flat')
+ run(.5);assert(th.rise>0&&th.rise<1&&th.live,'missing the struggle up')
+ run(.25);assert(!th.down&&th.rise===1&&th.live&&th.pushes===1)
+ th.g.position.set(0,0,11.1);th.stun=1 // the hunter closes in and plants the shove
+ push();run(.2);assert(th.down>0&&th.pushes===2)
+ run(1.9);assert(!th.down&&th.live)
+ th.g.position.set(0,0,11.1);th.stun=1
+ push();run(.2)
+ assert(!th.live&&th.pushes===0,'the third shove must fold them for good')
+ assert(g.stats().thralls>0,'a shove kill must count')
+ const th2=g.horde.spawn(-1.4,11.85);th2.age=1;th2.stun=2.2
+ run(1.5);push();run(.2)
+ assert(th2.live&&!th2.down&&th2.pushes===1&&th2.stun>0,'a distant shove only staggers')
+ // Drifters: spawn pairs keep the wings busy and leave quietly.
+ g.horde.ambient=true;solo(1)
+ g.hero.set(0,1.65,10.2)
+ run(4)
+ assert(g.horde.crowd.some(f=>f.live&&f.roaming),'drifters must roam the wings')
+ const before=g.stats().thralls
+ g.hero.set(0,1.65,-24);g.horde.ambient=false
+ run(8)
+ assert(!g.horde.crowd.some(f=>f.live&&f.roaming),'unseen drifters must melt away')
+ assert.equal(g.stats().thralls,before,'despawning cannot score')
+ assert(!g.horde.crowd.some(f=>f.fall>0),'despawning cannot leave a body')
+ g.horde.ambient=true
+ console.log('Thrall shoves, topple with recovery, three-shove finish and roaming drifters passed')
+}
 // Impacts use this shot's result, including ADS fire and one-hit thralls.
 // A miss or a round fired into an already downed vampire gives no credit.
 {
@@ -1173,6 +1213,7 @@ console.log('Traversed nave → cloister → crypt → nave')
  function clearRoom(weapon=0,trap=0,placed=[]){
   g.start([0,10],{primary:weapon,secondary:weapon===0?1:0,trap},placed)
   for(const f of g.monsters){f.hp=0;f.g.visible=false}
+  g.horde.ambient=false // exact rite-pack counts follow; drifters have their own block
   assert.equal(h.alive,0);assert.equal(g.stats().thralls,0);assert.equal(g.stats().bestStreak,0)
  }
  function stand(x,z){
@@ -1307,6 +1348,7 @@ console.log('Traversed nave → cloister → crypt → nave')
  const begin=lord=>{
   g.start([0,13],{...makeKit(0),tool:2,contract:{required:['tower','vault','heart'],lord}},[])
   for(const e of g.monsters.slice(0,7)){e.hp=0;e.g.visible=false}
+  g.horde.ambient=false // this block counts rite packs to the runner
   return g.mission.state
  }
  const m=begin(1)
@@ -1397,6 +1439,7 @@ console.log('Traversed nave → cloister → crypt → nave')
   assert.equal(boss.state,'down')
   g.kill(boss,'trap');assert(ms.escape)
  }
+ g.horde.ambient=true
  console.log('Randomized mission draws, both stairs, seal shots, tomb defence, holy water and five boss powers passed')
 }
 // Both orders work. A ranged splash saves the exposure of standing at

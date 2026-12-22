@@ -30,9 +30,19 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
   if(!hunters.visible(hero,center))return
   const boss=!e.thrall&&e.id===7
   const swing=e.swing
+  const solid=e.thrall&&distance<1.16
   if(e.thrall){
-   e.swing=0;e.wait=1.16;e.stun=Math.max(e.stun,.86)
+   e.swing=0;e.wait=1.16
    e.trail.copy(hero);e.track=2.7
+   e.pushes=1+(e.pushes||0)
+   if(e.pushes>=3){
+    // The third shove folds them for good.
+    e.pushes=0;e.stagger=null;e.down=0
+    horde.drop(e,'hit',e.chest,offset,1.75)
+    return
+   }
+   if(solid){e.down=1.35;e.stun=1.35;e.land=0;e.rise=0}
+   else e.stun=Math.max(e.stun,.86)
   }else{
    e.savePose();e.rising=0
    e.active=true;e.memory.copy(hero);e.lost=e.sideStep=e.fear=0
@@ -40,15 +50,15 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
    e.stun=Math.max(e.stun,boss?.29:.71)
    e.wait=Math.max(e.wait,boss?.54:.99);e.cooldown=Math.max(e.cooldown,1.2)
   }
-  const power=(e.thrall?2.65:boss?.58:1.68)*(1-.15*distance)
+  const power=(e.thrall?2.65:boss?.58:1.68)*(1-.15*distance)*(solid?1.24:1)
   const stagger=e.stagger={
-   dx:offset.x,dz:offset.z,lead:e.id%2?1:-1,force:boss?.56:e.thrall?1.12:1,
-   swing,time:0,travel:0,duration:boss?.29:e.thrall?.84:.69
+   dx:offset.x,dz:offset.z,lead:e.id%2?1:-1,force:boss?.56:e.thrall?(solid?1.5:1.12):1,
+   swing,time:0,travel:0,duration:boss?.29:e.thrall?(solid?1.45:.84):.69
   }
-  impulses.push({e,stagger,power,travelTime:boss?.205:e.thrall?.47:.40})
+  impulses.push({e,stagger,power,travelTime:boss?.205:e.thrall?(solid?1.05:.47):.40})
  }
  function tick(dt){
-  if(age>=recovery)return
+  if(age>=recovery&&!impulses.length)return
   const before=age
   age=Math.min(recovery,age+dt)
   if(before<windup&&age>=windup){
@@ -57,16 +67,20 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
    for(const e of horde.crowd)contact(e)
    if(impulses.length)sound('thud',impulses[0].e)
   }
+  // Each impulse carries its own clock: a long topple slide can outlive
+  // the arm recovery, and must never resume from a frozen time on the
+  // next shove.
   for(let i=impulses.length-1;i>=0;i--){
    const {e,stagger:s,power,travelTime}=impulses[i]
+   s.clock=(s.clock||0)+dt
    const interrupted=e.thrall?!e.live:e.hp<=0||e.state==='down'||e.anchor
-   if(interrupted||e.stagger!==s||age-windup>=s.duration){
+   if(interrupted||e.stagger!==s||s.clock>=s.duration){
     if(e.stagger===s)e.stagger=null
     impulses.splice(i,1)
     continue
    }
    const old=s.time
-   s.time=age-windup
+   s.time=s.clock
    if(old>=travelTime)continue
    // Ease into the catch step. Recovery continues after the last impulse.
    const a=1-old/travelTime,b=Math.max(0,1-s.time/travelTime)
