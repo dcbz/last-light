@@ -89,12 +89,12 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  assert.equal(H.floors.length,H.names.length)
  assert.equal(H.graves.length,H.names.length)
  assert.equal(H.patrols.length,8)
- const [x0,z0,x1,z1]=H.extent,s=.5,cols=Math.ceil((x1-x0)/s),cells=cols*Math.ceil((z1-z0)/s)
+ const [x0,z0,cols,rows]=H.grid,s=.5,cells=cols*rows
  const solids=H.walls.filter(c=>!c.base).concat(H.cover)
- const px=i=>x0+(i%cols+.5)*s,pz=i=>z0+(Math.floor(i/cols)+.5)*s
+ const px=i=>i%cols*s+x0+.25,pz=i=>Math.floor(i/cols)*s+z0+.25
  const hit=(c,x,z)=>{const u=Math.abs(x-c.x),v=Math.abs(z-c.z)
   return c.radius?u*u+v*v<(c.radius+.32)**2:u<c.w+.32&&v<c.d+.32}
- const walk=i=>H.inside(px(i),pz(i))&&!solids.some(c=>hit(c,px(i),pz(i)))
+ const walk=i=>px(i)>=H.navclip+s&&H.inside(px(i),pz(i))&&!solids.some(c=>hit(c,px(i),pz(i)))
  const index=(x,z)=>Math.floor((x-x0)/s)+cols*Math.floor((z-z0)/s)
  assert(walk(index(...H.entries[0])),'the south door is not walkable')
  const q=[index(...H.entries[0])],seen=new Uint8Array(cells);seen[q[0]]=1
@@ -109,5 +109,20 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  assert(q.length>2500,'the vault is far too small: '+q.length)
  for(const [id,name] of [[H.entries[0],'South grate'],[H.entries[1],'Flood stair'],[H.entries[2],'Bell-cote stair']])
   assert(walk(index(...id)),name+' is not walkable')
+ const L=await import('./docs/layout.js')
+ assert(L.useBuilding('abbessberg'))
+ const {vault}=await import('./docs/vault.js')
+ const gallery=new T.Scene()
+ const built=vault(gallery)
+ assert(built.colliders.length===H.walls.length+H.cover.length,'props missing from the collider list')
+ assert.equal(built.configureRoutes(),false)
+ assert.equal(built.weather(),0,'rain indoors')
+ let drawn=0
+ gallery.traverse(o=>{if(o.isMesh)drawn++})
+ assert(drawn>60,'nothing was drawn: '+drawn)
+ const lit=new T.Vector3(...H.spawns[2],0).setY(1.6)
+ const dark=built.animate(1.5,false,.016,lit,[])
+ assert(dark>0&&dark<1&&Number.isFinite(built.firelight.warm)&&built.firelight.warm>0,'torchlight never reached the shaders')
+ assert(L.useBuilding('vesper'))
  console.log('Abbessberg vault geometry passed: six connected rooms, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
 }

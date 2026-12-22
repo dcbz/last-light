@@ -17,6 +17,7 @@ export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
 export const sector=(x,z)=>x>=38&&z<-8&&z>-30?5:x>20?z<-14?4:2:x>=2?z<-24?3:1:0
 // Walking bounds including wall thickness; the nav grid derives from this.
 export const extent=[-8.68,-32.68,46.68,2.68]
+export const grid=[-9,-33,112,71],navclip=-1e9
 export const walls=[],portals=[],cover=[]
 function strip(x,z,X,Z,h,base=0){
  walls.push({x:(x+X)/2,z:(z+Z)/2,w:(Math.abs(X-x)||.64)/2,d:(Math.abs(Z-z)||.64)/2,h,base,kind:'wall'})
@@ -50,7 +51,7 @@ strip(38,-8,46,-8,7.4);strip(46,-30,46,-8,7.4);strip(38,-30,46,-30,7.4)
 function add(kind,x,z,w,d,h){cover.push({kind,x,z,w:w/2,d:d/2,h})}
 for(const x of [7,15])for(const z of [-21,-16,-11,-6,-1])add('pier',x,z,.85,.85,4.5)
 add('shrine',11,-.4,2.8,1.4,2.9)
-add('screen',5.5,-13,.9,4.4,3.8)
+add('screen',5.95,-13,.9,4.4,3.8)
 add('bench',26,-3.5,2.8,1.1,1.05)
 add('bench',32,-3.5,2.8,1.1,1.05)
 add('bench',35,-10,1.1,2.8,1.05)

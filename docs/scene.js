@@ -8,6 +8,8 @@ import {labyrinth} from './labyrinth.js'
 import {foundry} from './foundry.js'
 import {ossuary} from './ossuary.js'
 import {buildAnnexes} from './annex.js'
+import {vault} from './vault.js'
+import {currentMap} from './layout.js'
 import {wings,braziers} from './wings.js'
 import * as T from './three.js'
 import {handheld} from './touch.js'
@@ -138,6 +140,7 @@ export function setPanel(panel,visible){
  }
 }
 export function cathedral(scene){
+ if(currentMap()!=='vesper')return vault(scene)
  let stone=surface('medieval_blocks_03',0xb0a8a0,4),rock=surface('rough_block_wall',0x978e83,3),floor=std(0xc6c9d0,.035,.58),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=std(0x292625,.62),brass=std(0xb4864a,.45,.34),cloth=std(0x671618),flame=lit(0xffedaa),wax=std(0xe1ceab),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
  floor.map=tex('flagstone.webp');floor.normalMap=tex('flagstone-n.webp',false);floor.roughnessMap=tex('flagstone-r.webp',false);floor.userData.tile=4.2;floor.normalScale.set(.66,.66)
  cloth.normalMap=tex('weave-n.webp',false);cloth.normalScale.setScalar(.47)

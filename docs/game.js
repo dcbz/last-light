@@ -13,7 +13,7 @@ import {ritual} from './ritual.js'
 import {grapple} from './grapple.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
-import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLight,useBuilding,currentMap} from './layout.js'
+import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLight,useBuilding,currentMap,grid,navclip} from './layout.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
 import {handling,effects} from './handling.js'
@@ -97,7 +97,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  let firstDraw=true,contextLost=false,frameFailures=0
  let hurtAngle=0,muzzle=0,muzzleMax=1,muzzleSide=false,lastSector=-1,crackle=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
- const gridW=136,gridH=112,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
+ const [originX,originZ,gridW,gridH]=grid,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
  const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int16Array(total)
  const sun=daylight(breaches),shade=new Uint8Array(total)
  let cell=-1,revision=0
@@ -110,11 +110,11 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   }
   revision++;cell=-1
  }
- const idx=(x,z)=>clamp(Math.floor((x+11)*2),0,gridW-1)+gridW*clamp(Math.floor((z+39)*2),0,gridH-1)
- const cx=i=>i%gridW*.5-10.75,cz=i=>Math.floor(i/gridW)*.5-38.75
+ const idx=(x,z)=>clamp(Math.floor((x-originX)*2),0,gridW-1)+gridW*clamp(Math.floor((z-originZ)*2),0,gridH-1)
+ const cx=i=>i%gridW*.5+originX+.25,cz=i=>Math.floor(i/gridW)*.5+originZ+.25
  const groundCover=colliders.filter(c=>!c.base)
  function open(x,z,r=.31){
-  if(x< -9.49+r||!inside(x,z))return false
+  if(x< navclip+r||!inside(x,z))return false
   for(const c of groundCover){
    const dx=Math.abs(x-c.x),dz=Math.abs(z-c.z)
    if(c.radius?dx*dx+dz*dz<(c.radius+r)**2:dx<c.w+r&&dz<c.d+r)return false

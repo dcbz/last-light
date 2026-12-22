@@ -12,10 +12,12 @@ import * as abbessberg from './abbessberg.js'
 const catalog={vesper,abbessberg}
 let map=vesper
 export let entries,entryNames,spots,spawns,names,floors,walls,portals,cover,courtX,courtBays,
- cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols
+ cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols,
+ grid,navclip
 function sync(){
  ({entries,entryNames,spots,spawns,names,floors,walls,portals,cover,courtX,courtBays,
-  cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols}=map)
+  cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols,
+  grid,navclip}=map)
 }
 sync()
 export const listBuildings=()=>Object.entries(catalog).map(([id,m])=>({id,name:m.name,playable:m.playable!==false}))
