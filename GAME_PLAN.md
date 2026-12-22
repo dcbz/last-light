@@ -62,7 +62,7 @@ The optional bounty adds one extra drop of the selected loadout model. Extract a
 
 ### Next campaign milestones
 
-1. Add a standalone level beyond St. Vesper with a distinct coven, objectives and extraction route. Let hunters choose the building at the hideout table.
+1. Add a standalone level beyond St. Vesper with a distinct coven, objectives and extraction route. Let hunters choose the building at the hideout table. In progress: the map now lives in a per-building module (`vesper.js`) behind a `layout.js` facade with `useBuilding`/`registerBuilding`, so a second geometry can swap in before each mission builds its colliders. Remaining: the building itself, its rites and coven, and the table selector.
 2. ~~Expand the three talent lines into branching specializations. Tune rewards and risk across consecutive levels.~~ Done: each line branches at rank 3 into two permanent specializations with their own three ranks, and consecutive escapes pay a growing chain bonus. Remaining: revisit the branch values after more playtesting, and consider a fourth talent line if point income outgrows the current three.
 3. Add co-op planning and shared hunts with persistent player inventories and individual reward rolls.
 

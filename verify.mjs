@@ -1065,6 +1065,16 @@ run(.4)
 assert.equal(g.monsters[0].hp,0);assert.equal(g.monsters[1].hp,100)
 assert(g.monsters.slice(4).every(e=>(e.hp===e.maxHp||e.sealed)&&!e.active))
 console.log('Connected floor plan, doors, '+spots.length+' trap sites, bullet cover and all 63 simultaneous breaches passed')
+// The layout facade forwards the live geometry of the registered building,
+// so a future second map can swap in before the next mission is assembled.
+{
+ const v=await import('./docs/vesper.js'),L=await import('./docs/layout.js')
+ assert.equal(L.currentMap(),v.id)
+ assert(L.walls===v.walls&&L.portals===v.portals&&L.cover===v.cover&&L.sector(44,-2)===v.sector(44,-2))
+ assert(!L.useBuilding('harbor')&&L.currentMap()===v.id)
+ assert(L.useBuilding(v.id))
+ assert.deepEqual(L.listBuildings(),[{id:v.id,name:v.name}])
+}
 for(let ent of entries){
  g.start(ent,0,[]);result=null;run(75)
  console.log('Enemy pursuit from',ent,'ended at',result?.time,'health',g.params().hp)
