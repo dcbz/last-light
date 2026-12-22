@@ -1,4 +1,5 @@
 import * as vesper from './vesper.js'
+import * as abbessberg from './abbessberg.js'
 
 // World metres. The same walls drive the floor plan, movement, shooting,
 // visibility and the limits of each shaft of sunlight.
@@ -8,7 +9,7 @@ import * as vesper from './vesper.js'
 // query functions; the live bindings below forward them so every consumer can
 // keep importing './layout.js'. useBuilding() swaps the world before the next
 // mission builds its colliders.
-const catalog={vesper}
+const catalog={vesper,abbessberg}
 let map=vesper
 export let entries,entryNames,spots,spawns,names,floors,walls,portals,cover,courtX,courtBays,
  cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols
@@ -17,7 +18,7 @@ function sync(){
   cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols}=map)
 }
 sync()
-export const listBuildings=()=>Object.entries(catalog).map(([id,m])=>({id,name:m.name}))
+export const listBuildings=()=>Object.entries(catalog).map(([id,m])=>({id,name:m.name,playable:m.playable!==false}))
 export const currentMap=()=>map.id
 export function useBuilding(id){
  if(!(id in catalog))return false

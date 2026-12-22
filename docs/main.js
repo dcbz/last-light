@@ -149,7 +149,7 @@ try{
   load=kit(saved)
   if(Number.isInteger(saved.focus)&&saved.focus>=0&&saved.focus<5)focus=saved.focus
   if(entries[saved.entry])entry=saved.entry
-  if(listBuildings().some(b=>b.id===saved.building))building=saved.building
+  if(listBuildings().some(b=>b.id===saved.building&&b.playable))building=saved.building
   if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(i=>Number.isInteger(i)&&spots[i]).slice(0,3))
  }
 }catch{}
@@ -249,12 +249,13 @@ function draw(){
  const grounds=$('#buildings')
  if(!grounds.children.length)for(const b of listBuildings()){
   const el=document.createElement('button')
-  el.innerHTML='<small>GROUNDS</small><strong>'+b.name+'</strong>'
+  el.innerHTML='<small>GROUNDS</small><strong>'+b.name+'</strong>'+(b.playable?'':'<span>Sealed — the survey is unfinished</span>')
+  el.disabled=!b.playable
   el.onclick=()=>{if(building!==b.id){building=b.id;contract=null;save();draw()}}
   grounds.append(el)
  }
- Array.from(grounds.children).forEach(el=>{
-  el.setAttribute('aria-pressed',String(el.querySelector('strong').textContent===groundsName()))
+ Array.from(grounds.children).forEach((el,i)=>{
+  el.setAttribute('aria-pressed',String(listBuildings()[i].id===building))
  })
  const board=$('#hunts')
  if(!board.children.length){

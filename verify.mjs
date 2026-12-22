@@ -1074,7 +1074,9 @@ console.log('Connected floor plan, doors, '+spots.length+' trap sites, bullet co
  assert(L.walls===v.walls&&L.portals===v.portals&&L.cover===v.cover&&L.sector(44,-2)===v.sector(44,-2))
  assert(!L.useBuilding('harbor')&&L.currentMap()===v.id)
  assert(L.useBuilding(v.id))
- assert.deepEqual(L.listBuildings(),[{id:v.id,name:v.name}])
+ const list=L.listBuildings()
+ assert.deepEqual(list[0],{id:v.id,name:v.name,playable:true})
+ assert(list.length>1&&list.slice(1).every(b=>b.playable===false),'a second ground may exist but must stay sealed')
 }
 for(let ent of entries){
  g.start(ent,0,[]);result=null;run(75)

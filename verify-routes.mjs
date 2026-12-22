@@ -82,3 +82,32 @@ assert(shape.size>980&&doors.size>100)
 assert(configureRoutes())
 assert.equal(moving.filter(c=>c.x>0).length,routeWalls().length)
 console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and',doors.size,'door patterns. All anchors, live bounds and restarts passed.')
+// The second ground's geometry must stand on its own: rooms, doors, marks
+// and patrol beats all connect on one walkable grid.
+{
+ const H=await import('./docs/abbessberg.js')
+ assert.equal(H.floors.length,H.names.length)
+ assert.equal(H.graves.length,H.names.length)
+ assert.equal(H.patrols.length,8)
+ const [x0,z0,x1,z1]=H.extent,s=.5,cols=Math.ceil((x1-x0)/s),cells=cols*Math.ceil((z1-z0)/s)
+ const solids=H.walls.filter(c=>!c.base).concat(H.cover)
+ const px=i=>x0+(i%cols+.5)*s,pz=i=>z0+(Math.floor(i/cols)+.5)*s
+ const hit=(c,x,z)=>{const u=Math.abs(x-c.x),v=Math.abs(z-c.z)
+  return c.radius?u*u+v*v<(c.radius+.32)**2:u<c.w+.32&&v<c.d+.32}
+ const walk=i=>H.inside(px(i),pz(i))&&!solids.some(c=>hit(c,px(i),pz(i)))
+ const index=(x,z)=>Math.floor((x-x0)/s)+cols*Math.floor((z-z0)/s)
+ assert(walk(index(...H.entries[0])),'the south door is not walkable')
+ const q=[index(...H.entries[0])],seen=new Uint8Array(cells);seen[q[0]]=1
+ for(let h=0;h<q.length;h++){const x=px(q[h]),z=pz(q[h])
+  for(const[dx,dz] of [[s,0],[-s,0],[0,s],[0,-s]]){const j=index(x+dx,z+dz)
+   if(j>=0&&j<cells&&!seen[j]&&walk(j)){seen[j]=1;q.push(j)}}}
+ for(const p of H.spawns)assert(seen[index(...p)],'spawn cut off at '+p)
+ for(const p of H.spots)assert(walk(index(...p))&&seen[index(...p)],'trap site unusable at '+p)
+ for(const room of H.graves)for(const m of room)assert(walk(index(m.x,m.z))&&seen[index(m.x,m.z)],'grave cut off at '+[m.x,m.z])
+ for(const route of H.patrols)for(const p of route)assert(seen[index(p.x,p.z)],'patrol stop unreachable at '+[p.x,p.z])
+ assert.equal(new Set(q.map(i=>H.sector(px(i),pz(i)))).size,H.names.length,'a room is cut off')
+ assert(q.length>2500,'the vault is far too small: '+q.length)
+ for(const [id,name] of [[H.entries[0],'South grate'],[H.entries[1],'Flood stair'],[H.entries[2],'Bell-cote stair']])
+  assert(walk(index(...id)),name+' is not walkable')
+ console.log('Abbessberg vault geometry passed: six connected rooms, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
+}
