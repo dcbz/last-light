@@ -83,7 +83,8 @@ export function hunter(data={}){
  const h={gear:{},serial:1,worn:inventory.map(()=>0),positions:[],cash:data?.cash===undefined?300:count(data.cash),
   ranks:talents.map((_,i)=>Math.min(3,count(data?.ranks?.[i]))),points:count(data?.points),
   spec:[-1,-1,-1],specRanks:[0,0,0],streak:count(data?.streak),
-  wins:hunts.map((_,i)=>count(data?.wins?.[i])),level:0,stock:[],version:3}
+  building:typeof data?.building==='string'&&data.building?data.building:'vesper',
+  wins:hunts.map((_,i)=>count(data?.wins?.[i])),level:0,stock:[],version:4}
  if(data?.version>=2){
   h.spec=[0,1,2].map(i=>data.spec?.[i]===0||data.spec?.[i]===1?data.spec[i]:-1)
   h.specRanks=[0,1,2].map(i=>Math.min(3,count(data.specRanks?.[i])))

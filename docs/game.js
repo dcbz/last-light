@@ -13,7 +13,7 @@ import {ritual} from './ritual.js'
 import {grapple} from './grapple.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
-import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLight} from './layout.js'
+import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLight,useBuilding,currentMap} from './layout.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
 import {handling,effects} from './handling.js'
@@ -74,6 +74,10 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  let scene=new T.Scene(),cam=new T.PerspectiveCamera(71,1,.04,65)
  scene.background=new T.Color(0x282e39);scene.fog=new T.FogExp2(0x344352,.031)
  cam.rotation.order='YXZ'
+ // The world is assembled from whichever building is active at creation.
+ // Deploy-time selection lives in main.js; a hunt never swaps the map under
+ // the colliders and props it was built with.
+ const builtAs=currentMap()
  const {configureRoutes,colliders,shutters,mounts,weather,lighting,firelight,animate}=cathedral(scene)
  const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=[weapon(rig,false),weapon(rig,true),weapon(rig,false,true)],jab=stakeRig(rig),blade=execution(scene)
  const sky=new T.HemisphereLight(0xffedde,0x9b9aaa,1.7);rig.add(sky)
@@ -370,6 +374,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   pauseMessage('Graphics restored. Resume to continue your assault.')
  })
  function start(entry,load,placed){
+  useBuilding(builtAs)
  if(contextLost){onPause();return}
  stop()
  grip.reset();nextGrab=0;struggle.hidden=true;$('#hud').classList.toggle('grappled',false)
@@ -1230,5 +1235,5 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  addEventListener('mousemove',e=>{if(playing&&(document.pointerLockElement===canvas||e.buttons||!canvas.requestPointerLock&&!touch))look(e.movementX,e.movementY)})
  addEventListener('mouseup',e=>release('Mouse'+e.button))
  addEventListener('pointercancel',e=>{if(e.pointerType==='mouse')resetInput()})
- return {start,pause,resume,stop,resize}
+ return {start,pause,resume,stop,resize,building:()=>builtAs}
 }

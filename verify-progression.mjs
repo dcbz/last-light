@@ -146,7 +146,12 @@ console.log('Talent branches, permanent choice, specialization ranks and bonuses
  assert.deepEqual(bad.spec,[-1,-1,-1]);assert.deepEqual(bad.specRanks,[0,0,0])
  const kept=hunter(JSON.parse(JSON.stringify(v2)))
  assert.deepEqual(kept.spec,v2.spec);assert.deepEqual(kept.specRanks,v2.specRanks)
- assert.equal(kept.version,3)
+ assert.equal(kept.version,4)
+ assert.equal(hunter().building,'vesper')
+ assert.equal(hunter({building:'abbessberg'}).building,'abbessberg')
+ assert.equal(hunter({building:''}).building,'vesper')
+ assert.equal(hunter({version:3,gear:{},building:'abbessberg'}).building,'abbessberg')
+ assert.equal(hunter({version:2,gear:{}}).building,'vesper')
 }
 console.log('Specialization save compatibility passed')
 {

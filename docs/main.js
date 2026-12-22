@@ -2,7 +2,7 @@ import {locker} from './stash.js'
 import {setupControls,inputCode,keyName} from './controls.js'
 import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
-import {entries,entryNames,spots} from './layout.js'
+import {entries,entryNames,spots,listBuildings,useBuilding} from './layout.js'
 import {guns,snares,kit,plans,tools,mods} from './gear.js'
 import {grades,slots,inventory,bountyTrait} from './progression.js'
 import {rollContract,hunts,bountyText} from './contracts.js'
@@ -142,25 +142,26 @@ window.addEventListener('keydown',e=>{
  if(code===controls.keys.fullscreen&&(!e.ctrlKey||code==='ControlLeft')&&(!e.altKey||code==='AltLeft')){e.preventDefault();fullscreen();return}
  if(code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)enterHouse()
 })
-let contract,focus=0,entry=1,load=kit(0),selected=new Set()
+let contract,focus=0,entry=1,building='vesper',load=kit(0),selected=new Set()
 try{
  const saved=JSON.parse(localStorage.getItem('lastLightKit'))
  if(saved&&guns[saved.primary]&&guns[saved.secondary]&&saved.primary!==saved.secondary&&snares[saved.trap]){
   load=kit(saved)
   if(Number.isInteger(saved.focus)&&saved.focus>=0&&saved.focus<5)focus=saved.focus
   if(entries[saved.entry])entry=saved.entry
+  if(listBuildings().some(b=>b.id===saved.building))building=saved.building
   if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(i=>Number.isInteger(i)&&spots[i]).slice(0,3))
  }
 }catch{}
 const stash=locker(()=>load,save,()=>state==='brief',brief)
 function save(){
- try{localStorage.setItem('lastLightKit',JSON.stringify({...load,entry,focus,sites:[...selected]}))}catch{}
+ try{localStorage.setItem('lastLightKit',JSON.stringify({...load,entry,focus,building,sites:[...selected]}))}catch{}
  if(state==='brief')draw()
 }
 function assignment(){
  if(!contract){
   const seed=1+Math.floor(Math.random()*2147483646)
-  contract={seed,level:stash.level()}
+  contract={seed,level:stash.level(),building}
  }
  return contract
 }
@@ -186,7 +187,7 @@ function visit(id){
  $('#ordersBrief').textContent='Three orders open on entry. The lord remains unknown until the summoning.'
  const hunt=hunts[contract.level]
  $('#departure h2').textContent=hunt.name
- const pack=[['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Escape',hunt.exitName],['Entry',entryNames[entry]],['Primary',load.modified?mods[load.primary].label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
+ const pack=[['Grounds',groundsName()],['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Escape',hunt.exitName],['Entry',entryNames[entry]],['Primary',load.modified?mods[load.primary].label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
  $('#packList').innerHTML=pack.map(([label,value])=>'<span>'+label+'</span><b>'+value+'</b>').join('')
  panel('departure')
 }
@@ -241,9 +242,20 @@ function selectWeapon(slot,i){
  if(slot==='primary'||i===load.primary)load.modified=false
  load[slot]=i
 }
+const groundsName=()=>(listBuildings().find(b=>b.id===building)||listBuildings()[0]).name
 function draw(){
  stash.summary()
  const hunt=hunts[contract.level]
+ const grounds=$('#buildings')
+ if(!grounds.children.length)for(const b of listBuildings()){
+  const el=document.createElement('button')
+  el.innerHTML='<small>GROUNDS</small><strong>'+b.name+'</strong>'
+  el.onclick=()=>{if(building!==b.id){building=b.id;contract=null;save();draw()}}
+  grounds.append(el)
+ }
+ Array.from(grounds.children).forEach(el=>{
+  el.setAttribute('aria-pressed',String(el.querySelector('strong').textContent===groundsName()))
+ })
  const board=$('#hunts')
  if(!board.children.length){
   for(const [i,stage] of hunts.entries()){
@@ -295,15 +307,18 @@ function elapsed(seconds){
 }
 function finish(stats){
  const hunt=hunts[stats.level]||hunts[0]
+ const grounds=(contract&&contract.building)||'vesper'
  contract=null;stash.finish(stats)
  screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
  $('#end p').textContent=hunt.name+' · '+hunt.rank+'  /  '+(stats.escaped?stats.boss+' is dead. Select a drop to inspect it.':stats.bossSlain?'The horde caught you. Clear a path to the '+hunt.exitName.toLowerCase()+' with holy water.':'The rite continues. Try a different approach or use the bell to stagger the pack.')
  let best=0
- const bestKey='lastLightRitualTime'+(stats.level||'')
+ // Records are keyed per ground. Vesper's legacy unkeyed times are folded
+ // in on read; new times only ever land on the modern key.
+ const keys=['lastLightRitualTime:'+grounds+':'+(stats.level||0),...(grounds==='vesper'?['lastLightRitualTime'+(stats.level||'')]:[])]
  try{
-  best=Number(localStorage.getItem(bestKey))||0
+  for(const key of keys){const n=Number(localStorage.getItem(key))||0;if(n&&(!best||n<best))best=n}
   if(stats.escaped&&(!best||stats.time<best)){
-   best=stats.time;localStorage.setItem(bestKey,String(best))
+   best=stats.time;localStorage.setItem(keys[0],String(best))
   }
  }catch{}
  const results=[['Bounty',bountyText(hunt,stats)],['Rites complete',(stats.rites||0)+' / 3'],[stats.boss,stats.bossSlain?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Gadget uses',stats.gadgets],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
@@ -322,6 +337,10 @@ async function deployHunt(vr){
   // requestSession must run in the click's transient activation.
   if(vr)session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
   else await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  // A different ground means a freshly assembled world. The renderer
+  // survives; the game scene is rebuilt around the active building.
+  if(!game||game.building()!==building){game?.stop();game=null}
+  useBuilding(building)
   if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
   if(!previous)try{previous=JSON.parse(localStorage.getItem('lastLightOrders'))}catch{}
   if(!Array.isArray(previous?.required))previous=null

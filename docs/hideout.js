@@ -6,7 +6,7 @@ import {chapterHouse} from './chapter-house.js'
 import {stations,walk,nearby} from './refuge-plan.js'
 import {film} from './film.js'
 import {hunts} from './contracts.js'
-import {entryNames} from './layout.js'
+import {entryNames,listBuildings} from './layout.js'
 
 const $=s=>document.querySelector(s),clamp=T.MathUtils.clamp
 export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
@@ -46,7 +46,8 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
  function enter(plan,fresh){
   if(fresh){p.set(0,1.65,4.45);yaw=0;pitch=-.09;bob=step=0}
   room.update(plan)
-  $('#nextHunt').textContent=hunts[plan.contract.level||0].rank+'  /  Sealed orders  /  '+entryNames[plan.entry]
+  const grounds=listBuildings().find(b=>b.id===(plan.contract.building||'vesper'))
+  $('#nextHunt').textContent=(grounds?grounds.name+'  /  ':'')+hunts[plan.contract.level||0].rank+'  /  Sealed orders  /  '+entryNames[plan.entry]
   $('#funds').textContent='$'+plan.cash+'   ·   '+plan.points+' PT'
   guide.textContent=handheld?'Move on the left  ·  Look on the right':
    ['forward','left','back','right'].map(id=>keyName(k[id])).join(' ')+'   Move     /     Mouse   Look     /     '+keyName(k.stake)+'   Interact'
