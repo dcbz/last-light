@@ -96,6 +96,8 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
   const {g,bow,shotgun}=item
   const ready=smoothstep(age,0,.096)*(1-smoothstep(age,.196,duration))
   const drive=smoothstep(age,.043,windup)*(1-smoothstep(age,.137,.35))
+  const wind=smoothstep(age,0,.05)*(1-smoothstep(age,.05,.14))
+  // Snap the weapon edge-on through the contact, then settle into the brace.
   // Pivot between the palms instead of swinging the gun about the camera.
   // Left hand leads, right hand stays on the trigger side. The whole weapon
   // is rigid even on tall screens, where there's less room to turn broadside.
@@ -103,8 +105,8 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
   pivot.set(0,0,z).applyQuaternion(g.quaternion).add(g.position)
   const rot=g.rotation
   rot.set(rot.x+(.16-rot.x)*ready-.043*drive,
-          rot.y+((bow?1.01:1.25)*span-rot.y)*ready+.08*drive,
-          rot.z+(-.19-rot.z)*ready+.076*drive,'YXZ')
+          rot.y+((bow?1.01:1.25)*span-rot.y)*ready+.18*drive-.2*wind,
+          rot.z+(-.19-rot.z)*ready+.3*drive+.16*wind,'YXZ')
   pivot.lerp(offsetGrip.set(-.018,-.18,-.59),ready)
   pivot.y+=.076*drive
   pivot.z-=(.24+(bow?.045:0)+.17*(1-smoothstep(aspect,1.18,1.76)))*drive
