@@ -1,30 +1,19 @@
 import * as T from './three.js'
+import {patrols} from './layout.js'
 
 const {sin,cos,atan2,hypot,abs,min,max}=Math
 const {smoothstep:ease,clamp}=T.MathUtils
 const turn=new T.Quaternion(),up=new T.Vector3(0,1,0)
 const angle=a=>atan2(sin(a),cos(a))
 
-// Each stop has an optional focal point. Walk through the other marks
-// without pausing, especially in the gaps between pews and tombs.
-const circuits=[
- // Nave centre, west aisle and east choir.
- [[0,5.4],[.15,10.2,'listen',-6,9],[-1.8,9.5],[0,8.9],[0,4.8,'scent',8,5],[0,1.1,'vigil',0,-5]],
- [[-8.45,.2],[-8.49,4.3,'scent',0,5],[-6,5.75,'listen',-8,10],[-8.45,4.2],[-8.45,-.3],[-6.1,-4.8,'claws',-9,-6]],
- [[8.7,-7.45],[8.84,-.6],[8.86,3.4],[6.25,5.4,'listen',10,5],[8.82,4],[8.86,.23],[5.7,-1,'claws',0,0],[8.68,-6.86],[7.81,-11.56,'scent',5,-13]],
- // North ossuary, cloister and south ossuary.
- [[37.45,-19.3],[36.64,-16.7,'listen',36,-10],[33.2,-17.8],[33.05,-20.98],[29.6,-21.3],[25.1,-20,'vigil',19,-20],[27.69,-16.8,'claws',27,-13],[29.78,-18.32],[29.83,-21.33],[33.13,-21.15],[37.4,-21.22]],
- [[15.3,-6.1],[14.12,-3],[14.44,1.6,'scent',17,-2],[16.6,4.42,'listen',10,5],[14.08,2],[14.04,-4.84],[15.64,-8.91,'claws',16,-13]],
- [[25.35,-2.32],[29.1,-2.18],[31.69,1.34,'scent',31.8,6],[29.3,4.55],[25.33,4.5,'listen',20,4],[29.2,4.36],[31.81,.5],[31.8,-6.93,'claws',32,-10],[27.43,-5.59],[25.32,-7.23]],
- // Crypt sentinel. The Cantor wakes only after both rites.
- [[-1.4,-21.58],[-.13,-20.1],[-.14,-16.27,'listen',-4,-14],[-4.82,-17.68,'scent',-4,-21],[-1.98,-18.76],[-1.16,-21.35],[-4.83,-22.86,'vigil',-4,-20]],
- []
-].map(route=>route.map(([x,z,action,fx,fz])=>({x,z,action,fx,fz})))
+// Circuits arrive from the active building. Each stop may carry an action
+// beat and a focal point to face; hunters walk through the gaps between pews
+// and tombs without pausing.
 const speeds=[1.18,1.56,1.32,1.03,1.45,1.61,1.23]
 const holds={listen:2.05,scent:2.38,claws:2.71,vigil:3.05}
 const flat=(p,q)=>hypot(p.x-q.x,p.z-q.z)
 export function resetPatrol(e){
- const path=circuits[e.id],p=e.g.position
+ const path=patrols[e.id],p=e.g.position
  e.patrol=0;e.rest=0;e.travel=0;e.blocked=0;e.lap=0
  e.activity='';e.gesture=0;e.inspect=0;e.kneel=0;e.listen=0;e.scent=0
  e.scanPitch=0;e.scanYaw=0;e.patrolSpeed=0;e.patrolLow=0
@@ -43,7 +32,7 @@ export function faceHeading(e,yaw,dt,rate=3.1){
 // The first movement is a glance. Hips catch up only if the sound or
 // object of interest is outside an easy head turn.
 export function patrol(e,dt,navigate,sun){
- const path=circuits[e.id],p=e.g.position
+ const path=patrols[e.id],p=e.g.position
  e.patrolSpeed=e.scanPitch=e.scanYaw=e.patrolLow=e.gesture=0
  if(!path.length||e.stun>0)return
  let goal=path[e.patrol],yaw=2*atan2(e.g.quaternion.y,e.g.quaternion.w)

@@ -1,19 +1,11 @@
 import {fallRig,bodyPile} from './thrall-fall.js'
 import * as T from './three.js'
-import {annex,floorY,sector,inLight,inTorchlight} from './layout.js'
+import {annex,floorY,sector,inLight,inTorchlight,graves} from './layout.js'
 import {thrallModel} from './thrall-model.js'
 
 const {sin,cos,atan2,hypot,min,max}=Math
 const V=T.Vector3
 const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
-const graves=[
- [[-7.7,12.6],[2,10.4],[7.7,6.1],[-7.6,-2.8],[.2,-9.1],[7.4,-11.5],[-6.4,-12.7],[.4,3.7]],
- [[14.8,4.8],[21.3,4.7],[11.2,-4.9],[16.3,-9.9],[21,-9.9]],
- [[-5,-23.4],[.1,-17],[3.2,-22],[8.2,-19.3],[12.3,-23.5],[17.4,-17.3]],
- [[25.5,4.8],[32.7,1.1],[37,-5.8],[26.8,-12.5],[30,-21.1],[37.5,-17]],
- [[44.5,-21.8],[48.5,-11.4],[53,-11.4],[52,-22],[44.8,-11.5]],
- [[41,-6.8],[53,-7],[41,5.1],[53,5.1],[45,-2.1],[49,-2.1]]
-].map(room=>room.map(([x,z])=>new V(x,0,z)))
 
 // The eight vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
@@ -73,7 +65,8 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  // Budget the trip once per sighting so a lost trail still expires.
  function remember(e,point,seconds){
   const p=e.g.position
-  e.trail.copy(point)
+  // Grave markers carry no height; the hero's trail does.
+  e.trail.set(point.x,point.y??0,point.z)
   const crossing=annex(p.x,p.z)||annex(point.x,point.z)
   e.track=crossing?max(seconds,min(9,(distance(p,point)+4)/(e.speed*.81))):seconds
  }
@@ -133,11 +126,11 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  function wander(count){
   flood(idx(hero.x,hero.z),walkable,field)
   cell=idx(hero.x,hero.z)
-  const here=sector(hero.x,hero.z)
+  const here=sector(hero.x,hero.z),rooms=graves.length
   for(let i=0;i<count;i++){
    let done=false
-   for(let k=1;k<6&&!done;k++){
-    const room=(here+k+serial*2%5)%6,sites=graves[room],at=sites[(serial*3+k)%sites.length]
+   for(let k=1;k<rooms&&!done;k++){
+    const room=(here+k+serial*2%(rooms-1))%rooms,sites=graves[room],at=sites[(serial*3+k)%sites.length]
     const j=idx(at.x,at.z)
     if(!walkable[j]||field[j]===9999||distance(at,hero)<11)continue
     const e=spawn(cx(j),cz(j))

@@ -11,10 +11,10 @@ import * as vesper from './vesper.js'
 const catalog={vesper}
 let map=vesper
 export let entries,entryNames,spots,spawns,names,floors,walls,portals,cover,courtX,courtBays,
- cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries
+ cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols
 function sync(){
  ({entries,entryNames,spots,spawns,names,floors,walls,portals,cover,courtX,courtBays,
-  cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries}=map)
+  cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols}=map)
 }
 sync()
 export const listBuildings=()=>Object.entries(catalog).map(([id,m])=>({id,name:m.name}))
