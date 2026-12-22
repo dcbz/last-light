@@ -5,7 +5,7 @@ import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots,listBuildings,useBuilding} from './layout.js'
 import {guns,snares,kit,plans,tools,mods} from './gear.js'
 import {grades,slots,inventory,bountyTrait} from './progression.js'
-import {rollContract,hunts,bountyText} from './contracts.js'
+import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -185,7 +185,7 @@ function visit(id){
  })
  if(id!=='gate')return stash.open(id)
  $('#ordersBrief').textContent='Three orders open on entry. The lord remains unknown until the summoning.'
- const hunt=hunts[contract.level]
+ const hunt=huntStage(building,contract.level)
  $('#departure h2').textContent=hunt.name
  const pack=[['Grounds',groundsName()],['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Escape',hunt.exitName],['Entry',entryNames[entry]],['Primary',load.modified?mods[load.primary].label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
  $('#packList').innerHTML=pack.map(([label,value])=>'<span>'+label+'</span><b>'+value+'</b>').join('')
@@ -217,7 +217,7 @@ $('#locker').addEventListener('close',()=>{if(state==='rest'&&!sub)returnToHouse
 $('#returnPlan').onclick=$('#backToHouse').onclick=$('#stay').onclick=()=>returnToHouse()
 $('#deskShortcut').onclick=$('#editPlan').onclick=$('#plan').onclick=brief
 $('#again').onclick=$('#enterRefuge').onclick=enterHouse
-$('#retreat').onclick=()=>{contract=null;enterHouse()}
+$('#retreat').onclick=()=>{contract=null;if(game)useBuilding(game.building());enterHouse()}
 const toolIcons=[
  '<path d="M14 3h12v4H14zM16 7v6L9 24a9 9 0 0 0 8 13h6a9 9 0 0 0 8-13l-7-11V7M11 21h18"/><path fill="currentColor" d="M20 24l-3 5a3.4 3.4 0 1 0 6 0z"/>',
  '<circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="10"/><path d="M20 20L30 8M4 20h5m22 0h5M20 4v5m0 22v5"/><circle cx="20" cy="20" r="2"/>',
@@ -245,7 +245,10 @@ function selectWeapon(slot,i){
 const groundsName=()=>(listBuildings().find(b=>b.id===building)||listBuildings()[0]).name
 function draw(){
  stash.summary()
- const hunt=hunts[contract.level]
+ assignment()
+ useBuilding(building)
+ if(!entries[entry])entry=0
+ const hunt=huntStage(building,contract.level)
  const grounds=$('#buildings')
  if(!grounds.children.length)for(const b of listBuildings()){
   const el=document.createElement('button')
@@ -261,16 +264,19 @@ function draw(){
  if(!board.children.length){
   for(const [i,stage] of hunts.entries()){
    const b=document.createElement('button')
-   b.innerHTML='<small>0'+(i+1)+' / '+stage.rank+'</small><strong>'+stage.name+'</strong><span></span>'
+   b.innerHTML='<small></small><strong></strong><span></span>'
    b.onclick=()=>{contract.level=stash.level(i);draw()}
    board.append(b)
   }
  }
  Array.from(board.children).forEach((b,i)=>{
+  const stage=huntStage(building,i)
+  b.querySelector('small').textContent='0'+(i+1)+' / '+stage.rank
+  b.querySelector('strong').textContent=stage.name
   b.setAttribute('aria-pressed',String(i===contract.level))
   b.disabled=!stash.available(i)
   const wins=stash.wins(i)
-  b.querySelector('span').textContent=b.disabled?'Clear Veteran':wins?'✓ '+wins+' clear'+(wins===1?'':'s'):hunts[i].drops+' drops'
+  b.querySelector('span').textContent=b.disabled?'Clear Veteran':wins?'✓ '+wins+' clear'+(wins===1?'':'s'):stage.drops+' drops'
  })
  $('#huntRule').textContent=hunt.rule
  $('#huntPay').textContent=hunt.pay+'× pay  ·  '+hunt.drops+' drops  ·  '+hunt.points+' PT  ·  '+hunt.odds.map((n,i)=>n?grades[i]+' '+n+'%':'').filter(Boolean).join(' / ')
@@ -307,8 +313,8 @@ function elapsed(seconds){
  return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
 }
 function finish(stats){
- const hunt=hunts[stats.level]||hunts[0]
  const grounds=(contract&&contract.building)||'vesper'
+ const hunt=huntStage(grounds,stats.level)
  contract=null;stash.finish(stats)
  screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
  $('#end p').textContent=hunt.name+' · '+hunt.rank+'  /  '+(stats.escaped?stats.boss+' is dead. Select a drop to inspect it.':stats.bossSlain?'The horde caught you. Clear a path to the '+hunt.exitName.toLowerCase()+' with holy water.':'The rite continues. Try a different approach or use the bell to stagger the pack.')
@@ -340,7 +346,7 @@ async function deployHunt(vr){
   else await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   // A different ground means a freshly assembled world. The renderer
   // survives; the game scene is rebuilt around the active building.
-  if(!game||game.building()!==building){game?.stop();game=null}
+  if(!game||game.building()!==building){game?.destroy();game=null}
   useBuilding(building)
   if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
   if(!previous)try{previous=JSON.parse(localStorage.getItem('lastLightOrders'))}catch{}

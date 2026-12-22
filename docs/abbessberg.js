@@ -2,9 +2,9 @@
 // A flooded salt cellar beneath a drowned nunnery: six flat vaulted rooms,
 // no stairs, no annex. Walls, doors and props follow the exact shapes the
 // wings renderer already understands so the eventual scene pass needs no
-// new geometry kinds. Not playable yet: registration marks it sealed until
-// its coven and rites exist.
-export const name='Abbessberg Vault', id='abbessberg', playable=false
+// new geometry kinds. The wheel, the canoness, the bell-cote shaft and the
+// Abbess herself live in vault-rites.js.
+export const name='Abbessberg Vault', id='abbessberg', playable=true
 export const entries=[[-2.2,-.6],[3.2,-28],[42.4,-9.2]]
 export const entryNames=['South grate','Flood stair','Bell-cote stair']
 export const names=['Vestibule','Great vault','Tide hall','Undercroft','Salt cellar','Cistern']
@@ -81,9 +81,19 @@ export function inTorchlight(x,z){
   return u*dx+v*dz>0&&(u-dx*.62)**2+(v-dz*.62)**2<10.24
  })
 }
-// The light shaft waits for the rite pass; until then no beam ever bites.
-export function lightPath(){return {start:-999,end:-999.1,y:0,z:0,fall:0}}
-export function inLight(){return false}
+// The bell-cote shaft stands closed until both sigils break. The beam is a
+// column over the cistern drain: lightPath keeps the west→east beam shape so
+// daylight and the field map read it like any other shaft.
+let shaftOpen=false
+export function openShaft(v){shaftOpen=!!v}
+export const isOpen=()=>shaftOpen
+export function lightPath(){
+ return shaftOpen?{start:40.9,end:43.1,y:1.05,z:-16,fall:0}:{start:-999,end:-999.1,y:0,z:0,fall:0}
+}
+export function inLight(a,p){
+ return shaftOpen&&a.start>39&&p.x>a.start-.42&&p.x<a.end+.42&&
+  Math.abs(p.z-a.z)<1.25&&p.y-a.y<2.05
+}
 export const relic=[42,-16]
 export const floors=[[-8,-2,2,2],[2,-24,20,2],[20,-14,38,2],[2,-32,20,-24],
  [20,-32,38,-14],[38,-30,46,-8]]

@@ -10,6 +10,7 @@ import {movement} from './movement.js'
 import {shove} from './shove.js'
 import {thralls} from './thralls.js'
 import {ritual} from './ritual.js'
+import {vaultRites} from './vault-rites.js'
 import {grapple} from './grapple.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
@@ -78,6 +79,18 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  // Deploy-time selection lives in main.js; a hunt never swaps the map under
  // the colliders and props it was built with.
  const builtAs=currentMap()
+ // Every listener this game instance registers is remembered so switching
+ // grounds can tear the old one down completely: a rebuilt world must not
+ // leave a second keyboard, pointer or resize set answering events.
+ const teardown=[]
+ function listen(target,type,fn,opts){target.addEventListener(type,fn,opts);teardown.push(()=>target.removeEventListener(type,fn,opts))}
+ function destroy(){
+  if(vr)return false
+  stop()
+  for(const off of teardown)off()
+  teardown.length=0
+  return true
+ }
  const {configureRoutes,colliders,shutters,mounts,weather,lighting,firelight,animate}=cathedral(scene)
  const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=[weapon(rig,false),weapon(rig,true),weapon(rig,false,true)],jab=stakeRig(rig),blade=execution(scene)
  const sky=new T.HemisphereLight(0xffedde,0x9b9aaa,1.7);rig.add(sky)
@@ -220,11 +233,11 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   if(grip.enemy)$('#escapeBar').style.transform='scaleX('+grip.effort+')'
   return grip.frame(dt,cam,pref.motion)
  }
- struggle.addEventListener('pointerdown',event=>{
+ listen(struggle,'pointerdown',event=>{
   if(!playing||!grip.enemy)return
   event.preventDefault();struggle.setPointerCapture?.(event.pointerId);grip.press()
  })
- for(const type of ['pointerup','pointercancel','lostpointercapture'])struggle.addEventListener(type,grip.release)
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(struggle,type,grip.release)
  let danger=null,streak=0,streakUntil=0
  function damage(e,amount){
   if(gameOver||victim||grip.enemy&&grip.enemy!==e)return
@@ -267,7 +280,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   if(gameOver||stab||!push.start())return
   aiming=false;syncAim()
  }
- const mission=ritual({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,restore(cache=false){
+ const mission=(builtAs==='abbessberg'?vaultRites:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,restore(cache=false){
   if(cache)gear.resupply()
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
@@ -289,7 +302,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  cam.updateProjectionMatrix();view.updateProjectionMatrix()
  pad?.resize()
  }
- addEventListener('resize',resize);resize()
+ listen(globalThis,'resize',resize);resize()
  function makeEnemy(i,lord){
   const enemy=vampire(scene,i,lord)
   enemy.g.traverse(o=>{
@@ -349,8 +362,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   if(vr){renderer.xr.setAnimationLoop(loop);return}
   resize();lock();frame=requestAnimationFrame(loop)
  }
- function stop(){if(vr){vr.stop();vr=null}stopSpeech();hearing.reset();playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()}
- function pause(){
+ function stop(){if(vr){vr.stop();vr=null}stopSpeech();hearing.reset();playing=false;cancelAnimationFrame(frame);resetInput();hadLock=false;if(document.pointerLockElement===canvas)document.exitPointerLock()} function pause(){
   if(!playing)return
   stop()
   const ms=mission.state
@@ -360,14 +372,14 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  }
  // Three restores its WebGL state before our restoration listener runs.
  // Keep the simulation stopped until the player explicitly resumes.
- canvas.addEventListener('webglcontextlost',event=>{
+ listen(canvas,'webglcontextlost',event=>{
   event.preventDefault()
   contextLost=true
   pause()
   $('#resume').disabled=true
   pauseMessage('Graphics interrupted. Waiting for the display to recover…')
  })
- canvas.addEventListener('webglcontextrestored',()=>{
+ listen(canvas,'webglcontextrestored',()=>{
   contextLost=false
   renderer.shadowMap.needsUpdate=true
   $('#resume').disabled=false
@@ -398,7 +410,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  for(let t of trails)t.o.visible=false;for(let a of particles){a.life=0;a.o.visible=false}
  for(let [x,z] of placed)trapAt(x,z)
 
- const contract=load.contract||rollContract(mission.state.required?mission.state:null)
+ const contract=load.contract||rollContract(mission.state.required?mission.state:null,Math.random,builtAs)
  stats.focus=load.focus??0
  stats.level=hunts[contract.level]?contract.level:0
  operation=hunts[stats.level];shield=nextDraw=0;revive=bonuses.revive||0
@@ -1200,18 +1212,18 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   if(code===binds.fire)held=false
   if(code===binds.aim)aimInput(false)
  }
- addEventListener('keydown',e=>{
+ listen(globalThis,'keydown',e=>{
   if(!playing||e.defaultPrevented||e.metaKey)return
   const code=inputCode(e.code)
   if(!Object.values(binds).includes(code))return
   e.preventDefault?.()
   if(!e.repeat)press(code)
  })
- addEventListener('keyup',e=>release(inputCode(e.code)))
- addEventListener('wheel',e=>{if(playing&&!grip.enemy&&swapTime<=0)swap()})
- addEventListener('blur',()=>{if(!vr)pause()})
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&!vr)pause()})
- document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement===canvas)hadLock=true;else if(hadLock&&playing)pause()})
+ listen(globalThis,'keyup',e=>release(inputCode(e.code)))
+ listen(globalThis,'wheel',e=>{if(playing&&!grip.enemy&&swapTime<=0)swap()})
+ listen(globalThis,'blur',()=>{if(!vr)pause()})
+ listen(document,'visibilitychange',()=>{if(document.hidden&&!vr)pause()})
+ listen(document,'pointerlockchange',()=>{if(document.pointerLockElement===canvas)hadLock=true;else if(hadLock&&playing)pause()})
  if(touch){
   const controls=Object.fromEntries(['stick','fire','swap','trap','reload','aim','stake','water','push','crouch','gadget'].map(id=>[id,$('#'+id)]))
   pad=bindTouch({canvas,controls,pad:$('#touch'),move,look,active:()=>playing&&!gameOver&&!grip.enemy,
@@ -1220,7 +1232,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
     aim:aimInput}
   })
   // iOS can change the visible canvas as the address bar expands or collapses.
-  globalThis.visualViewport?.addEventListener('resize',resize)
+  if(globalThis.visualViewport)listen(globalThis.visualViewport,'resize',resize)
  }
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onmousedown=e=>{
@@ -1232,8 +1244,8 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   if(!document.pointerLockElement)lock()
   press(code)
  }
- addEventListener('mousemove',e=>{if(playing&&(document.pointerLockElement===canvas||e.buttons||!canvas.requestPointerLock&&!touch))look(e.movementX,e.movementY)})
- addEventListener('mouseup',e=>release('Mouse'+e.button))
- addEventListener('pointercancel',e=>{if(e.pointerType==='mouse')resetInput()})
- return {start,pause,resume,stop,resize,building:()=>builtAs}
+ listen(globalThis,'mousemove',e=>{if(playing&&(document.pointerLockElement===canvas||e.buttons||!canvas.requestPointerLock&&!touch))look(e.movementX,e.movementY)})
+ listen(globalThis,'mouseup',e=>release('Mouse'+e.button))
+ listen(globalThis,'pointercancel',e=>{if(e.pointerType==='mouse')resetInput()})
+ return {start,pause,resume,stop,destroy,resize,building:()=>builtAs}
 }

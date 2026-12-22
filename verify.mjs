@@ -42,7 +42,7 @@ class MockElement {
  listeners={};firstElementChild={style:{}};classList={add(){},remove(){},toggle(){}}
  getBoundingClientRect(){return {left:0,top:0,width:innerWidth,height:innerHeight}}
  addEventListener(type,f){this.listeners[type]=f}
- removeEventListener(){}
+ removeEventListener(type,f){if(this.listeners[type]===f)delete this.listeners[type]}
  setAttribute(k,v){this[k]=v}
  setPointerCapture(id){captures.set(id,this)}
  hasPointerCapture(id){return captures.get(id)===this}
@@ -51,10 +51,14 @@ class MockElement {
   this.listeners['pointer'+type]({pointerType:'touch',pointerId:id,clientX:x,clientY:y,preventDefault(){}})
  }
 }
-globalThis.document={createElement:()=>new MockElement,createElementNS:()=>new MockElement,querySelector:s=>elements[s]??=new MockElement,addEventListener(){},pointerLockElement:null}
+globalThis.document={createElement:()=>new MockElement,createElementNS:()=>new MockElement,querySelector:s=>elements[s]??=new MockElement,
+ addEventListener(k,f){if(!handlers.has('doc:'+k))handlers.set('doc:'+k,new Set());handlers.get('doc:'+k).add(f)},
+ removeEventListener(k,f){handlers.get('doc:'+k)?.delete(f)},pointerLockElement:null}
 globalThis.matchMedia=()=>({matches:mobile})
 globalThis.innerWidth=mobile?390:1600;globalThis.innerHeight=mobile?844:900;globalThis.devicePixelRatio=mobile?3:1
-globalThis.addEventListener=(k,f)=>events[k]=f
+const handlers=new Map()
+globalThis.addEventListener=(k,f)=>{if(!handlers.has(k))handlers.set(k,new Set());handlers.get(k).add(f);events[k]=f}
+globalThis.removeEventListener=(k,f)=>handlers.get(k)?.delete(f)
 globalThis.cancelAnimationFrame=()=>{}
 let cb,now=performance.now(),failedDraws=0,interrupt=false
 for(const kind of ['wings','shriek']){
@@ -227,7 +231,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
- .replace('return {start,pause,resume,stop,resize,building:()=>builtAs}', 'return {start,pause,resume,stop,resize,building:()=>builtAs,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 try{
 const {createGame}=await import('./docs/test-module.mjs')
@@ -1076,7 +1080,7 @@ console.log('Connected floor plan, doors, '+spots.length+' trap sites, bullet co
  assert(L.useBuilding(v.id))
  const list=L.listBuildings()
  assert.deepEqual(list[0],{id:v.id,name:v.name,playable:true})
- assert(list.length>1&&list.slice(1).every(b=>b.playable===false),'a second ground may exist but must stay sealed')
+ assert(list.some(b=>b.id==='abbessberg'&&b.playable),'the vault must stand open now its coven is here')
 }
 for(let ent of entries){
  g.start(ent,0,[]);result=null;run(75)
@@ -1391,6 +1395,7 @@ console.log('Traversed nave → cloister → crypt → nave')
  walk(0,-10);g.aim(0,2.58,-12.23);g.fire();run(.2);assert(m.heart)
  walk(11.2,-20.7);assert(m.awakened&&m.count===3)
  for(const [lord,definition] of lords.entries()){
+  if(definition.building)continue // the Abbess haunts only her own ground; tested on the vault
   const ms=begin(lord),boss=g.monsters[7]
   assert(!ms.awakened&&ms.count===0&&ms.seals===0&&boss.sealed)
   g.hero.set(11.2,1.65,-20.7)
@@ -2084,4 +2089,62 @@ for(const hz of [30,60,120]){
  assert.deepEqual(g.walkable,layout)
  console.log('Sealed orders, live quarry, sun breaches, relic transport, blood tithe and layout resets passed')
 }
+// The Abbess haunts her own ground: wheel, canoness, sigils and shaft all
+// bite under the vault, and her flood finds a hunter standing too close.
+{
+ const L=await import('./docs/layout.js')
+ assert(L.useBuilding('abbessberg'))
+ const {createGame:ashore}=await import('./docs/test-module.mjs')
+ const g2=ashore({controls,pref:settings,sound(){},finish(){},onPause(){}})
+ const tick2=t=>{for(let i=0;i<Math.ceil(t*60)&&g2.params().playing;i++)cb(now+=1000/60)}
+ g2.start([-2.2,-.6],{...makeKit(0),tool:2,bonuses:{},contract:{seed:7,level:0,building:'abbessberg',required:['wheel','casket','shaft'],lord:5}},[])
+ const ms=g2.mission.state
+ assert.equal(ms.building,'abbessberg')
+ assert.equal(g2.horde.alive,0)
+ tick2(.05)
+ g2.hero.set(21.5,1.65,-6);tick2(.05);g2.mission.ring();tick2(.05)
+ assert(ms.wheel&&ms.cool>0,'the sluice wheel never turned')
+ g2.hero.set(11.5,1.65,-22);tick2(.05);assert(ms.carrying,'the canoness stayed in the vault')
+ g2.hero.set(-3.4,1.65,1);tick2(.05);assert(ms.casketDone,'the canoness never came to rest')
+ assert(g2.mission.targets.every(t=>t.g.visible))
+ g2.mission.shatter(g2.mission.targets[0]);g2.mission.shatter(g2.mission.targets[1]);tick2(.05)
+ assert(ms.shaft&&ms.count===3,'three orders did not close')
+ const drowned=g2.horde.spawn(42,-16)
+ g2.mission.tick(.01,9);assert(!drowned.live,'the shaft missed a thrall in the well')
+ g2.hero.set(29,1.65,-22);g2.mission.tick(.01,9);assert(ms.awakened,'the Abbess slept through the completion')
+ assert.equal(g2.monsters[7].kind,'The Abbess')
+ ms.next=0;g2.mission.tick(.01,9);tick2(2.2)
+ assert(g2.params().hp<100,'the flood never rose under the hunter')
+ g2.mission.escaped()
+ g2.hero.set(-2.2,1.65,-1.3);g2.mission.tick(.01,10)
+ assert(g2.mission.atExit(),'the grate did not open')
+ const {diagram}=await import('./docs/plan.js')
+ const svg=diagram({entry:0,selected:new Set(),mission:ms})
+ assert(svg.includes('CISTERN')&&svg.includes('SOUTH GRATE'),'rite map lost the vault or its drowned exit')
+ assert(g2.destroy())
+ assert.equal(L.currentMap(),'abbessberg')
+ L.useBuilding('vesper')
+ assert.equal(g.building(),'vesper')
+}
+console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft and the Abbess herself')
+ // Rebuilding for a different ground tears the old input set down: exactly
+ // one keyboard, pointer, visibility and resize live set remains per game.
+ {
+  const {createGame:again}=await import('./docs/test-module.mjs')
+  const g2=again({controls,pref:settings,sound(){},finish(){},onPause(){}})
+  const live=k=>handlers.get(k)?.size??0
+  assert.equal(live('keydown'),2,'two games, two keyboards')
+  assert.equal(live('doc:visibilitychange'),2)
+  g.destroy()
+  assert.equal(live('keydown'),1,'destroy left a stale keyboard')
+  assert.equal(live('doc:visibilitychange'),1)
+  events.keydown({code:'KeyE',preventDefault(){}})
+  events.keyup({code:'KeyE',preventDefault(){}})
+  assert.equal(live('keydown'),1,'an event re-registered a dead listener')
+  assert(g2.destroy())
+  assert.equal(live('keydown'),0)
+  assert.equal(live('resize'),0)
+  g=null
+ }
+ console.log('Ground rebuild teardown left exactly one live input set')
 }finally{unlinkSync('docs/test-module.mjs')}

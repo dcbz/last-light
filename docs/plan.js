@@ -1,46 +1,49 @@
 import {routeWalls} from './routes.js'
-import {rites,lords,hunts} from './contracts.js'
-import {boundaries,vaultPiers,cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,sconces} from './layout.js'
+import {rites,lords,huntStage} from './contracts.js'
+import {boundaries,vaultPiers,cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,sconces,currentMap} from './layout.js'
 const scale=7.4,X=x=>88+x*scale,Z=z=>293+z*scale
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
 const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="13" letter-spacing="1.6" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width=".35">'+str+'</text>'
 export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,gear}){
  let m=''
+ const vesper=currentMap()==='vesper'
  for(const [x,z,r,b] of floors){
   const i=sector((x+r)/2,(z+b)/2)
   m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18','#35211b','#24242e'][i])
  }
  for(const c of walls)if(!c.base)m+=rect(c.x,c.z,2*c.w,2*c.d,'#aa9e89')
- for(const c of routeWalls(mission?.seed))m+=rect(c.x,c.z,2*c.w,2*c.d,'#d6a06a')
- for(const [x,z,X,Z] of boundaries)m+=rect((x+X)/2,(z+Z)/2,X-x||.5,Z-z||.5,'#aa9e89')
- for(let i=0;i<13;i++)for(const [x,z] of [[18.5,-32],[19.4,11.5]])m+=rect(x+i*.72,z,.14,3.6,'#70614d')
- m+=label(12.5,-34.7,'LOWER CRYPT')+label(33.6,9.65,'TOWER')
- m+=rect(-10,0,.59,30,'#aa9e89')
- for(let s of [-1,1]){
-  for(let z=-12.5;z<=12.5;z+=5)m+=circle(4*s,z,5.9,'#938771')
-  for(const z of [-7.5,-2.5,2.5,7.5])m+=rect(s*2.18,z,2.28,.79,'#6b5843')
+ if(vesper)for(const c of routeWalls(mission?.seed))m+=rect(c.x,c.z,2*c.w,2*c.d,'#d6a06a')
+ if(vesper){
+  for(const [x,z,X,Z] of boundaries)m+=rect((x+X)/2,(z+Z)/2,X-x||.5,Z-z||.5,'#aa9e89')
+  for(let i=0;i<13;i++)for(const [x,z] of [[18.5,-32],[19.4,11.5]])m+=rect(x+i*.72,z,.14,3.6,'#70614d')
+  m+=label(12.5,-34.7,'LOWER CRYPT')+label(33.6,9.65,'TOWER')
+  m+=rect(-10,0,.59,30,'#aa9e89')
+  for(let s of [-1,1]){
+   for(let z=-12.5;z<=12.5;z+=5)m+=circle(4*s,z,5.9,'#938771')
+   for(const z of [-7.5,-2.5,2.5,7.5])m+=rect(s*2.18,z,2.28,.79,'#6b5843')
+  }
+  m+=rect(0,-12.3,6,2,'#88795e')
  }
- m+=rect(0,-12.3,6,2,'#88795e')
  for(const c of [...cover,...vaultPiers]){
   if(c.kind==='tree'){m+=circle(c.x,c.z,17,'#675949')+circle(c.x,c.z,12,'#272527')+circle(c.x,c.z,5,'#948574');continue}
   m+=rect(c.x,c.z,c.w*2,c.d*2,c.kind==='screen'||c.kind==='pier'?'#a0927a':'#715f50')
  }
- for(let z=-10;z<=10;z+=5){
+ if(vesper)for(let z=-10;z<=10;z+=5){
   const beam=lightPath(1.95,z,cover)
   m+=rect(-10,z,.68,3.1,'#ffae51')
   if(!hero)m+='<path stroke="#f6ac59" stroke-opacity=".68" stroke-dasharray="3 3" d="M'+X(-9.7)+' '+Z(z)+'H'+X(beam.end)+'"/>'
  }
  for(const [x,z] of sconces)m+=circle(x,z,2.35,'#ff9038')
- for(const [i,[x,z]] of [[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]],[4,[49,-22.1]],[5,[46,14.8]]]){
+ for(const [i,[x,z]] of (vesper?[[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]],[4,[49,-22.1]],[5,[46,14.8]]]:floors.map(([l,t,r,b],i)=>[i,[(l+r)/2,(t+b)/2]]))){
   const count=hero?enemies.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===i).length:0
-  const text=(i===2?'Upper crypt':i===4?'Foundry':names[i]).toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
+  const text=(vesper?(i===2?'Upper crypt':i===4?'Foundry':names[i]):names[i]).toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
   const w=text.length*.96+1.48
   m+=rect(x,z-.55,w,1.74,'#111418d9')+label(x,z,text,hero&&!count?'#99d9b3':'#fff3de')
  }
  m+='<path fill="#caaf88" d="M39 46l6-19 6 19-6-3z"/>'+label(-5.8,-31.3,'N')
  const markers=[]
- const hunt=hunts[mission?.level]||hunts[0]
+ const hunt=huntStage(mission?.building,mission?.level)
  if(hero&&mission){
   for(const id of mission.required||[]){
    const {x,z}=mission.waypoints?.[id]||rites[id]
@@ -56,7 +59,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  }else if(mission){
   const [x,z]=hunt.exit
   m+='<path d="M'+X(x)+' '+Z(z)+'m0 -10 10 10 -10 10 -10 -10Z" fill="none" stroke="#a5e7bc" stroke-width="2"/>'
-  m+=label(44,-32,'◇ EXIT   '+hunt.exitName.toUpperCase(),'#a5e7bc')
+  m+=label(vesper?44:x,vesper?-32:z,'◇ EXIT   '+hunt.exitName.toUpperCase(),'#a5e7bc')
  }
  for(const [x,z,name,show] of markers){
   if(!show)continue

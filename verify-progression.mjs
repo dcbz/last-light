@@ -219,8 +219,20 @@ console.log('Expanding shelves, drag swaps, loadout changes and 400 inventory tr
   seen.add(c.required.join(',')+c.lord)
   last=c
  }
- // C(11,3)-C(7,3) sets, each paired with one of five lords.
- assert.equal(Object.keys(rites).length,11)
- assert.equal(seen.size,130*lords.length)
+ // Vesper's eleven untagged rites, C(11,3)-C(7,3) sets, each with five lords.
+ assert.equal(Object.keys(rites).filter(k=>!rites[k].building||rites[k].building==='vesper').length,11)
+ assert.equal(seen.size,130*5)
+ last=null
+ const vault=new Set()
+ for(let i=0;i<4000;i++){
+  const c=rollContract(last,random,'abbessberg')
+  assert.equal(c.lord,5)
+  assert.equal(new Set(c.required).size,3)
+  assert(c.required.some(id=>['wheel','casket','shaft'].includes(id)))
+  if(last)assert.notDeepEqual(c.required,last.required)
+  vault.add(c.required.join(','))
+  last=c
+ }
+ assert.equal(vault.size,10)
 }
 console.log('All 650 assignments reached with no consecutive repeat of trio or lord')

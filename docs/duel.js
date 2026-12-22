@@ -29,13 +29,13 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   after=0
   state.chant=e.chant=span
   reach=lord===4?4.8+.8*phase:13
-  mark.copy(lord===1||lord>=3?e.g.position:hero)
+  mark.copy(lord===1||lord>=3&&lord!==5?e.g.position:hero)
   mark.y=floorY(mark.x,mark.z)
   axis.subVectors(hero,e.g.position).setY(0).normalize()
   if(!axis.lengthSq())axis.z=1
   if(lord===2&&repeat)axis.set(axis.z,0,-axis.x)
   state.warning=lords[lord].warning
-  sound(['curse','broodCall','stormCall','siphon','unsheathe'][lord],e);say(state.warning,1.35)
+  sound(['curse','broodCall','stormCall','siphon','unsheathe','broodCall'][lord],e);say(state.warning,1.35)
   opener=false
  }
  function wake(){
@@ -76,8 +76,8 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   const {lord}=state,phase=castPhase
   after=.8
   burst(mark,lord===2?2:3,30,2.15)
-  fx.smoke(mark,3.5,[0x891c12,0x52225d,0x22557a,0x376c20,0x794113][lord],.72)
-  sound(['burn','wings','thunderclap','drain','guillotine'][lord],mark);sound('thud',mark)
+  fx.smoke(mark,3.5,[0x891c12,0x52225d,0x22557a,0x376c20,0x794113,0x1d4a47][lord],.72)
+  sound(['burn','wings','thunderclap','drain','guillotine','pulse'][lord],mark);sound('thud',mark)
   if(lord===1){
    horde.brood(room,2+phase*2)
    if(flat(hero,mark)<3.1)damage(e,18+phase*2)
@@ -95,6 +95,10 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   }else if(lord===4){
    if(exposed)damage(e,32+phase*3)
    else say('Blades evaded',1)
+  }else if(lord===5){
+   // The Abbess drowns the ground you stand on; low water still finds you.
+   if(flat(hero,mark)<3.1)damage(e,20+phase*4)
+   if(phase>1)horde.brood(sector(hero.x,hero.z),phase)
   }else if(flat(hero,mark)<2.1)damage(e,26)
   // A fresh tell locks each follow-up to a new position. The Warden
   // turns the returning fault across the hunter's path.

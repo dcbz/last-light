@@ -10,39 +10,58 @@ export const rites={
  supplied:{label:'Recover the cache',map:'Cache',x:31.8,z:-9.82,room:3},
  heart:{label:'Shoot the altar heart',map:'Heart',x:0,z:-12.55,room:0},
  tower:{label:'Shoot the tower seals',map:'Seals',x:35,z:11.5,room:1},
- vault:{label:'Defend the tomb',map:'Tomb',x:11,z:-32,room:3}
+ vault:{label:'Defend the tomb',map:'Tomb',x:11,z:-32,room:3},
+ wheel:{label:'Turn the sluice wheel',map:'Sluice',x:23,z:-6,room:2,building:'abbessberg'},
+ casket:{label:'Return the drowned canoness',map:'Casket',x:11.5,z:-22,room:1,building:'abbessberg'},
+ shaft:{label:'Break the bell-cote sigils',map:'Sigils',x:42,z:-16,room:5,building:'abbessberg'}
 }
 export const lords=[
  {name:'The Cantor',warning:'Dodge the thorns',hp:380,color:0xff3217},
  {name:'The Widow',warning:'Flee the brood',hp:310,color:0xcf65ff},
  {name:'The Warden',warning:'Sidestep the storm',hp:455,color:0x80deff},
  {name:'The Leech',warning:'Break line of sight',hp:340,color:0x8aff64},
- {name:'The Headsman',warning:'Duck under the blades',hp:415,color:0xffa22d}
+ {name:'The Headsman',warning:'Duck under the blades',hp:415,color:0xffa22d},
+ {name:'The Abbess',warning:'Drown the candle',hp:395,color:0x7fd8c9,building:'abbessberg'}
 ]
-export function rollContract(last,random=Math.random){
- const choices=Object.keys(rites),sets=[]
+export function rollContract(last,random=Math.random,building='vesper'){
+ // Shared rites (the marked guard, a supply cache) fit any ground; the rest
+ // belong to the building that declared them.
+ const choices=Object.keys(rites).filter(k=>rites[k].building?rites[k].building===building:building==='vesper'||['quarry','supplied'].includes(k))
+ const anchor=building==='abbessberg'?['wheel','casket','shaft']:['tower','vault','forge','relic']
+ const sets=[]
  for(let i=0;i<choices.length;i++)for(let j=i+1;j<choices.length;j++)for(let k=j+1;k<choices.length;k++){
   const set=[choices[i],choices[j],choices[k]]
-  if(!set.some(id=>['tower','vault','forge','relic'].includes(id)))continue
+  if(!set.some(id=>anchor.includes(id)))continue
   if(last&&set.every(id=>last.required.includes(id)))continue
   sets.push(set)
  }
- const bosses=lords.map((_,i)=>i).filter(i=>i!==last?.lord)
- return {required:sets[Math.floor(random()*sets.length)],lord:bosses[Math.floor(random()*bosses.length)]}
+ // The Abbess keeps her own ground: the sealed build never shows Vesper's lords.
+ const keep=lords.map((_,i)=>i).filter(i=>building==='abbessberg'?lords[i].building==='abbessberg':!lords[i].building)
+ const bosses=keep.filter(i=>i!==last?.lord)
+ return {required:sets[Math.floor(random()*sets.length)],lord:(bosses.length?bosses:keep)[Math.floor(random()*(bosses.length||keep.length))]}
 }
 
 // Each hunt has its own route, encounter rules and extraction rewards.
+// Buildings override the geometry-bound fields; payouts stay shared.
 export const hunts=[
  {name:'Vespers',bounty:'stake',goal:3,rank:'Standard',arena:'Upper crypt',room:2,boss:[12.3,-21.8],exit:[0,14.42],exitName:'South doors',
   hp:1,bossHp:1,hit:1,tempo:1,pay:1,drops:2,points:1,odds:[0,0,54,34,10,2],
-  rule:'Three sealed orders. Escape through the south doors.'},
+  rule:'Three sealed orders. Escape through the south doors.',
+  buildings:{abbessberg:{name:'Compline',rule:'Three sealed orders. Escape through the south grate.',arena:'Salt cellar',room:4,boss:[29,-22],exit:[-2.2,-1.3],exitName:'South grate'}}},
  {name:'Iron Choir',bounty:'sun',goal:1,rank:'Veteran',arena:'Bell foundry',room:4,boss:[51,-17.4],exit:[36.3,11.6],exitName:'Bell tower',
   hp:1.17,bossHp:1.32,hit:1.18,tempo:1.15,pay:1.5,drops:3,points:2,odds:[0,0,0,65,29,6],
-  rule:'Each rite draws a pack. Escape up the tower.'},
+  rule:'Each rite draws a pack. Escape up the tower.',
+  buildings:{abbessberg:{name:'Salt Matins',rule:'Each rite draws a pack. Escape up the bell-cote stair.',arena:'Cistern',room:5,boss:[42,-19],exit:[42.4,-9],exitName:'Bell-cote stair'}}},
  {name:'Last Mass',bounty:'stake',goal:5,rank:'Nightmare',arena:'Nave',room:0,boss:[0,-9.7],exit:[9.2,-32],exitName:'Lower crypt',
   hp:1.32,bossHp:1.7,hit:1.35,tempo:1.28,pay:2,drops:4,points:3,odds:[0,0,0,0,80,20],
-  rule:'Eliminate all seven guards. Expect reinforcements. Escape into the lower crypt.'}
+  rule:'Eliminate all seven guards. Expect reinforcements. Escape into the lower crypt.',
+  buildings:{abbessberg:{name:'Drowned Prime',rule:'Eliminate all seven wardens. Expect reinforcements. Escape up the flood stair.',arena:'Great vault',room:1,boss:[11,-13],exit:[3.4,-28],exitName:'Flood stair'}}}
 ]
+export function huntStage(building,level){
+ const h=hunts[hunts[level]?level:0]
+ const over=building&&building!=='vesper'&&(h.buildings||{})[building]
+ return over?{...h,...over}:h
+}
 
 export function bountyText(hunt,stats){
  const action=hunt.bounty==='sun'?'Sunlight kill':'Hand stakes'

@@ -1,7 +1,7 @@
 import {ambushes} from './ambush.js'
 import {solidBox,hitSolid} from './solids.js'
 import {resetPatrol,patrol,faceHeading,gestureWeights} from './patrol.js'
-import {annex,floorY,heightAboveFloor,inside,sector,inTorchlight} from './layout.js'
+import {annex,floorY,heightAboveFloor,inside,sector,inTorchlight,floors,currentMap} from './layout.js'
 import * as T from './three.js'
 import {V,rand} from './scene.js'
 import {bats} from './bats.js'
@@ -108,6 +108,16 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  function perch(e,type){
   const p=e.g.position,s=e.side
   const room=sector(p.x,p.z)
+  if(currentMap()!=='vesper'){
+   // Other grounds ledge on the faces of their own room rectangle.
+   const [l,tt,r,b]=floors[room]||floors[0]
+   const w=Math.max(3,r-l),d=Math.max(3,b-tt)
+   if(type==='ceiling')return {point:new V(clamp(p.x,l+1.5,r-1.5),Math.min(4.2,tt+0)+3.4,clamp(p.z,tt+1.6,b-1.6)),normal:roof,type}
+   const east=p.x>(l+r)/2
+   const dz=Math.abs(p.z-(tt+b)/2)>w*.45
+   return {point:new V(east?r-1.05:l+1.05,3.3,clamp(p.z,tt+1.2,b-1.2)),
+    normal:dz?new V(0,0,p.z>(tt+b)/2?-1:1):new V(east?-1:1,0,0),type}
+  }
   if(room===5){
    // Stay inside the current bay. A sealed partition in the next bay
    // must not become an invisible shortcut through the maze.

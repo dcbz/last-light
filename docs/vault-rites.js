@@ -1,0 +1,197 @@
+import {duel} from './duel.js'
+import * as T from './three.js'
+import {V,PI,mesh,cyl,line,box,group,lit,std,glow,pool,compact} from './scene.js'
+import {lords,huntStage} from './contracts.js'
+import {sector} from './layout.js'
+import {openShaft} from './abbessberg.js'
+
+// The Abbessberg mission: three sealed orders under a drowned nunnery.
+// The sluice wheel tolls and stuns, the canoness rides home to the
+// vestibule stone, and the bell-cote sigils open a light shaft over the
+// cistern. The marked warden and the supply cache behave as they do in
+// St. Vesper. The interface mirrors ritual.js so game.js drives either.
+const near=(a,b,d)=>Math.hypot(a.x-b.x,a.z-b.z)<d
+export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters,horde,restore,stats}){
+ let hunt=huntStage('abbessberg',0)
+ const gate=new V(),arena=new V(),wheel=new V(22.9,1.68,-6)
+ const plinth=new V(11.5,1.15,-22),home=new V(-3.4,1.5,1),chest=new V(36,-16.5,0)
+ const state={},stone=std(0x767d84,.7),iron=std(0x30252a,.63,.38),brass=std(0xb6773e,.54,.44),gold=lit(0xffdf80),ruby=lit(0xff3034)
+ const g=group(scene,wheel.x,wheel.y,wheel.z)
+ for(let i=0;i<8;i++){
+  const a=i*PI/4
+  line(g,brass,[0,0,0],[.62*Math.sin(a),.62*Math.cos(a),0],.04)
+ }
+ cyl(g,iron,0,0,0,.15,.15,.24,12).rotation.x=PI/2
+ mesh(g,new T.TorusGeometry(.62,.05,8,36),brass)
+ compact(g)
+ const wheelHalo=glow(scene,wheel.x+.05,wheel.y,wheel.z-.2,0xff9427,2.2,2.2,.4)
+ const casket=group(scene,plinth.x,plinth.y,plinth.z)
+ box(casket,stone,0,.12,.26,.9,.24,.06)
+ box(casket,stone,0,.12,-.26,.9,.24,.06)
+ box(casket,stone,0,.12,0,.14,.3,.6)
+ for(let i=-1;i<=1;i++)box(casket,brass,i*.3,.16,.31,.08,.2,.02)
+ compact(casket)
+ glow(casket,0,.3,0,0x87dfff,.9,.5,.24)
+ const brand=group(scene)
+ for(let i=-1;i<=1;i++){
+  const x=i*.177
+  line(brand,gold,[x*.65,0,0],[x*1.28,i?.18:.31,0],.04,.006,6)
+  mesh(brand,new T.OctahedronGeometry(.052),ruby,x*1.28,i?.18:.31,0)
+ }
+ line(brand,gold,[-.134,0,0],[.134,0,0],.025)
+ compact(brand);glow(brand,0,.1,0,0xff5126,1.12,.73,.42)
+ const crate=group(scene,chest.x,1.36,chest.z)
+ box(crate,iron,0,.172,0,.95,.344,.57)
+ for(const s of [-1,1])box(crate,brass,.383*s,.178,0,.07,.36,.59)
+ compact(crate)
+ const crateGlow=glow(crate,0,.45,0,0x87dfff,.88,.54,.2)
+ const beam=pool(scene,42,-16,2.1,2.1,0xffe6b0,0)
+ const targets=[39.9,44.1].map((x,i)=>{
+  const s=group(scene,x,4.9,-16)
+  s.rotation.y=i?PI/2:-PI/2
+  const red=std(0xa31318,.31,.23);red.emissive.setHex(0xb50d00)
+  const gem=mesh(s,new T.OctahedronGeometry(.36),red)
+  gem.scale.set(.82,1.23,.82);gem.rotation.y=.46
+  for(const r of [.49,.55])mesh(s,new T.TorusGeometry(r,.027,6,36),brass)
+  compact(s)
+  return {id:'shaft',g:s,halo:glow(s,0,0,.12,0xff230f,2.7,2.7,.54),seal:true}
+ })
+ const boss=()=>enemies[7]
+ const fight=duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,boss)
+ function reset(contract){
+  hunt=huntStage('abbessberg',contract.level)
+  const [x,z]=hunt.exit
+  gate.set(x,1.3,z);arena.set(hunt.boss[0],1.25,hunt.boss[1])
+  Object.assign(state,{level:0,seed:undefined},contract,
+   {guards:0,shaft:false,seals:0,wheel:false,casket:false,casketDone:false,carrying:false,
+    supplied:false,quarry:false,count:0,awakened:false,escape:false,progress:0,cool:0,beat:3,waypoints:{}})
+  state.marked=enemies[(state.seed||1)%7]
+  for(const [id,p] of [['wheel',wheel],['casket',plinth],['shaft',targets[0].g.position],
+   ['supplied',chest],['quarry',state.marked.g.position]])state.waypoints[id]=p
+  const lord=lords[state.lord]||lords[5]
+  boss().kind=lord.name;boss().maxHp=Math.round(lord.hp*hunt.bossHp)
+  state.warning=lord.warning
+  for(const t of targets)t.g.visible=state.required.includes('shaft')
+  brand.visible=false
+  crate.visible=state.required.includes('supplied')
+  casket.visible=state.required.includes('casket')
+  fight.clear()
+  openShaft(false)
+  const e=boss();e.hp=0;e.g.visible=false;e.sealed=true;e.chant=0
+ }
+ function complete(id,p,message){
+  state[id]=true;sound('bless');burst(p,2,25,2.6);say(message,1.8)
+ }
+ function ring(){
+  if(state.cool>0||state.wheel&&state.required.includes('wheel'))return
+  state.wheel=true;state.cool=10;horde.toll()
+  sound('bell');burst(wheel,0,20,2.4);say('The sluice turns  ·  The vault is stunned',2)
+  for(const e of enemies)if(e.hp>0&&!e.ward&&e.state!=='down'&&sector(e.g.position.x,e.g.position.z)<3){
+   if(e.state==='swarm'){const p=new V();hunters.swarmCenter(e,p);hunters.reform(e,p)}
+   e.pin=4.4;e.stun=3.3
+  }
+ }
+ function shatter(t){
+  if(!t.g.visible)return
+  t.g.visible=false;burst(t.g.position,3,33,2.7);sound('glass')
+  if(state.required.includes('shaft')&&++state.seals===2){
+   state.shaft=true;openShaft(true);beam.material.opacity=.55
+   burst(new V(42,1.4,-16),2,45,3)
+   say('The bell-cote opens  ·  Light falls on the cistern',2.4)
+  }else if(state.required.includes('shaft'))say('Sigil broken  ·  '+state.seals+' / 2')
+ }
+ function escaped(){
+  state.escape=true;fight.clear()
+  sound('bell');sound('escape')
+  for(const e of enemies)if(e.hp>0){e.active=true;e.guard=9}
+  say('Thrall horde  ·  Run for the '+hunt.exitName.toLowerCase(),3.1)
+ }
+ function wake(){
+  const e=boss()
+  state.awakened=true;e.sealed=false;e.g.visible=true;e.hp=e.maxHp;e.active=true;fight.wake()
+  fx.smoke(arena,3.4,0x1d4a47,.93);burst(arena,3,36,1.61)
+  sound('cantor',e);say(e.kind+'  ·  '+state.warning,2.4)
+ }
+ function tick(dt,time){
+  const room=sector(hero.x,hero.z)
+  state.cool=Math.max(0,state.cool-dt)
+  wheelHalo.material.opacity=state.cool?.12:.36+.14*Math.sin(time*3)
+  if(state.required.includes('supplied')&&!state.supplied&&near(hero,chest,2.55)){
+   state.supplied=true;crate.visible=false;restore(true)
+   sound('bless');burst(chest,2,15,1.6);say('Cache  ·  Supplies and one gadget charge',2.3)
+  }
+  if(crate.visible)crateGlow.material.opacity=.19+.045*Math.sin(time*3.6)
+  if(state.required.includes('casket')&&!state.casketDone){
+   if(!state.carrying&&near(hero,plinth,1.7)){
+    state.carrying=true;state.waypoints.casket=home
+    say('The canoness rides with you  ·  To the vestibule stone',2.6)
+    sound('bell');horde.brood(1,5)
+   }
+   if(state.carrying){
+    casket.position.set(hero.x,1.32+.05*Math.sin(time*2.8),hero.z)
+    casket.rotation.y=Math.sin(time)*.12
+    if(near(hero,home,1.8)){
+     state.carrying=false;casket.visible=false
+     complete('casketDone',home,'The canoness rests  ·  Health and water restored')
+     restore()
+    }
+   }else state.waypoints.casket=plinth
+  }
+  if(state.required.includes('quarry')){
+   const p=state.marked.g.position
+   brand.visible=state.marked.hp>0&&state.marked.state!=='swarm'
+   brand.position.copy(p);brand.position.y+=state.marked.state==='down'?.84:2.44+.064*Math.cos(time*4)
+   brand.rotation.y=Math.atan2(hero.x-p.x,hero.z-p.z)
+   state.waypoints.quarry=p
+   if(state.marked.hp<=0&&!state.quarry)complete('quarry',p,'The marked warden is dead')
+  }
+  if(state.shaft)for(const e of horde.crowd)if(e.live&&Math.abs(e.g.position.x-42)<1.2&&Math.abs(e.g.position.z+16)<1.2){
+   horde.drop(e,'sun')
+  }
+  if(state.shaft)for(const f of enemies)if(f.hp>0&&Math.abs(f.g.position.x-42)<1.2&&Math.abs(f.g.position.z+16)<1.2&&f.state!=='swarm')
+   f.burning=Math.max(f.burning||0,.34)
+  const done=id=>id==='casket'?state.casketDone:state[id]
+  const count=state.required.reduce((n,key)=>n+Number(done(key)),0)
+  const previous=state.guards
+  state.guards=state.level===2?enemies.filter(e=>e.id!==7&&e.hp>0).length:0
+  if(count>state.count&&state.level)horde.brood(room,3+state.level*2)
+  if(count===3&&(state.count<3||previous&&!state.guards))
+   say(state.guards?'Break the ward  ·  Hunt the remaining wardens':'Rites complete  ·  Enter the '+hunt.arena.toLowerCase(),2.4)
+  state.count=count
+  if(count===3&&!state.guards&&!state.awakened&&room===hunt.room)wake()
+  if(state.awakened&&!state.escape)fight.tick(dt,time,room)
+  if((state.beat-=dt)<=0){
+   const chase=state.escape||state.awakened&&room===hunt.room
+   const close=horde.near||enemies.some(f=>f.hp>0&&f.active&&f.state!=='search'&&f.state!=='withdraw'&&Math.hypot(hero.x-f.g.position.x,hero.z-f.g.position.z)<9)
+   state.beat=chase?.68:close?1.05:1.45
+   sound(chase?'pursuit':close?'pulse':'choir')
+  }
+ }
+ function goal(){
+  if(state.escape)return ['Escape  ·  '+hunt.exitName,gate]
+  if(state.awakened)return ['Slay '+boss().kind,boss().g.position]
+  const done=id=>id==='casket'?state.casketDone:state[id]
+  const pending=state.required.filter(id=>!done(id))
+  if(!pending.length&&state.guards){
+   let t=null
+   for(const e of enemies)if(e.id!==7&&e.hp>0&&(!t||Math.hypot(hero.x-e.g.position.x,hero.z-e.g.position.z)<Math.hypot(hero.x-t.x,hero.z-t.z)))t=e.g.position
+   if(t)return ['Break the ward  ·  '+state.guards+' left',t]
+  }
+  if(!pending.length)return ['3/3  ·  Enter the '+hunt.arena.toLowerCase(),arena]
+  if(state.carrying)return [state.count+'/3  ·  Return the canoness',home]
+  if(state.required.includes('shaft')&&!state.shaft){
+   const live=targets.find(t=>t.g.visible)
+   if(live)return [state.count+'/3  ·  Break the bell-cote sigils '+state.seals+'/2',live.g.position]
+  }
+  const room=sector(hero.x,hero.z)
+  const score=id=>Math.hypot(hero.x-state.waypoints[id].x,hero.z-state.waypoints[id].z)+(sector(state.waypoints[id].x,state.waypoints[id].z)===room?-15:0)
+  const id=pending.reduce((a,b)=>score(a)<score(b)?a:b)
+  const label={wheel:'Turn the sluice wheel',casket:'Take the canoness',shaft:'Break the sigils '+state.seals+'/2',
+   quarry:'Slay the marked warden',supplied:'Recover the cache'}[id]
+  return [state.count+'/3  ·  '+label,state.waypoints[id]]
+ }
+ return {reset,tick,state,fight,goal,escaped,ring,bell:wheel,gate,targets,shatter,
+  splash(){},nearTomb:()=>false,nearFont:()=>false,
+  nearCord:()=>state.cool<=0&&Math.hypot(hero.x-wheel.x,hero.z-wheel.z)<2.1&&sector(hero.x,hero.z)===2,
+  atExit:()=>state.escape&&Math.hypot(hero.x-gate.x,hero.z-gate.z)<2.2}
+}

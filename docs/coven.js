@@ -447,7 +447,7 @@ function ashEffect(root){
  return front
 }
 export function vampire(scene,id,lord=0){
- const type=id===7?[3,2,1,0,1][lord]:[0,1,2,3,2,1,0][id],feral=type===1,widow=type===2,elder=type===3
+ const type=id===7?[3,2,1,0,1,3][lord]:[0,1,2,3,2,1,0][id],feral=type===1,widow=type===2,elder=type===3
  const tile=elder?2:feral?1:0
  const g=group(scene),torso=group(g,0,.88,0),rig=group(torso),legs=[],arms=[],zones=[]
  const zone=(bone,x,y,z,r,part='body')=>zones.push({bone,center:new V(x,y,z),r,part})
