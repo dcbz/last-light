@@ -27,8 +27,11 @@ document.fonts.load("500px Anton").then(()=>{
  for(let i=0;i<150;i++){ctx.globalAlpha=rnd()*.7;let x=rnd()*960,y=rnd()*942;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rnd()*100,y-10-rnd()*120);ctx.lineWidth=rnd()*1.6;ctx.stroke()}
 })
 for(let i=0;i<(handheld?14:45);i++){let e=document.createElement('i');e.style.cssText='left:'+Math.random()*95+'%;bottom:'+Math.random()*50+'%;width:'+(1+Math.random()*2)+'px;height:'+Math.random()*4+'px;animation-delay:-'+Math.random()*16+'s;animation-duration:'+(6+Math.random()*10)+'s';$('#ash').append(e)}
-const pref={subtitles:true,vol:65,music:65,sense:43,quality:1,motion:!handheld,lightning:!matchMedia('(prefers-reduced-motion: reduce)').matches}
+const pref={subtitles:true,vol:65,music:65,sense:43,quality:1,motion:!handheld,lightning:!matchMedia('(prefers-reduced-motion: reduce)').matches,vrTurn:1,vrSpeed:130}
 try{Object.assign(pref,JSON.parse(localStorage.getItem('lastLightSettings')))}catch{}
+// Use supported values even when the browser restores an older profile.
+if(pref.vrTurn!==0&&pref.vrTurn!==1)pref.vrTurn=1
+if(![90,130,180].includes(pref.vrSpeed))pref.vrSpeed=130
 let ac,master,playCue,soundtrack,rain,muted=false
 function audioInit(){
  if(!window.AudioContext)return
@@ -51,6 +54,13 @@ function sound(type,location){
 function volume(){if(master)master.gain.value=muted?0:pref.vol*.007;$('#audio use').setAttribute('href',muted||!pref.vol?'#mute':'#sound')}
 for(let key in pref){let el=$('#'+key),out=$('#'+key+'Out');if(el.type==='checkbox')el.checked=pref[key];else el.value=pref[key];if(out)out.value=pref[key]+'%'
  el.oninput=()=>{pref[key]=el.type==='checkbox'?el.checked:+el.value;if(out)out.value=el.value+'%';try{localStorage.setItem('lastLightSettings',JSON.stringify(pref))}catch{}if(key==='vol'){muted=false;volume();sound('ui')}else if(key==='music')soundtrack?.volume(pref.music);else if(state==='hideout')house.resize();else game?.resize()}}
+function syncTurnSpeed(){
+ const speed=$('#vrSpeed')
+ speed.disabled=pref.vrTurn!==1
+ speed.parentElement.hidden=speed.disabled
+}
+$('#vrTurn').addEventListener('input',syncTurnSpeed)
+syncTurnSpeed()
 volume()
 document.addEventListener('pointerdown',audioInit,{capture:true})
 document.addEventListener('visibilitychange',()=>{

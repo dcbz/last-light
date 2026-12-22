@@ -24,7 +24,14 @@ assert(read.sample(l,r,null,null,.12,true).load)
 assert(!read.sample(l,r,null,null,.12,true).load)
 assert(!read.sample(null,null,null,null,.12,true).held)
 l.buttons[1].pressed=false
-console.log('Holster selection, snap turn, magazine, bolt and shell transfer passed')
+// Smooth turning streams the stick at degrees per second.
+read.reset();read.setup({turn:1,speed:120})
+r.axes[2]=1
+assert(Math.abs(read.sample(l,r,null,null,.1,false,0.1).turn+120*Math.PI/180*.1)<1e-9)
+assert(Math.abs(read.sample(l,r,null,null,.1,false,0.05).turn+120*Math.PI/180*.05)<1e-9)
+assert.equal(read.sample(l,r,null,null,.1,false,.1).turn,-120*Math.PI/180*.1)
+r.axes[2]=0;assert.equal(read.sample(l,r,null,null,.1,false,.1).turn,0)
+console.log('Holster selection, snap turn, smooth turn, magazine, bolt and shell transfer passed')
 
 // Real game, rig, controller poses and frame loop. No XR device or GPU required.
 const ui={},calls=[],labels=[]
@@ -72,13 +79,15 @@ const renderer={
  render(scene,cam){
   scene.updateMatrixWorld()
   if(xr.isPresenting){
-   draws++
+   draws++;viewYaw=cam.parent.rotation.y
    head=cam.parent.localToWorld(eye.transform.position.clone())
   }
  }
 }
 const display={renderer,lens:{resize(){},render(){assert.fail('Monoscopic film in headset')}}}
-const game=createGame({display,pref:{quality:1,motion:true,sense:43},sound:id=>calls.push(id),onPause:()=>paused++})
+let viewYaw
+const pref={quality:1,motion:true,sense:43,vrTurn:0,vrSpeed:130}
+const game=createGame({display,pref,sound:id=>calls.push(id),onPause:()=>paused++})
 const launch=async session=>game.start([0,13],{
  primary:0,secondary:2,tool:1,trap:0,xrSession:session,
  contract:{lord:0,required:['bell','vault','font'],level:0,seed:102}
@@ -143,3 +152,35 @@ assert.equal(ui['#notice'].textContent,'')
 r.buttons[5].pressed=true;step()
 assert.equal(paused,2);assert.equal(callback,null);assert(!xr.isPresenting)
 console.log('Tracked viewpoint, joystick, weapon, manual reload, flask, gadget, swap, session exit, resume and restart passed')
+
+// Exercise the listener's actual pose, not just the input calculation.
+// One second at full tilt should produce the same turn on every device.
+r.buttons[5].pressed=false;pref.vrTurn=1
+const checkYaw=degrees=>assert(Math.abs(-viewYaw*180/Math.PI-degrees)<.0001,'Expected '+degrees+'°, got '+(-viewYaw*180/Math.PI))
+for(const [hz,speed] of [[60,90],[72,130],[90,180],[120,130],[144,90]]){
+ pref.vrSpeed=speed
+ const session=new Session()
+ await launch(session);step()
+ const pivot=head.clone()
+ r.axes[2]=1;step(hz,1000/hz);checkYaw(speed)
+ r.axes[2]=.18;step();checkYaw(speed)
+ r.axes[2]=-.595;step(hz,1000/hz);checkYaw(speed/2)
+ r.axes[2]=0;step();checkYaw(speed/2)
+ assert(head.distanceTo(pivot)<.001)
+ await session.end()
+}
+pref.vrSpeed=130
+const resumed=new Session()
+await launch(resumed);step()
+r.axes[2]=1
+const missing=resumed.inputSources.shift()
+step(45);checkYaw(0)
+resumed.inputSources.unshift(missing);step();checkYaw(0)
+r.axes[2]=0;step()
+r.axes[2]=1;step(9);checkYaw(13)
+resumed.visibilityState='hidden';step(2,1000)
+resumed.visibilityState='visible';step(1,900);checkYaw(13)
+r.axes[2]=0;step()
+r.axes[2]=-1;step(9);checkYaw(0)
+await resumed.end()
+console.log('Smooth turning at 60–144 Hz, head pivot, dead zone and tracking recovery passed')

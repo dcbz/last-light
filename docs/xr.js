@@ -1,7 +1,7 @@
 import * as T from './three.js'
 import {V,PI,mesh,group,box,oval,cyl,line,std,lit,compact} from './scene.js'
 import {floorY} from './layout.js'
-import {pockets,pocket,trackedInput} from './xr-input.js'
+import {pockets,pocket,trackedInput,stickCenter} from './xr-input.js'
 
 // A single XR session uses the existing cathedral, actors, guns and physics.
 // Never put the monoscopic post-processing targets in the headset.
@@ -79,7 +79,7 @@ function gearModel(parent){
 
 const up=new V(0,1,0),local=new V(),delta=new V(),angles=new T.Euler(0,0,0,'YXZ')
 const ammoModel=['mag','bolt','shell']
-export function headset(renderer,scene,rig,arsenal){
+export function headset(renderer,scene,rig,arsenal,pref){
  const xr=renderer.xr,input=trackedInput()
  const root=group(scene),camera=new T.PerspectiveCamera(75,1,.045,80)
  root.add(camera)
@@ -135,10 +135,15 @@ export function headset(renderer,scene,rig,arsenal){
  let session=null,onExit,initial,tracking,referenceY,turn,look,beltYaw,oldTone,oldShadows
  let leftPad,rightPad,focused,held,near,braced,lastWeapon
  root.visible=false
+ // A held thumbstick must not spin a paused player or snap the view
+ // on the first frame after an overlay closes or a controller reconnects.
+ let waitForCenter=false
+ function suspendTurn(){waitForCenter=true}
  const active=()=>session&&session.visibilityState!=='hidden'&&session.visibilityState!=='visible-blurred'
  function ended(){
   if(!session)return
   const fn=onExit
+  session.removeEventListener('visibilitychange',suspendTurn)
   onExit=null;session.removeEventListener('end',ended);session=null
   root.visible=false;input.reset()
   for(const [o,m] of originals)o.material=m
@@ -159,6 +164,8 @@ export function headset(renderer,scene,rig,arsenal){
  }
  async function enter(s,yaw,exit){
   session=s;onExit=exit;initial=true;tracking=braced=false;held=near=lastWeapon=null
+  waitForCenter=false
+  input.setup({turn:pref?.vrTurn,speed:pref?.vrSpeed})
   oldTone=renderer.toneMapping;oldShadows=renderer.shadowMap.autoUpdate
   // Local tracking works seated or standing. First valid pose establishes
   // the hunter's height. All subsequent crouching and leaning are physical.
@@ -168,6 +175,7 @@ export function headset(renderer,scene,rig,arsenal){
    await xr.setSession(s)
    if(!xr.isPresenting||xr.getSession()!==s)throw Error('Headset disconnected during setup')
    s.addEventListener('end',ended)
+   s.addEventListener('visibilitychange',suspendTurn)
    renderer.toneMapping=T.ACESFilmicToneMapping
    renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
    root.traverse(fill)
@@ -175,9 +183,9 @@ export function headset(renderer,scene,rig,arsenal){
    root.visible=true;turn=yaw
   }catch(e){stop();throw e}
  }
- function poll(frame,hero,moveBy,allowMove){
+ function poll(frame,hero,moveBy,allowMove,dt=1/90){
   const space=xr.getReferenceSpace(),pose=active()&&frame?.getViewerPose(space)
-  if(!pose){input.reset();tracking=false;return false}
+  if(!pose){input.reset();tracking=false;suspendTurn();return false}
   const transform=pose.transform
   eye.copy(transform.position);head.quaternion.copy(transform.orientation)
   head.position.copy(eye)
@@ -218,12 +226,14 @@ export function headset(renderer,scene,rig,arsenal){
   near=leftPad?atBelt('left'):null
   const swap=rightPad?atBelt('right'):null
   const distance=leftPad&&rightPad?left.position.distanceTo(ghost.position):Infinity
-  const controls=input.sample(leftPad,rightPad,near,swap,distance,!!rightPad&&lastWeapon!=null)
+  const controls=input.sample(leftPad,rightPad,near,swap,distance,!!rightPad&&lastWeapon!=null,dt)
   held=controls.held
-  turn+=controls.turn
+  focused=!!(leftPad&&rightPad)
+  if(!focused)waitForCenter=true
+  else if(Math.abs(rightPad.axes[2]||0)<=stickCenter)waitForCenter=false
+  if(!waitForCenter)turn+=controls.turn
   root.rotation.y=turn
   headRotation.multiplyQuaternions(root.quaternion,head.quaternion)
-  focused=!!(leftPad&&rightPad)
   return controls
  }
  function pose(hero,id,other,motion){

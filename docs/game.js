@@ -415,7 +415,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  async function enterVR(session){
   // Prime the storm's separate shadow texture before Three owns the headset framebuffer.
   weather(renderer,0,hero,false,sound)
-  vr=tracked??=headset(renderer,scene,rig,arsenal)
+  vr=tracked??=headset(renderer,scene,rig,arsenal,pref)
   try{
    await vr.enter(session,yaw,()=>{vr=null;pause()})
    if(vr)resume()
@@ -998,7 +998,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  }
  function updateFrame(now,xrFrame){
  let dt=clamp((now-last)*.001,0,.05);last=now
- const input=vr?.poll(xrFrame,hero,moveBy,!gameOver&&!victim&&!grip.enemy)
+ const input=vr?.poll(xrFrame,hero,moveBy,!gameOver&&!victim&&!grip.enemy,dt)
  if(vr){
   if(!input){held=false;return}
   if(!vr.ready){

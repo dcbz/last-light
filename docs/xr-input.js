@@ -14,19 +14,28 @@ export function pocket(point,right=false){
  return nearest
 }
 export const transferCount=(id,clip,reserve,capacity)=>Math.max(0,Math.min(reserve,capacity-clip,id===2?1:capacity))
-const axis=v=>Math.sign(v||0)*Math.max(0,(Math.abs(v||0)-.19)/.81)
+export const stickCenter=.19
+const axis=v=>Math.sign(v||0)*Math.max(0,(Math.min(1,Math.abs(v||0))-stickCenter)/(1-stickCenter))
 const button=(pad,n)=>!!pad?.buttons[n]?.pressed
 // Edge-trigger grips prevent a single motion or a held trigger from
 // consuming several shells, flasks or tool charges.
 export function trackedInput(){
- let old=0,snapped=false,held=null,armed=false
+ let old=0,snapped=false,held=null,armed=false,smooth=false,rate=130*Math.PI/180
  const out={}
  function reset(){old=0;held=null;armed=snapped=false}
- function sample(l,r,leftPocket,rightPocket,distance,canLoad){
+ // turn 0 keeps the 30° snaps, turn 1 streams the stick as degrees
+ // per second. Settings changes apply on the next sample.
+ function setup(o={}){smooth=o.turn===1;rate=(o.speed??130)*Math.PI/180}
+ function sample(l,r,leftPocket,rightPocket,distance,canLoad,dt=1/90){
   const x=r?.axes[2]||0
   out.turn=0
-  if(Math.abs(x)<.35)snapped=false
-  if(Math.abs(x)>.72&&!snapped){out.turn=-Math.sign(x)*Math.PI/6;snapped=true}
+  if(smooth){
+   if(Math.abs(x)>stickCenter)out.turn=-axis(x)*rate*dt
+  }
+  else{
+   if(Math.abs(x)<.35)snapped=false
+   if(Math.abs(x)>.72&&!snapped){out.turn=-Math.sign(x)*Math.PI/6;snapped=true}
+  }
   const bits=+button(l,1)|button(l,0)<<1|button(r,1)<<2|button(r,4)<<3|
    button(l,4)<<4|button(r,5)<<5|button(l,3)<<6|button(r,0)<<7
   const edge=bits&~old
@@ -44,5 +53,5 @@ export function trackedInput(){
   out.held=held;out.use=edge&2&&held!=='ammo'?held:null
   return out
  }
- return {reset,sample}
+ return {reset,sample,setup}
 }

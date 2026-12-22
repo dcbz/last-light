@@ -259,12 +259,12 @@ From this directory, run `python3 -m http.server 8031 --directory docs --bind 12
 
 Use **Settings → WebXR** to check availability. In a supported headset browser, select **Begin in VR** on the assault plan or at the hideout gate. The normal **Begin assault** button always launches flat play. Plan and equip on the browser screen before entering VR. The headset mode requires two tracked controllers and uses a right-handed layout.
 
-[See the belt and reload positions](docs/vr-belt.webp) in a simulated headset view. Look down to find the labelled holsters. The first tracked pose sets your height. Crouch and lean physically.
+[See the belt and reload positions](docs/vr-belt.webp) in a simulated headset view. Look down to find the labelled holsters. In **Settings → WebXR · VR controls**, choose smooth turning at 90°, 130° or 180° per second, or 30° snap turns. Your choice saves in this browser. If tracking is interrupted, center the stick before turning again. The first tracked pose sets your height. Crouch and lean physically.
 
 | Control | Action |
 | --- | --- |
 | Left stick / click | Move / sprint |
-| Right stick | Snap turn 30° |
+| Right stick | Turn smoothly by default. Adjust stick tilt for finer turns, or select 30° snap turning. |
 | Right trigger | Fire where the gun points. Bring your free hand under the barrel to brace. |
 | Right grip at right hip | Exchange the active and holstered weapons |
 | Left grip at ammo pouch | Carry a magazine, bolt or shell to the loading ring. Repeat for each shotgun shell. |
