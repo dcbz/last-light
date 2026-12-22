@@ -46,6 +46,18 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  compact(crate)
  const crateGlow=glow(crate,0,.45,0,0x87dfff,.88,.54,.2)
  const beam=pool(scene,42,-16,2.1,2.1,0xffe6b0,0)
+ // The shaft itself: a column of drowned daylight once the sigils break.
+ const shaftLight=mesh(scene,new T.CylinderGeometry(.62,.95,5.6,24,1,true),
+  new T.MeshBasicMaterial({color:0xfff0c4,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}),42,2.6,-16)
+ // Her crown of drowned candles ring the cellar arena, lit only for the duel.
+ const candles=group(scene,29,0,-22)
+ for(let i=0;i<9;i++){
+  const a=i*PI/4.5
+  cyl(candles,stone,2.1*Math.sin(a),.42,2.1*Math.cos(a),.07,.09,.84,7)
+  glow(candles,.02*Math.sin(a),.9,.02*Math.cos(a),0x8ff0e0,.5,.62,.28).material.opacity=0
+ }
+ compact(candles)
+ candles.visible=false
  const targets=[39.9,44.1].map((x,i)=>{
   const s=group(scene,x,4.9,-16)
   s.rotation.y=i?PI/2:-PI/2
@@ -73,6 +85,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
   state.warning=lord.warning
   for(const t of targets)t.g.visible=state.required.includes('shaft')
   brand.visible=false
+  candles.visible=false;shaftLight.material.opacity=0
   crate.visible=state.required.includes('supplied')
   casket.visible=state.required.includes('casket')
   fight.clear()
@@ -95,7 +108,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
   if(!t.g.visible)return
   t.g.visible=false;burst(t.g.position,3,33,2.7);sound('glass')
   if(state.required.includes('shaft')&&++state.seals===2){
-   state.shaft=true;openShaft(true);beam.material.opacity=.55
+   state.shaft=true;openShaft(true);beam.material.opacity=.55;shaftLight.material.opacity=.16
    burst(new V(42,1.4,-16),2,45,3)
    say('The bell-cote opens  ·  Light falls on the cistern',2.4)
   }else if(state.required.includes('shaft'))say('Sigil broken  ·  '+state.seals+' / 2')
@@ -109,6 +122,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  function wake(){
   const e=boss()
   state.awakened=true;e.sealed=false;e.g.visible=true;e.hp=e.maxHp;e.active=true;fight.wake()
+  candles.visible=hunt.room===4
   fx.smoke(arena,3.4,0x1d4a47,.93);burst(arena,3,36,1.61)
   sound('cantor',e);say(e.kind+'  ·  '+state.warning,2.4)
  }
@@ -116,6 +130,8 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
   const room=sector(hero.x,hero.z)
   state.cool=Math.max(0,state.cool-dt)
   wheelHalo.material.opacity=state.cool?.12:.36+.14*Math.sin(time*3)
+  if(state.shaft)shaftLight.scale.setScalar(1+.02*Math.sin(time*1.7))
+  if(candles.visible)for(const s of candles.children)if(s.material)s.material.opacity=.35+.25*Math.sin(time*5+s.position.x*9)
   if(state.required.includes('supplied')&&!state.supplied&&near(hero,chest,2.55)){
    state.supplied=true;crate.visible=false;restore(true)
    sound('bless');burst(chest,2,15,1.6);say('Cache  ·  Supplies and one gadget charge',2.3)
