@@ -35,7 +35,7 @@ Each hunt reshuffles doorways between the original wings and carves routes throu
 
 Eleven objectives include a moving guard, a relic to carry back, two sunlight breaches and a blood offering. Each trio includes a trip to the tower, lower crypt, foundry or labyrinth. Five lords can appear on any difficulty. The 130 valid trios give 650 possible trio and boss pairings. The next deployment excludes the last trio and the last lord.
 
-WebXR assaults now support two tracked controllers with right-handed aiming, a belt of weapons and supplies, manual reloads, tool use and physical stake thrusts. Turning streams the right stick smoothly by default, with a snap option and speed steps in **Settings → WebXR · VR controls**. Planning stays on the browser screen. Physical headset testing, adjustable holster placement and left-handed controls are future work.
+WebXR assaults now support two tracked controllers with right-handed aiming, a belt of weapons and supplies, manual reloads, tool use, physical stake thrusts and two-handed weapon grips. Turning streams the right stick smoothly by default, with a snap option and speed steps in **Settings → WebXR · VR controls**. Planning stays on the browser screen. Physical headset testing, adjustable holster placement and left-handed controls are future work.
 
 ### Gear rolls and bounties
 

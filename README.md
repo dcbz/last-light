@@ -265,7 +265,7 @@ Use **Settings → WebXR** to check availability. In a supported headset browser
 | --- | --- |
 | Left stick / click | Move / sprint |
 | Right stick | Turn smoothly by default. Adjust stick tilt for finer turns, or select 30° snap turning. |
-| Right trigger | Fire where the gun points. Bring your free hand under the barrel to brace. |
+| Right trigger | Fire where the gun points. Rest your free left hand on the weapon and squeeze its grip to steady your aim with both hands; the barrel follows the line of your arms. Release to free the hand. |
 | Right grip at right hip | Exchange the active and holstered weapons |
 | Left grip at ammo pouch | Carry a magazine, bolt or shell to the loading ring. Repeat for each shotgun shell. |
 | Left grip at belt, then left trigger | Draw and use holy water, a stake or the selected gadget. Release grip to stow. |
@@ -280,7 +280,7 @@ GitHub Pages serves the `docs/` directory on `main`. After changing JavaScript o
 
 ## Verification
 
-Run `node verify-routes.mjs` to check the real navigation grid and geometry across 1,024 seeded layouts. Run `node verify-xr.mjs` to test simulated tracking, weapon handling, manual reloads, item use, smooth and snap turning, motion stake thrusts and session recovery.
+Run `node verify-routes.mjs` to check the real navigation grid and geometry across 1,024 seeded layouts. Run `node verify-xr.mjs` to test simulated tracking, weapon handling, manual reloads, item use, smooth and snap turning, motion stake thrusts, two-handed weapon grips and session recovery.
 
 Run `node verify-progression.mjs` for save migration, item rolls, bounty targeting, shop limits, tempering, death losses and inventory transfers. The gameplay simulations cover all fifteen hunt and lord pairings, the foundry seal, extraction paths and equipment traits.
 

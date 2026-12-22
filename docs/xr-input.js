@@ -23,13 +23,13 @@ const cockAt=-.55,stabAt=1.4
 // Edge-trigger grips prevent a single motion or a held trigger from
 // consuming several shells, flasks or tool charges.
 export function trackedInput(){
- let old=0,snapped=false,held=null,armed=false,smooth=false,rate=130*Math.PI/180,cocked=false
+ let old=0,snapped=false,held=null,armed=false,smooth=false,rate=130*Math.PI/180,cocked=false,gripped=false
  const out={stab:false}
- function reset(){old=0;held=null;armed=snapped=cocked=false}
+ function reset(){old=0;held=null;gripped=false;armed=snapped=cocked=false}
  // turn 0 keeps the 30° snaps, turn 1 streams the stick as degrees
  // per second. Settings changes apply on the next sample.
  function setup(o={}){smooth=o.turn===1;rate=(o.speed??130)*Math.PI/180}
- function sample(l,r,leftPocket,rightPocket,distance,canLoad,dt=1/90,thrust=0){
+ function sample(l,r,leftPocket,rightPocket,distance,canLoad,dt=1/90,thrust=0,forend=Infinity){
   const x=r?.axes[2]||0
   out.turn=0
   if(smooth){
@@ -54,6 +54,13 @@ export function trackedInput(){
   out.load=held==='ammo'&&armed&&distance<.164&&canLoad
   if(out.load)held=null
   out.held=held;out.use=edge&2&&held!=='ammo'?held:null
+  // A squeeze at the weapon's forend joins both hands and holds while the
+  // button stays down, because a two-handed weapon swings its own grip
+  // point around. The same squeeze at the belt draws an item instead,
+  // and any carried item or belt contact frees the left hand again.
+  if(!(bits&1)||held!=null||leftPocket!=null)gripped=false
+  else if(gripped||(edge&1&&forend<.165))gripped=true
+  out.grip=gripped
   out.stab=false
   if(held==='stake'&&dt>0){
    if(thrust<cockAt)cocked=true

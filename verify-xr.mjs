@@ -41,7 +41,24 @@ read.reset();l.buttons[1].pressed=true
 assert(!read.sample(l,r,'stake',null,.3,true,1/90,3).stab)
 l.buttons[1].pressed=false
 assert(!read.sample(l,r,null,null,.3,true,1/90,-2).stab)
-console.log('Holster selection, snap turn, smooth turn, stake thrust, magazine, bolt and shell transfer passed')
+// Weapon grip: a squeeze at the forend joins both hands and holds while
+// the button stays down, even as the swing moves the grip point away.
+read.reset();l.buttons[1].pressed=false
+assert(!read.sample(l,r,null,null,.9,true,1/90,0,.1).grip)
+l.buttons[1].pressed=true
+assert(read.sample(l,r,null,null,.9,true,1/90,0,.1).grip)
+assert(read.sample(l,r,null,null,.9,true,1/90,0,.4).grip)
+assert(!read.sample(l,r,'water',null,.9,true,1/90,0,.4).grip)
+// Belt contact broke the hold; re-engaging takes a fresh squeeze.
+assert(!read.sample(l,r,null,null,.9,true,1/90,0,.4).grip)
+l.buttons[1].pressed=false
+assert(!read.sample(l,r,null,null,.9,true,1/90,0,.1).grip)
+// A hand drawing from the belt never grips, and carrying keeps it free.
+read.reset();l.buttons[1].pressed=true
+assert.equal(read.sample(l,r,'water',null,.9,true).held,'water')
+assert(!read.sample(l,r,null,null,.9,true,1/90,0,.1).grip)
+l.buttons[1].pressed=false;read.reset()
+console.log('Holster selection, snap turn, smooth turn, stake thrust, weapon grip, magazine, bolt and shell transfer passed')
 
 // Real game, rig, controller poses and frame loop. No XR device or GPU required.
 const ui={},calls=[],labels=[]
@@ -61,7 +78,7 @@ Object.assign(globalThis,{
  document:{createElement:()=>new Element,createElementNS:()=>new Element,addEventListener(){},querySelector:s=>ui[s]??=new Element}
 })
 const {createGame}=await import('./docs/game.js')
-const {Vector3,Quaternion}=await import('./docs/three.js')
+const {Vector3,Quaternion,Scene,Group}=await import('./docs/three.js')
 const pose=(x,y,z)=>({transform:{position:new Vector3(x,y,z),orientation:new Quaternion()}})
 const eye=pose(0,1.4,0),left=pose(-.14,1.17,-.46),right=pose(.19,1.25,-.37)
 const source=(handedness,gamepad,space)=>({handedness,gamepad,targetRayMode:'tracked-pointer',gripSpace:space,targetRaySpace:space})
@@ -211,3 +228,48 @@ r.axes[2]=0;step()
 r.axes[2]=-1;step(9);checkYaw(0)
 await resumed.end()
 console.log('Smooth turning at 60–144 Hz, head pivot, dead zone and tracking recovery passed')
+
+// The real xr.js geometry path with stub weapons: the secondary grip
+// joins both hands, steers the barrel along the arm line and releases.
+const {headset}=await import('./docs/xr.js')
+const stage=new Scene(),rig2=new Scene()
+const guns=[0,1,2].map(()=>({g:new Group(),flash:{},dot:{},halo:{},glint:{},setTracked(){}}))
+const vr2=headset(renderer,stage,rig2,guns,{quality:1,vrTurn:0,vrSpeed:130})
+const hero=new Vector3(0,1.65,13)
+const idle=()=>{for(const p of [l,r]){for(const b of p.buttons)b.pressed=false;p.axes.fill(0)}}
+const moveBy=(p,x,z)=>{p.x+=x;p.z+=z}
+idle();eye.transform.position.set(0,1.4,0)
+left.transform.position.set(-.14,1.17,-.46);right.transform.position.set(.19,1.25,-.37)
+const third=new Session()
+await vr2.enter(third,0,()=>{})
+assert(!vr2.poll(frame,hero,moveBy,true,1/90).grip)
+vr2.pose(hero,0,2,{lift:0,drift:0,kick:0})
+assert(!vr2.braced)
+const ray=q=>new Vector3(0,0,-1).applyQuaternion(q.clone())
+const f0=ray(vr2.rayRotation)
+// Rest the free left hand on the modelled forend and squeeze.
+const rp=right.transform.position
+left.transform.position.set(rp.x-.043,rp.y+.04,rp.z-.314)
+l.buttons[1].pressed=true
+assert(vr2.poll(frame,hero,moveBy,true,1/90).grip)
+vr2.pose(hero,0,2,{lift:0,drift:0,kick:0})
+assert(vr2.braced&&vr2.gripped)
+// Pull the front hand aside: the blended barrel follows the arm line.
+left.transform.position.x+=.4
+assert(vr2.poll(frame,hero,moveBy,true,1/90).grip)
+vr2.pose(hero,0,2,{lift:0,drift:0,kick:0})
+const f1=ray(vr2.rayRotation)
+assert(f1.x>f0.x+.25,'the aim should follow the left hand, got '+f1.x)
+// Release: one hand again, back along the original line.
+l.buttons[1].pressed=false
+assert(!vr2.poll(frame,hero,moveBy,true,1/90).grip)
+vr2.pose(hero,0,2,{lift:0,drift:0,kick:0})
+assert(Math.abs(ray(vr2.rayRotation).x-f0.x)<.02)
+// Squeezing at the belt still draws an item instead of gripping.
+idle();left.transform.position.set(-.04,.91,-.388)
+assert(!vr2.poll(frame,hero,moveBy,true,1/90).grip)
+l.buttons[1].pressed=true
+const drawn=vr2.poll(frame,hero,moveBy,true,1/90)
+assert.equal(drawn.held,'stake');assert(!drawn.grip)
+vr2.stop()
+console.log('Secondary grip engagement, two-handed aim line, release and belt priority passed')

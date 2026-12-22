@@ -78,8 +78,9 @@ function gearModel(parent){
 }
 
 const up=new V(0,1,0),local=new V(),delta=new V(),angles=new T.Euler(0,0,0,'YXZ')
-const vel=new V(),fwd=new V()
+const vel=new V(),fwd=new V(),handLine=new V(),zero=new V()
 const prevGrip=new V()
+const basis=new T.Matrix4(),two=new T.Quaternion(),qi=new T.Quaternion()
 const ammoModel=['mag','bolt','shell']
 export function headset(renderer,scene,rig,arsenal,pref){
  const xr=renderer.xr,input=trackedInput()
@@ -135,7 +136,7 @@ export function headset(renderer,scene,rig,arsenal,pref){
  const prev=new V(),eye=new V(),origin=new V(),rayRotation=new T.Quaternion(),headRotation=new T.Quaternion()
  const gripPoints={left:new V(),right:new V()}
  let session=null,onExit,initial,tracking,referenceY,turn,look,beltYaw,oldTone,oldShadows
- let leftPad,rightPad,focused,held,near,braced,lastWeapon,gripKnown
+ let leftPad,rightPad,focused,held,near,braced,gripped,lastWeapon,gripKnown
  root.visible=false
  // A held thumbstick must not spin a paused player or snap the view
  // on the first frame after an overlay closes or a controller reconnects.
@@ -165,7 +166,7 @@ export function headset(renderer,scene,rig,arsenal,pref){
   current.end().catch(()=>{})
  }
  async function enter(s,yaw,exit){
-  session=s;onExit=exit;initial=true;tracking=braced=false;held=near=lastWeapon=null
+  session=s;onExit=exit;initial=true;tracking=braced=gripped=false;held=near=lastWeapon=null
   gripKnown=false;waitForCenter=false
   input.setup({turn:pref?.vrTurn,speed:pref?.vrSpeed})
   oldTone=renderer.toneMapping;oldShadows=renderer.shadowMap.autoUpdate
@@ -228,6 +229,9 @@ export function headset(renderer,scene,rig,arsenal,pref){
   near=leftPad?atBelt('left'):null
   const swap=rightPad?atBelt('right'):null
   const distance=leftPad&&rightPad?left.position.distanceTo(ghost.position):Infinity
+  // Distance to the last posed secondary grip on the weapon, updated by
+  // pose each frame. Left squeeze here joins both hands instead of drawing.
+  const forend=leftPad&&right.visible?left.position.distanceTo(grip):Infinity
   // Forward hand speed drives the motion stake. Grip poses are raw room
   // scale, so walking never registers while a deliberate thrust does.
   let thrust=0
@@ -236,8 +240,8 @@ export function headset(renderer,scene,rig,arsenal,pref){
    thrust=vel.dot(fwd.set(0,0,-1).applyQuaternion(head.quaternion))
   }else gripKnown=false
   if(leftPad){prevGrip.copy(gripPoints.left);gripKnown=true}
-  const controls=input.sample(leftPad,rightPad,near,swap,distance,!!rightPad&&lastWeapon!=null,dt,thrust)
-  held=controls.held
+  const controls=input.sample(leftPad,rightPad,near,swap,distance,!!rightPad&&lastWeapon!=null,dt,thrust,forend)
+  held=controls.held;gripped=controls.grip
   focused=!!(leftPad&&rightPad)
   if(!focused)waitForCenter=true
   else if(Math.abs(rightPad.axes[2]||0)<=stickCenter)waitForCenter=false
@@ -261,12 +265,21 @@ export function headset(renderer,scene,rig,arsenal,pref){
   const g=gun.g
   g.rotation.set(motion.lift,motion.drift,0,'YXZ')
   g.position.set(-.02,.105,.14+.028*motion.kick)
+  if(gripped){
+   // Both hands on the weapon: the barrel points along the line from
+   // the rear hand through the forend, blended so the right hand leads.
+   handLine.subVectors(left.position,right.position).applyQuaternion(qi.copy(right.quaternion).invert())
+   if(handLine.lengthSq()>.01){
+    basis.lookAt(zero,handLine.setLength(1),up)
+    g.quaternion.slerp(two.setFromRotationMatrix(basis),.55)
+   }
+  }
   grip.set(-.03,-.084,-.59).multiplyScalar(.77).applyQuaternion(g.quaternion).add(g.position)
   grip.applyQuaternion(right.quaternion).add(right.position)
-  braced=!!(focused&&!held&&grip.distanceTo(left.position)<.165)
+  braced=!!(focused&&(!held||gripped)&&grip.distanceTo(left.position)<.165)
   ghost.position.set(0,id===1?.09:-.15,-.403).multiplyScalar(.77).applyQuaternion(g.quaternion).add(g.position).applyQuaternion(right.quaternion).add(right.position)
   ghost.quaternion.multiplyQuaternions(right.quaternion,g.quaternion)
-  ghost.visible=right.visible&&held==='ammo'
+  ghost.visible=right.visible&&!!(held==='ammo'||gripped)
   for(const [name,item] of Object.entries(gear)){
    const key=ammoModel.includes(name)?'ammo':name
    const use=key!=='ammo'||name===ammoModel[id]
@@ -281,13 +294,13 @@ export function headset(renderer,scene,rig,arsenal,pref){
  function render(world,objective,angle,metres,notice,status){
   const degrees=Math.round(T.MathUtils.radToDeg(Math.atan2(Math.sin(angle),Math.cos(angle)))/5)*5
   const bearing=Math.abs(degrees)<10?'◆':(degrees<0?'◀ ':'▶ ')+Math.abs(degrees)+'°'
-  const help=held==='ammo'?'Bring ammo to the glowing ring':held==='stake'?'Draw back and thrust to stab':held?'Left trigger · '+held:near?'Grip · '+near:braced?'Braced':'Look down for belt · A push · X trap · B exit'
+  const help=held==='ammo'?'Bring ammo to the glowing ring':held==='stake'?'Draw back and thrust to stab':held?'Left trigger · '+held:gripped?'Both hands · release the left grip':near?'Grip · '+near:braced?'Braced':'Look down for belt · A push · X trap · B exit'
   hud.write([objective+'   '+bearing+'   '+metres,status,focused?notice||help:'Paused · Connect both tracked controllers'])
   renderer.clear()
   renderer.render(world,camera)
  }
  return {enter,stop,poll,pose,render,origin,rayRotation,headRotation,
-  get ready(){return focused},get yaw(){return turn+look},get braced(){return braced},
+  get ready(){return focused},get yaw(){return turn+look},get braced(){return braced},get gripped(){return gripped},
   get leftPosition(){return left.getWorldPosition(local)},
   get leftRotation(){return offhand.getWorldQuaternion(leftRot)}}
 }
