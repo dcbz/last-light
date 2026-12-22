@@ -477,6 +477,9 @@ b[data-tier]{color:var(--grade);font-weight:500}
 #locker #odds{font-size:13px}
 #training>p{margin:16px 0}
 #skills>div{padding:clamp(18px,4.3dvh,50px) 0}
+#skills .spec{padding:12px 0 14px 22px;border-bottom-color:#ffffff14}
+#skills .spec strong{font-size:clamp(15px,1.2vw,19px)}
+#skills .spec p{font-size:14px}
 .ranks{display:flex;max-width:220px;gap:6px;margin-top:16px}
 .ranks i{height:5px;flex:1;background:#ffffff22}
 .ranks i.lit{background:var(--brass)}

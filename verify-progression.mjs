@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {hunter,buy,buyCase,settle,slots,bonuses,train,risk,odds,price,casePrice,restock,unlocked,sell,temper,fee,band,perks,traits,inventory} from './docs/progression.js'
+import {hunter,buy,buyCase,settle,slots,bonuses,train,choose,trainSpec,risk,odds,price,casePrice,restock,unlocked,sell,temper,fee,band,perks,traits,inventory} from './docs/progression.js'
 import {arrange,transfer,item,code} from './docs/storage.js'
 import {kit} from './docs/gear.js'
 import {hunts,rollContract,rites,lords} from './docs/contracts.js'
@@ -55,6 +55,7 @@ console.log('Fixed stock, case caps, per-copy rolls, equipment, sales, tempering
  assert(!unlocked(rich,2))
  for(const [level,stage] of hunts.entries()){
   assert.equal(stage.odds.reduce((a,b)=>a+b),100)
+  rich.streak=0 // the exact cash below is the unchained payout; chains have their own block
   const reward=settle(rich,load,{...success,level,focus:3,[stage.bounty]:stage.goal},random)
   assert(reward.bounty.traits.recycle);assert.equal(reward.bounty.id,6);assert.equal(reward.loot.length,stage.drops+1)
   assert.equal(new Set(reward.loot.map(p=>p.id)).size,reward.loot.length)
@@ -84,6 +85,70 @@ console.log('Fixed stock, case caps, per-copy rolls, equipment, sales, tempering
  assert(!train(rich,1));assert.equal(bonuses(copy(rich),load).heal,15)
 }
 console.log('Difficulty rewards, bounty targeting, unlocks, trait pools and talent limits passed')
+// Escaping in a row chains the payout; dying breaks it.
+{
+ const h=hunter({cash:100000}),pay=hunts[0].pay
+ for(const [n,chain] of [0,1,2,3,4,4].entries()){
+  assert.equal(h.streak,n)
+  const r=settle(h,load,{...success,level:0},()=>0)
+  assert.equal(r.chain,chain*.1)
+  assert.equal(r.cash,Math.floor(2250*pay/4*(1+chain*.1)))
+ }
+ assert.equal(h.streak,6)
+ const dead=settle(h,load,{...stats,level:0},()=>0.999)
+ assert.equal(dead.chain,0);assert.equal(dead.cash,Math.floor(1000/12))
+ assert.equal(h.streak,0)
+}
+console.log('Consecutive escape chain payout passed')
+// Branching specializations: gate, permanence, point costs and bonuses.
+{
+ const p=hunter({points:3})
+ assert(!choose(p,0,0))
+ for(let i=0;i<3;i++)assert(train(p,0))
+ assert(!train(p,0));assert.equal(p.ranks[0],3)
+ assert(choose(p,0,0))
+ assert(!choose(p,0,1)) // the choice is permanent
+ assert.equal(p.spec[0],0);assert.equal(p.specRanks[0],0)
+ assert(!trainSpec(p,0)) // needs points
+ p.points=15
+ for(let i=0;i<3;i++)assert(trainSpec(p,0))
+ assert(!trainSpec(p,0))
+ assert.equal(p.points,12)
+ let b=bonuses(copy(p),load)
+ assert.equal(b.steady,21);assert.equal(b.swap,0);assert.equal(b.reload,24)
+ for(const i of[1,2])for(let r=0;r<3;r++)assert(train(p,i))
+ assert(choose(p,1,1)&&choose(p,2,1))
+ for(const i of[1,2])for(let r=0;r<3;r++)assert(trainSpec(p,i))
+ assert.equal(p.points,0)
+ b=bonuses(copy(p),load)
+ assert.equal(b.armor,6);assert.equal(b.heal,15) // Bulwark: no Vital strike
+ assert.equal(b.strike,0)
+ assert.equal(b.hurl,0);assert.equal(b.wind,24) // Second wind
+ assert.equal(b.struggle,36)
+ const q=hunter({points:18})
+ for(const i of[0,1,2])for(let r=0;r<3;r++)assert(train(q,i))
+ assert(choose(q,0,1)&&choose(q,1,0)&&choose(q,2,0))
+ for(const i of[0,1,2])for(let r=0;r<3;r++)assert(trainSpec(q,i))
+ b=bonuses(copy(q),load)
+ assert.equal(b.swap,36);assert.equal(b.steady,0)
+ assert.equal(b.heal,27);assert.equal(b.strike,18) // Vital strike
+ assert.equal(b.hurl,.75);assert.equal(b.wind,0) // Breakaway
+}
+console.log('Talent branches, permanent choice, specialization ranks and bonuses passed')
+// Older saves load with no specializations; corrupt fields fall back.
+{
+ const old=hunter({version:2,gear:{}})
+ assert.deepEqual(old.spec,[-1,-1,-1]);assert.deepEqual(old.specRanks,[0,0,0])
+ assert.equal(old.streak,0);assert.equal(bonuses(old,{primary:0,secondary:2,tool:2,trap:1}).steady,0)
+ const v2=hunter({version:2,serial:1,gear:{},spec:[1,-1,0],specRanks:[2,0,1]})
+ assert.deepEqual(v2.spec,[1,-1,0]);assert.deepEqual(v2.specRanks,[2,0,1])
+ const bad=hunter({version:3,serial:1,gear:{},spec:[5,-1],specRanks:[9,0,0]})
+ assert.deepEqual(bad.spec,[-1,-1,-1]);assert.deepEqual(bad.specRanks,[0,0,0])
+ const kept=hunter(JSON.parse(JSON.stringify(v2)))
+ assert.deepEqual(kept.spec,v2.spec);assert.deepEqual(kept.specRanks,v2.specRanks)
+ assert.equal(kept.version,3)
+}
+console.log('Specialization save compatibility passed')
 {
  const stash=inventory.map(()=>Array(6).fill(0)),worn=inventory.map(()=>0)
  for(const [id,t] of [[0,1],[2,2],[3,3],[6,4],[9,5],[1,4]]){

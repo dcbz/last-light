@@ -13,7 +13,7 @@ The goal is a campaign of planned vampire hunts, playable solo or in co-op. St. 
 ## Persistent progression
 
 - **Equipment** — Hunters buy basic supplies and earn rare equipment through successful assaults. Individual traits let them build around the way they fight.
-- **Talents** — Each player has a talent tree. Players spend points earned from successful missions to develop their hunter over time.
+- **Talents** — Each player has a talent tree. Players spend points earned from successful missions to develop their hunter over time. Maxing a talent line at rank 3 unlocks a choice of two permanent specializations, each trainable to rank 3 of its own.
 
 ### Playable solo campaign
 
@@ -27,7 +27,7 @@ The chapter house is the home base. Inspect and equip weapons, visit the supply 
 
 Survive Veteran to unlock Nightmare. The table shows a generated route, the extraction point and your chosen bounty. Deploy to reveal the three rites. The lord is revealed at the summoning. The higher difficulties also increase enemy health, damage and boss casting speed.
 
-A hunt scores 100 per vampire, 5 per thrall, 10 per headshot, 150 per rite, 400 for killing the lord and 500 for extracting. Escape pays a quarter of the score in dollars times the contract multiplier. Death pays a twelfth of the score, with no multiplier, talent points or drops. Round payouts down. Quick Hands, Fortitude and Iron Will each have three ranks for faster reloads, more healing from hand stakes and quicker escapes from bites.
+A hunt scores 100 per vampire, 5 per thrall, 10 per headshot, 150 per rite, 400 for killing the lord and 500 for extracting. Escape pays a quarter of the score in dollars times the contract multiplier, plus a chain bonus that grows 10% per hunt escaped in a row, up to +40%; dying resets the chain. Death pays a twelfth of the score, with no multiplier, chain, talent points or drops. Round payouts down. Quick Hands, Fortitude and Iron Will each have three ranks for faster reloads, more healing from hand stakes and quicker escapes from bites. Training a line to rank 3 forces a permanent specialization choice: Steady hands or Swift swaps, Vital strike or Bulwark, Breakaway or Second wind. Specialization ranks cost one point each, up to three.
 
 ### Replayable hunts and VR
 
@@ -63,7 +63,7 @@ The optional bounty adds one extra drop of the selected loadout model. Extract a
 ### Next campaign milestones
 
 1. Add a standalone level beyond St. Vesper with a distinct coven, objectives and extraction route. Let hunters choose the building at the hideout table.
-2. Expand the three talent lines into branching specializations. Tune rewards and risk across consecutive levels.
+2. ~~Expand the three talent lines into branching specializations. Tune rewards and risk across consecutive levels.~~ Done: each line branches at rank 3 into two permanent specializations with their own three ranks, and consecutive escapes pay a growing chain bonus. Remaining: revisit the branch values after more playtesting, and consider a fourth talent line if point income outgrows the current three.
 3. Add co-op planning and shared hunts with persistent player inventories and individual reward rolls.
 
 ## Endgame boss hunt
@@ -74,5 +74,5 @@ Dedicate one map to an exceptionally large and difficult boss fight. The encount
 
 - How many players can join a co-op hunt?
 - How should the solo payouts and case drops work for a co-op team?
-- Which specializations should unlock after the initial three ranks?
+- Which specializations should unlock after the initial three ranks? Answered for now: two branches per existing line, chosen at rank 3 and trainable to rank 3. Extra lines or deeper tiers are still open.
 - What makes the endgame boss fight distinct, and how should its difficulty scale for solo hunters and teams?

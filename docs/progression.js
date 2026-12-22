@@ -6,9 +6,12 @@ export const price=[0,100,250],risk=[0,15,20,25,30,35]
 export const resale=[0,30,75,150,300,600],casePrice=200,odds=[0,52,38,10,0,0]
 export const inventory=[...guns,{name:'Hunter armor'},...tools,...snares].map(item=>item.name)
 export const talents=[
- ['Quick hands','Reload 8% faster per rank'],
- ['Fortitude','Recover 5 more health per hand stake per rank'],
- ['Iron will','Break holds 12% faster per rank']
+ ['Quick hands','Reload 8% faster per rank',
+  [['Steady hands','While aimed, reload 7% faster per rank'],['Swift swaps','Weapon swaps settle 12% faster per rank']]],
+ ['Fortitude','Recover 5 more health per hand stake per rank',
+  [['Vital strike','Hand stakes heal 4 more and shield 6 more per rank'],['Bulwark','Take 2% less damage per rank']]],
+ ['Iron will','Break holds 12% faster per rank',
+  [['Breakaway','A freed attacker reels 0.25 s longer per rank'],['Second wind','Escaping a hold restores 8 health per rank']]]
 ]
 export const slots=load=>[load.primary,load.secondary,3,4+load.tool,8+load.trap]
 export const saveKey='lastLightHunter1'
@@ -79,8 +82,12 @@ function valid(p){
 export function hunter(data={}){
  const h={gear:{},serial:1,worn:inventory.map(()=>0),positions:[],cash:data?.cash===undefined?300:count(data.cash),
   ranks:talents.map((_,i)=>Math.min(3,count(data?.ranks?.[i]))),points:count(data?.points),
-  wins:hunts.map((_,i)=>count(data?.wins?.[i])),level:0,stock:[],version:2}
- if(data?.version===2){
+  spec:[-1,-1,-1],specRanks:[0,0,0],streak:count(data?.streak),
+  wins:hunts.map((_,i)=>count(data?.wins?.[i])),level:0,stock:[],version:3}
+ if(data?.version>=2){
+  h.spec=[0,1,2].map(i=>data.spec?.[i]===0||data.spec?.[i]===1?data.spec[i]:-1)
+  h.specRanks=[0,1,2].map(i=>Math.min(3,count(data.specRanks?.[i])))
+  for(const i of[0,1,2])if(h.spec[i]<0)h.specRanks[i]=0
   h.serial=Math.max(1,count(data.serial))
   for(const p of Object.values(data.gear||{})){
    if(!valid(p)||!count(p.key)||p.key<100||p.key%100!==code(p.id,p.t))continue
@@ -114,10 +121,15 @@ export function hunter(data={}){
  return h
 }
 export function worn(h,id){return h.gear[h.worn[id]]}
+// Branch ranks read as [left,right]; only the chosen path contributes.
+const branch=(h,i)=>h.spec?.[i]===0||h.spec?.[i]===1?[h.spec[i]?0:h.specRanks[i],h.spec[i]?h.specRanks[i]:0]:[0,0]
 export function bonuses(h,load){
  const [a,b,vest,tool,trap]=slots(load),stat=id=>value(id,worn(h,id)?.stat||0)
- return {damage:{[a]:stat(a),[b]:stat(b)},armor:stat(vest),duration:stat(tool),
-  mine:trap===8?stat(trap):0,stake:trap===9?stat(trap):0,reload:8*h.ranks[0],heal:5*h.ranks[1],struggle:12*h.ranks[2],
+ const [steady,swap]=branch(h,0),[vital,wall]=branch(h,1),[hurl,wind]=branch(h,2)
+ return {damage:{[a]:stat(a),[b]:stat(b)},armor:stat(vest)+2*wall,duration:stat(tool),
+  mine:trap===8?stat(trap):0,stake:trap===9?stat(trap):0,reload:8*h.ranks[0],
+  heal:5*h.ranks[1]+4*vital,strike:6*vital,steady:7*steady,swap:12*swap,hurl:.25*hurl,wind:8*wind,
+  struggle:12*h.ranks[2],
   weapons:{[a]:worn(h,a)?.traits,[b]:worn(h,b)?.traits},...worn(h,vest)?.traits,...worn(h,tool)?.traits,...worn(h,trap)?.traits}
 }
 export const fee=[0,60,140,300,650,1200]
@@ -159,6 +171,18 @@ export function train(h,id){
  h.points--;h.ranks[id]++
  return true
 }
+// A talent line at full rank may commit to one of its two branches. The
+// choice is free and permanent; specialization ranks then cost points.
+export function choose(h,line,branch){
+ if(!talents[line]||h.ranks[line]<3||h.spec[line]>=0||branch!==0&&branch!==1)return false
+ h.spec[line]=branch
+ return true
+}
+export function trainSpec(h,line){
+ if(!talents[line]||h.spec[line]<0||!h.points||h.specRanks[line]>=3)return false
+ h.points--;h.specRanks[line]++
+ return true
+}
 function award(h,random,weights,source,id=pick(inventory.length,random)){
  let draw=random()*100,t=1
  while(t<5&&draw>=weights[t])draw-=weights[t++]
@@ -174,11 +198,13 @@ export function settle(h,load,stats,random=Math.random){
  const score=stats.kills*100+stats.thralls*5+stats.heads*10+(stats.rites||0)*150+
   (stats.bossSlain?400:0)+(stats.escaped?500:0)
  const level=hunts[stats.level]?stats.level:0,hunt=hunts[level]
- const cash=Math.floor(score*(stats.escaped?hunt.pay/4:1/12))
+ // Escaping without dying builds a chain worth 10% per escape, to four.
+ const chain=stats.escaped?Math.min(4,h.streak)*.1:0
+ const cash=Math.floor(score*(stats.escaped?hunt.pay/4*(1+chain):1/12))
  const lost=[],loot=[]
  let bounty=null
  if(stats.escaped){
-  h.wins[level]++;h.points+=hunt.points
+  h.wins[level]++;h.points+=hunt.points;h.streak++
   const types=inventory.map((_,id)=>id)
   if(stats[hunt.bounty]>=hunt.goal&&Number.isInteger(stats.focus)&&slots(load)[stats.focus]!=null){
    const id=slots(load)[stats.focus]
@@ -191,6 +217,7 @@ export function settle(h,load,stats,random=Math.random){
    loot.push(award(h,random,hunt.odds,'hunt',id))
   }
  }else{
+  h.streak=0
   for(const id of slots(load)){
    const p=worn(h,id)
    if(p&&random()*100<risk[p.t]){
@@ -199,5 +226,5 @@ export function settle(h,load,stats,random=Math.random){
   }
  }
  h.cash+=cash;restock(h,random)
- return {score,cash,loot,lost,bounty,points:stats.escaped?hunt.points:0,unlocked:stats.escaped&&level===1&&h.wins[level]===1}
+ return {score,cash,chain,loot,lost,bounty,points:stats.escaped?hunt.points:0,unlocked:stats.escaped&&level===1&&h.wins[level]===1}
 }

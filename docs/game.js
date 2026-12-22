@@ -199,12 +199,15 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   const e=grip.enemy
   if(e&&!gameOver){
    if(grip.effort>=1||e.hp<=0||e.wet||e.pin||e.stun||e.state==='down'){
+    const freed=grip.effort>=1
     if(e.hp>0&&e.state!=='down'){
      e.savePose();e.rising=.44;e.state='rush';e.clock=e.duration=2
-     e.stun=1.18;e.wait=1.5;e.cooldown=3;e.flinch=e.hidden=false
+     e.stun=Math.max(e.stun,1.18+(freed?bonuses.hurl||0:0))
+     e.wait=1.5;e.cooldown=3;e.flinch=e.hidden=false
      const p=e.g.position,d=new V().subVectors(p,hero).setY(0).normalize()
      for(let i=0;i<14;i++)moveHunter(p,d.x*.08,d.z*.08,.28)
     }
+    if(freed)hp=Math.min(100,hp+(bonuses.wind||0))
     nextGrab=stats.time+10;grip.reset(true);sound('push');sound('thud',e)
    }else if(stats.time>=nextBite)bite(e)
   }
@@ -422,11 +425,11 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   }catch(e){vr=null;throw e}
  }
  function swap(){change(weaponId===loadout.primary?loadout.secondary:loadout.primary)}
- function change(n){if(n===weaponId||gameOver||stab||n!==loadout.primary&&n!==loadout.secondary)return;weaponId=n;reload=0;swapTime=.36;fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
+ function change(n){if(n===weaponId||gameOver||stab||n!==loadout.primary&&n!==loadout.secondary)return;weaponId=n;reload=0;swapTime=.36*(1-(bonuses.swap||0)/100);fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
  function reloadNow(){
  if(vr)return
  let id=weaponId;if(stab||reload>0||ammo[id]===guns[id].cap||!reserve[id]||gameOver)return
- const speed=(bonuses.reload||0)+(gear.left?bonuses.surge||0:0)
+ const speed=(bonuses.reload||0)+(gear.left?bonuses.surge||0:0)+(aiming?bonuses.steady||0:0)
  reload=reloadLength=guns[id].reload*(1-speed/100);sound(id===1?'nock':'reload')
  }
  function kill(e,how){
@@ -435,7 +438,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  stats.kills++;stats[how]++
  if(how==='stake'){
   hp=Math.min(100,hp+15+(bonuses.heal||0))
-  shield=Math.max(shield,bonuses.reprisal||0)
+  shield=Math.max(shield,(bonuses.reprisal||0)+(bonuses.strike||0))
   if(bonuses.recycle&&stats.stake%bonuses.recycle===0)gear.resupply()
  }
  e.flock.cloud.visible=false;e.g.visible=true
@@ -976,7 +979,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    const i=weaponId,n=transferCount(i,ammo[i],reserve[i],guns[i].cap)
    if(n){
     ammo[i]+=n;reserve[i]-=n
-    fireWait=Math.max(fireWait,.14*(1-((bonuses.reload||0)+(gear.left?bonuses.surge||0:0))/100))
+    fireWait=Math.max(fireWait,.14*(1-((bonuses.reload||0)+(gear.left?bonuses.surge||0:0)+(aiming?bonuses.steady||0:0))/100))
     sound(i===1?'nock':'reload');say('Loaded  ·  '+ammo[i]+' / '+reserve[i],.65)
    }else say(reserve[i]?'Already loaded':'No ammunition left')
   }

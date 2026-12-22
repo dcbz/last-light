@@ -1,4 +1,4 @@
-import {grades,price,risk,inventory,casePrice,odds,talents,slots,hunter,saveKey,bonuses,buy,buyCase,train,settle,effect,restock,worn,perks,value,unit,band,fee,temper,sell,resale,unlocked} from './progression.js'
+import {grades,price,risk,inventory,casePrice,odds,talents,slots,hunter,saveKey,bonuses,buy,buyCase,train,choose,trainSpec,settle,effect,restock,worn,perks,value,unit,band,fee,temper,sell,resale,unlocked} from './progression.js'
 import {arrange,transfer,slotNames,fits,item,code,pageSize} from './storage.js'
 import {name,icon,grade,details} from './item-info.js'
 
@@ -72,10 +72,22 @@ export function locker(load,save,planning,brief){
   }
   if(section==='storage')shelves()
   if(section==='shop')shop()
-  if(section==='training')$('#skills').innerHTML=talents.map(([title,desc],i)=>
-   '<div><div><strong>'+title+'</strong><p>'+desc+'</p><div class="ranks" aria-label="Rank '+ranks[i]+' of 3">'+
-   [1,2,3].map(r=>'<i class="'+(r<=ranks[i]?'lit':'')+'"></i>').join('')+'</div></div><button data-train="'+i+'" '+
-   (!profile.points||ranks[i]===3?'disabled':'')+'>'+(ranks[i]===3?'Max rank':'Train · 1 PT')+'</button></div>').join('')
+  if(section==='training'){
+   const pips=n=>[1,2,3].map(r=>'<i class="'+(r<=n?'lit':'')+'"></i>').join('')
+   $('#skills').innerHTML=talents.map(([title,desc,branches],i)=>{
+    const spec=profile.spec[i],sr=profile.specRanks[i]
+    const rank='<div><div><strong>'+title+'</strong><p>'+desc+'</p><div class="ranks" aria-label="Rank '+ranks[i]+' of 3">'+
+     pips(ranks[i])+'</div></div><button data-train="'+i+'" '+
+     (!profile.points||ranks[i]===3?'disabled':'')+'>'+(ranks[i]===3?'Max rank':'Train · 1 PT')+'</button></div>'
+    if(ranks[i]<3)return rank+'<div class="spec"><small class="baseHint">Rank 3 unlocks a specialization</small></div>'
+    if(spec<0)return rank+branches.map(([bt,bd],k)=>'<div class="spec"><div><strong>'+bt+'</strong><p>'+bd+
+     '</p></div><button data-choose="'+i+':'+k+'">Choose</button></div>').join('')
+    return rank+'<div class="spec"><div><strong>'+branches[spec][0]+'</strong><p>'+branches[spec][1]+
+     '</p><div class="ranks" aria-label="Specialization rank '+sr+' of 3">'+pips(sr)+
+     '</div></div><button data-spec="'+i+'" '+(!profile.points||sr===3?'disabled':'')+'>'+
+     (sr===3?'Max rank':'Train · 1 PT')+'</button></div>'
+   }).join('')
+  }
   summary()
  }
  function update(text){
@@ -242,6 +254,12 @@ export function locker(load,save,planning,brief){
   }else if('train' in d){
    const i=+d.train
    if(train(profile,i))update(talents[i][0]+' advanced to rank '+ranks[i])
+  }else if('choose' in d){
+   const [i,k]=d.choose.split(':').map(Number)
+   if(choose(profile,i,k))update(talents[i][2][k][0]+' chosen · permanent')
+  }else if('spec' in d){
+   const i=+d.spec
+   if(trainSpec(profile,i))update(talents[i][2][profile.spec[i]][0]+' advanced to rank '+profile.specRanks[i])
   }else if(b.id==='closeLocker')dialog.close()
   else if(b.id==='basePlan'){dialog.close();if(!planning())brief()}
   else if(pinned&&'cell' in pinned.dataset&&('slot' in d||'cell' in d&&!('key' in d)))move(ref(pinned),ref(b))
@@ -277,7 +295,7 @@ export function locker(load,save,planning,brief){
   if(loot.length)page=Math.floor(cells.indexOf(loot[0].key)/pageSize)
   const line=loot.length?loot.map(p=>'<button class="reward" data-tier="'+p.t+'" data-reward="'+p.key+'">'+icon(p.id)+'<span>'+piece(p)+'<small>'+(p===result.bounty?'Bounty · ':'')+perks(p).map(a=>a[0]).join(' · ')+'</small></span>›</button>').join(''):
    lost.length?'Lost · '+lost.map(piece).join(', '):'No equipment lost'
-  $('#payout').innerHTML='<strong>'+score+' points &nbsp; +$'+cash+(points?' &nbsp; +'+points+' talent PT':'')+'</strong>'+
+  $('#payout').innerHTML='<strong>'+score+' points &nbsp; +$'+cash+(result.chain?' &nbsp; +'+Math.round(result.chain*100)+'% chain':'')+(points?' &nbsp; +'+points+' talent PT':'')+'</strong>'+
    (result.unlocked?'<p>Nightmare unlocked · Last Mass</p>':'')+'<div>'+line+'</div>'
  }
  function level(i){
