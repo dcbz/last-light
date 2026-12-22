@@ -17,16 +17,19 @@ export const transferCount=(id,clip,reserve,capacity)=>Math.max(0,Math.min(reser
 export const stickCenter=.19
 const axis=v=>Math.sign(v||0)*Math.max(0,(Math.min(1,Math.abs(v||0))-stickCenter)/(1-stickCenter))
 const button=(pad,n)=>!!pad?.buttons[n]?.pressed
+// Metres per second along the view's forward axis. A deliberate stab
+// draws the hand back first, so one push cannot repeat-fire.
+const cockAt=-.55,stabAt=1.4
 // Edge-trigger grips prevent a single motion or a held trigger from
 // consuming several shells, flasks or tool charges.
 export function trackedInput(){
- let old=0,snapped=false,held=null,armed=false,smooth=false,rate=130*Math.PI/180
- const out={}
- function reset(){old=0;held=null;armed=snapped=false}
+ let old=0,snapped=false,held=null,armed=false,smooth=false,rate=130*Math.PI/180,cocked=false
+ const out={stab:false}
+ function reset(){old=0;held=null;armed=snapped=cocked=false}
  // turn 0 keeps the 30° snaps, turn 1 streams the stick as degrees
  // per second. Settings changes apply on the next sample.
  function setup(o={}){smooth=o.turn===1;rate=(o.speed??130)*Math.PI/180}
- function sample(l,r,leftPocket,rightPocket,distance,canLoad,dt=1/90){
+ function sample(l,r,leftPocket,rightPocket,distance,canLoad,dt=1/90,thrust=0){
   const x=r?.axes[2]||0
   out.turn=0
   if(smooth){
@@ -51,6 +54,11 @@ export function trackedInput(){
   out.load=held==='ammo'&&armed&&distance<.164&&canLoad
   if(out.load)held=null
   out.held=held;out.use=edge&2&&held!=='ammo'?held:null
+  out.stab=false
+  if(held==='stake'&&dt>0){
+   if(thrust<cockAt)cocked=true
+   if((out.stab=cocked&&thrust>stabAt))cocked=false
+  }else cocked=false
   return out
  }
  return {reset,sample,setup}

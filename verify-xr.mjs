@@ -31,7 +31,17 @@ assert(Math.abs(read.sample(l,r,null,null,.1,false,0.1).turn+120*Math.PI/180*.1)
 assert(Math.abs(read.sample(l,r,null,null,.1,false,0.05).turn+120*Math.PI/180*.05)<1e-9)
 assert.equal(read.sample(l,r,null,null,.1,false,.1).turn,-120*Math.PI/180*.1)
 r.axes[2]=0;assert.equal(read.sample(l,r,null,null,.1,false,.1).turn,0)
-console.log('Holster selection, snap turn, smooth turn, magazine, bolt and shell transfer passed')
+// Motion stake: a forward push only fires after a backswing with the stake in hand.
+read.reset();l.buttons[1].pressed=true
+assert.equal(read.sample(l,r,'stake',null,.3,true).held,'stake')
+assert(!read.sample(l,r,null,null,.3,true,1/90,-2).stab)
+assert(read.sample(l,r,null,null,.3,true,1/90,3).stab)
+assert(!read.sample(l,r,null,null,.3,true,1/90,3).stab)
+read.reset();l.buttons[1].pressed=true
+assert(!read.sample(l,r,'stake',null,.3,true,1/90,3).stab)
+l.buttons[1].pressed=false
+assert(!read.sample(l,r,null,null,.3,true,1/90,-2).stab)
+console.log('Holster selection, snap turn, smooth turn, stake thrust, magazine, bolt and shell transfer passed')
 
 // Real game, rig, controller poses and frame loop. No XR device or GPU required.
 const ui={},calls=[],labels=[]
@@ -130,6 +140,23 @@ l.buttons[0].pressed=true;step();assert(labels.some(s=>s.includes('Gear 2')))
 reset();draw('swap',right);step(5)
 assert.match(ui['#gun'].textContent,/SHOTGUN/)
 reset()
+// Motion stake: draw the stake, then backswing and push the left hand.
+// A stab with nothing in reach prints the face-an-enemy notice, which
+// also proves the draw and the held==='stake' gate worked.
+draw('stake');step(2)
+left.transform.position.z+=.06;step()
+left.transform.position.z-=.13;step()
+assert.match(ui['#notice'].textContent,/Face an enemy within 2 m/)
+ui['#notice'].textContent=''
+pref.vrStab=false
+left.transform.position.z+=.06;step()
+left.transform.position.z-=.13;step()
+assert.equal(ui['#notice'].textContent,'')
+pref.vrStab=true
+left.transform.position.z+=.06;step()
+left.transform.position.z-=.13;step()
+assert.match(ui['#notice'].textContent,/Face an enemy within 2 m/)
+reset()
 session.visibilityState='hidden'
 const pausedDraws=draws;step(3)
 assert.equal(draws,pausedDraws)
@@ -151,7 +178,7 @@ step(64,50);assert(!labels.at(-1).includes('/ 03'))
 assert.equal(ui['#notice'].textContent,'')
 r.buttons[5].pressed=true;step()
 assert.equal(paused,2);assert.equal(callback,null);assert(!xr.isPresenting)
-console.log('Tracked viewpoint, joystick, weapon, manual reload, flask, gadget, swap, session exit, resume and restart passed')
+console.log('Tracked viewpoint, joystick, weapon, manual reload, flask, gadget, swap, motion stake, session exit, resume and restart passed')
 
 // Exercise the listener's actual pose, not just the input calculation.
 // One second at full tilt should produce the same turn on every device.

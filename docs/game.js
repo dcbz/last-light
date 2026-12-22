@@ -980,6 +980,11 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
     if(input.use==='water')cast()
    }finally{cam.quaternion.copy(vr.headRotation)}
   }
+  // Physical thrust aims with the hand holding the stake, not the head.
+  if(input.stab){
+   cam.quaternion.copy(vr.leftRotation)
+   try{stake()}finally{cam.quaternion.copy(vr.headRotation)}
+  }
   held=input.fire&&(weaponId!==1||input.startFire)
  }
  function loop(now,xrFrame){

@@ -78,6 +78,8 @@ function gearModel(parent){
 }
 
 const up=new V(0,1,0),local=new V(),delta=new V(),angles=new T.Euler(0,0,0,'YXZ')
+const vel=new V(),fwd=new V()
+const prevGrip=new V()
 const ammoModel=['mag','bolt','shell']
 export function headset(renderer,scene,rig,arsenal,pref){
  const xr=renderer.xr,input=trackedInput()
@@ -133,7 +135,7 @@ export function headset(renderer,scene,rig,arsenal,pref){
  const prev=new V(),eye=new V(),origin=new V(),rayRotation=new T.Quaternion(),headRotation=new T.Quaternion()
  const gripPoints={left:new V(),right:new V()}
  let session=null,onExit,initial,tracking,referenceY,turn,look,beltYaw,oldTone,oldShadows
- let leftPad,rightPad,focused,held,near,braced,lastWeapon
+ let leftPad,rightPad,focused,held,near,braced,lastWeapon,gripKnown
  root.visible=false
  // A held thumbstick must not spin a paused player or snap the view
  // on the first frame after an overlay closes or a controller reconnects.
@@ -164,7 +166,7 @@ export function headset(renderer,scene,rig,arsenal,pref){
  }
  async function enter(s,yaw,exit){
   session=s;onExit=exit;initial=true;tracking=braced=false;held=near=lastWeapon=null
-  waitForCenter=false
+  gripKnown=false;waitForCenter=false
   input.setup({turn:pref?.vrTurn,speed:pref?.vrSpeed})
   oldTone=renderer.toneMapping;oldShadows=renderer.shadowMap.autoUpdate
   // Local tracking works seated or standing. First valid pose establishes
@@ -226,7 +228,15 @@ export function headset(renderer,scene,rig,arsenal,pref){
   near=leftPad?atBelt('left'):null
   const swap=rightPad?atBelt('right'):null
   const distance=leftPad&&rightPad?left.position.distanceTo(ghost.position):Infinity
-  const controls=input.sample(leftPad,rightPad,near,swap,distance,!!rightPad&&lastWeapon!=null,dt)
+  // Forward hand speed drives the motion stake. Grip poses are raw room
+  // scale, so walking never registers while a deliberate thrust does.
+  let thrust=0
+  if(leftPad&&held==='stake'&&gripKnown&&pref?.vrStab!==false){
+   vel.subVectors(gripPoints.left,prevGrip).multiplyScalar(1/Math.max(dt,1/240))
+   thrust=vel.dot(fwd.set(0,0,-1).applyQuaternion(head.quaternion))
+  }else gripKnown=false
+  if(leftPad){prevGrip.copy(gripPoints.left);gripKnown=true}
+  const controls=input.sample(leftPad,rightPad,near,swap,distance,!!rightPad&&lastWeapon!=null,dt,thrust)
   held=controls.held
   focused=!!(leftPad&&rightPad)
   if(!focused)waitForCenter=true
@@ -271,7 +281,7 @@ export function headset(renderer,scene,rig,arsenal,pref){
  function render(world,objective,angle,metres,notice,status){
   const degrees=Math.round(T.MathUtils.radToDeg(Math.atan2(Math.sin(angle),Math.cos(angle)))/5)*5
   const bearing=Math.abs(degrees)<10?'◆':(degrees<0?'◀ ':'▶ ')+Math.abs(degrees)+'°'
-  const help=held==='ammo'?'Bring ammo to the glowing ring':held?'Left trigger · '+held:near?'Grip · '+near:braced?'Braced':'Look down for belt · A push · X trap · B exit'
+  const help=held==='ammo'?'Bring ammo to the glowing ring':held==='stake'?'Draw back and thrust to stab':held?'Left trigger · '+held:near?'Grip · '+near:braced?'Braced':'Look down for belt · A push · X trap · B exit'
   hud.write([objective+'   '+bearing+'   '+metres,status,focused?notice||help:'Paused · Connect both tracked controllers'])
   renderer.clear()
   renderer.render(world,camera)

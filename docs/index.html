@@ -142,7 +142,7 @@
 <div id="manual" hidden><h2>Field manual</h2>
 <div class="keys desktop-keys" id="manualKeys"></div>
 <div class="keys touch-keys"><span>Move</span><b>Drag on the left</b><span>Sprint</span><b id="touchSprintHelp"></b><span>Crouch / Slide</span><b>Tap below Push</b><span>Look</span><b>Drag on the right</b><span>Fire and steer</span><b>Hold and drag Fire</b><span>Shove</span><b>Tap Push</b><span>Zoom</span><b id="touchAimHelp">Tap Aim</b><span>Change weapon</span><b>Tap Swap</b><span>Field gadget</span><b>Beside Water</b><span>Reload / Trap</span><b>Tap Reload / Trap</b><span>Finish / Holy water</span><b>Tap Stake / Water</b></div>
-<details class="xrInfo"><summary>WebXR · Controller guide</summary><p>On a compatible headset, choose Begin in VR on the assault plan or at the gate. Use two tracked controllers. Move with the left stick and click to sprint. Turn with the right stick — smooth by default, with snap turning and turn speed in Settings. Aim and fire with the right controller. Grip at your right hip to switch weapons.</p><p>Use your left grip at the belt to draw ammo, holy water, your stake or gadget. Bring ammo to the weapon to load it. Use the left trigger to activate an item and release the grip to stow it. Press A to shove or struggle, X to set a trap and B to return to the pause screen.</p></details>
+<details class="xrInfo"><summary>WebXR · Controller guide</summary><p>On a compatible headset, choose Begin in VR on the assault plan or at the gate. Use two tracked controllers. Move with the left stick and click to sprint. Turn with the right stick — smooth by default, with snap turning and turn speed in Settings. Aim and fire with the right controller. Grip at your right hip to switch weapons.</p><p>Use your left grip at the belt to draw ammo, holy water, your stake or gadget. Bring ammo to the weapon to load it. Use the left trigger to activate an item and release the grip to stow it. With the stake drawn, pull your arm back and thrust at a fallen vampire to stab it in place. Press A to shove or struggle, X to set a trap and B to return to the pause screen.</p></details>
 <p>At the hideout, face a station and use Stake / interact or tap the prompt. Inspect weapons at the armory, plan the hunt at the table and check your kit at the gate. You can also deploy straight from the table.</p>
 <p>Each piece rolls its own stats. Inspect gear to compare it, sell a spare or temper it once. Drag it onto a matching slot to equip it. Death risks only deployed gear. Escape for two to four pieces and one to three talent points. Choose a bounty item before deploying. Complete the bonus task and escape to earn that model with a guaranteed hunt trait. The shop stocks basic gear. Purple and Red items only drop on hunts. Progress saves in this browser.</p>
 <p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Only your primary weapon can take a modification.</p>
@@ -173,7 +173,8 @@
 <div class="xrInfo"><h3>WebXR · VR controls</h3><p id="xrStatus"></p>
 <label>Right stick turning<select id="vrTurn"><option value="0">Snap · 30°</option><option value="1">Smooth</option></select></label>
 <label>Smooth turn speed<select id="vrSpeed"><option value="90">Slow · 90°/s</option><option value="130">Standard · 130°/s</option><option value="180">Fast · 180°/s</option></select></label>
-<p>Tilt the right stick slightly for a slow turn. Full tilt reaches your selected speed. Snap turns rotate 30° per flick. After tracking resumes, center the stick to turn again.</p>
+<label class="toggle">Motion stake thrust<input type="checkbox" id="vrStab"></label>
+<p>Tilt the right stick slightly for a slow turn. Full tilt reaches your selected speed. Snap turns rotate 30° per flick. After tracking resumes, center the stick to turn again. With the stake drawn, pull your hand back and thrust at a fallen vampire to drive it in. The left trigger also works.</p>
 <button data-panel="manual">Field manual</button></div></div>
 <div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Amber walls mark sealed passages. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
 <div id="refugeMenu" hidden><h2>Hideout</h2><button class="primary" id="backToHouse">Resume</button><button id="deskShortcut">Plan assault</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="settings">Settings</button><button data-back>Main menu</button></div>
@@ -261,7 +262,7 @@
     "./finish.js": "./finish.js?v=9dd506f97502",
     "./foundry.js": "./foundry.js?v=f7e2e84b882e",
     "./gadgets.js": "./gadgets.js?v=f706ea885d46",
-    "./game.js": "./game.js?v=6bceeecc7a02",
+    "./game.js": "./game.js?v=d65f16875c44",
     "./gear.js": "./gear.js?v=813ceda646c3",
     "./grapple.js": "./grapple.js?v=be20994848d2",
     "./handling.js": "./handling.js?v=7404a9a03765",
@@ -305,11 +306,11 @@
     "./touch.js": "./touch.js?v=7d912d25f78a",
     "./weather-audio.js": "./weather-audio.js?v=827e8f2f5976",
     "./wings.js": "./wings.js?v=df50ed887144",
-    "./xr-input.js": "./xr-input.js?v=727df9983e57",
-    "./xr.js": "./xr.js?v=80045f8bbac6",
+    "./xr-input.js": "./xr-input.js?v=6e743a71169c",
+    "./xr.js": "./xr.js?v=91685a5f6315",
     "./yew.js": "./yew.js?v=cb9306341de0"
   }
 }
 </script>
-<script type="module" src="main.js?v=5d8d18394304"></script>
+<script type="module" src="main.js?v=26c45ee83837"></script>
 </body></html>
