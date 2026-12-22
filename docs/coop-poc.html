@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Last Light — co-op authority spike</title>
+<style>
+ body{background:#0c0d0f;color:#dbd0be;font:15px Barlow,system-ui;margin:0;padding:28px;display:grid;gap:16px;justify-items:center}
+ canvas{background:#141416;border:1px solid #33363c}
+ b{color:#e8ac72;letter-spacing:.06em}
+ #log{font:12px 'Courier New',monospace;color:#9aa0a8;white-space:pre;width:460px;min-height:4em}
+ button{min-width:120px;padding:10px;background:#1b1c1f;color:#dbd0be;border:1px solid #43464c}
+</style>
+<h2>Co-op spike — one authority, two contexts</h2>
+<p>Open this page in a second tab. The tab that loaded first becomes the <b>host</b>,
+the only writer of the world. Arrow keys send an <b>input</b> from either tab; squares
+move because the host applied the input, and both tabs draw the host's snapshots.
+(Claim the host tab first — election is a 250 ms listen window.)</p>
+<canvas id=stage width=460 height=260></canvas>
+<div><span id=role style=color:#e8ac72>claiming…</span> &nbsp;<button id=leave>leave seat</button></div>
+<pre id=log></pre>
+<script type="module">
+import {session} from './coop.js'
+const stage=document.querySelector('#stage'),ctx=stage.getContext('2d')
+const logEl=document.querySelector('#log')
+const log=s=>logEl.textContent=(s+'\n'+logEl.textContent).split('\n').slice(0,12).join('\n')
+const chan=new BroadcastChannel('lastlight-coop-spike')
+const world={t:0,heroes:{1:{x:70,y:130},2:{x:340,y:130}}}
+let seat=0,me=null
+const channel={
+ postMessage:m=>chan.postMessage({...m,seat,t:world.t}),
+ set onmessage(f){chan.onmessage=e=>{if(e.data.seat!==seat)f({data:e.data})}}
+}
+function install(host){
+ seat=host?1:2
+ me=session({seat,host,channel,
+  onInput:(s,i)=>{const h=world.heroes[s]
+   if(h){h.x=Math.max(14,Math.min(446,h.x+(i.dx||0)*150))
+    h.y=Math.max(14,Math.min(246,h.y+(i.dy||0)*150))
+    if(!host)log('input → host seat '+s)}},
+  onSnapshot:w=>{if(w.t>=world.t){w.heroes&&Object.assign(world,{t:w.t,heroes:w.heroes})
+   log('snapshot t='+w.t.toFixed(2))}}})
+ document.querySelector('#role').textContent=host?'host (seat 1)':'guest (seat 2)'
+ if(host)chan.postMessage({claim:true,seat:0,t:world.t})
+ else me.join()
+}
+// Election: any claim heard in the first 250 ms means the host is already there.
+let claimed=false
+chan.onmessage=e=>{if(e.data.claim)claimed=true}
+setTimeout(()=>{if(!claimed)install(true);else install(false)},250)
+addEventListener('keydown',e=>{
+ const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
+ if(d&&me)me.input({dx:d[0],dy:d[1]},world.t)
+})
+document.querySelector('#leave').onclick=()=>{me&&me.leave();log('left the seat')}
+function frame(ms){
+ world.t=ms/1000
+ if(seat===1){me&&me.broadcast(world,world.t);me&&me.tick(world.t)}
+ ctx.clearRect(0,0,460,260)
+ for(const[s,h]of Object.entries(world.heroes)){
+  ctx.fillStyle=Number(s)===seat?'#ef5433':'#8ff0e0'
+  ctx.fillRect(h.x-12,h.y-12,24,24)
+ }
+ requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>

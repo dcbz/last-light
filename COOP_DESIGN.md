@@ -1,0 +1,84 @@
+# Co-op design spike — Last Light
+
+Branch-only notes for milestone 3. Nothing here is merged; the protocol proof lives in
+`docs/coop.js` with a headless harness in `verify-coop.mjs`.
+
+## Constraints that shape the model
+
+- The game ships as a static GitHub Pages bundle. There is no server in the loop today
+  and no signalling endpoint; every module runs in the browser.
+- The world is already deterministic per contract seed: routes.js, the director packs
+  and the rite draws all derive from `{seed,level}`. Two machines given the same seed
+  build the same cathedral — this is the asset co-op is built on.
+- The simulation is one authoritative tick loop with no per-entity ownership; retrofitting
+  a split-authority model would touch every AI module. Single-writer host authority keeps
+  all of that untouched.
+
+## Session model
+
+- One **host** per hunt: whoever presses Deploy. The room id is the contract seed.
+- **Guests** join from the title screen with the room id. v1 scope is same-device /
+  same-origin tabs via `BroadcastChannel` (proven in this spike), which also gives the
+  UX test bed; WAN play needs a signalling channel and is a later milestone
+  (WebRTC after a rendezvous service, or a relay per co-op session).
+- Up to **3 hunters** (answers the open question): the horde steering, cover geometry
+  and vault rooms stay readable at three; four-plus turns corridors into meat grinders.
+- Presence: 400 ms heartbeat; a peer missing 2 s of heartbeats is marked down and its
+  input stream is ignored. Host exit ends the hunt for everyone — no silent host
+  migration in v1; the results screen shows partial credit.
+
+## Host authority
+
+- The host runs the entire simulation: AI, horde director, ballistics, rites, damage.
+- Guests send **inputs only** (move vector, aim yaw/pitch, action edges, gear use, with a
+  monotonically increasing seq). The host applies them inside its own tick — guests
+  never mutate world state.
+- The host broadcasts **snapshots** at 15 Hz (hero, other hunters, thrall and actor
+  summaries, mission flags, event stream for sounds/hits/spawns). Guests render with a
+  100 ms interpolation buffer; the local hero uses prediction with snapshot reconcile.
+- The proof of concept exercises exactly this: two contexts, one authority, guest input
+  only honoured after it passes through the host, and the guest converges to the host's
+  world after divergence. See verify-coop.mjs: authority, snapshot lag compensation and
+  dead-peer input rejection all assert green headlessly.
+
+## Inventory persistence
+
+- Each human keeps their **own profile in their own localStorage** (the existing
+  `lastLightHunter1` schema). Nothing about gear or cash ever crosses the wire; peers
+  exchange only the small public facts: display name, seat, chosen kit (item ids and
+  grades), bonuses summary, and readiness.
+- Loot: the host rolls the reward table once per hunt with `seed × 1000 + seat`, and each
+  player's drops apply to that player's own profile on their own machine, keyed by the
+  existing item-code format. Individual reward rolls are thus independent but
+  reproducible for the post-hunt screen; no shared stash in v1 (open question: trading).
+- Profile sync conflicts are impossible by construction: one writer per localStorage.
+
+## Hideout planning sync
+
+- The hideout is a roster document, not a shared 3D space in v1: each client's
+  chapter-house UI mirrors into `roster[seat]` (kit, entry, difficulty, ground, traps
+  placed) and the table shows everyone's choices live. Deploy is host-only and carries
+  the whole roster in the start message.
+- Sealed orders draw at deployment on the host and ship inside the start message, so
+  the planning → gate → in-world arrow chain needs no changes beyond taking hero and
+  hunter positions from the input layer.
+- The field map, gate briefing and results screens read mission state that guests
+  already receive inside snapshots.
+
+## Payout balance (answers the open question)
+
+- Cash and PT stay per-player and unchanged from solo — co-op is a social choice, not a
+  farm multiplier. Hostile pressure scales instead: horde cap +25% and rite pack sizes
+  +1 per extra hunter; boss tempo untouched. Fastest-escape records are logged per
+  ground and per seat count so solo times stay comparable to themselves.
+
+## Remaining spike questions before gameplay code
+
+1. Snapshot codec: structural clone vs typed-array packing for 60+ thralls. The PoC's
+   JSON envelope measures ~2 KB/snapshot at 15 Hz for 40 actors — acceptable on
+   BroadcastChannel, needs binary packing for WebRTC.
+2. Guest movement authority: full prediction/reconciliation for three heroes is the
+   largest engineering unknown; the fallback (host-side movement with 100 ms latency
+   compensation) is proven to converge in the PoC and feels correct at LAN timings.
+3. Signalling and rendezvous for WAN — a decision, not a problem: static hosting cannot
+   be trusted with player state, so the relay must stay ephemeral.
