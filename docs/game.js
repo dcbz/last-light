@@ -13,7 +13,7 @@ import {ritual} from './ritual.js'
 import {grapple} from './grapple.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
-import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLight,useBuilding,currentMap,grid,navclip} from './layout.js'
+import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLight,useBuilding,currentMap,extent,navclip} from './layout.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
 import {handling,effects} from './handling.js'
@@ -97,7 +97,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  let firstDraw=true,contextLost=false,frameFailures=0
  let hurtAngle=0,muzzle=0,muzzleMax=1,muzzleSide=false,lastSector=-1,crackle=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
- const [originX,originZ,gridW,gridH]=grid,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
+ const [originX,originZ,maxX,maxZ]=extent,gridW=Math.round((maxX-originX)*2),gridH=Math.round((maxZ-originZ)*2),total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
  const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int16Array(total)
  const sun=daylight(breaches),shade=new Uint8Array(total)
  let cell=-1,revision=0

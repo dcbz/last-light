@@ -89,7 +89,7 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  assert.equal(H.floors.length,H.names.length)
  assert.equal(H.graves.length,H.names.length)
  assert.equal(H.patrols.length,8)
- const [x0,z0,cols,rows]=H.grid,s=.5,cells=cols*rows
+ const [x0,z0,x1,z1]=H.extent,s=.5,cols=Math.round((x1-x0)*2),rows=Math.round((z1-z0)*2),cells=cols*rows
  const solids=H.walls.filter(c=>!c.base).concat(H.cover)
  const px=i=>i%cols*s+x0+.25,pz=i=>Math.floor(i/cols)*s+z0+.25
  const hit=(c,x,z)=>{const u=Math.abs(x-c.x),v=Math.abs(z-c.z)

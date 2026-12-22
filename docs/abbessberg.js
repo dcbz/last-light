@@ -16,8 +16,8 @@ export const sectors=6
 export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
 export const sector=(x,z)=>x>=38&&z<-8&&z>-30?5:x>20?z<-14?4:2:x>=2?z<-24?3:1:0
 // Walking bounds including wall thickness; the nav grid derives from this.
-export const extent=[-8.68,-32.68,46.68,2.68]
-export const grid=[-9,-33,112,71],navclip=-1e9
+// Cell bounds on the same half-metre nav grid the engine derives from extent.
+export const extent=[-9,-33,47,2.5],navclip=-1e9
 export const walls=[],portals=[],cover=[]
 function strip(x,z,X,Z,h,base=0){
  walls.push({x:(x+X)/2,z:(z+Z)/2,w:(Math.abs(X-x)||.64)/2,d:(Math.abs(Z-z)||.64)/2,h,base,kind:'wall'})

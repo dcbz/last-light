@@ -9,9 +9,10 @@ export const name='St. Vesper', id='vesper'
 // World metres. The same walls drive the floor plan, movement, shooting,
 // visibility and the limits of each shaft of sunlight.
 export const entries=[[-8,8],[0,13],[17.62,5.94],[31.8,5.35]]
-// Navigation grid origin, cell count and the west clip: the nave floor
-// slab runs under the drawn west wall, so cells west of it are void.
-export const grid=[-11,-39,136,112],navclip=-9.49
+// Walking bounds in world metres; the nav grid is derived from these at a
+// half-metre cell. The west clip is a quirk of the nave floor slab running
+// under the drawn west wall, so cells west of it are void.
+export const extent=[-11,-39,57,17],navclip=-9.49
 export const entryNames=['West aisle','Nave','Cloister','Ossuary']
 export const spots=[[-7,-10.5],[0,-9],[7,-10],[-7,-4],[0,-1],[7,-1],[-7,4],[0,5],[7,5],
  [0,9.5],[-4.5,-17.4],[3,-20.6],[11,-18],[16,-13.6],[18.9,-9.1],[11.68,-4.92],[13.47,4.6],
