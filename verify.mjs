@@ -2115,6 +2115,7 @@ for(const hz of [30,60,120]){
  assert.equal(g2.monsters[7].kind,'The Abbess')
  ms.next=0;g2.mission.tick(.01,9);tick2(2.2)
  assert(g2.params().hp<100,'the flood never rose under the hunter')
+ assert(g2.mission.dress.visible&&g2.mission.dress.children.length===3,'the cellar was never dressed for her office')
  g2.mission.escaped()
  g2.hero.set(-2.2,1.65,-1.3);g2.mission.tick(.01,10)
  assert(g2.mission.atExit(),'the grate did not open')

@@ -68,12 +68,40 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
   compact(s)
   return {id:'shaft',g:s,halo:glow(s,0,0,.12,0xff230f,2.7,2.7,.54),seal:true}
  })
+ // The cellar dressed for her office: a drowned bell hung inverted over the
+ // summoning circle, salt crusts weeping along the store walls, and a sheet
+ // of still floodwater on the floor. Geometry and light only — no behaviour
+ // lives in here; the rites stay in the tick body.
+ const dress=group(scene)
+ const bellcage=group(dress)
+ line(bellcage,iron,[0,4.6,0],[0,2.6,0],.035)
+ cyl(bellcage,brass,0,2.5,0,.1,.16,.5,10)
+ mesh(bellcage,new T.ConeGeometry(.52,.9,20,1,true),brass,0,1.85,0).rotation.x=PI
+ cyl(bellcage,iron,0,1.36,0,.05,.05,.3,6)
+ for(let i=0;i<3;i++){
+  const a=i*PI*2/3
+  cyl(bellcage,brass,.5*Math.sin(a),2.3,.5*Math.cos(a),.03,.03,2.1,6).rotation.x=.16*Math.cos(a)
+ }
+ glow(bellcage,0,1.4,0,0x8ff0e0,1.3,.8,.3).material.opacity=.3
+ const crusts=group(dress)
+ for(let i=0;i<26;i++){
+  const a=i*2.4,r=8.4+((i*7)%5)*1.5
+  const x=29+Math.cos(a)*r*.9,z=-23.5+Math.sin(a)*r*.6
+  if(x<21||x>37||z<-31||z>-15)continue
+  const g0=mesh(crusts,new T.OctahedronGeometry(.14+((i*13)%7)/34),std(0xbfeee4,.22,.5),x,.1,z)
+  g0.scale.set(1,.62+((i*5)%4)/8,1);g0.rotation.y=a
+ }
+ const flood=mesh(dress,new T.PlaneGeometry(17,17),std(0x0d1719,.12,.06),29,.055,-23.5)
+ flood.rotation.x=-PI/2
+ dress.visible=false
  const boss=()=>enemies[7]
  const fight=duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,boss)
  function reset(contract){
   hunt=huntStage('abbessberg',contract.level)
   const [x,z]=hunt.exit
   gate.set(x,1.3,z);arena.set(hunt.boss[0],1.25,hunt.boss[1])
+  dress.visible=hunt.room===4
+  dress.position.set(arena.x-29,0,arena.z+23.5)
   Object.assign(state,{level:0,seed:undefined},contract,
    {guards:0,shaft:false,seals:0,wheel:false,casket:false,casketDone:false,carrying:false,
     supplied:false,quarry:false,count:0,awakened:false,escape:false,progress:0,cool:0,beat:3,waypoints:{}})
@@ -206,7 +234,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
    quarry:'Slay the marked warden',supplied:'Recover the cache'}[id]
   return [state.count+'/3  ·  '+label,state.waypoints[id]]
  }
- return {reset,tick,state,fight,goal,escaped,ring,bell:wheel,gate,targets,shatter,
+ return {reset,tick,state,fight,goal,escaped,ring,bell:wheel,gate,targets,shatter,dress,
   splash(){},nearTomb:()=>false,nearFont:()=>false,
   nearCord:()=>state.cool<=0&&Math.hypot(hero.x-wheel.x,hero.z-wheel.z)<2.1&&sector(hero.x,hero.z)===2,
   atExit:()=>state.escape&&Math.hypot(hero.x-gate.x,hero.z-gate.z)<2.2}
