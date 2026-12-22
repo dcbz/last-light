@@ -204,7 +204,7 @@ Press **Q** or tap the gadget beside **Water**. Choose one before deploying.
 | UV lantern | 1 | Protect a 3.5-metre circle for seven seconds. Stun guards, scatter bats and kill thralls. The boss resists. |
 | Adrenaline | 2 | Recover 35 health and move 25% faster through crowds for five seconds. |
 
-Your primary can take a suppressor, a repeating bow mechanism or silver slugs. The suppressor cuts gunshot range from 17 to 7 metres at a 20% damage penalty. The repeater fires three lighter bolts per load and loses its pin. Slugs replace the pellet spread with one precise shot.
+Your primary can take a suppressor, a repeating bow mechanism or silver slugs. The suppressor cuts gunshot range from 17 to 7 metres at a 20% damage penalty. The can traps the fireball and vents a dim glow and heavier gas sideways through its baffles. The repeater fires three lighter bolts per load and loses its pin. Slugs replace the pellet spread with one precise shot.
 
 - Choose two of the rifle, crossbow and pump shotgun. The shotgun fires ten pellets and loses power beyond five metres. Silver bolts wound and briefly stagger vampires in the open. Line up a wall or ceiling within one metre behind the hit to pin a vampire for 3.6 seconds. Shooting up at a hanging vampire can pin it to its support. Breaking a panel releases a vampire pinned to it. Your selections are saved on this device.
 - Shooting downs a vampire for eight seconds. Approach, face it and stake it to recover up to 15 health. Survivors rise with over half their health. Elders take more punishment and Ravagers strike harder. Wounded vampires look for cover, and pack members may rush you during a reload or finisher.
@@ -218,7 +218,7 @@ Your primary can take a suppressor, a repeating bow mechanism or silver slugs. T
 
 The hit marker pulses on each shot that deals damage. White indicates a body or limb hit, gold a headshot, and red a vampire knockdown or thrall kill. A knockdown still needs a finisher.
 
-Hip fire works best up close. The rifle climbs and pulls sideways as you hold the trigger. Watch the crosshair widen as you move or keep firing. Pause between bursts to let it settle. Aim down sights to steady the rifle or shotgun and tighten your grouping at range. The crossbow stays quiet, with a single silver bolt per reload. Check your accuracy and headshots in the debrief.
+Hip fire works best up close. The rifle climbs and pulls sideways as you hold the trigger. Watch the crosshair widen as you move or keep firing. Pause between bursts to let it settle. Aim down sights to steady the rifle or shotgun and tighten your grouping at range. The crossbow stays quiet, with a single silver bolt per reload. Each shot flashes with a fresh powder pattern: a white-hot core, gas jets from the crown and drifting sparks, with the shotgun throwing a wider fireball. Check your accuracy and headshots in the debrief.
 
 Balanced and High add bloom. On supported desktops they also add HDR lighting and screen-space contact shadows. Performance skips those passes. Phones use lower-resolution textures and cache the building’s sunlight shadows. On phones and desktops, nearby torches cast moving shadows from the vampire’s animated joints. Each foot has its own contact shadow on the stairs. Both shadows disappear when the vampire turns into bats.
 

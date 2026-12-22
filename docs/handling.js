@@ -45,7 +45,7 @@ export function handling(){
    lean=damp(lean,limit(strafe,-1,1),9,dt)
   },
   pose(item,ads,bob,time,motion,progress,swap,narrow,loaded){
-   const {g,flash,cycle,dot,halo,bow,glint}=item
+   const {g,cycle,dot,halo,bow,glint}=item
    const hip=1-ads
    const sway=motion?hip:0
    const t=progress, smooth=T.MathUtils.smoothstep
@@ -69,7 +69,6 @@ export function handling(){
    }
    dot.visible=halo.visible=glint.visible=ads>.5
    cycle(progress,kick,loaded)
-   flash.scale.setScalar(.57+.14*Math.sin(time*237))
   }
  }
 }

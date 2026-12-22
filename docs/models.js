@@ -564,12 +564,43 @@ export function weapon(parent,bow,shotgun=false,rack=false){
  red.color.setRGB(4,.095,.008)
  const halo=mesh(g,new T.RingGeometry(.0051,.0056,40),new T.MeshBasicMaterial({color:0xff3c15,transparent:true,opacity:.62}),0,.142,-.204)
  const glint=glow(g,0,.142,-.202,0xff3213,.016,.016,.53)
- let flash=group(g,0,shotgun?.029:.002,0);glow(flash,0,0,0,0xff952a,.64,.57,.95);glow(flash,0,0,0,0xfff3b8,.36,.36,1)
+ const flash=group(g,0,shotgun?.029:.002,0)
+ // Gas ball, an overheat core that dies first, and jets along the cone
+ // the powder pushes through the crown.
+ const ball=glow(flash,0,0,0,0xff952a,.64,.57,.95)
+ const core=glow(flash,0,0,0,0xfff3b8,.36,.36,1)
+ const flame=lit(0xffcf72);flame.transparent=true
+ const jets=[]
  for(let i=0;i<7;i++){
-  const tip=cyl(flash,lit(0xffcf72),0,0,-.04,.002,.033,rand(.105,.31),6)
-  tip.rotation.set(-PI*.5+rand(-.55,.55),rand(-.6,.6),0)
+  const tip=cyl(flash,flame,0,0,-.04,shotgun?.0028:.002,shotgun?.04:.033,rand(.105,shotgun?.25:.33),6)
+  tip.rotation.set(-PI*.5+rand(-.6,.6),rand(-.65,.65),0)
+  jets.push(tip)
  }
+ // A suppressor traps the fireball and bleeds light sideways through its baffles.
+ const vents=bow||shotgun?[]:[-1,1].map(s=>{
+  const v=glow(flash,s*.026,.012,.12,0xffb066,.16,.3,.7)
+  v.visible=false;return v
+ })
  flash.visible=false
+ // A fresh powder pattern every shot: the crown mark does not repeat.
+ function flashRoll(){
+  flash.rotation.z=rand(0,PI*2)
+  for(const t of jets)t.rotation.set(-PI*.5+rand(-.62,.62),rand(-.72,.72),0)
+ }
+ // p falls 1→0 across the flash's life; sideways marks a suppressed barrel.
+ function flashLife(p,sideways){
+  const s=.55*(1+rand(-.07,.07)),out=(.66+.8*(1-p))*s,wide=shotgun?1.32:1
+  ball.scale.set(.64*wide*(sideways?.5:1)*out,.57*(shotgun?1.18:.92)*out,1)
+  ball.material.opacity=.95*Math.max(0,p)**(sideways?1.1:1.35)
+  core.scale.setScalar(.36*s*(.28+.72*p))
+  core.material.opacity=sideways?0:p*p
+  flame.opacity=Math.max(0,p)**1.1
+  for(const t of jets){t.visible=!sideways;t.scale.z=shotgun?.6:.3+1.15*p}
+  for(const v of vents){
+   v.visible=sideways;v.scale.set(.16*s,(.42+.5*(1-p))*s*1.8,1)
+   v.material.opacity=.7*Math.max(0,p)**1.2
+  }
+ }
  function fitAttachment(enabled){
   attachment.visible=enabled
   if(!bow)flash.position.z=shotgun?(enabled?-1.17:-1.104):(enabled?-1.274:-1.056)-rifleExtension
@@ -611,7 +642,7 @@ export function weapon(parent,bow,shotgun=false,rack=false){
   }
  }
  function setTracked(active){support.visible=rightArm.sleeve.visible=!active;magazine.visible=true}
- const item={g,arms,setTracked,fitAttachment,attachment,spares,feed:0,rounds:0,flash,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
+ const item={g,arms,setTracked,fitAttachment,attachment,spares,feed:0,rounds:0,flash,flashLife,flashRoll,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
  return item
 }
 for(const m of [gloves,brown]){

@@ -91,7 +91,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  let operation=hunts[0],shield=0,revive=0,nextDraw=0
  let bonuses={},guns,loadout,flasks,stab,victim,focus,focusTime
  let firstDraw=true,contextLost=false,frameFailures=0
- let hurtAngle=0,muzzle=0,lastSector=-1,crackle=0
+ let hurtAngle=0,muzzle=0,muzzleMax=1,muzzleSide=false,lastSector=-1,crackle=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
  const gridW=136,gridH=112,total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
  const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int16Array(total)
@@ -662,7 +662,10 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  const modified=loadout.modified&&weaponId===loadout.primary
  const suppressed=modified&&weaponId===0
  fireWait=guns[weaponId].delay+(held?Math.max(-.032,fireWait):0)
- muzzle=bow?0:suppressed?.009:.044
+ // A wide shotgun ignition burns a moment longer than a rifle; a can
+ // holds the fireball but glows through the baffles a touch longer.
+ muzzle=muzzleMax=bow?0:suppressed?.03:pump?.05:.038
+ muzzleSide=suppressed
  sound(bow?'bow':pump?'shotgun':suppressed?'quietShot':'shot')
  if(!bow){
   const reach=suppressed?7:pump?22:17
@@ -732,7 +735,12 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  if(pump)arsenal[2].pump=.51
  if(!bow){
   if(!vr)fx.eject(ads)
-  fx.smoke(vr?.origin||new V(.103*(1-ads),-.125,-1.17).applyQuaternion(cam.quaternion).add(hero),.31,0xc4c1b8,.26)
+  const crown=vr?.origin||new V(.103*(1-ads),-.125,-1.17).applyQuaternion(cam.quaternion).add(hero)
+  fx.smoke(crown,suppressed?.44:.31,suppressed?0xcac7c1:0xc4c1b8,suppressed?.38:.26)
+  arsenal[weaponId].flashRoll()
+  // Unburnt powder leaves the crown alight; a can traps it and vents gas instead.
+  if(suppressed)fx.smoke(crown,.15,0xb9b6b0,.3)
+  else burst(crown,0,pump?5:3,1.55)
  }
  if(bow){held=false;if(modified)arsenal[1].feed=.26}
  if(!vr&&!ammo[weaponId]&&reserve[weaponId])reloadNow()
@@ -1077,7 +1085,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    if(i===weaponId){
     item.g.visible&&=!stab&&!grip.enemy
     item.flash.visible=muzzle>0&&i!==1
-    item.flash.scale.setScalar(i===0&&item.attachment.visible ? .16 : .55)
+    if(muzzle>0)item.flashLife(Math.max(0,muzzle/muzzleMax),muzzleSide)
     item.dot.visible=item.halo.visible=item.glint.visible=i!==2
     item.magazine.visible=input.held!=='ammo'
    }
@@ -1085,9 +1093,9 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   }
   item.g.visible=i===weaponId&&!stab&&!grip.enemy
   if(!item.g.visible)continue
-  item.flash.visible=muzzle>0&&i!==1;item.flash.rotation.z=now
+  item.flash.visible=muzzle>0&&i!==1
+  if(muzzle>0&&i===weaponId)item.flashLife(Math.max(0,muzzle/muzzleMax),muzzleSide)
   weaponMotion.pose(item,ads,stride.bob,stats.time,pref.motion,push.busy?0:progress,swapTime,narrow,ammo[i]>0)
-  if(item.attachment.visible&&i===0)item.flash.scale.multiplyScalar(.27)
   if(slideLean){
    item.g.rotation.z-=.32*slideLean
    item.g.position.y-=.038*slideLean
@@ -1099,8 +1107,11 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
  for(const e of monsters)if(e.g.visible)e.ash.track()
  blast.position.copy(renderCam.position).addScaledVector(renderCam.getWorldDirection(pt),muzzle?.74:.05)
  if(vr&&muzzle)arsenal[weaponId].flash.getWorldPosition(blast.position)
- blast.color.setHex(victim&&victim.hp<=0?0xff9c5b:muzzle?0xffae55:0xc6d4ed)
- blast.intensity=victim?1.78:muzzle?muzzle*510:0;highlight.intensity=muzzle*31
+ const hot=muzzle>0?Math.min(1,muzzle/muzzleMax):0
+ blast.color.setHex(victim&&victim.hp<=0?0xff9c5b:muzzle?hot>.7?0xffd9a4:0xff8d3e:0xc6d4ed)
+ // Ignition is white-hot for the first frames, then cools to orange embers.
+ blast.intensity=victim?1.78:muzzle?hot**(muzzleSide?1.1:1.75)*(muzzleSide?7:25):0
+ highlight.intensity=muzzle?hot**1.4*(muzzleSide?1:1.5):0
  weaponLight.intensity=1.75+Math.max(0,Math.cos(yaw))*.91
  weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
  for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
