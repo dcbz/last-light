@@ -2155,18 +2155,28 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
  // one more than the last.
  {
   const L=await import('./docs/layout.js')
-  const {retireGL}=await import('./docs/gl.js')
+  const {liveContexts,retireGL}=await import('./docs/gl.js')
   const {createGame:swapped}=await import('./docs/test-module.mjs')
   const live=k=>handlers.get(k)?.size??0
   const docLive=k=>handlers.get('doc:'+k)?.size??0
   const shared={} // one canvas and one context for the whole run, like the page
-  let game=null
+  const base=liveContexts()
+  const liveBase=()=>[...handlers.values()].reduce((n,s)=>n+s.size,0)
+  const baseline=liveBase(),frameBase=liveFrames.size
+  let game=null,context=null
   for(let i=0;i<20;i++){
    const id=i%2?'abbessberg':'vesper'
-   game?.destroy()
+   if(game){
+    game.destroy()
+    assert.equal(liveBase(),baseline,'the retired game must return the handler registry to baseline before swap '+i)
+    assert.equal(liveFrames.size,frameBase,'the retired game must return the frame map to baseline before swap '+i)
+   }
    assert(L.useBuilding(id))
    game=swapped({display:shared,controls,pref:settings,sound(){},finish(){},onPause(){}})
    assert.equal(game.building(),id)
+   if(!context)context=shared.renderer
+   assert.equal(shared.renderer,context,'swap '+i+' built a second renderer')
+   assert.equal(liveContexts(),base+1,'swap '+i+' left the registry off one live context')
    game.start(L.entries[1],{...makeKit(0),bonuses:{},contract:id==='abbessberg'
     ?{seed:31+i,level:0,building:id,required:['wheel','casket','shaft'],lord:5}
     :{seed:31+i,level:0,building:id,required:['bell','vault','tower'],lord:i%4}},[])
@@ -2190,10 +2200,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert.equal(liveFrames.size,0,'a retired game must leave no frame scheduled')
   assert.equal(live('keydown')+live('resize')+docLive('visibilitychange'),0,'a retired game must leave no input listeners')
   assert(retireGL(shared),'the swap run must return its WebGL context')
+  assert.equal(liveContexts(),base,'the swap run must return the context registry to baseline')
   assert(L.useBuilding('vesper'))
   game=null
  }
- console.log('Twenty grounds switches left one live input set and one animation loop')
+ console.log('Twenty grounds switches left one live input set, one animation loop and no second context')
  // iOS/WebKit caps live WebGL contexts per page (iPhone Brave surfaced it
  // as "Unable to load OpenGL" when Abbessberg was selected). The page
  // contract: one canvas, at most one live context, across 20 ground swaps.
