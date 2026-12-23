@@ -1,9 +1,34 @@
-import {grades,price,risk,inventory,casePrice,odds,talents,slots,hunter,saveKey,bonuses,buy,buyCase,train,choose,trainSpec,settle,effect,restock,worn,perks,value,unit,band,fee,temper,sell,resale,unlocked} from './progression.js'
+import {grades,price,risk,inventory,casePrice,odds,talents,slots,hunter,saveKey,bonuses,buy,buyCase,train,choose,trainSpec,settle,effect,restock,worn,perks,value,unit,band,fee,temper,sell,resale,unlocked,groundWins} from './progression.js'
 import {arrange,transfer,slotNames,fits,item,code,pageSize} from './storage.js'
 import {name,icon,grade,details} from './item-info.js'
+import {listBuildings} from './layout.js'
+import {hunts,huntStage} from './contracts.js'
+
+// Fastest-escape records are stored per ground as lastLightRitualTime:<ground>:<level>.
+// St. Vesper's legacy unkeyed times fold in on read; writes live in main.js,
+// this side feeds the stash screen and the results board.
+export function groundRecords(){
+ const rows=[]
+ try{
+  for(const b of listBuildings()){
+   if(!b.playable)continue
+   const times=hunts.map((_,level)=>{
+    let best=0
+    for(const k of ['lastLightRitualTime:'+b.id+':'+level,...(b.id==='vesper'?['lastLightRitualTime'+(level||'')]:[])]){
+     const n=Number(localStorage.getItem(k))||0
+     if(n&&(!best||n<best))best=n
+    }
+    return best
+   })
+   rows.push({id:b.id,name:b.name,times})
+  }
+ }catch{}
+ return rows
+}
 
 const $=s=>document.querySelector(s)
 const all=s=>[...document.querySelectorAll(s)]
+const elapsed=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const piece=p=>'<b data-tier="'+p.t+'">'+grades[p.t]+' '+inventory[p.id]+' +'+value(p.id,p.stat)+unit(p.id)+'</b>'
 
 const ref=el=>el.hasAttribute('data-slot')?{slot:+el.dataset.slot}:{cell:+el.dataset.cell}
@@ -25,6 +50,17 @@ export function locker(load,save,planning,brief){
  function summary(){
   const current=slots(load()).map(id=>worn(profile,id)).filter(Boolean)
   $('#carried').innerHTML=current.length?current.map(piece).join(' · '):'Standard issue · No gear at risk'
+  // Each ground keeps its own records; the base shows the fastest escape
+  // ever set on either, never a time borrowed across grounds.
+  const board=$('#vaultRecords')
+  if(board){
+   const text=groundRecords().map(r=>{
+    const best=r.times.some(Boolean)?Math.min(...r.times.filter(Boolean)):0
+    return '<span><b>'+r.name+'</b> '+(best?elapsed(best):'—')+'</span>'
+   }).join(' · ')
+   board.innerHTML=text?'<small>Fastest escape</small> '+text:''
+   board.hidden=!text
+  }
  }
  function message(html=''){
   clearTimeout(messageTimer)
@@ -296,11 +332,13 @@ export function locker(load,save,planning,brief){
   const line=loot.length?loot.map(p=>'<button class="reward" data-tier="'+p.t+'" data-reward="'+p.key+'">'+icon(p.id)+'<span>'+piece(p)+'<small>'+(p===result.bounty?'Bounty · ':'')+perks(p).map(a=>a[0]).join(' · ')+'</small></span>›</button>').join(''):
    lost.length?'Lost · '+lost.map(piece).join(', '):'No equipment lost'
   $('#payout').innerHTML='<strong>'+score+' points &nbsp; +$'+cash+(result.chain?' &nbsp; +'+Math.round(result.chain*100)+'% chain':'')+(points?' &nbsp; +'+points+' talent PT':'')+'</strong>'+
-   (result.unlocked?'<p>Nightmare unlocked · Last Mass</p>':'')+'<div>'+line+'</div>'
+   (result.unlocked?'<p>Nightmare unlocked · '+huntStage(profile.building,2).name+'</p>':'')+'<div>'+line+'</div>'
  }
- function level(i){
-  if(i!=null&&unlocked(profile,i)){profile.level=i;persist()}
-  return profile.level
+ function level(i,b){
+  if(i!=null&&unlocked(profile,i,b)){profile.level=i;persist()}
+  // The stored pick must still be earned on the ground being planned.
+  const ground=b??profile.building
+  return profile.level===2&&!unlocked(profile,2,ground)?1:profile.level
  }
- return {open,summary,finish,level,available:i=>unlocked(profile,i),wins:i=>profile.wins[i],funds:()=>({cash:profile.cash,points:profile.points}),bonuses:()=>bonuses(profile,load())}
+ return {open,summary,finish,level,available:(i,b)=>unlocked(profile,i,b),wins:(i,b)=>groundWins(profile,b)[i],funds:()=>({cash:profile.cash,points:profile.points}),bonuses:()=>bonuses(profile,load())}
 }

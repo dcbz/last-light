@@ -92,6 +92,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   stop()
   for(const off of teardown)off()
   teardown.length=0
+  // The touch controls and their canvas live for the page lifetime, so
+  // bindTouch's pointer listeners must be released here too; a grounds swap
+  // would otherwise stack another input set on the same elements.
+  pad?.dispose?.()
   // Reclaim this world's GPU memory on the shared context before the next
   // ground builds; the renderer itself survives for the page lifetime.
   disposeWorld(scene,rig)

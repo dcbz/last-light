@@ -1,4 +1,4 @@
-import {locker} from './stash.js'
+import {locker,groundRecords} from './stash.js'
 import {setupControls,inputCode,keyName} from './controls.js'
 import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
@@ -162,7 +162,7 @@ function save(){
 function assignment(){
  if(!contract){
   const seed=1+Math.floor(Math.random()*2147483646)
-  contract={seed,level:stash.level(),building}
+  contract={seed,level:stash.level(undefined,building),building}
  }
  return contract
 }
@@ -266,7 +266,7 @@ function draw(){
   for(const [i,stage] of hunts.entries()){
    const b=document.createElement('button')
    b.innerHTML='<small></small><strong></strong><span></span>'
-   b.onclick=()=>{contract.level=stash.level(i);draw()}
+   b.onclick=()=>{contract.level=stash.level(i,building);draw()}
    board.append(b)
   }
  }
@@ -275,8 +275,8 @@ function draw(){
   b.querySelector('small').textContent='0'+(i+1)+' / '+stage.rank
   b.querySelector('strong').textContent=stage.name
   b.setAttribute('aria-pressed',String(i===contract.level))
-  b.disabled=!stash.available(i)
-  const wins=stash.wins(i)
+  b.disabled=!stash.available(i,building)
+  const wins=stash.wins(i,building)
   b.querySelector('span').textContent=b.disabled?'Clear Veteran':wins?'✓ '+wins+' clear'+(wins===1?'':'s'):stage.drops+' drops'
  })
  $('#huntRule').textContent=hunt.rule
@@ -316,7 +316,10 @@ function elapsed(seconds){
 function finish(stats){
  const grounds=(contract&&contract.building)||'vesper'
  const hunt=huntStage(grounds,stats.level)
- contract=null;stash.finish(stats)
+ contract=null
+ // Hand the settled ground to the profile: v5 wins are keyed per ground.
+ stats.building=grounds
+ stash.finish(stats)
  screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
  $('#end p').textContent=hunt.name+' · '+hunt.rank+'  /  '+(stats.escaped?stats.boss+' is dead. Select a drop to inspect it.':stats.bossSlain?'The horde caught you. Clear a path to the '+hunt.exitName.toLowerCase()+' with holy water.':'The rite continues. Try a different approach or use the bell to stagger the pack.')
  let best=0
@@ -330,7 +333,10 @@ function finish(stats){
   }
  }catch{}
  const results=[['Bounty',bountyText(hunt,stats)],['Rites complete',(stats.rites||0)+' / 3'],[stats.boss,stats.bossSlain?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Gadget uses',stats.gadgets],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
- if(best)results.push(['Fastest escape',elapsed(best)])
+ // Records live per ground; show every ground's fastest escape for this
+ // hunt, so the vault and the basilica never borrow each other's times.
+ for(const g of groundRecords())if(g.times[stats.level||0])
+  results.push(['Fastest escape · '+g.name,elapsed(g.times[stats.level||0])])
  $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
 $('#depart').onclick=$('#deploy').onclick=()=>deployHunt(false)
