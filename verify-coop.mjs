@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
+import {Scene} from './docs/three.js'
 import {session,seatRoll,MAX_SEATS} from './docs/coop.js'
+// scene.js builds its glow texture at import; the boundary borrows it.
+globalThis.matchMedia=()=>({matches:false})
+globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>({
+ createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},putImageData(){},
+ getImageData:()=>({data:new Uint8ClampedArray(64)})})})}
 
 // The co-op proof of concept: authoritative worlds on a shared bus. The first
 // section is the two-context spike; the second adds the roster rules the owner
@@ -114,4 +120,44 @@ function flush(){ // drain reply waves too: an admit is a second hop
   assert(bytes<4096,'the JSON codec must stay inside the 4 KB frame budget: '+bytes)
  }
  console.log('Co-op increment 1 proven: two-seat roster, host-only deploy, seed×1000+seat loot, third tab turned away, silent seat dropped')
+}
+{
+ // Hideout boundary (increment 2): two tabs of the real module. Solo it is
+ // inert — no panel, no figure, no deploy lock. Joined, the table appears
+ // in the roster panel, a second hero waits by the chapter-house table,
+ // the guest cannot deploy, and silence clears the seat again.
+ const [chA,chB]=wire(['a','b'])
+ const {boundary}=await import('./docs/coop-hideout.js')
+ const {coop}=await import('./docs/coop-hideout.js')
+ assert.equal(coop.lockedOut(),false,'the shipped singleton must idle solo')
+ const hudA={hidden:true},hudB={hidden:true},sceneA=new Scene()
+ const A=boundary(),B=boundary()
+ A.configure({factory:()=>chA,scene:sceneA,hud:hudA,drive:false})
+ B.configure({factory:()=>chB,hud:hudB,drive:false})
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+ A.start()
+ await sleep(320) // A installs host; its claim stays queued unsent
+ assert.equal(A.host,true,'the first tab never claimed the table')
+ assert.equal(A.active(),false,'a solo tab counted itself cooperative')
+ assert(hudA.hidden,'the roster panel woke without a peer')
+ assert.equal(sceneA.children.length,0,'the refuge gained a figure uninvited')
+ B.start()
+ flush() // the claim lands while B's election window is open
+ await sleep(320)
+ flush() // B has joined; hello and admit exchange hands
+ assert.equal(B.host,false,'the second tab never joined as guest')
+ A.step(10);flush();B.step(10.01);flush();A.step(10.02);flush()
+ assert(A.active()&&B.active(),'the table never joined up')
+ assert(!hudA.hidden&&hudA.innerHTML.includes('Seat 2'),'the panel lost the guest')
+ assert(hudB.innerHTML.includes('host holds the table'),'the guest was told nothing')
+ assert.equal(sceneA.children.length,1,'the second hero never reached the refuge')
+ assert.equal(B.lockedOut(),true,'a guest tab could still deploy')
+ assert.equal(A.lockedOut(),false,'the host got locked out of its own table')
+ // A seat that stops beating leaves: panel, figure and lock all unwind.
+ A.step(14);flush();A.step(15);flush()
+ assert(!A.active(),'a silent guest stayed seated')
+ assert(hudA.hidden,'the panel outlived the seat')
+ assert.equal(sceneA.children.length,0,'a ghost hero stayed in the refuge')
+ A.stop();B.stop()
+ console.log('Hideout boundary proven: solo inert, joined table shows roster and second hero, guest deploy locked, silence clears the seat')
 }

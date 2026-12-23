@@ -8,6 +8,7 @@ import {film} from './film.js'
 import {hunts} from './contracts.js'
 import {entryNames,listBuildings} from './layout.js'
 import {track} from './gl.js'
+import {coop} from './coop-hideout.js'
 
 const $=s=>document.querySelector(s),clamp=T.MathUtils.clamp
 export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
@@ -18,6 +19,8 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
  const canvas=renderer.domElement,lens=display.lens??=film(renderer,pref)
  $('#world').append(canvas)
  const room=chapterHouse(),cam=new T.PerspectiveCamera(68,1,.04,44),empty=new T.Scene()
+ // Co-op boundary: inert solo, live the moment a second tab joins.
+ coop.attach({scene:room.scene,hud:$('#coop')});coop.start()
  const armory=bench(renderer,room.rack)
  const p=cam.position,move={x:0,z:0},keys=new Set(),k=controls.keys
  const hud=$('#refuge'),use=$('#interact'),guide=$('#guide'),labels=$('#places')
@@ -50,6 +53,7 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
   const grounds=listBuildings().find(b=>b.id===(plan.contract.building||'vesper'))
   $('#nextHunt').textContent=(grounds?grounds.name+'  /  ':'')+hunts[plan.contract.level||0].rank+'  /  Sealed orders  /  '+entryNames[plan.entry]
   $('#funds').textContent='$'+plan.cash+'   ·   '+plan.points+' PT'
+ coop.enter((grounds?grounds.name+'  /  ':'')+hunts[plan.contract.level||0].rank)
   guide.textContent=handheld?'Move on the left  ·  Look on the right':
    ['forward','left','back','right'].map(id=>keyName(k[id])).join(' ')+'   Move     /     Mouse   Look     /     '+keyName(k.stake)+'   Interact'
   if(lost){pause();return}

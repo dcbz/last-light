@@ -7,6 +7,7 @@ import {guns,snares,kit,plans,tools,mods} from './gear.js'
 import {grades,slots,inventory,bountyTrait} from './progression.js'
 import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
 import {retireGL} from './gl.js'
+import {coop} from './coop-hideout.js'
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -339,7 +340,8 @@ function finish(stats){
   results.push(['Fastest escape · '+g.name,elapsed(g.times[stats.level||0])])
  $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
-$('#depart').onclick=$('#deploy').onclick=()=>deployHunt(false)
+// Co-op lock-out: a guest tab never starts a hunt; solo sees false instantly.
+$('#depart').onclick=$('#deploy').onclick=()=>{if(!coop.lockedOut())deployHunt(false);else coop.refuse()}
 async function deployHunt(vr){
  if(state==='rest')brief()
  if(loading)return;loading=true;$('#deploy span').textContent='Entering cathedral…'
