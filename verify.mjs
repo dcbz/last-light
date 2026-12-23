@@ -3,7 +3,7 @@ import {assign,profile,inputCode} from './docs/controls.js'
 import {lords,rollContract} from './docs/contracts.js'
 import {kit as makeKit} from './docs/gear.js'
 import {floorY} from './docs/layout.js'
-import {entries,spots,spawns,inTorchlight,inLight,lightPath,sector} from './docs/layout.js'
+import {entries,spots,spawns,inTorchlight,inLight,lightPath,sector,currentMap} from './docs/layout.js'
 import {diagram} from './docs/plan.js'
 import {readFileSync,writeFileSync,unlinkSync,readdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -37,10 +37,21 @@ execFileSync(process.execPath,['versions.mjs','--check'])
 }
 const elements={},events={},captures=new Map()
 class MockElement {
- style={setProperty(k,v){this[k]=v}};getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillText(){},fillRect(){}}}
- append(child){this.child=child}
+ style={setProperty(k,v){this[k]=v}}
+ getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillText(){},fillRect(){},
+  measureText:()=>({width:960,actualBoundingBoxAscent:440}),getImageData:()=>({data:new Uint8ClampedArray(64)}),
+  putImageData(){},save(){},restore(){},translate(){},scale(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}}}
+ append(...kids){if(kids.length)this.child=kids[kids.length-1]}
+ get lastElementChild(){return this.child??=new MockElement()}
+ replaceChildren(...kids){if(kids.length)this.child=kids[kids.length-1]}
+ closest(){return this}
+ showModal(){};close(){};focus(){};remove(){};animate(){return {finished:Promise.resolve()}}
+ add(){}
+ dataset={}
  listeners={};hooks={};firstElementChild={style:{}};classList={add(){},remove(){},toggle(){}}
+ get parentElement(){return this}
  getBoundingClientRect(){return {left:0,top:0,width:innerWidth,height:innerHeight}}
+ scrollIntoView(){}
  addEventListener(type,f){(this.hooks[type]??=[]).push(f);this.listeners[type]=e=>{for(const g of this.hooks[type].slice())g(e)}}
  removeEventListener(type,f){const a=this.hooks[type];if(a){const i=a.indexOf(f);if(i>=0)a.splice(i,1)}}
  setAttribute(k,v){this[k]=v}
@@ -51,9 +62,10 @@ class MockElement {
   this.listeners['pointer'+type]({pointerType:'touch',pointerId:id,clientX:x,clientY:y,preventDefault(){}})
  }
 }
-globalThis.document={createElement:()=>new MockElement,createElementNS:()=>new MockElement,querySelector:s=>elements[s]??=new MockElement,
+globalThis.document={createElement:()=>new MockElement,createElementNS:()=>new MockElement,querySelector:s=>elements[s]??=new MockElement,getElementById:s=>elements['#'+s]??=new MockElement,
  addEventListener(k,f){if(!handlers.has('doc:'+k))handlers.set('doc:'+k,new Set());handlers.get('doc:'+k).add(f)},
- removeEventListener(k,f){handlers.get('doc:'+k)?.delete(f)},pointerLockElement:null}
+ removeEventListener(k,f){handlers.get('doc:'+k)?.delete(f)},
+ pointerLockElement:null,querySelectorAll:()=>[],fonts:{load:()=>Promise.resolve([])},documentElement:new MockElement}
 globalThis.matchMedia=()=>({matches:mobile})
 globalThis.innerWidth=mobile?390:1600;globalThis.innerHeight=mobile?844:900;globalThis.devicePixelRatio=mobile?3:1
 const handlers=new Map()
@@ -61,6 +73,10 @@ globalThis.addEventListener=(k,f)=>{if(!handlers.has(k))handlers.set(k,new Set()
 globalThis.removeEventListener=(k,f)=>handlers.get(k)?.delete(f)
 const liveFrames=new Map()
 globalThis.cancelAnimationFrame=id=>liveFrames.delete(id)
+globalThis.window=globalThis
+globalThis.Option=class{constructor(t,v){this.text=t;this.value=v}}
+const storage=new Map()
+globalThis.localStorage={getItem:k=>storage.has(k)?storage.get(k):null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)}
 let cb,cbId=0,now=performance.now(),failedDraws=0,interrupt=false
 for(const kind of ['wings','shriek']){
  const samples=attackSample(32000,kind)
@@ -96,7 +112,7 @@ bank('paceR',{distance:4,pan:.75})
 assert(pacePans.at(-2).value<-.5&&pacePans.at(-1).value>.5)
 console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
 globalThis.requestAnimationFrame=f=>{const id=++cbId;liveFrames.set(id,f);cb=(...a)=>{liveFrames.delete(id);f(...a)};return id}
-globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},dispose(){},forceContextLoss(){},render(scene){if(failedDraws>0){failedDraws--;throw Error("Test display interruption")}scene.updateMatrixWorld()}})
+globalThis.makeRenderer=(opts)=>({domElement:(opts&&opts.canvas)||new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},dispose(){},forceContextLoss(){},render(scene){if(failedDraws>0){failedDraws--;throw Error("Test display interruption")}scene.updateMatrixWorld()}})
 const {handling}=await import('./docs/handling.js')
 const {bats}=await import('./docs/bats.js')
 const {V}=await import('./docs/scene.js')
@@ -231,9 +247,13 @@ for(const rate of [30,60,120]){
 }
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
- .replace(/new T.WebGLRenderer\(\{[^}]*\}\)/,"globalThis.makeRenderer()")
+ .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
  .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
+// main.js deployed through the same stub renderer: its game.js imports resolve
+// to the test module, optionally through the GPU-failure injector below.
+writeFileSync('docs/test-main.mjs',readFileSync('docs/main.js','utf8')
+ .replace(/import\('\.\/game\.js'\)/g,"(globalThis.__gameModule??=import('./test-module.mjs'))"))
 try{
 const {createGame}=await import('./docs/test-module.mjs')
 let result,pauses=0
@@ -2229,4 +2249,71 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   if(f==='game.js'||f==='hideout.js')assert(/display\.renderer\?\?=track\(new T\.WebGLRenderer\(\{canvas:display\.canvas/.test(src),f+' must build the page renderer through the gl.js registry')
   else assert(!src.includes('new T.WebGLRenderer'),f+' constructs a second WebGLRenderer')
  }
-}finally{unlinkSync('docs/test-module.mjs')}
+ // Deploy through the shipped path: main.js's own boot/run helpers must roll
+ // the contract for the active building, activate the ground before assembly,
+ // retry once with a retired context, and fall back to the last good ground
+ // with the GPU error surfaced. Nothing here calls the module API directly.
+ {
+  const {liveContexts}=await import('./docs/gl.js')
+  const base=liveContexts()
+  const real=await import('./docs/test-module.mjs')
+  let glFail=0
+  globalThis.__gameModule=Promise.resolve({createGame:o=>{
+   if(glFail===1){glFail=0;throw Error('Simulated GPU context failure')}
+   if(glFail===2)throw Error('Simulated GPU context failure')
+   return real.createGame(o)
+  }})
+  const kit0=localStorage.getItem('lastLightKit')
+  localStorage.setItem('lastLightKit',JSON.stringify({primary:1,secondary:0,trap:0,entry:1,building:'abbessberg',sites:[20,21,22]}))
+  const {deployment}=await import('./docs/test-main.mjs')
+  const settle=()=>new Promise(r=>setImmediate(r))
+  async function deploy(){
+   const before=deployment.game
+   deployment.deploy(false)
+   for(let i=0;i<400;i++){
+    if(!deployment.loading)break
+    if(cb)cb(now+=1000/60)
+    await settle()
+   }
+   assert(!deployment.loading,'the deploy handler never finished')
+   return !!(deployment.game&&deployment.game!==before&&deployment.game.params().playing)
+  }
+  deployment.ground('abbessberg')
+  assert(await deploy(),'the shipped deploy path never started the hunt')
+  assert.equal(deployment.game.building(),'abbessberg','the deploy path assembled the wrong ground')
+  assert.equal((await import('./docs/layout.js')).currentMap(),'abbessberg','the deploy path skipped building activation')
+  {
+   const ms=deployment.game.mission.state
+   assert.equal(ms.building,'abbessberg','the contract lost its building through the real spread')
+   assert(ms.required.every(id=>['quarry','supplied','wheel','casket','shaft'].includes(id)),'the UI deployed foreign rites: '+ms.required)
+   assert(ms.required.some(id=>['wheel','casket','shaft'].includes(id)),'the UI draw skipped the vault anchor rule')
+   assert.equal(ms.lord,5,'the UI rolled a Vesper lord into the vault')
+  }
+  assert.equal(liveContexts(),base+1,'the first shipped deploy opened more than one context')
+  // A failed build retries once after a full retire; the canvas survives.
+  glFail=1
+  deployment.ground('vesper')
+  assert(await deploy(),'the fail-soft retry never recovered the hunt')
+  assert.equal(deployment.game.building(),'vesper','the retry rebuilt the foreign ground')
+  assert(deployment.display.renderer.domElement===deployment.display.canvas,'the retired page lost its one canvas')
+  assert.equal(liveContexts(),base+1,'the retry left a second live context')
+  // A ground that never boots falls back, says so, and leaks nothing.
+  glFail=2
+  deployment.ground('abbessberg')
+  assert.equal(await deploy(),false,'a doomed deploy pretended to start a hunt')
+  assert.equal(deployment.game,null,'a doomed deploy left a half-built game')
+  assert.equal(liveContexts(),base,'a doomed deploy leaked its context')
+  const banner=elements['#deploymentError']
+  assert.equal(banner.hidden,false,'the GPU failure was never surfaced')
+  assert(String(banner.textContent).includes('Simulated GPU context failure'),'the banner lost the GPU error string')
+  assert.equal(deployment.building,'vesper','the fallback stayed on the doomed ground')
+  // And the page plays again from the fallback ground.
+  glFail=0
+  deployment.ground('vesper')
+  assert(await deploy(),'the page never recovered after a fallback')
+  assert.equal((await import('./docs/layout.js')).currentMap(),'vesper','the facade ended on the wrong ground')
+  deployment.game.stop()
+  if(kit0===null)localStorage.removeItem('lastLightKit');else localStorage.setItem('lastLightKit',kit0)
+  console.log('Shipped deploy path proven: per-building contract draw, ground activation, one-context retry and GPU fail-soft fallback')
+ }
+}finally{unlinkSync('docs/test-module.mjs');unlinkSync('docs/test-main.mjs')}

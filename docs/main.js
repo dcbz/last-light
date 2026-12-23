@@ -408,6 +408,17 @@ async function deployHunt(vr){
  }
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }
+// Test seam: verify.mjs drives deployment through the shipped path — the same
+// boot/run helpers and fail-soft recovery below — so contract draws, building
+// activation and the context retire cannot hide in a module API the page never
+// calls. The page itself never touches this.
+export const deployment={
+ get game(){return game},get display(){return display},get state(){return state},get building(){return building},get loading(){return loading},
+ // Switching grounds mirrors a selector click: clear the sealed draw, then
+ // re-issue the assignment exactly as the plan table would.
+ ground(b){building=b;contract=null;assignment()},
+ deploy:deployHunt
+}
 function resume(){if($('#resume').disabled)return;screen('play');game.resume()}
 $('#resume').onclick=resume;$('#pause').onclick=()=>game.pause()
 
