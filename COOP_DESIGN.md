@@ -17,10 +17,11 @@ Branch-only notes for milestone 3. Nothing here is merged; the protocol proof li
 ## Session model
 
 - One **host** per hunt: whoever presses Deploy. The room id is the contract seed.
-- **Guests** join from the title screen with the room id. v1 scope is same-device /
-  same-origin tabs via `BroadcastChannel` (proven in this spike), which also gives the
-  UX test bed; WAN play needs a signalling channel and is a later milestone
-  (WebRTC after a rendezvous service, or a relay per co-op session).
+- **Guests** join from the hideout itself: a second tab of the same origin elects into
+  seat two automatically (`docs/coop-hideout.js`, increment 2). The owner ruled
+  `BroadcastChannel` same-device as the v1 final transport; WAN signalling is an open
+  platform decision, not a scheduled task, and the session layer keeps every transport
+  behind the injected channel wrapper so a relay could drop in later.
 - Up to **2 hunters** (owner ruling): horde capacity, rite packs and the roster scale to two
   seats. Cover geometry and the vault rooms stay readable; payouts stay per-player.
 - Presence: 400 ms heartbeat; a peer missing 2 s of heartbeats is marked down and its
@@ -77,6 +78,17 @@ hunt prototype is `docs/coop-poc.html`; `verify-coop.mjs` asserts all of it head
   +1 per extra hunter; boss tempo untouched. Fastest-escape records are logged per
   ground and per seat count so solo times stay comparable to themselves.
 
+## Increment 2 (hideout integration, this branch)
+
+Every screen effect of a second hunter lives in `docs/coop-hideout.js`; shipped files
+hold four call sites: `hideout.js` attaches the scene/hud and starts the presence loop,
+`main.js` asks `coop.lockedOut()` before deploying, `index.html`/`style.css` carry the
+hidden panel. Solo play is byte-identical: with no peer the module opens a channel,
+hears nothing, hides the panel, adds no figure, and the deploy guard sees false on its
+first line. verify-coop proves solo inertness, election, the joined table (panel plus
+a static second hero by the plan table), the guest deploy lock, and a silent seat
+clearing all of it.
+
 ## Remaining spike questions before gameplay code
 
 1. Snapshot codec (measured in increment 1): the JSON envelope for two hunters, a lord,
@@ -86,5 +98,6 @@ hunt prototype is `docs/coop-poc.html`; `verify-coop.mjs` asserts all of it head
 2. Guest movement authority: full prediction/reconciliation for three heroes is the
    largest engineering unknown; the fallback (host-side movement with 100 ms latency
    compensation) is proven to converge in the PoC and feels correct at LAN timings.
-3. Signalling and rendezvous for WAN — a decision, not a problem: static hosting cannot
-   be trusted with player state, so the relay must stay ephemeral.
+3. Signalling and rendezvous for WAN — ruled an open platform decision, not a task:
+   BroadcastChannel is the v1 transport; if the owner ever revisits, static hosting
+   cannot be trusted with player state, so any relay must stay ephemeral.
