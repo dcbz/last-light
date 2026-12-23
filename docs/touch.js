@@ -106,14 +106,16 @@ export function bindTouch({canvas,pad,controls,move,active,look,shoot,actions}){
   if(e.pointerId===tracking||e.pointerId===trigger||p.el===controls.aim)look(x-p.x,y-p.y)
   p.x=x;p.y=y
  }
+ const offs=[]
+ const add=(el,type,fn)=>{el.addEventListener(type,fn);offs.push(()=>el.removeEventListener(type,fn))}
  for(const [kind,el] of Object.entries({surface:canvas,...controls})){
-  el.addEventListener('pointerdown',e=>begin(e,kind,el))
-  el.addEventListener('pointermove',motion)
+  add(el,'pointerdown',e=>begin(e,kind,el))
+  add(el,'pointermove',motion)
   for(const type of ['pointerup','pointercancel','lostpointercapture'])
-   el.addEventListener(type,e=>release(e.pointerId))
-  el.addEventListener('contextmenu',e=>e.preventDefault())
-  if(actions[kind])el.addEventListener('click',e=>{if(e.detail===0&&active())actions[kind]()})
+   add(el,type,e=>release(e.pointerId))
+  add(el,'contextmenu',e=>e.preventDefault())
+  if(actions[kind])add(el,'click',e=>{if(e.detail===0&&active())actions[kind]()})
  }
  resize()
- return {resize,reset}
+ return {resize,reset,dispose(){for(const off of offs)off();offs.length=0}}
 }

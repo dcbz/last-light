@@ -39,10 +39,10 @@ const elements={},events={},captures=new Map()
 class MockElement {
  style={setProperty(k,v){this[k]=v}};getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillText(){},fillRect(){}}}
  append(child){this.child=child}
- listeners={};firstElementChild={style:{}};classList={add(){},remove(){},toggle(){}}
+ listeners={};hooks={};firstElementChild={style:{}};classList={add(){},remove(){},toggle(){}}
  getBoundingClientRect(){return {left:0,top:0,width:innerWidth,height:innerHeight}}
- addEventListener(type,f){this.listeners[type]=f}
- removeEventListener(type,f){if(this.listeners[type]===f)delete this.listeners[type]}
+ addEventListener(type,f){(this.hooks[type]??=[]).push(f);this.listeners[type]=e=>{for(const g of this.hooks[type].slice())g(e)}}
+ removeEventListener(type,f){const a=this.hooks[type];if(a){const i=a.indexOf(f);if(i>=0)a.splice(i,1)}}
  setAttribute(k,v){this[k]=v}
  setPointerCapture(id){captures.set(id,this)}
  hasPointerCapture(id){return captures.get(id)===this}
@@ -59,8 +59,9 @@ globalThis.innerWidth=mobile?390:1600;globalThis.innerHeight=mobile?844:900;glob
 const handlers=new Map()
 globalThis.addEventListener=(k,f)=>{if(!handlers.has(k))handlers.set(k,new Set());handlers.get(k).add(f);events[k]=f}
 globalThis.removeEventListener=(k,f)=>handlers.get(k)?.delete(f)
-globalThis.cancelAnimationFrame=()=>{}
-let cb,now=performance.now(),failedDraws=0,interrupt=false
+const liveFrames=new Map()
+globalThis.cancelAnimationFrame=id=>liveFrames.delete(id)
+let cb,cbId=0,now=performance.now(),failedDraws=0,interrupt=false
 for(const kind of ['wings','shriek']){
  const samples=attackSample(32000,kind)
  assert(samples.every(v=>Number.isFinite(v)&&Math.abs(v)<1))
@@ -94,7 +95,7 @@ bank('paceL',{distance:6,pan:-.8})
 bank('paceR',{distance:4,pan:.75})
 assert(pacePans.at(-2).value<-.5&&pacePans.at(-1).value>.5)
 console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
-globalThis.requestAnimationFrame=f=>{cb=f;return 1}
+globalThis.requestAnimationFrame=f=>{const id=++cbId;liveFrames.set(id,f);cb=(...a)=>{liveFrames.delete(id);f(...a)};return id}
 globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},dispose(){},forceContextLoss(){},render(scene){if(failedDraws>0){failedDraws--;throw Error("Test display interruption")}scene.updateMatrixWorld()}})
 const {handling}=await import('./docs/handling.js')
 const {bats}=await import('./docs/bats.js')
@@ -2148,6 +2149,51 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   g=null
  }
  console.log('Ground rebuild teardown left exactly one live input set')
+ // Increment 4 stress: the teardown must survive repetition. Deploy, hunt a
+ // few frames, and tear down on the other ground twenty times over; every
+ // swap must leave exactly one live input set and one animation loop, never
+ // one more than the last.
+ {
+  const L=await import('./docs/layout.js')
+  const {retireGL}=await import('./docs/gl.js')
+  const {createGame:swapped}=await import('./docs/test-module.mjs')
+  const live=k=>handlers.get(k)?.size??0
+  const docLive=k=>handlers.get('doc:'+k)?.size??0
+  const shared={} // one canvas and one context for the whole run, like the page
+  let game=null
+  for(let i=0;i<20;i++){
+   const id=i%2?'abbessberg':'vesper'
+   game?.destroy()
+   assert(L.useBuilding(id))
+   game=swapped({display:shared,controls,pref:settings,sound(){},finish(){},onPause(){}})
+   assert.equal(game.building(),id)
+   game.start(L.entries[1],{...makeKit(0),bonuses:{},contract:id==='abbessberg'
+    ?{seed:31+i,level:0,building:id,required:['wheel','casket','shaft'],lord:5}
+    :{seed:31+i,level:0,building:id,required:['bell','vault','tower'],lord:i%4}},[])
+   for(let f=0;f<4&&game.params().playing;f++)cb(now+=1000/60)
+   assert(game.params().playing,'the game died between swaps on '+id)
+   assert.equal(liveFrames.size,1,'exactly one animation loop after swap '+i)
+   for(const k of ['keydown','keyup','wheel','blur','resize','mousemove','mouseup','pointercancel'])
+    assert.equal(live(k),1,'stale window '+k+' after swap '+i)
+   for(const k of ['visibilitychange','pointerlockchange'])
+    assert.equal(docLive(k),1,'stale document '+k+' after swap '+i)
+   for(const type of ['pointerdown','pointerup','pointercancel','lostpointercapture'])
+    assert.equal((elements['#struggle'].hooks[type]||[]).length,1,'stale struggle '+type+' after swap '+i)
+   const canvas=shared.renderer.domElement
+   for(const type of ['webglcontextlost','webglcontextrestored'])
+    assert.equal((canvas.hooks[type]||[]).length,1,'stale canvas '+type+' after swap '+i)
+   if(mobile)for(const el of [elements['#stick'],elements['#fire'],canvas])
+    for(const type of ['pointerdown','pointermove','pointerup'])
+     assert.equal((el.hooks[type]||[]).length,1,'stale touch '+type+' after swap '+i)
+  }
+  game.destroy()
+  assert.equal(liveFrames.size,0,'a retired game must leave no frame scheduled')
+  assert.equal(live('keydown')+live('resize')+docLive('visibilitychange'),0,'a retired game must leave no input listeners')
+  assert(retireGL(shared),'the swap run must return its WebGL context')
+  assert(L.useBuilding('vesper'))
+  game=null
+ }
+ console.log('Twenty grounds switches left one live input set and one animation loop')
  // iOS/WebKit caps live WebGL contexts per page (iPhone Brave surfaced it
  // as "Unable to load OpenGL" when Abbessberg was selected). The page
  // contract: one canvas, at most one live context, across 20 ground swaps.

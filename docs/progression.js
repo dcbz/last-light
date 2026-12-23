@@ -79,12 +79,22 @@ function add(h,p){
 function valid(p){
  return p&&Number.isInteger(p.id)&&inventory[p.id]&&Number.isInteger(p.t)&&p.t>0&&p.t<grades.length
 }
+// From profile v5, wins (and the Nightmare unlock they gate) are recorded per
+// ground. Legacy saves held one global array, earned entirely under
+// St. Vesper; fold those values into the vesper key on read so existing
+// saves keep every win they earned.
+const foldWins=d=>Array.isArray(d)?{vesper:hunts.map((_,i)=>count(d[i]))}
+ :d&&typeof d==='object'?Object.fromEntries(Object.entries(d).map(([b,w])=>[typeof b==='string'&&b?b:'vesper',hunts.map((_,i)=>count(w?.[i]))]))
+ :{vesper:hunts.map(()=>0)}
+export function groundWins(h,building){
+ return h.wins[typeof building==='string'&&building?building:h.building]??=hunts.map(()=>0)
+}
 export function hunter(data={}){
  const h={gear:{},serial:1,worn:inventory.map(()=>0),positions:[],cash:data?.cash===undefined?300:count(data.cash),
   ranks:talents.map((_,i)=>Math.min(3,count(data?.ranks?.[i]))),points:count(data?.points),
   spec:[-1,-1,-1],specRanks:[0,0,0],streak:count(data?.streak),
   building:typeof data?.building==='string'&&data.building?data.building:'vesper',
-  wins:hunts.map((_,i)=>count(data?.wins?.[i])),level:0,stock:[],version:4}
+  wins:Object.assign({vesper:hunts.map(()=>0)},foldWins(data?.wins)),level:0,stock:[],version:5}
  if(data?.version>=2){
   h.spec=[0,1,2].map(i=>data.spec?.[i]===0||data.spec?.[i]===1?data.spec[i]:-1)
   h.specRanks=[0,1,2].map(i=>Math.min(3,count(data.specRanks?.[i])))
@@ -194,7 +204,7 @@ export function buyCase(h,random=Math.random){
  h.cash-=casePrice
  return award(h,random,odds,'case')
 }
-export function unlocked(h,i){return i===0||i===1||i===2&&h.wins[1]>0}
+export function unlocked(h,i,building){return i===0||i===1||i===2&&groundWins(h,building)[1]>0}
 export function settle(h,load,stats,random=Math.random){
  const score=stats.kills*100+stats.thralls*5+stats.heads*10+(stats.rites||0)*150+
   (stats.bossSlain?400:0)+(stats.escaped?500:0)
@@ -204,8 +214,12 @@ export function settle(h,load,stats,random=Math.random){
  const cash=Math.floor(score*(stats.escaped?hunt.pay/4*(1+chain):1/12))
  const lost=[],loot=[]
  let bounty=null
+ // Wins land on the ground that was played; the profile remembers it so
+ // later reads without an explicit ground default to the same key.
+ if(typeof stats.building==='string'&&stats.building)h.building=stats.building
+ const wins=groundWins(h,stats.building)
  if(stats.escaped){
-  h.wins[level]++;h.points+=hunt.points;h.streak++
+  wins[level]++;h.points+=hunt.points;h.streak++
   const types=inventory.map((_,id)=>id)
   if(stats[hunt.bounty]>=hunt.goal&&Number.isInteger(stats.focus)&&slots(load)[stats.focus]!=null){
    const id=slots(load)[stats.focus]
@@ -227,5 +241,5 @@ export function settle(h,load,stats,random=Math.random){
   }
  }
  h.cash+=cash;restock(h,random)
- return {score,cash,chain,loot,lost,bounty,points:stats.escaped?hunt.points:0,unlocked:stats.escaped&&level===1&&h.wins[level]===1}
+ return {score,cash,chain,loot,lost,bounty,points:stats.escaped?hunt.points:0,unlocked:stats.escaped&&level===1&&wins[level]===1}
 }

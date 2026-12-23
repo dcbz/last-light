@@ -146,7 +146,7 @@ console.log('Talent branches, permanent choice, specialization ranks and bonuses
  assert.deepEqual(bad.spec,[-1,-1,-1]);assert.deepEqual(bad.specRanks,[0,0,0])
  const kept=hunter(JSON.parse(JSON.stringify(v2)))
  assert.deepEqual(kept.spec,v2.spec);assert.deepEqual(kept.specRanks,v2.specRanks)
- assert.equal(kept.version,4)
+ assert.equal(kept.version,5)
  assert.equal(hunter().building,'vesper')
  assert.equal(hunter({building:'abbessberg'}).building,'abbessberg')
  assert.equal(hunter({building:''}).building,'vesper')
@@ -154,6 +154,40 @@ console.log('Talent branches, permanent choice, specialization ranks and bonuses
  assert.equal(hunter({version:2,gear:{}}).building,'vesper')
 }
 console.log('Specialization save compatibility passed')
+// v5: wins and the Nightmare gate are recorded per ground. The legacy global
+// array folds into the vesper key on read and survives every round trip.
+{
+ const legacy=hunter({version:4,wins:[2,1],serial:1,gear:{}})
+ assert.equal(legacy.version,5)
+ assert.deepEqual(legacy.wins.vesper,[2,1,0])
+ assert(unlocked(legacy,2,'vesper')&&!unlocked(legacy,2,'abbessberg'))
+ assert(unlocked(legacy,2)) // the default ground is the profile's own key
+ const fresh=hunter()
+ assert.deepEqual(fresh.wins,{vesper:[0,0,0]})
+ assert(unlocked(fresh,0,'abbessberg')&&unlocked(fresh,1,'abbessberg')&&!unlocked(fresh,2,'abbessberg'))
+ const keyed=hunter({version:5,wins:{abbessberg:[0,3,0],vesper:[1,1,1]},gear:{},serial:1})
+ assert(unlocked(keyed,2,'abbessberg')&&unlocked(keyed,2,'vesper'))
+ assert.deepEqual(copy(keyed).wins,keyed.wins)
+ // A clear lands on the ground that was played, and the first Veteran win
+ // on that ground alone flips that ground's Nightmare gate.
+ const p=hunter({cash:50000})
+ assert(settle(p,{...load},{...success,level:1,building:'abbessberg'},random).unlocked)
+ assert.equal(p.wins.abbessberg[1],1);assert.equal(p.wins.vesper[1],0)
+ assert(unlocked(p,2,'abbessberg')&&!unlocked(p,2,'vesper'))
+ assert.equal(p.building,'abbessberg') // the profile follows the last settled ground
+ assert(unlocked(p,2))
+ assert(!settle(p,{...load},{...success,level:1,building:'abbessberg'},random).unlocked)
+ settle(p,{...load},{...success,level:0,building:'vesper'},random)
+ assert.equal(p.wins.vesper[0],1);assert.equal(p.wins.abbessberg[1],2)
+ assert.equal(copy(p).wins.vesper[0],1);assert.equal(copy(p).wins.abbessberg[1],2)
+ assert.equal(copy(p).version,5)
+ // Malformed saves fold back to a valid key; junk counts fall back to zero.
+ assert.deepEqual(hunter({version:5,wins:{'':[1,1]},gear:{},serial:1}).wins.vesper,[1,1,0])
+ assert.deepEqual(hunter({version:5,wins:{vesper:[2,-9,'x']},gear:{},serial:1}).wins.vesper,[2,0,0])
+ assert.deepEqual(hunter({version:5,wins:'broken',gear:{},serial:1}).wins,{vesper:[0,0,0]})
+ assert.deepEqual(hunter({wins:[4,2,0],gear:{},serial:1}).wins.vesper,[4,2,0],'a bare array always folds to vesper')
+}
+console.log('Per-ground wins, Nightmare gates and profile v5 folding passed')
 {
  const stash=inventory.map(()=>Array(6).fill(0)),worn=inventory.map(()=>0)
  for(const [id,t] of [[0,1],[2,2],[3,3],[6,4],[9,5],[1,4]]){
