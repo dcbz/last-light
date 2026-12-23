@@ -79,9 +79,10 @@ hunt prototype is `docs/coop-poc.html`; `verify-coop.mjs` asserts all of it head
 
 ## Remaining spike questions before gameplay code
 
-1. Snapshot codec: structural clone vs typed-array packing for 60+ thralls. The PoC's
-   JSON envelope measures ~2 KB/snapshot at 15 Hz for 40 actors — acceptable on
-   BroadcastChannel, needs binary packing for WebRTC.
+1. Snapshot codec (measured in increment 1): the JSON envelope for two hunters, a lord,
+   64 thralls, 16 actors and an event stream is ~3.0 KB → ~360 kbit/s at 15 Hz, asserted
+   inside a 4 KB frame budget by verify-coop.mjs. Fine for BroadcastChannel; WebRTC v2
+   would want typed-array packing mainly to cut GC churn, not bytes.
 2. Guest movement authority: full prediction/reconciliation for three heroes is the
    largest engineering unknown; the fallback (host-side movement with 100 ms latency
    compensation) is proven to converge in the PoC and feels correct at LAN timings.

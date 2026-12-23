@@ -100,5 +100,18 @@ function flush(){ // drain reply waves too: an admit is a second hop
  // The dropped seat's inputs stop landing at the authority.
  guest.input({dx:5},6);flush()
  assert.equal(applied,1,'input from a dropped seat was still applied')
+ // Snapshot codec budget (design note open question 1): the JSON envelope
+ // for a full hunt — both hunters, the lord, 64 thralls, effects — must ride
+ // BroadcastChannel at 15 Hz well under one kilobyte per frame per actor.
+ {
+  const world={t:0,hunt:{seed:9,level:1},heroes:[{p:[1,2,3],y:0.4},{p:[4,5,6],y:1.2}],
+   lord:{p:[7,8,9],hp:0.61,state:2},
+   thralls:Array.from({length:64},(_,i)=>({p:[i+0.5,i+1.5,i+2.5],hp:(i%10)/10,st:i%6})),
+   actors:Array.from({length:16},(_,i)=>({p:[i,i,i],k:i%3})),
+   events:[{s:'bell',p:[1,2,3]}]}
+  const bytes=JSON.stringify(world).length
+  console.log('snapshot envelope: '+bytes+' bytes · '+(bytes*8*15/1000).toFixed(0)+' kbit/s at 15 Hz')
+  assert(bytes<4096,'the JSON codec must stay inside the 4 KB frame budget: '+bytes)
+ }
  console.log('Co-op increment 1 proven: two-seat roster, host-only deploy, seed×1000+seat loot, third tab turned away, silent seat dropped')
 }
