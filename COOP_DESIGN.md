@@ -21,8 +21,8 @@ Branch-only notes for milestone 3. Nothing here is merged; the protocol proof li
   same-origin tabs via `BroadcastChannel` (proven in this spike), which also gives the
   UX test bed; WAN play needs a signalling channel and is a later milestone
   (WebRTC after a rendezvous service, or a relay per co-op session).
-- Up to **3 hunters** (answers the open question): the horde steering, cover geometry
-  and vault rooms stay readable at three; four-plus turns corridors into meat grinders.
+- Up to **2 hunters** (owner ruling): horde capacity, rite packs and the roster scale to two
+  seats. Cover geometry and the vault rooms stay readable; payouts stay per-player.
 - Presence: 400 ms heartbeat; a peer missing 2 s of heartbeats is marked down and its
   input stream is ignored. Host exit ends the hunt for everyone — no silent host
   migration in v1; the results screen shows partial credit.
@@ -54,6 +54,11 @@ Branch-only notes for milestone 3. Nothing here is merged; the protocol proof li
 - Profile sync conflicts are impossible by construction: one writer per localStorage.
 
 ## Hideout planning sync
+
+Increment 1 (this branch): the roster is live in `docs/coop.js` — seats publish kit and
+readiness, deploy is host-only and refused unless both seats are present and ready, a
+third tab is turned away, and loot for seat s rolls from `seed × 1000 + s`. The two-tab
+hunt prototype is `docs/coop-poc.html`; `verify-coop.mjs` asserts all of it headlessly.
 
 - The hideout is a roster document, not a shared 3D space in v1: each client's
   chapter-house UI mirrors into `roster[seat]` (kit, entry, difficulty, ground, traps

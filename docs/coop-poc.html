@@ -1,63 +1,96 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Last Light — co-op authority spike</title>
+<title>Last Light — co-op increment 1: a two-tab hunt</title>
 <style>
- body{background:#0c0d0f;color:#dbd0be;font:15px Barlow,system-ui;margin:0;padding:28px;display:grid;gap:16px;justify-items:center}
+ body{background:#0c0d0f;color:#dbd0be;font:15px Barlow,system-ui;margin:0;padding:24px;display:grid;gap:14px;justify-items:center}
  canvas{background:#141416;border:1px solid #33363c}
  b{color:#e8ac72;letter-spacing:.06em}
- #log{font:12px 'Courier New',monospace;color:#9aa0a8;white-space:pre;width:460px;min-height:4em}
- button{min-width:120px;padding:10px;background:#1b1c1f;color:#dbd0be;border:1px solid #43464c}
+ #roster{display:grid;gap:6px;width:460px}
+ .seat{display:flex;justify-content:space-between;align-items:center;border:1px solid #33363c;background:#121213;padding:8px 12px}
+ .seat.down{opacity:.5}
+ #log{font:12px 'Courier New',monospace;color:#9aa0a8;white-space:pre;width:460px;min-height:3em}
+ #loot{color:#8ff0e0;font-weight:700;letter-spacing:.05em}
+ button{padding:9px 16px;background:#1b1c1f;color:#dbd0be;border:1px solid #43464c}
+ button:disabled{opacity:.5}
+ #hunt{color:#ef5433;font-weight:700;letter-spacing:.06em}
 </style>
-<h2>Co-op spike — one authority, two contexts</h2>
-<p>Open this page in a second tab. The tab that loaded first becomes the <b>host</b>,
-the only writer of the world. Arrow keys send an <b>input</b> from either tab; squares
-move because the host applied the input, and both tabs draw the host's snapshots.
-(Claim the host tab first — election is a 250 ms listen window.)</p>
+<h2>Co-op increment 1 — one authority, two hunters</h2>
+<p>Open this page in a <b>second tab</b>: the first tab is the host (seat 1), the second joins as hunter two.
+Tick <b>Ready</b> in both tabs, then the host presses <b>Deploy</b> — only the host can. Arrow keys move your
+square during the hunt: every square on every screen is drawn from the host's snapshots, because only the host
+writes the world. Close a tab and the other marks its seat down after two seconds. A third tab is turned away.</p>
 <canvas id=stage width=460 height=260></canvas>
-<div><span id=role style=color:#e8ac72>claiming…</span> &nbsp;<button id=leave>leave seat</button></div>
+<div id=roster></div>
+<div><span id=hunt>HIDEOUT</span> &nbsp;<button id=deploy disabled>Deploy</button></div>
+<div id=loot></div>
 <pre id=log></pre>
 <script type="module">
-import {session} from './coop.js'
+import {session,seatRoll,MAX_SEATS} from './coop.js'
 const stage=document.querySelector('#stage'),ctx=stage.getContext('2d')
 const logEl=document.querySelector('#log')
-const log=s=>logEl.textContent=(s+'\n'+logEl.textContent).split('\n').slice(0,12).join('\n')
-const chan=new BroadcastChannel('lastlight-coop-spike')
-const world={t:0,heroes:{1:{x:70,y:130},2:{x:340,y:130}}}
-let seat=0,me=null
-const channel={
- postMessage:m=>chan.postMessage({...m,seat,t:world.t}),
- set onmessage(f){chan.onmessage=e=>{if(e.data.seat!==seat)f({data:e.data})}}
-}
+const log=s=>logEl.textContent=(s+'\n'+logEl.textContent).split('\n').slice(0,10).join('\n')
+const chan=new BroadcastChannel('lastlight-coop-hunt')
+const world={t:0,seed:0,hunting:false,heroes:{1:{x:70,y:130},2:{x:340,y:130}}}
+let seat=0,me=null,rosterShown=new Map()
+const channel={postMessage:m=>chan.postMessage(m),set onmessage(f){chan.onmessage=f}}
 function install(host){
  seat=host?1:2
- me=session({seat,host,channel,
-  onInput:(s,i)=>{const h=world.heroes[s]
+ me=session({seat,host,channel,timeout:2,
+  onInput:(s,i)=>{if(!world.hunting)return
+   const h=world.heroes[s]
    if(h){h.x=Math.max(14,Math.min(446,h.x+(i.dx||0)*150))
-    h.y=Math.max(14,Math.min(246,h.y+(i.dy||0)*150))
-    if(!host)log('input → host seat '+s)}},
-  onSnapshot:w=>{if(w.t>=world.t){w.heroes&&Object.assign(world,{t:w.t,heroes:w.heroes})
-   log('snapshot t='+w.t.toFixed(2))}}})
- document.querySelector('#role').textContent=host?'host (seat 1)':'guest (seat 2)'
- if(host)chan.postMessage({claim:true,seat:0,t:world.t})
+    h.y=Math.max(14,Math.min(246,h.y+(i.dy||0)*150))}},
+  onSnapshot:(w,t,roster)=>{if(t>=world.t){Object.assign(world,w);rosterShown=roster}},
+  onStart:c=>begin(c),
+  onReject:()=>{seat=0;me=null;chan.onmessage=()=>{}
+   document.querySelector('#hunt').textContent='TABLE FULL — two hunters per hunt'
+   log('the roster is full')}})
+ if(host)chan.postMessage({claim:true})
  else me.join()
+ document.querySelector('#hunt').textContent=host?'HIDEOUT · HOST (SEAT 1)':'HIDEOUT · GUEST (SEAT 2)'
 }
-// Election: any claim heard in the first 250 ms means the host is already there.
+function begin(contract){
+ world.seed=contract.seed;world.hunting=true
+ document.querySelector('#hunt').textContent='HUNT · SEED '+contract.seed+' · YOUR ROLL '+seatRoll(contract.seed,seat)
+ document.querySelector('#loot').textContent='Your drops roll from seed × 1000 + seat = '+seatRoll(contract.seed,seat)
+ log('the host deployed  ·  hunt live')
+}
+document.querySelector('#deploy').onclick=()=>{
+ const seed=1+Math.floor(Math.random()*2147483)
+ if(me&&me.deploy({seed},world.t))log('deployed the table')
+}
+document.querySelector('#roster').onclick=e=>{
+ if(e.target.matches('input[type=checkbox]'))me.publish({ready:e.target.checked},world.t)
+}
+// Election: any claim heard within 250 ms means a host tab already exists.
 let claimed=false
 chan.onmessage=e=>{if(e.data.claim)claimed=true}
-setTimeout(()=>{if(!claimed)install(true);else install(false)},250)
+setTimeout(()=>install(!claimed),250)
 addEventListener('keydown',e=>{
  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]
- if(d&&me)me.input({dx:d[0],dy:d[1]},world.t)
+ if(d&&me&&world.hunting)me.input({dx:d[0],dy:d[1]},world.t)
 })
-document.querySelector('#leave').onclick=()=>{me&&me.leave();log('left the seat')}
+addEventListener('pagehide',()=>me&&me.leave())
 function frame(ms){
- world.t=ms/1000
- if(seat===1){me&&me.broadcast(world,world.t);me&&me.tick(world.t)}
+ const t=ms/1000
+ if(seat===1){world.t=t;me.tick(t);me.broadcast(world,t)}
+ else if(me){world.t=t;me.beat(t)}
+ // The host-only button and the live roster table.
+ const table=seat===1?me.roster:rosterShown
+ const rows=[...table.entries()].sort((a,b)=>a[0]-b[0])
+ document.querySelector('#roster').innerHTML=rows.map(([s,r])=>
+  '<div class="seat'+(r.down?' down':'')+'"><b>SEAT '+s+' · '+(r.name||'Hunter '+s)+
+  (s===seat?' · YOU':'')+'</b><span>'+(r.down?'OFFLINE':'<label style=color:#8ff0e0><input type=checkbox'+(r.ready?' checked':'')+
+  (s===seat?'':' disabled')+'> Ready</label>')+'</span></div>').join('')
+ document.querySelector('#deploy').disabled=!(seat===1&&world.hunting===false&&
+  [...me.known].filter(s=>me.up(s)).length===MAX_SEATS&&
+  [...me.roster.values()].every(r=>r.ready))
  ctx.clearRect(0,0,460,260)
  for(const[s,h]of Object.entries(world.heroes)){
   ctx.fillStyle=Number(s)===seat?'#ef5433':'#8ff0e0'
   ctx.fillRect(h.x-12,h.y-12,24,24)
  }
+ if(world.hunting){ctx.fillStyle='#fff';ctx.font='12px Barlow';ctx.fillText('HUNT',8,16)}
  requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
