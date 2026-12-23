@@ -15,6 +15,7 @@ import {grapple} from './grapple.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
 import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLight,useBuilding,currentMap,extent,navclip} from './layout.js'
+import {track,disposeWorld} from './gl.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
 import {handling,effects} from './handling.js'
@@ -65,7 +66,9 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    audioWarning=true
   }
  }
- const renderer=display.renderer??=new T.WebGLRenderer({antialias:!touch,powerPreference:'high-performance'})
+ // One canvas and one live context for the page (see gl.js): reuse the
+// shared renderer, register anything we do construct, and keep the canvas.
+const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canvas,antialias:!touch,powerPreference:'high-performance'}))
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.autoClear=false
  // Cache static sunlight on mobile. Vampires have their own moving contact shadows.
  if(touch){renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true}
@@ -89,6 +92,9 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
   stop()
   for(const off of teardown)off()
   teardown.length=0
+  // Reclaim this world's GPU memory on the shared context before the next
+  // ground builds; the renderer itself survives for the page lifetime.
+  disposeWorld(scene,rig)
   return true
  }
  const {configureRoutes,colliders,shutters,mounts,weather,lighting,firelight,animate}=cathedral(scene)

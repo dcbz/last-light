@@ -25,6 +25,8 @@ function bevel(p,m,x,y,z,w,h,d,r=.002){
 const alloy=std(0x60656a,.5,.36),rubber=std(0x191b1b,.065,.77),trim=std(0xa7997e,.68,.36)
 for(const m of [alloy,steel,gunmetal,black,trim])finish(m)
 const walnut=std(0x714129,.06,.46),parkerized=finish(std(0x313740,.54,.49))
+// Module-level gun metals outlive every hunt: teardown skips flagged materials.
+for(const m of [black,gunmetal,steel,brass,brown,gloves,sleeve,red,ink,alloy,rubber,trim,walnut,parkerized])m.userData.shared=1
 walnut.map=tex('wood_table_001.jpg');walnut.color.multiplyScalar(3.2)
 walnut.normalMap=tex('wood_table_001-n.jpg',false);walnut.normalScale.set(.42,.42)
 rubber.normalMap=tex('weave-n.webp',false);rubber.normalScale.set(.25,.25)
@@ -279,7 +281,7 @@ function ghostSight(p){
  }
  stamp(p,'12   /   76',0,.078,-.187,.062,.014)
 }
-const ivory=lit(0xcce4bd)
+const ivory=lit(0xcce4bd);ivory.userData.shared=1
 function saddle(p){
  bevel(p,parkerized,-.063,-.009,-.347,.026,.136,.335,.007)
  for(let j=0;j<4;j++){
@@ -406,6 +408,7 @@ function rifleMagazine(p){
  p.rotation.x=.13
 }
 const shellRed=std(0x701918,.23,.46),caseHead=finish(std(0xb88647,.54,.44))
+shellRed.userData.shared=caseHead.userData.shared=1
 const rifleExtension=.084
 function rifleBarrel(p){
  const tip=-1.041-rifleExtension

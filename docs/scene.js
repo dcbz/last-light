@@ -19,6 +19,8 @@ export function group(p,x=0,y=0,z=0){let g=new T.Group();p.add(g);g.position.set
 export function mesh(p,geo,mat,x=0,y=0,z=0){let m=new T.Mesh(geo,mat);p.add(m);m.position.set(x,y,z);return m}
 export const std=(color,metalness=0,roughness=.8)=>new T.MeshStandardMaterial({color,roughness,metalness}),lit=color=>new T.MeshBasicMaterial({color})
 const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,12,10)
+// Shared primitives: world teardown must never dispose these.
+cube.userData.shared=sphere.userData.shared=1
 export function box(p,m,x,y,z,w,h,d){let o=mesh(p,cube,m,x,y,z);o.scale.set(w,h,d);return o}
 export function oval(p,m,x,y,z,w,h,d){let o=mesh(p,sphere,m,x,y,z);o.scale.set(w,h,d);return o}
 export function cyl(p,m,x,y,z,top,base,h,n=12){return mesh(p,new T.CylinderGeometry(top,base,h,n),m,x,y,z)}
@@ -54,7 +56,7 @@ export function glow(g,x,y,z,color,w,h,opacity=.7){
  let o=new T.Sprite(new T.SpriteMaterial({map:soft,color,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity}))
  g.add(o);o.position.set(x,y,z);o.scale.set(w,h,1);return o
 }
-const plane=new T.PlaneGeometry()
+const plane=new T.PlaneGeometry();plane.userData.shared=1
 export function pool(g,x,z,w,d,color,opacity,y=.014){
  let o=mesh(g,plane,new T.MeshBasicMaterial({map:soft,color,transparent:true,depthWrite:false,blending:color?T.AdditiveBlending:T.NormalBlending,opacity}),x,y,z);o.scale.set(w,d,1);o.rotation.x=-PI/2;return o
 }

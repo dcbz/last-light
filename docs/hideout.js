@@ -7,12 +7,13 @@ import {stations,walk,nearby} from './refuge-plan.js'
 import {film} from './film.js'
 import {hunts} from './contracts.js'
 import {entryNames,listBuildings} from './layout.js'
+import {track} from './gl.js'
 
 const $=s=>document.querySelector(s),clamp=T.MathUtils.clamp
 export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
  // The hunt and the chapter house never render simultaneously. Sharing
  // the canvas also keeps the WebGL context and film buffers on phones.
- const renderer=display.renderer??=new T.WebGLRenderer({antialias:!handheld,powerPreference:'high-performance'})
+ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canvas,antialias:!handheld,powerPreference:'high-performance'}))
  renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  const canvas=renderer.domElement,lens=display.lens??=film(renderer,pref)
  $('#world').append(canvas)

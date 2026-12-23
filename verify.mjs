@@ -5,7 +5,7 @@ import {kit as makeKit} from './docs/gear.js'
 import {floorY} from './docs/layout.js'
 import {entries,spots,spawns,inTorchlight,inLight,lightPath,sector} from './docs/layout.js'
 import {diagram} from './docs/plan.js'
-import {readFileSync,writeFileSync,unlinkSync} from 'node:fs'
+import {readFileSync,writeFileSync,unlinkSync,readdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {report,attackSample,makeSoundBank} from './docs/report.js'
 // Stabilize patrol choices and shot dispersion so failures can be replayed.
@@ -95,7 +95,7 @@ bank('paceR',{distance:4,pan:.75})
 assert(pacePans.at(-2).value<-.5&&pacePans.at(-1).value>.5)
 console.log('Web Audio scheduling passed for every cue, including the no-delay climb')
 globalThis.requestAnimationFrame=f=>{cb=f;return 1}
-globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},render(scene){if(failedDraws>0){failedDraws--;throw Error("Test display interruption")}scene.updateMatrixWorld()}})
+globalThis.makeRenderer=()=>({domElement:new MockElement(),shadowMap:{},setRenderTarget(){},getPixelRatio(){return 1},setPixelRatio(){},setSize(){},clear(){},clearDepth(){},dispose(){},forceContextLoss(){},render(scene){if(failedDraws>0){failedDraws--;throw Error("Test display interruption")}scene.updateMatrixWorld()}})
 const {handling}=await import('./docs/handling.js')
 const {bats}=await import('./docs/bats.js')
 const {V}=await import('./docs/scene.js')
@@ -2148,4 +2148,28 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   g=null
  }
  console.log('Ground rebuild teardown left exactly one live input set')
+ // iOS/WebKit caps live WebGL contexts per page (iPhone Brave surfaced it
+ // as "Unable to load OpenGL" when Abbessberg was selected). The page
+ // contract: one canvas, at most one live context, across 20 ground swaps.
+ {
+  const {liveContexts,retireGL}=await import('./docs/gl.js')
+  const {createGame:swapped}=await import('./docs/test-module.mjs')
+  const gl={},base=liveContexts()
+  for(let i=0;i<20;i++){
+   const gs=swapped({display:gl,controls,pref:settings,sound(){},finish(){},onPause(){}})
+   assert.equal(liveContexts(),base+1,'ground swap '+i+' opened a second live WebGL context')
+   gs.stop();gs.destroy()
+   assert(retireGL(gl),'ground swap '+i+' had no context to retire')
+   assert.equal(liveContexts(),base,'ground swap '+i+' left its context live')
+   assert.equal(gl.renderer,null,'ground swap '+i+' left a renderer reference behind')
+  }
+  assert.equal(retireGL(gl),false,'retireGL must be inert with no context')
+ }
+ // No shipping module may construct a WebGLRenderer except the two page
+ // sites, and both must do it through the gl.js registry on the page canvas.
+ for(const f of readdirSync('docs').filter(n=>n.endsWith('.js')&&n!=='three.js')){
+  const src=readFileSync('docs/'+f,'utf8')
+  if(f==='game.js'||f==='hideout.js')assert(/display\.renderer\?\?=track\(new T\.WebGLRenderer\(\{canvas:display\.canvas/.test(src),f+' must build the page renderer through the gl.js registry')
+  else assert(!src.includes('new T.WebGLRenderer'),f+' constructs a second WebGLRenderer')
+ }
 }finally{unlinkSync('docs/test-module.mjs')}

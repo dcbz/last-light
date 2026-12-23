@@ -8,6 +8,8 @@ const gold=std(0xae8549,.68,.35),iron=std(0x373333,.52,.41),tooth=std(0xa58a71,.
 const garnet=std(0x630810,.4,.19),horn=std(0x1f1315,.11,.46),hair=std(0x251c1a,.025,.73)
 const hide=std(0x463336,.09,.72),steel=std(0x958884,.6,.37)
 const skin=std(0xfff3ee,.01,.57),fabric=std(0xffffff,.09,.82)
+// Module-level skins outlive every hunt: teardown skips flagged materials.
+for(const m of [gold,iron,tooth,garnet,horn,hair,hide,steel,skin,fabric])m.userData.shared=1
 skin.map=skin.bumpMap=tex('coven.webp');skin.bumpScale=.0025
 fabric.map=fabric.bumpMap=tex('regalia.webp');fabric.bumpScale=.0028
 hide.normalMap=horn.normalMap=tex('leather-n.webp',false);hide.normalScale.set(.45,.45)

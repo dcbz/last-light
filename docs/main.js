@@ -6,6 +6,7 @@ import {entries,entryNames,spots,listBuildings,useBuilding} from './layout.js'
 import {guns,snares,kit,plans,tools,mods} from './gear.js'
 import {grades,slots,inventory,bountyTrait} from './progression.js'
 import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
+import {retireGL} from './gl.js'
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -142,7 +143,7 @@ window.addEventListener('keydown',e=>{
  if(code===controls.keys.fullscreen&&(!e.ctrlKey||code==='ControlLeft')&&(!e.altKey||code==='AltLeft')){e.preventDefault();fullscreen();return}
  if(code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)enterHouse()
 })
-let contract,focus=0,entry=1,building='vesper',load=kit(0),selected=new Set()
+let contract,focus=0,entry=1,building='vesper',lastGround='vesper',load=kit(0),selected=new Set()
 try{
  const saved=JSON.parse(localStorage.getItem('lastLightKit'))
  if(saved&&guns[saved.primary]&&guns[saved.secondary]&&saved.primary!==saved.secondary&&snares[saved.trap]){
@@ -340,29 +341,64 @@ async function deployHunt(vr){
  let session
  const error=$('#deploymentError')
  error.hidden=true
- try{
-  // requestSession must run in the click's transient activation.
-  if(vr)session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
-  else await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ // One canvas, one live WebGL context for the page lifetime (gl.js):
+ // iOS/WebKit refuses the second context outright instead of evicting.
+ // A swap disposes the discarded scene's GPU memory; a full rebuild after
+ // a failure retires the context itself and reuses the same canvas.
+ const boot=async()=>{
   // A different ground means a freshly assembled world. The renderer
   // survives; the game scene is rebuilt around the active building.
   if(!game||game.building()!==building){game?.destroy();game=null}
   useBuilding(building)
   if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
+ }
+ const orders=async()=>{
   if(!previous)try{previous=JSON.parse(localStorage.getItem('lastLightOrders'))}catch{}
   if(!Array.isArray(previous?.required))previous=null
-  const orders=rollContract(previous)
+  return rollContract(previous,Math.random,building)
+ }
+ const run=async sealed=>{
   screen('play')
-  await game.start(entries[entry],{...load,contract:{...orders,...contract},focus,bonuses:stash.bonuses(),xrSession:session},[...selected].map(i=>spots[i]))
-  previous=orders
-  try{localStorage.setItem('lastLightOrders',JSON.stringify(orders))}catch{}
+  await game.start(entries[entry],{...load,contract:{...sealed,...contract},focus,bonuses:stash.bonuses(),xrSession:session},[...selected].map(i=>spots[i]))
+  previous=sealed;lastGround=building
+  try{localStorage.setItem('lastLightOrders',JSON.stringify(sealed))}catch{}
   sound('start')
+ }
+ try{
+  // requestSession must run in the click's transient activation.
+  if(vr)session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
+  else await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  await boot()
+  await run(await orders())
  }catch(e){
   if(session)await session.end().catch(()=>{})
   game?.stop()
-  console.error(e);screen('brief')
-  error.textContent=vr?'Could not start VR. Check headset permissions or use Begin assault.':'Unable to start 3D rendering. Enable WebGL 2 or try another browser.'
-  error.hidden=false;error.scrollIntoView({block:'nearest'})
+  console.error(e)
+  const gpu=String(e&&e.message||e)
+  // Fail soft, once: tear the whole GL stack down (retire the context),
+  // rebuild this ground from scratch, and replay the deploy.
+  let ok=false
+  try{
+   game?.destroy();game=null;house?.stop?.();house=null;retireGL(display)
+   await boot()
+   await run(await orders())
+   ok=true
+  }catch(f){console.error(f);game?.stop()}
+  if(!ok&&building!==lastGround){
+   // Last resort: fall back onto the ground that last rendered, with the
+   // GPU error surfaced, so the hunt is not a dead end on a bad context.
+   try{
+    building=lastGround;if(!entries[entry])entry=0
+    game?.destroy();game=null;house?.stop?.();house=null;retireGL(display)
+    await boot()
+    save()
+   }catch(f){console.error(f)}
+  }
+  if(!ok){
+   screen('brief')
+   error.textContent=(vr?'Could not start VR. Check headset permissions or use Begin assault. ':'Unable to start 3D rendering. ')+(building===lastGround?'Enable WebGL 2 or try another browser. '+gpu:'Returned to '+groundsName()+'. '+gpu)
+   error.hidden=false;error.scrollIntoView({block:'nearest'})
+  }
  }
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }
