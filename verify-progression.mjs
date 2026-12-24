@@ -115,7 +115,7 @@ console.log('Consecutive escape chain payout passed')
  assert(!trainSpec(p,0))
  assert.equal(p.points,12)
  let b=bonuses(copy(p),load)
- assert.equal(b.steady,21);assert.equal(b.swap,0);assert.equal(b.reload,24)
+ assert.equal(b.steady,15);assert.equal(b.swap,0);assert.equal(b.reload,24)
  for(const i of[1,2])for(let r=0;r<3;r++)assert(train(p,i))
  assert(choose(p,1,1)&&choose(p,2,1))
  for(const i of[1,2])for(let r=0;r<3;r++)assert(trainSpec(p,i))
@@ -130,7 +130,7 @@ console.log('Consecutive escape chain payout passed')
  assert(choose(q,0,1)&&choose(q,1,0)&&choose(q,2,0))
  for(const i of[0,1,2])for(let r=0;r<3;r++)assert(trainSpec(q,i))
  b=bonuses(copy(q),load)
- assert.equal(b.swap,36);assert.equal(b.steady,0)
+ assert.equal(b.swap,45);assert.equal(b.steady,0)
  assert.equal(b.heal,27);assert.equal(b.strike,18) // Vital strike
  assert.equal(b.hurl,.75);assert.equal(b.wind,0) // Breakaway
 }

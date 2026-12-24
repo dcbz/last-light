@@ -139,7 +139,7 @@ export function bonuses(h,load){
  const [steady,swap]=branch(h,0),[vital,wall]=branch(h,1),[hurl,wind]=branch(h,2)
  return {damage:{[a]:stat(a),[b]:stat(b)},armor:stat(vest)+6*wall,duration:stat(tool),
   mine:trap===8?stat(trap):0,stake:trap===9?stat(trap):0,reload:8*h.ranks[0],
-  heal:5*h.ranks[1]+4*vital,strike:6*vital,steady:7*steady,swap:12*swap,hurl:.25*hurl,wind:8*wind,
+  heal:5*h.ranks[1]+4*vital,strike:6*vital,steady:5*steady,swap:15*swap,hurl:.25*hurl,wind:8*wind,
   struggle:12*h.ranks[2],
   weapons:{[a]:worn(h,a)?.traits,[b]:worn(h,b)?.traits},...worn(h,vest)?.traits,...worn(h,tool)?.traits,...worn(h,trap)?.traits}
 }
