@@ -7,6 +7,8 @@ import {guns,snares,kit,plans,tools,mods} from './gear.js'
 import {grades,slots,inventory,bountyTrait} from './progression.js'
 import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
 import {retireGL} from './gl.js'
+import {coop} from './coop-hideout.js'
+import {hunt} from './coop-hunt.js'
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -339,8 +341,12 @@ function finish(stats){
   results.push(['Fastest escape · '+g.name,elapsed(g.times[stats.level||0])])
  $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
 }
-$('#depart').onclick=$('#deploy').onclick=()=>deployHunt(false)
+// Co-op lock-out: a guest tab never starts a hunt; solo sees false instantly.
+$('#depart').onclick=$('#deploy').onclick=()=>{if(!coop.lockedOut())deployHunt(false);else coop.refuse()}
 async function deployHunt(vr){
+ // Co-op: a guest tab rides the host's hunt with the host's orders.
+ const shared=hunt.takeContract()
+ if(shared)contract=shared.contract
  if(state==='rest')brief()
  if(loading)return;loading=true;$('#deploy span').textContent='Entering cathedral…'
  $('#brief').inert=true
@@ -354,14 +360,14 @@ async function deployHunt(vr){
  const boot=async()=>{
   // A different ground means a freshly assembled world. The renderer
   // survives; the game scene is rebuilt around the active building.
-  if(!game||game.building()!==building){game?.destroy();game=null}
+  if(!game||game.building()!==building||(hunt.active()&&!hunt.attached())){game?.destroy();game=null}
   useBuilding(building)
-  if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused')})
+  if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused'),hunt:hunt.hook()})
  }
  const orders=async()=>{
   if(!previous)try{previous=JSON.parse(localStorage.getItem('lastLightOrders'))}catch{}
   if(!Array.isArray(previous?.required))previous=null
-  return rollContract(previous,Math.random,building)
+  return rollContract(previous,Math.random,building,hunt.active()?1:0)
  }
  const run=async sealed=>{
   screen('play')
@@ -375,7 +381,9 @@ async function deployHunt(vr){
   if(vr)session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
   else await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   await boot()
-  await run(await orders())
+  const sealed=shared?shared.sealed:await orders()
+  await run(sealed)
+  if(!shared)hunt.announce(contract,sealed)
  }catch(e){
   if(session)await session.end().catch(()=>{})
   game?.stop()
@@ -387,7 +395,7 @@ async function deployHunt(vr){
   try{
    game?.destroy();game=null;house?.stop?.();house=null;retireGL(display)
    await boot()
-   await run(await orders())
+   await run(shared?shared.sealed:await orders())
    ok=true
   }catch(f){console.error(f);game?.stop()}
   if(!ok&&building!==lastGround){
@@ -408,6 +416,9 @@ async function deployHunt(vr){
  }
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }
+hunt.bindDeploy(deployHunt)
+// Host left the table: the hunt ends for the guest too (COOP_DESIGN).
+hunt.bindAbort(()=>{contract=null;if(game)useBuilding(game.building());enterHouse()})
 // Test seam: verify.mjs drives deployment through the shipped path — the same
 // boot/run helpers and fail-soft recovery below — so contract draws, building
 // activation and the context retire cannot hide in a module API the page never

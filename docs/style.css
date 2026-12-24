@@ -624,6 +624,9 @@ b[data-tier]{color:var(--grade);font-weight:500}
 .refugeMenu{right:calc(var(--safe-r) + 3.5%);align-items:center;gap:18px}
 #refuge button,#refugeStick{pointer-events:auto;touch-action:none}
 #refugePause{border:1px solid #ffffff63;background:#0c09086b;width:44px;height:44px;min-height:0;padding:0;justify-content:center}
+#coop{position:absolute;top:12px;left:12px;display:grid;gap:2px;padding:9px 13px;border:1px solid #33363c;background:#121213d0;font:600 12px Barlow,sans-serif;letter-spacing:.07em;color:#dbd0be}
+#coop b{color:#8ff0e0}
+#coop span{color:#9aa0a8;font-weight:400;text-transform:none;letter-spacing:.05em}
 #places span{position:absolute;top:0;left:0;white-space:nowrap;font:16px Barlow;letter-spacing:.095em;background:#100d0ac9;border-bottom:1px solid #edbf81;padding:5px 10px;color:#ffdfa6}
 #places span:after{content:'';position:absolute;top:calc(100% + 7px);left:calc(50% - 3px);width:6px;height:6px;background:#ffcf8a;transform:rotate(45deg);box-shadow:0 1px 5px black}
 .centerDot{position:absolute;top:50%;left:50%;width:4px;height:4px;background:#fff;border-radius:50%;box-shadow:0 0 3px black;transform:translate(-50%,-50%)}
