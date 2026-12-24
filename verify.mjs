@@ -5,7 +5,7 @@ import {kit as makeKit} from './docs/gear.js'
 import {floorY} from './docs/layout.js'
 import {entries,spots,spawns,inTorchlight,inLight,lightPath,sector,currentMap} from './docs/layout.js'
 import {diagram} from './docs/plan.js'
-import {readFileSync,writeFileSync,unlinkSync,readdirSync} from 'node:fs'
+import {readFileSync,writeFileSync,unlinkSync,readdirSync,existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {report,attackSample,makeSoundBank} from './docs/report.js'
 // Stabilize patrol choices and shot dispersion so failures can be replayed.
@@ -2231,6 +2231,32 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
  console.log('Twenty grounds switches left one live input set, one animation loop and no second context')
  // iOS/WebKit caps live WebGL contexts per page (iPhone Brave surfaced it
  // as "Unable to load OpenGL" when Abbessberg was selected). The page
+ // Item 7 shipping gate: every texture slot a built ground binds must resolve
+ // to a real file the loader can fetch, never a 1x1 placeholder or a name only
+ // one ground registered; and every ground must actually request atlas files —
+ // the Abbessberg once shipped as flat std() boxes and a constant-darkness air
+ // veil (unbound baked field), which reads as a blurry dark mess on every
+ // platform. auditGround walks the live scene graph and names each miss.
+ const auditGround=(scene,name)=>{
+  const misses=[],files=new Set()
+  const slots=['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','lightMap']
+  scene.traverse(o=>{
+   if(!o.isMesh&&!o.isSprite&&!o.isPoints)return
+   for(const m of Array.isArray(o.material)?o.material:[o.material]){
+    if(!m)continue
+    for(const slot of slots){
+     const t=m[slot]
+     if(!t||!t.isTexture)continue
+     const path=t.userData&&t.userData.path
+     if(path){if(!existsSync('docs/'+path)){misses.push(name+'.'+slot+' '+path+' missing');continue}
+      if(/\.(jpg|webp|png)$/.test(path))files.add(path)
+     }else if(t.source&&Number.isFinite(t.source.data?.width)&&t.source.data.width<2&&t.source.data.height<2)
+      misses.push(name+'.'+slot+' bound to a '+(t.source.data.width|0)+'x'+(t.source.data.height|0)+' placeholder')
+    }
+   }
+  })
+  return {misses,files:[...files]}
+ }
  // contract: one canvas, at most one live context, across 20 ground swaps.
  {
   const {liveContexts,retireGL}=await import('./docs/gl.js')
@@ -2245,6 +2271,10 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert(L4.useBuilding(i%2?'abbessberg':'vesper'),'swap '+i+' ground missing')
    const gs=swapped({display:gl,controls,pref:settings,sound(){},finish(){},onPause(){}})
    assert(gs.scene.userData.lightField,'swap '+i+' shipped without a light field')
+   {const g=currentMap(),a=auditGround(gs.scene,g)
+    assert.equal(a.misses.length,0,'unregistered textures: '+a.misses.join(' | '))
+    assert(a.files.length>=2,g+' binds only '+a.files.length+' atlas files: '+a.files.join(','))
+    if(i<2)console.log('Texture registration audit '+g+': '+a.files.join(', '))}
    assert.equal(liveContexts(),base+1,'ground swap '+i+' opened a second live WebGL context')
    gs.stop();gs.destroy()
    assert(retireGL(gl),'ground swap '+i+' had no context to retire')

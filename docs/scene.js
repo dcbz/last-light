@@ -37,7 +37,7 @@ const textures=new Map()
 export function tex(file,col=true){
  if(textures.has(file))return textures.get(file)
  const path=handheld&&(!file.endsWith('.webp')||/^(flagstone|bone(?:-n)?\.|yew)/.test(file))?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
- const t=loader.load(path)
+ const t=loader.load(path);t.userData.path=path
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=handheld?1:4
  if(col)t.colorSpace=T.SRGBColorSpace
  t.userData.shared=1
