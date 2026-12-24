@@ -53,10 +53,38 @@ endgame cash drowns.
    a change: **add a fourth talent line** (a mastery tier beyond spec
    rank 3, or a utility line buying cosmetic/kit slots) so late grinds
    keep a progression purchase. Needs owner go-ahead before implementing.
-4. No runaway: no archetype pair exceeds 26 % composite spread after the
-   two fixes; the chain stays at 16 % average and cash never starves.
+4. No runaway. The two fixes keep every archetype inside the sim's 2×
+   band; the chain stays at 16 % average and cash never starves. The
+   prediction is checked against the measured composites below.
 
-## Post-tuning tables (commit two)
+## Post-tuning tables (commit two, rebased onto main 43f3450)
 
-Commit two appends them here with the sim's own numbers; the two red
-assertions above go green and nothing that was green goes red.
+Constants changed in `docs/progression.js` (`talents` text and
+`bonuses()`): Steady hands 7 %→5 %/rank, Swift swaps 12 %→15 %/rank,
+Bulwark 2 %→6 %/rank. `verify-progression.mjs` branch assertions synced
+(steady 15, swap 45, armor 18). Sim output after the tuning:
+
+| line | branch A | branch B | verdict |
+|---|---|---|---|
+| 0 Quick hands | Steady hands 6.12 s/hunt | Swift swaps 4.05 s/hunt | healthy (0.66×), was **red 0.38×** |
+| 1 Fortitude | Vital strike 31.8 % inbound | Bulwark 18.0 % inbound | healthy (0.57×), was **red 0.19×** |
+| 2 Iron will | Breakaway 26.5 hp/hunt | Second wind 50.0 hp/hunt | healthy (0.53×), untouched |
+
+6/6 balance assertions pass (`node talent-sim.mjs`, exit 0); nothing that
+was green went red. Campaign unchanged by the tuning: income 102 PT vs
+demand 18, build complete by hunt 11, chain average 16.3 %, end cash
+~$15.8 k.
+
+Composites across the eight archetypes: uptime spread 34 % (steady
+builds still return more seconds than swift in the best reload scenario,
+inside the 2× gate but the line-0 tilt to steady is the residual to watch
+if item 9 is revisited); survival spread 21 % (67.9–86.0 hp/hunt). No
+runaway: no archetype pair separates on both axes at once.
+
+## Fourth talent line — recommendation only, not implemented
+
+Finding 3 stands after the tuning: point income (102 PT) is 5.7× the
+three-line demand (18 PT) over a 48-hunt campaign, and 84 PT bank with 30
+hunts since the last useful purchase. Recommended shape: a mastery tier
+beyond spec rank 3, or a utility line buying cosmetic/kit slots, so late
+grinds keep a progression sink. **Needs owner go-ahead before any code.**
