@@ -2377,7 +2377,9 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   const SA=session({seat:1,host:true,channel:chA,onInput:(s2,i)=>HA.input(s2,i),onStart:c=>HA.start(c)})
   const SB=session({seat:2,channel:chB,onSnapshot:w=>HB.onSnapshot(w),onStart:c=>HB.start(c)})
   HA.linkTo({active:()=>true,host:()=>true,session:()=>SA})
-  HB.linkTo({active:()=>true,host:()=>false,session:()=>SB})
+  let coopUp=true,aborted=0
+  HB.linkTo({active:()=>coopUp,host:()=>false,session:()=>SB})
+  HB.bindAbort(()=>aborted++)
   SB.join();cf();SA.publish({ready:true});SB.publish({ready:true});cf()
   const glC={},glD={}
   const raf=globalThis.requestAnimationFrame;let pumps=[]
@@ -2424,7 +2426,35 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert(!alive.live,'the guest write never happened')
   cycle(24)
   assert(alive.live,'the authority failed to revive what it still held')
-  console.log('Co-op shared hunt proven: host authority, guest inputs and contract, replicated horde, seat-two fire, guest writes reversed')
+  // Increment 3b: two-head scaling, ally aggro, down/revive, host-loss abort.
+  assert.equal(ga.horde.crowd.length,Math.round((mobile?56:80)*1.25),'the table did not raise the horde cap')
+  assert.equal(gb.horde.crowd.length,ga.horde.crowd.length,'the seats disagree on capacity')
+  {const so=rollContract(null,()=>.5,'vesper'),co=rollContract(null,()=>.5,'vesper',1)
+   assert(so.required.length===3&&co.required.length===4&&new Set(co.required).size===4,
+    'the rite pack did not scale with the second head: '+so.required+' vs '+co.required)
+   assert(so.required.every(r=>co.required.includes(r)),'the scaled pack lost the solo draw')}
+  const near=ga.horde.crowd.find(e=>e.live&&e.down<=0&&Math.hypot(e.g.position.x-ga.hero.x,e.g.position.z-ga.hero.z)>14)
+  assert(near,'no thrall far from the hero to test ally aggro')
+  const seat2=HA.debug.host.s2
+  seat2.x=near.g.position.x+.8;seat2.z=near.g.position.z
+  cycle(120)
+  assert(seat2.hp<100,'the horde never touched seat two')
+  HA.debug.bound.hit(1e4)
+  assert(seat2.down,'seat two did not go down at zero hp')
+  cycle(20)
+  assert(HA.debug.figure.rotation.x<-1,'the fallen seat-two hunter never tipped over')
+  const sx2=seat2.x
+  SB.input({mv:[1,0],aim:0,fire:false});cf();cycle(12)
+  assert(Math.abs(seat2.x-sx2)<.01,'a downed hunter kept walking')
+  ga.hero.set(seat2.x+1.5,1.65,seat2.z)
+  cycle(90)
+  assert(!seat2.down&&seat2.hp===60,'the host never revived seat two from beside it')
+  cycle(20)
+  assert(Math.abs(gb.params().hp-60)<1,'the guest hero did not inherit seat-two hp: '+gb.params().hp+' snap '+JSON.stringify(HB.debug.guest?.snap?.s2))
+  coopUp=false
+  cycle(6)
+  assert(aborted===1,'losing the host did not end the hunt for the guest')
+  console.log('Co-op hunt proven: host authority, replicated horde, seat-two fire and aggro, down/revive, scaled cap and pack, host-loss abort')
   ga.stop();ga.destroy();gb.stop();gb.destroy()
   globalThis.requestAnimationFrame=raf
  }

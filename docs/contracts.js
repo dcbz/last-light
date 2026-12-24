@@ -23,7 +23,7 @@ export const lords=[
  {name:'The Headsman',warning:'Duck under the blades',hp:415,color:0xffa22d},
  {name:'The Abbess',warning:'Drown the candle',hp:395,color:0x7fd8c9,building:'abbessberg'}
 ]
-export function rollContract(last,random=Math.random,building='vesper'){
+export function rollContract(last,random=Math.random,building='vesper',extra=0){
  // Shared rites (the marked guard, a supply cache) fit any ground; the rest
  // belong to the building that declared them.
  const choices=Object.keys(rites).filter(k=>rites[k].building?rites[k].building===building:building==='vesper'||['quarry','supplied'].includes(k))
@@ -38,7 +38,12 @@ export function rollContract(last,random=Math.random,building='vesper'){
  // The Abbess keeps her own ground: the sealed build never shows Vesper's lords.
  const keep=lords.map((_,i)=>i).filter(i=>building==='abbessberg'?lords[i].building==='abbessberg':!lords[i].building)
  const bosses=keep.filter(i=>i!==last?.lord)
- return {required:sets[Math.floor(random()*sets.length)],lord:(bosses.length?bosses:keep)[Math.floor(random()*(bosses.length||keep.length))]}
+ // Rite packs scale +1 per extra hunter (owner ruling): one more rite
+ // the ground supports, deterministic, no extra draws. extra=0 solo.
+ const base=sets[Math.floor(random()*sets.length)],pack=[...base]
+ for(let i=0;extra>0&&i<choices.length;i++)
+  if(!pack.includes(choices[i])&&(rites[choices[i]].building?rites[choices[i]].building===building:true)){pack.push(choices[i]);extra--}
+ return {required:pack,lord:(bosses.length?bosses:keep)[Math.floor(random()*(bosses.length||keep.length))]}
 }
 
 // Each hunt has its own route, encounter rules and extraction rewards.

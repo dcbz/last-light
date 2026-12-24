@@ -250,6 +250,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(struggle,type,grip.release)
  let danger=null,streak=0,streakUntil=0
  function damage(e,amount){
+  // Replica tab (co-op): the host resolves all hero damage.
+  if(huntlink&&huntlink.replica)return
   if(gameOver||victim||grip.enemy&&grip.enemy!==e)return
   const p=e.g.position
   hurtAngle=Math.atan2(p.x-hero.x,hero.z-p.z)
@@ -270,7 +272,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const water=holyWater(scene,colliders,splash)
  const hearing=acoustics(cam,hunters)
  const horde=thralls({scene,mobile:touch,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
-  sound,burst,blood,say,breaches,water,traps,trigger:triggerTrap,onKill(){
+  sound,burst,blood,say,breaches,water,traps,trigger:triggerTrap,
+  // Co-op two-heads: ally/hurtAlly/pressure stay undefined solo (huntlink
+  // absent) and the horde behaves exactly as it always has.
+  ally:()=>huntlink&&huntlink.ally&&huntlink.ally(),
+  hurtAlly:(e,n)=>huntlink&&huntlink.hit&&huntlink.hit(n),
+  pressure:huntlink&&huntlink.pressure,
+  onKill(){
    stats.thralls++
    streak=stats.time<streakUntil?streak+1:1
    streakUntil=stats.time+1.35
@@ -420,7 +428,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  for(let t of trails)t.o.visible=false;for(let a of particles){a.life=0;a.o.visible=false}
  for(let [x,z] of placed)trapAt(x,z)
 
- const contract=load.contract||rollContract(mission.state.required?mission.state:null,Math.random,builtAs)
+ const contract=load.contract||rollContract(mission.state.required?mission.state:null,Math.random,builtAs,huntlink?1:0)
  stats.focus=load.focus??0
  stats.level=hunts[contract.level]?contract.level:0
  operation=hunts[stats.level];shield=nextDraw=0;revive=bonuses.revive||0

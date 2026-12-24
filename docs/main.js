@@ -367,7 +367,7 @@ async function deployHunt(vr){
  const orders=async()=>{
   if(!previous)try{previous=JSON.parse(localStorage.getItem('lastLightOrders'))}catch{}
   if(!Array.isArray(previous?.required))previous=null
-  return rollContract(previous,Math.random,building)
+  return rollContract(previous,Math.random,building,hunt.active()?1:0)
  }
  const run=async sealed=>{
   screen('play')
@@ -417,6 +417,8 @@ async function deployHunt(vr){
  finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }
 hunt.bindDeploy(deployHunt)
+// Host left the table: the hunt ends for the guest too (COOP_DESIGN).
+hunt.bindAbort(()=>{contract=null;if(game)useBuilding(game.building());enterHouse()})
 // Test seam: verify.mjs drives deployment through the shipped path — the same
 // boot/run helpers and fail-soft recovery below — so contract draws, building
 // activation and the context retire cannot hide in a module API the page never

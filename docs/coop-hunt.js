@@ -27,7 +27,7 @@ function heroFigure(scene,x,z,yaw){
 }
 export function huntDriver(){
  let link=null,contract=null,deployHook=null,figure=null,ally=null
- let host=null,guest=null,bound=null
+ let host=null,guest=null,bound=null,abortHook=null
  function collide(world,s){
   // Seat two slides on the same collider boxes the hero uses: push the
   // point out of any wall or cover box it has entered.
@@ -47,33 +47,48 @@ export function huntDriver(){
   // wired by the hideout boundary once a session exists
   linkTo(api){link=api},
   bindDeploy(fn){deployHook=fn},
+  bindAbort(fn){abortHook=fn},
   active:()=>!!link&&link.active(),
   attached:()=>!!(bound&&bound.world),
   // main.js: a guest consumes the host's contract instead of rolling one
   takeContract(){const c=contract;contract=null;return c},
   // main.js: the hunt option for createGame; undefined keeps solo exact
-  hook(){bound={pump:dt=>this.frame(dt),world:null};return this.active()?bound:undefined},
+  hook(){bound={pump:dt=>this.frame(dt),world:null,pressure:1.25,replica:this.active()&&!link.host()};if(host)this.wire();return this.active()?bound:undefined},
   input(seat,i,t){if(host&&seat===2)host.rx=i},
   // the session start handshake (both tabs see it)
   announce(c,sealed){if(this.active()&&link.host())link.session().deploy({contract:c,sealed})},
   start(c){
    if(!this.active())return
-   if(link.host())host={rx:null,s2:{x:14,z:14,yaw:0},cd:0}
+   if(link.host()){host={rx:null,s2:{x:14,z:14,yaw:0,hp:100,down:false,rev:0},cd:0};this.wire()}
    else if(deployHook){contract=c;deployHook(false)}
   },
   end(){host=null;guest=null;if(figure)figure.removeFromParent(),figure=null
    if(ally)ally.removeFromParent(),ally=null},
+  // Seat two takes damage through the horde's ally hook: it can go down
+  // and the host's hero revives it by standing close, per the design.
+  wire(){if(!bound||!host)return
+   bound.ally=()=>({x:host.s2.x,z:host.s2.z,y:1.4,hp:host.s2.hp})
+   bound.hit=n=>{const s=host.s2;if(s.down)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){s.hp=0;s.down=true;s.rev=0}}},
   frame(dt){
-   const b=bound;if(!b||!b.world||!this.active())return
+   const b=bound;if(!b||!b.world)return
+   // Host left the table: the hunt ends for the guest too (COOP_DESIGN).
+   if(!this.active()){
+    if(!link.host()&&!(guest??(guest={})).aborted){guest.aborted=1;abortHook&&abortHook()}
+    return
+   }
    const w=b.world,t=(b.t??0)+dt;b.t=t
    if(link.host()){
     if(!host)return
     const s=host.s2
     if(!figure)figure=heroFigure(w.scene,s.x,s.z,0)
-    const mv=host.rx?.mv||[0,0]
+    const mv=s.down?[0,0]:(host.rx?.mv||[0,0])
     s.x+=mv[0]*SPEED*dt;s.z+=mv[1]*SPEED*dt;collide(w,s)
+    if(s.down){
+     const h=w.hero()
+     if(Math.hypot(h[0]-s.x,h[2]-s.z)<2.5){s.rev+=dt;if(s.rev>1.2){s.hp=60;s.down=false;s.rev=0}}else s.rev=0
+    }
     if(host.rx?.aim)s.yaw=host.rx.aim
-    figure.position.set(s.x,0,s.z);figure.rotation.y=s.yaw
+    figure.position.set(s.x,0,s.z);figure.rotation.y=s.yaw;figure.rotation.x=s.down?-1.45:0
     host.cd-=dt
     if(host.rx?.fire&&host.cd<=0){
      host.cd=FIRE_CD
@@ -91,7 +106,7 @@ export function huntDriver(){
      host.sent=t
      const snap=w.snapshot()
      link.session().broadcast({h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
-      s2:[q2(s.x),q2(s.z),q2(s.yaw)],hp:snap.hp,t:snap.t,
+      s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2])]),
       stats:{kills:snap.stats.kills,time:snap.stats.time}},t)
     }
@@ -100,6 +115,7 @@ export function huntDriver(){
     if(!guest.snap)return
     w.replica(guest.snap)
     w.setHero(guest.snap.s2[0],guest.snap.s2[1],guest.snap.s2[2])
+    w.setHp(guest.snap.s2[3]??100)
     if(!ally)ally=heroFigure(w.scene,guest.snap.h[0],guest.snap.h[2],0)
     ally.position.set(guest.snap.h[0],0,guest.snap.h[2]);ally.rotation.y=guest.snap.h[3]
     // Thin client: the guest's own fire/move leave the tab as inputs and

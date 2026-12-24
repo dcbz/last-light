@@ -9,9 +9,11 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 
 // The eight vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
-export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,
+export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,ally,hurtAlly,pressure,
  sound,burst,blood,say,breaches,water,traps,trigger,onKill}){
- const capacity=mobile?56:80,pile=bodyPile(),{draw,drop:collapse,settle,clear}=thrallModel(scene,capacity)
+ // Co-op pressure (owner ruling): with a second seat the table passes a
+ // horde multiplier; solo passes nothing and the cap is exact.
+ const capacity=Math.round((mobile?56:80)*(pressure||1)),pile=bodyPile(),{draw,drop:collapse,settle,clear}=thrallModel(scene,capacity)
  const crowd=Array.from({length:capacity},(_,id)=>({
   id,thrall:true,live:false,rag:fallRig(pile),fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
   down:0,rise:1,land:0,pushes:0,roaming:false,fade:0,
@@ -217,8 +219,8 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  }
  function pursue(e,dt,d){
   const p=e.g.position,at=idx(p.x,p.z)
-  let x=hero.x-p.x,z=hero.z-p.z
-  if(d>1.42||!visible(e.chest,hero)){
+  let x=e.tg.x-p.x,z=e.tg.z-p.z
+  if(d>1.42||!visible(e.chest,e.tg)){
    let best=Infinity,to=at
    for(let j=0;j<dirs.length;j++){
     const off=dirs[j],k=at+off
@@ -228,7 +230,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
      const side=off===dirs[4]||off===dirs[7]?1:-1
      if(!walkable[at+side]||!walkable[k-side])continue
     }
-    const dx=cx(k)-hero.x,dz=cz(k)-hero.z
+    const dx=cx(k)-e.tg.x,dz=cz(k)-e.tg.z
     const cost=field[k]+(j>=4?.44:0)+hypot(dx,dz)*.24+e.bias*(dx*z-dz*x)*.005
     if(cost<best){best=cost;to=k}
    }
@@ -249,18 +251,26 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   // running in place. Near the hunter, keep circling between swipes.
   if(d<3.6&&(blocked||e.wait>0)){
    const slip=(blocked*.59+(e.wait>0?.46:0))*e.side/max(.01,d)
-   vx+=(hero.z-p.z)*slip;vz-=(hero.x-p.x)*slip
+   vx+=(e.tg.z-p.z)*slip;vz-=(e.tg.x-p.x)*slip
   }
   const speed=e.speed*(tide?1.18:1),step=dt*speed/max(1,hypot(vx,vz)),px=p.x,pz=p.z
   moveBy(p,vx*step,vz*step,.245)
   const moved=hypot(p.x-px,p.z-pz)
-  const facing=d<2.4?atan2(hero.x-p.x,hero.z-p.z):atan2(x,z)
+  const facing=d<2.4?atan2(e.tg.x-p.x,e.tg.z-p.z):atan2(x,z)
   e.angle+=atan2(sin(facing-e.angle),cos(facing-e.angle))*min(1,dt*12)
   e.pace+=(min(1,moved/max(.0001,dt*speed))-e.pace)*min(1,dt*10)
   e.phase+=moved*3.13+dt*.94
  }
  function step(e,dt,lure){
-  const p=e.g.position,d=distance(hero,p)
+  const p=e.g.position
+  // Two heads: with a second hunter standing within twelve metres and
+  // nearer than the hero, this thrall hunts that one instead. Solo has no
+  // ally accessor and the target is exactly the hero, as always.
+  const a=ally&&ally()
+  const ad=a&&hypot(a.x-p.x,a.z-p.z),hd=distance(hero,p)
+  const tg=a&&a.hp>0&&ad<12&&ad<hd?a:hero
+  e.tg=tg
+  const d=distance(tg,p)
   e.age+=dt
   if(e.age<.54)return
   if(p.x< -3&&breaches.some(a=>inLight(a,e.chest)))return drop(e,'sun')
@@ -285,18 +295,18 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   if(e.stun>0){e.stun=max(0,e.stun-dt);e.pace=0;return}
   // Drifters stay while they haunt the hunter's thoughts; once the hunt
   // is loud they are ordinary runners.
-  if(e.roaming&&!tide&&(d>24||!visible(e.chest,hero)&&(e.fade-=dt)<=0))return despawn(e)
+  if(e.roaming&&!tide&&(d>24||!visible(e.chest,tg)&&(e.fade-=dt)<=0))return despawn(e)
   if(lure&&!e.swing&&d>1.7&&distance(lure,p)<12&&sector(lure.x,lure.z)===sector(p.x,p.z)&&
     visible(e.chest,origin.copy(lure).setY(lure.y+.45))){
    e.trail.copy(lure);e.track=.45;sniff(e,dt);return
   }
   if(!tide){
    e.track=max(0,e.track-dt)
-   const room=sector(hero.x,hero.z)
-   const reach=room!==sector(p.x,p.z)?4:room===3&&!inTorchlight(hero.x,hero.z)?5.5:11
-   if(d<reach&&visible(e.chest,hero)){
+   const room=sector(tg.x,tg.z)
+   const reach=room!==sector(p.x,p.z)?4:room===3&&!inTorchlight(tg.x,tg.z)?5.5:11
+   if(d<reach&&visible(e.chest,tg)){
     if(e.roaming){e.roaming=false;if(drifters)drifters--;roar(e)}
-    remember(e,hero,2.6)
+    remember(e,tg,2.6)
    }
    else if(!e.swing){sniff(e,dt);return}
   }
@@ -308,11 +318,12 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   if(e.swing>0){
    const before=e.swing
    e.swing=max(0,before-dt);e.pace*=max(0,1-10*dt)
-   if(before>.26&&e.swing<=.26&&d<1.58&&damageDelay<=0&&visible(e.chest,hero)){
-    damage(e,tide?6:4);damageDelay=.46
+   if(before>.26&&e.swing<=.26&&d<1.58&&damageDelay<=0&&visible(e.chest,tg)){
+    if(tg===a)hurtAlly&&hurtAlly(e,tide?6:4);else damage(e,tide?6:4)
+    damageDelay=.46
    }
-  }else if(d<1.34&&e.wait<=0&&visible(e.chest,hero)){
-   e.angle=atan2(hero.x-p.x,hero.z-p.z);e.swing=.62;e.wait=1.28
+  }else if(d<1.34&&e.wait<=0&&visible(e.chest,tg)){
+   e.angle=atan2(tg.x-p.x,tg.z-p.z);e.swing=.62;e.wait=1.28
    sound('thrallClaw',e)
   }else pursue(e,dt,d)
  }
