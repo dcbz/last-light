@@ -70,8 +70,9 @@ Bulwark 2 %→6 %/rank. `verify-progression.mjs` branch assertions synced
 | 1 Fortitude | Vital strike 31.8 % inbound | Bulwark 18.0 % inbound | healthy (0.57×), was **red 0.19×** |
 | 2 Iron will | Breakaway 26.5 hp/hunt | Second wind 50.0 hp/hunt | healthy (0.53×), untouched |
 
-6/6 balance assertions pass (`node talent-sim.mjs`, exit 0); nothing that
-was green went red. Campaign unchanged by the tuning: income 102 PT vs
+6/6 tuning-relevant assertions pass (`node talent-sim.mjs`, exit 0);
+nothing that was green went red. A seventh check now tracks the co-op
+merge (below). Campaign unchanged by the tuning: income 102 PT vs
 demand 18, build complete by hunt 11, chain average 16.3 %, end cash
 ~$15.8 k.
 
@@ -80,6 +81,30 @@ builds still return more seconds than swift in the best reload scenario,
 inside the 2× gate but the line-0 tilt to steady is the residual to watch
 if item 9 is revisited); survival spread 21 % (67.9–86.0 hp/hunt). No
 runaway: no archetype pair separates on both axes at once.
+
+## Co-op two-head scaling (main 43f3450), folded into the model
+
+Main merged the co-op milestone: payouts stay per-player and each
+tab settles its own profile on escape. The sim now probes this per
+level instead of assuming it away (check seven: *two-heads scales
+cash, never PT*):
+
+* **PT per hunter is head-invariant.** The grant is the fixed
+  `hunt.points` on the escaped flag; the rite-pack (+1) and horde-cap
+  (+25 %) scaling never enters point income. The 102 PT vs 18 PT demand
+  overflow in finding 3 is therefore *not* a co-op artifact — a fourth
+  line stays the right answer and co-op pace (two players clearing in
+  parallel) only makes wall-clock saturation faster.
+* **Cash per hunter moves by at most +7.3 %** at full attribution
+  (both seats credited with 15 thralls and 4 rites): $565→$606,
+  $847→$909, $1130→$1212 across the three levels. No assertion lives on
+  cash magnitude except the starvation floor, which co-op only relaxes.
+  The endgame cash drown (finding 3's corollary) is marginally worse in
+  a two-seat session, not better.
+* **Ceiling caveat:** the guest tab replicates only the host's kill
+  count; local rite/boss counters on a thin guest can bank *less* than
+  the numbers above, never more. If that asymmetry matters to co-op
+  economy it is an owner call on the co-op side — out of scope here.
 
 ## Fourth talent line — recommendation only, not implemented
 

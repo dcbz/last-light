@@ -132,10 +132,31 @@ const coverage=(p.ranks.reduce((a,b)=>a+b,0)+p.specRanks.reduce((a,b)=>a+b,0))/1
 const chainAvg=campaign.reduce((a,c)=>a+c.chain,0)/campaign.length
 const maxBank=Math.max(...campaign.map(c=>c.bank))
 
+// ---- co-op two-head scaling (main 43f3450+) --------------------------------
+// Payouts stay per-player: each tab settles its own profile on escape and
+// the PT granted is the fixed hunt.points — two-head scaling never touches
+// it (a guest tab replicates only the host's kill count, so its own PT come
+// from the escaped flag, which the retreat path sets on every seat). What
+// DOES scale is cash: the rite pack gains one rite per extra hunter
+// (contracts.js extra) and the horde cap +25% (thralls.js pressure).
+// Both heads modeled at full attribution — the host-side ceiling; a thin
+// guest settling fewer local rites/thralls can only bank less. Bite
+// routing across two targets is outside a solo campaign model.
+const coop=[]
+for(const level of[0,1,2]){
+ const solo={kills:8,thralls:12,heads:5,rites:3,bossSlain:true,escaped:true,level,building:'vesper',focus:0}
+ const pair={...solo,thralls:15,rites:4}   // horde cap +25%, rite pack +1
+ const a=hunter(),b=hunter()
+ const ra=settle(a,load,solo,random),rb=settle(b,load,pair,random)
+ coop.push({level,pt:ra.points,ptPair:rb.points,cashSolo:ra.cash,cashPair:rb.cash,
+  gain:+((rb.cash/ra.cash-1)*100).toFixed(1)})
+}
+
 // ---- tables ---------------------------------------------------------------
 if(json){
  console.log(JSON.stringify({branchValues:B,
   archetypes:archetypes.map(a=>({name:a.name,up:+a.up.toFixed(1),life:+a.life.toFixed(1)})),
+  coop,
   campaign:{rows:campaign,income,coverage:+coverage.toFixed(2),chainAvg:+chainAvg.toFixed(3),maxBank,cash:p.cash}}))
 }else{
  console.log('=== branch value at full spec (best case, per line currency) ===')
@@ -147,6 +168,8 @@ if(json){
  console.log('\n=== campaign: 48 hunts across both grounds ===')
  console.table(campaign)
  console.log(`points income ${income}, banked ${p.points}, max bank ${maxBank}, coverage ${(coverage*100).toFixed(0)}%, chain avg ${(chainAvg*100).toFixed(1)}%, cash ${p.cash}`)
+ console.log('\n=== co-op two-head scaling: per-hunter escape income (host-side ceiling) ===')
+ for(const c of coop)console.log(`level ${c.level}  PT ${c.pt} both seats  cash $${c.cashSolo} solo -> $${c.cashPair} two heads (+${c.gain}%)`)
 }
 
 // ---- balance assertions ---------------------------------------------------
@@ -157,6 +180,7 @@ check('line2 branches within 2x (breakaway vs wind)',ratio(B.breakaway,B.wind)>=
 check('campaign covers the 18-point build',coverage>=1,`${(coverage*100).toFixed(0)}% of demand 18`)
 check('chain bonus averages under 30%',chainAvg<.3,`average ${(chainAvg*100).toFixed(1)}%`)
 check('cash never starves the fees',campaign.every(c=>c.cash>0),`lowest run payout ${Math.min(...campaign.map(c=>c.cash))}`)
+check('two-heads scales cash, never PT',coop.every(c=>c.pt===c.ptPair&&c.gain>0&&c.gain<=10),coop.map(c=>`L${c.level} PT ${c.pt}/${c.ptPair}, cash +${c.gain}%`).join(' '))
 
 // Not an assertion (fixing it needs a fourth line, which needs the owner's
 // go): once the build completes, every escape adds unspendable points.
