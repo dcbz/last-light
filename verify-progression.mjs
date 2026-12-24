@@ -121,7 +121,7 @@ console.log('Consecutive escape chain payout passed')
  for(const i of[1,2])for(let r=0;r<3;r++)assert(trainSpec(p,i))
  assert.equal(p.points,0)
  b=bonuses(copy(p),load)
- assert.equal(b.armor,6);assert.equal(b.heal,15) // Bulwark: no Vital strike
+ assert.equal(b.armor,18);assert.equal(b.heal,15) // Bulwark at 6%/rank: no Vital strike
  assert.equal(b.strike,0)
  assert.equal(b.hurl,0);assert.equal(b.wind,24) // Second wind
  assert.equal(b.struggle,36)
