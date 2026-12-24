@@ -89,6 +89,29 @@ first line. verify-coop proves solo inertness, election, the joined table (panel
 a static second hero by the plan table), the guest deploy lock, and a silent seat
 clearing all of it.
 
+## Increment 3a (this branch): the shared hunt
+
+`docs/coop-hunt.js` (a `huntDriver()` factory plus the page singleton) owns
+every hunt-screen effect of the second hunter; `docs/game.js` grew one
+guarded option (`hunt:hunt.hook()` — undefined solo, so the solo frame is
+byte-identical) plus one `if(hunt)hunt.pump(dt)` line and a seam object
+(`world`) that reads/writes the live state. The host alone steps the world
+and broadcasts 15 Hz snapshots — hero, seat-two hunter, quantized thrall
+rows, mission stats. The guest never simulates authority: it enters through
+`onStart` with the host's contract *and* orders, applies snapshots after
+its own horde tick (so the authority wins the frame), sends only inputs
+(move, aim, fire edge), and revives anything it locally dropped that the
+host still holds. Seat two is simulated host-side only: kinematics against
+the live collider boxes and aimed shots that drop thralls. `boot()` rebuilds
+a stale solo game when co-op is live (`hunt.attached()`).
+
+Known gaps, deliberately open for 3b: the horde ignores seat two (nobody
+attacks the guest hero — it needs thralls.js targeting, the biggest untouch
+left); rite/horde two-head scaling (spawn budgets, dual activators) is not
+implemented yet; a guest that loses the table freezes on the last snapshot
+rather than exiting cleanly; the guest HUD shows its own hp and the host's
+kill count.
+
 ## Remaining spike questions before gameplay code
 
 1. Snapshot codec (measured in increment 1): the JSON envelope for two hunters, a lord,

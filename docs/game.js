@@ -30,7 +30,7 @@ import {weapon,stakeRig} from './models.js'
 const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 import {handheld as touch, bindTouch} from './touch.js'
 const compass=['N','NE','E','SE','S','SW','W','NW']
-export function createGame({pref,display={},controls=profile(touch),sound:playSound,onPause,onFullscreen,finish}){
+export function createGame({pref,display={},controls=profile(touch),sound:playSound,onPause,onFullscreen,finish,hunt:huntlink}){
  const binds=controls.keys,key=id=>keyName(binds[id])
  const walkKeys=()=>['forward','left','back','right'].map(key).join(' ')
  // Audio can be interrupted by a phone call or route change independently
@@ -1102,6 +1102,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
  }
  if(!gameOver)horde.tick(worldDt,mission.state,gear.lure)
+ // Co-op seam (branch-only): a hunt driver replicates this world to the
+ // second seat, or receives the host's authoritative state. Solo passes
+ // no hunt, so this line is a null check and the frame is byte-identical.
+ if(huntlink)huntlink.pump(worldDt)
  danger=null;for(let e of monsters)if(e!==victim)tickEnemy(e,worldDt)
  if(!victim)renderCam=struggleTick(dt)
  if(vr)renderCam=cam
@@ -1257,5 +1261,32 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  listen(globalThis,'mousemove',e=>{if(playing&&(document.pointerLockElement===canvas||e.buttons||!canvas.requestPointerLock&&!touch))look(e.movementX,e.movementY)})
  listen(globalThis,'mouseup',e=>release('Mouse'+e.button))
  listen(globalThis,'pointercancel',e=>{if(e.pointerType==='mouse')resetInput()})
+ // The replication surface for the co-op driver: raw live state in, forced
+ // state out. Only built when a hunt driver is present.
+ if(huntlink)huntlink.world={
+  scene,colliders,horde,stats:()=>stats,
+  hero:()=>[hero.x,hero.y,hero.z,yaw],
+  setHero:(x,z,y)=>{hero.x=x;hero.z=z;yaw=y},
+  move:()=>[move.x,move.z],
+  hp:()=>hp,setHp:v=>{hp=v},
+  snapshot(){
+   const rows=[]
+   for(const e of horde.crowd)if(e.live)rows.push([e.id,e.g.position.x,e.g.position.z])
+   return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
+    stats:{kills:stats.kills,time:stats.time}}
+  },
+  replica:s=>{
+   const live=new Set(s.rows.map(r=>r[0]))
+   for(const e of horde.crowd){
+    if(e.live&&!live.has(e.id)){e.live=false;e.roaming=false}
+    else if(!e.live&&live.has(e.id)){e.live=true;e.down=0}
+   }
+   for(const [id,x,z] of s.rows){const e=horde.crowd[id];if(e){e.g.position.x=x;e.g.position.z=z}}
+   stats.kills=s.stats.kills
+  },
+  // Host side: force a thrall alive at a position (revival of divergent
+  // guest writes that the authority never made).
+  revive:id=>{const e=horde.crowd[id];if(e&&!e.live){e.live=true;e.down=0}}
+ }
  return {start,pause,resume,stop,destroy,resize,building:()=>builtAs}
 }

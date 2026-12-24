@@ -2357,4 +2357,75 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   if(kit0===null)localStorage.removeItem('lastLightKit');else localStorage.setItem('lastLightKit',kit0)
   console.log('Shipped deploy path proven: per-building contract draw, ground activation, one-context retry and GPU fail-soft fallback')
  }
+ // Co-op increment 3 (branch-only): the shared hunt. One host authority
+ // steps the world; the guest sends inputs only, enters through the host's
+ // contract, and renders the host's replicated state. The drivers are
+ // huntDriver() instances, not the shipped page singleton; both games run
+ // through the same test module as every other live-hunt block in this file.
+ {
+  const {session}=await import('./docs/coop.js')
+  const {huntDriver}=await import('./docs/coop-hunt.js')
+  const {createGame:CG}=await import('./docs/test-module.mjs')
+  let cqueue=[];const cboxes={}
+  const cw=n=>n.map(k=>{const ch={postMessage:m=>cqueue.push([k,m]),onmessage:null};cboxes[k]=ch;return ch})
+  const cf=()=>{let guard=0;while(cqueue.length&&guard++<80)for(const[f,m]of cqueue.splice(0))for(const k of Object.keys(cboxes))
+   if(k!==f&&cboxes[k].onmessage)cboxes[k].onmessage?.({data:{...m,from:m.from??f}})}
+  const [chA,chB]=cw(['a','b'])
+  let lastSnap=null
+  {const p=chA.postMessage.bind(chA);chA.postMessage=m=>{if(m.type==='snapshot')lastSnap=m.world;p(m)}}
+  const HA=huntDriver(),HB=huntDriver()
+  const SA=session({seat:1,host:true,channel:chA,onInput:(s2,i)=>HA.input(s2,i),onStart:c=>HA.start(c)})
+  const SB=session({seat:2,channel:chB,onSnapshot:w=>HB.onSnapshot(w),onStart:c=>HB.start(c)})
+  HA.linkTo({active:()=>true,host:()=>true,session:()=>SA})
+  HB.linkTo({active:()=>true,host:()=>false,session:()=>SB})
+  SB.join();cf();SA.publish({ready:true});SB.publish({ready:true});cf()
+  const glC={},glD={}
+  const raf=globalThis.requestAnimationFrame;let pumps=[]
+  globalThis.requestAnimationFrame=f=>{pumps.push(f);return 0}
+  const cycle=(n=6)=>{for(let i=0;i<n;i++){const q=pumps.splice(0);now+=1000/60;for(const f of q)f(now)}cf();const q=pumps.splice(0);now+=1000/60;for(const f of q)f(now)}
+  const contract={seed:31,level:0,building:'vesper',...rollContract(null,()=>.5,'vesper')}
+  const ga=CG({display:glC,controls,pref:settings,sound(){},finish(){},onPause(){},hunt:HA.hook()})
+  const gb=CG({display:glD,controls,pref:settings,sound(){},finish(){},onPause(){},hunt:HB.hook()})
+  ga.start([-2.2,-.6],{...makeKit(0),tool:2,bonuses:{},contract},[])
+  gb.start([-2.2,-.6],{...makeKit(0),tool:2,bonuses:{},contract},[])
+  cycle(4)
+  HA.announce(contract,{required:[]})
+  cycle(30)
+  for(let i=0;i<8;i++)ga.horde.spawn(-6+(i%4)*4,-2+(i/4|0)*4) // the authority wakes the horde
+  cycle(20) // and the wire carries it
+  assert(HA.debug.host,'the host never took authority')
+  assert(HA.debug.figure,'seat two never stood in the host world')
+  assert(lastSnap&&lastSnap.rows.length>4,'no replicated horde rode the wire: '+(lastSnap?.rows.length??0))
+  const la=ga.horde.crowd.filter(e=>e.live).map(e=>e.id).sort((x,y)=>x-y)
+  const lb=gb.horde.crowd.filter(e=>e.live).map(e=>e.id).sort((x,y)=>x-y)
+  assert(la.length>4,'the host horde never woke: '+la.length)
+  const held=new Set(lastSnap.rows.map(r=>r[0]))
+  assert(lb.every(id=>held.has(id)||la.includes(id))&&la.filter(id=>!held.has(id)).length<=3,
+   'the guest crowd diverged from the authority: host '+la.length+' guest '+lb.length+' snap '+held.size)
+  for(const [id,x,z] of lastSnap.rows){const e=gb.horde.crowd[id]
+   assert(e&&e.live,'snapshot thrall '+id+' never stood in the guest world')
+   assert(Math.abs(e.g.position.x-x)<.005&&Math.abs(e.g.position.z-z)<.005,
+    'guest thrall '+id+' ignored the authority bytes')}
+  const sx=HA.debug.host.s2.x
+  SB.input({mv:[1,0],aim:HA.debug.host.s2.yaw,fire:false});cf()
+  cycle(18)
+  assert(HA.debug.host.s2.x>sx+.6,'a guest input never reached the authority')
+  const victim=ga.horde.crowd.find(e=>e.live)
+  assert(victim,'no thrall to shoot')
+  const s2=HA.debug.host.s2,p=victim.g.position
+  s2.x=p.x;s2.z=p.z+2 // two metres behind the thrall, facing north: yaw=PI
+  SB.input({mv:[0,0],aim:Math.PI,fire:true});cf()
+  cycle(8)
+  assert(!victim.live,'seat two never dropped the thrall')
+  cycle(24)
+  assert(!gb.horde.crowd[victim.id].live,'the kill never reached the guest')
+  const alive=gb.horde.crowd.find(e=>e.live&&ga.horde.crowd[e.id].live)
+  gb.horde.drop(alive,'hit')
+  assert(!alive.live,'the guest write never happened')
+  cycle(24)
+  assert(alive.live,'the authority failed to revive what it still held')
+  console.log('Co-op shared hunt proven: host authority, guest inputs and contract, replicated horde, seat-two fire, guest writes reversed')
+  ga.stop();ga.destroy();gb.stop();gb.destroy()
+  globalThis.requestAnimationFrame=raf
+ }
 }finally{unlinkSync('docs/test-module.mjs');unlinkSync('docs/test-main.mjs')}

@@ -1,0 +1,119 @@
+import * as T from './three.js'
+import {group,cyl,std,glow} from './scene.js'
+// Co-op increment 3: the shared hunt. The host tab alone steps the world;
+// the guest tab enters the host's hunt through onStart with the host's
+// contract, sends only inputs, and renders from the host's snapshots. On
+// the host, the guest's hunter is simulated here — kinematics against the
+// live collider boxes and aimed shots that drop thralls — and every other
+// seat-2 effect on the hunt screen lives in this module. The game seam is
+// one `if(hunt)hunt.pump(dt)` line plus a guarded world API in game.js;
+// with no session joined, hook() returns undefined and the shipped solo
+// frame is byte-identical.
+const RATE=1/15,SPEED=3.4,FIRE_CD=.55,REACH=22,CONE=.94
+const q2=v=>Math.round(v*100)/100
+function heroFigure(scene,x,z,yaw){
+ // Same prototype hunter the hideout figure uses: dark coat, wide hat,
+ // lantern at the hip.
+ const H=1.62,g=group(scene,x,0,z)
+ const cloth=std(0x23262d,.05,.7),skin=std(0xfff0e4,.01,.5),iron=std(0x30252a,.6,.4)
+ cyl(g,cloth,0,H*.58,0,.16,.33,H*.84,10)
+ cyl(g,skin,0,H+.06,0,.085,.095,.17,10)
+ cyl(g,iron,0,H+.16,0,.2,.2,.03,12)
+ cyl(g,iron,0,H+.21,0,.1,.1,.08,10)
+ const lamp=glow(g,.26,H*.62,.05,0xffce7a,.5,.5,.2)
+ lamp.material.opacity=.5
+ g.rotation.y=yaw
+ return g
+}
+export function huntDriver(){
+ let link=null,contract=null,deployHook=null,figure=null,ally=null
+ let host=null,guest=null,bound=null
+ function collide(world,s){
+  // Seat two slides on the same collider boxes the hero uses: push the
+  // point out of any wall or cover box it has entered.
+  for(const c of world.colliders){
+   if(c.h-c.base<1.1)continue
+   const nx=Math.max(c.x-c.w,Math.min(s.x,c.x+c.w))
+   const nz=Math.max(c.z-c.d,Math.min(s.z,c.z+c.d))
+   const dx=s.x-nx,dz=s.z-nz,d=dx*dx+dz*dz,r=.3
+   if(d<r*r){
+    if(d<1e-6){s.x=c.x+(c.w+r);continue}
+    const k=(r-Math.sqrt(d))/Math.sqrt(d)
+    s.x+=dx*k;s.z+=dz*k
+   }
+  }
+ }
+ return {
+  // wired by the hideout boundary once a session exists
+  linkTo(api){link=api},
+  bindDeploy(fn){deployHook=fn},
+  active:()=>!!link&&link.active(),
+  attached:()=>!!(bound&&bound.world),
+  // main.js: a guest consumes the host's contract instead of rolling one
+  takeContract(){const c=contract;contract=null;return c},
+  // main.js: the hunt option for createGame; undefined keeps solo exact
+  hook(){bound={pump:dt=>this.frame(dt),world:null};return this.active()?bound:undefined},
+  input(seat,i,t){if(host&&seat===2)host.rx=i},
+  // the session start handshake (both tabs see it)
+  announce(c,sealed){if(this.active()&&link.host())link.session().deploy({contract:c,sealed})},
+  start(c){
+   if(!this.active())return
+   if(link.host())host={rx:null,s2:{x:14,z:14,yaw:0},cd:0}
+   else if(deployHook){contract=c;deployHook(false)}
+  },
+  end(){host=null;guest=null;if(figure)figure.removeFromParent(),figure=null
+   if(ally)ally.removeFromParent(),ally=null},
+  frame(dt){
+   const b=bound;if(!b||!b.world||!this.active())return
+   const w=b.world,t=(b.t??0)+dt;b.t=t
+   if(link.host()){
+    if(!host)return
+    const s=host.s2
+    if(!figure)figure=heroFigure(w.scene,s.x,s.z,0)
+    const mv=host.rx?.mv||[0,0]
+    s.x+=mv[0]*SPEED*dt;s.z+=mv[1]*SPEED*dt;collide(w,s)
+    if(host.rx?.aim)s.yaw=host.rx.aim
+    figure.position.set(s.x,0,s.z);figure.rotation.y=s.yaw
+    host.cd-=dt
+    if(host.rx?.fire&&host.cd<=0){
+     host.cd=FIRE_CD
+     const ax=Math.sin(s.yaw),az=Math.cos(s.yaw)
+     let best=null,bd=REACH
+     for(const e of w.horde.crowd)if(e.live){
+      const dx=e.g.position.x-s.x,dz=e.g.position.z-s.z,d=Math.hypot(dx,dz)
+      if(d<bd&&d>1&&(dx/d*az-dz/d*ax)**2+(dx/d*ax+dz/d*az)**2>0&&
+       (dx/d*ax+dz/d*az)>CONE){best=e;bd=d}
+     }
+     if(best)w.horde.drop(best,'hit')
+     host.rx.fire=false
+    }
+    if(t-(host.sent??-9)>=RATE){
+     host.sent=t
+     const snap=w.snapshot()
+     link.session().broadcast({h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
+      s2:[q2(s.x),q2(s.z),q2(s.yaw)],hp:snap.hp,t:snap.t,
+      rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2])]),
+      stats:{kills:snap.stats.kills,time:snap.stats.time}},t)
+    }
+   }else{
+    if(!guest)guest={seen:new Set(),last:-9}
+    if(!guest.snap)return
+    w.replica(guest.snap)
+    w.setHero(guest.snap.s2[0],guest.snap.s2[1],guest.snap.s2[2])
+    if(!ally)ally=heroFigure(w.scene,guest.snap.h[0],guest.snap.h[2],0)
+    ally.position.set(guest.snap.h[0],0,guest.snap.h[2]);ally.rotation.y=guest.snap.h[3]
+    // Thin client: the guest's own fire/move leave the tab as inputs and
+    // nothing else; the authoritative positions snap back on each tick.
+    if(t-guest.last>=RATE){
+     guest.last=t
+     const st=w.stats(),fire=(st.shots??0)>(guest.ls??0);guest.ls=st.shots??0
+     link.session().input({mv:w.move(),aim:w.hero()[3],fire},t)
+    }
+   }
+  },
+  // the session's guest-side snapshot sink
+  onSnapshot(world){if(world&&link&&!link.host())guest=(guest??{last:-9}),guest.snap=world},
+  get debug(){return{host,guest,figure,ally,bound}}
+ }
+}
+export const hunt=huntDriver()
