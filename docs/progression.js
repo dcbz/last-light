@@ -7,9 +7,9 @@ export const resale=[0,30,75,150,300,600],casePrice=200,odds=[0,52,38,10,0,0]
 export const inventory=[...guns,{name:'Hunter armor'},...tools,...snares].map(item=>item.name)
 export const talents=[
  ['Quick hands','Reload 8% faster per rank',
-  [['Steady hands','While aimed, reload 7% faster per rank'],['Swift swaps','Weapon swaps settle 12% faster per rank']]],
+  [['Steady hands','While aimed, reload 5% faster per rank'],['Swift swaps','Weapon swaps settle 15% faster per rank']]],
  ['Fortitude','Recover 5 more health per hand stake per rank',
-  [['Vital strike','Hand stakes heal 4 more and shield 6 more per rank'],['Bulwark','Take 2% less damage per rank']]],
+  [['Vital strike','Hand stakes heal 4 more and shield 6 more per rank'],['Bulwark','Take 6% less damage per rank']]],
  ['Iron will','Break holds 12% faster per rank',
   [['Breakaway','A freed attacker reels 0.25 s longer per rank'],['Second wind','Escaping a hold restores 8 health per rank']]]
 ]
@@ -137,7 +137,7 @@ const branch=(h,i)=>h.spec?.[i]===0||h.spec?.[i]===1?[h.spec[i]?0:h.specRanks[i]
 export function bonuses(h,load){
  const [a,b,vest,tool,trap]=slots(load),stat=id=>value(id,worn(h,id)?.stat||0)
  const [steady,swap]=branch(h,0),[vital,wall]=branch(h,1),[hurl,wind]=branch(h,2)
- return {damage:{[a]:stat(a),[b]:stat(b)},armor:stat(vest)+2*wall,duration:stat(tool),
+ return {damage:{[a]:stat(a),[b]:stat(b)},armor:stat(vest)+6*wall,duration:stat(tool),
   mine:trap===8?stat(trap):0,stake:trap===9?stat(trap):0,reload:8*h.ranks[0],
   heal:5*h.ranks[1]+4*vital,strike:6*vital,steady:7*steady,swap:12*swap,hurl:.25*hurl,wind:8*wind,
   struggle:12*h.ranks[2],
