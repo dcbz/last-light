@@ -25,7 +25,7 @@ export function skylight(x,z){
 // and screen footprints once at load time instead of rendering shadow maps
 // for ten moving light slots every frame. Movable enemies are receivers.
 const fieldSize=304,tile=64
-function bake(lights,colliders,previous){
+function bake(lights,colliders,previous,sun=skylight){
  const fires=lights.filter(l=>l.flame)
  const side=Math.ceil(Math.sqrt(fires.length)),width=side*tile
  const masks=previous?.shadows.image.data??new Uint8Array(width*width)
@@ -33,7 +33,7 @@ function bake(lights,colliders,previous){
  if(previous)field.fill(0)
  for(let j=0;j<fieldSize;j++)for(let i=0;i<fieldSize;i++){
   const x=(i+.5)/4-16,z=(j+.5)/4-40,k=(j*fieldSize+i)*4
-  const sky=skylight(x,z)
+  const sky=sun(x,z)
   field[k]=Math.round(255*sky)
   field[k+1]=Math.round(255*s(sky,.25,1))
  }
@@ -91,8 +91,8 @@ function bake(lights,colliders,previous){
 // Modify only the cathedral's lit materials. Preserve skin, damage and
 // dissolve shaders, and keep local light separate from the sun and sky.
 const registered=new WeakSet()
-export function illumination(scene,lights,colliders){
- const {sky,shadows}=bake(lights,colliders),casters=castShadows(lampCount)
+export function illumination(scene,lights,colliders,sun=skylight){
+ const {sky,shadows}=bake(lights,colliders,undefined,sun),casters=castShadows(lampCount)
  const slots=Array.from({length:lampCount},()=>new T.Vector4(0,0,0,0))
  scene.userData.lightField=sky
  const begin=T.ShaderChunk.lights_fragment_begin
@@ -135,5 +135,5 @@ export function illumination(scene,lights,colliders){
   }
   m.needsUpdate=true
  }
- return {slots,rebake(){bake(lights,colliders,{sky,shadows})},project(actors,lamps){casters.update(actors,lamps,slots)},prepare(){scene.traverse(o=>mount(o.material))}}
+ return {slots,rebake(){bake(lights,colliders,{sky,shadows},sun)},project(actors,lamps){casters.update(actors,lamps,slots)},prepare(){scene.traverse(o=>mount(o.material))}}
 }

@@ -2117,6 +2117,10 @@ for(const hz of [30,60,120]){
  assert(L.useBuilding('abbessberg'))
  const {createGame:ashore}=await import('./docs/test-module.mjs')
  const g2=ashore({controls,pref:settings,sound(){},finish(){},onPause(){}})
+ // The iPhone symptom behind item 7: a ground without a baked light field
+ // leaves film.js binding its `field` sampler to null — desktop GL tolerates
+ // it, WebKit renders the aerial pass as dark garbage.
+ assert(g2.scene.userData.lightField,'Abbessberg shipped without a baked light field')
  const tick2=t=>{for(let i=0;i<Math.ceil(t*60)&&g2.params().playing;i++)cb(now+=1000/60)}
  g2.start([-2.2,-.6],{...makeKit(0),tool:2,bonuses:{},contract:{seed:7,level:0,building:'abbessberg',required:['wheel','casket','shaft'],lord:5}},[])
  const ms=g2.mission.state
@@ -2231,9 +2235,16 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
  {
   const {liveContexts,retireGL}=await import('./docs/gl.js')
   const {createGame:swapped}=await import('./docs/test-module.mjs')
+  const {Texture}=await import('./docs/three.js')
+  const L4=await import('./docs/layout.js')
+  const realDispose=Texture.prototype.dispose
+  let sharedDrops=0
+  Texture.prototype.dispose=function(){if(this.userData&&this.userData.shared)sharedDrops++;return realDispose.apply(this,arguments)}
   const gl={},base=liveContexts()
   for(let i=0;i<20;i++){
+   assert(L4.useBuilding(i%2?'abbessberg':'vesper'),'swap '+i+' ground missing')
    const gs=swapped({display:gl,controls,pref:settings,sound(){},finish(){},onPause(){}})
+   assert(gs.scene.userData.lightField,'swap '+i+' shipped without a light field')
    assert.equal(liveContexts(),base+1,'ground swap '+i+' opened a second live WebGL context')
    gs.stop();gs.destroy()
    assert(retireGL(gl),'ground swap '+i+' had no context to retire')

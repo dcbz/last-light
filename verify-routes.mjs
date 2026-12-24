@@ -123,6 +123,11 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  const lit=new T.Vector3(...H.spawns[2],0).setY(1.6)
  const dark=built.animate(1.5,false,.016,lit,[])
  assert(dark>0&&dark<1&&Number.isFinite(built.firelight.warm)&&built.firelight.warm>0,'torchlight never reached the shaders')
+ const atlas=new Set();const litMats=new Set()
+ gallery.traverse(o=>{if(o.material&&o.material.map)atlas.add(o.material.map)})
+ assert(atlas.size>=3,'the vault renders with fewer than three atlas textures: '+atlas.size)
+ assert(gallery.userData.lightField,'the vault shipped without a baked light field: the aerial sampler would run unbound')
+ assert(built.lamps.some(l=>l.intensity>0),'no torch ever reached the fixed light budget')
  assert(L.useBuilding('vesper'))
  console.log('Abbessberg vault geometry passed: six connected rooms, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
 }

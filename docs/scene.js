@@ -40,10 +40,11 @@ export function tex(file,col=true){
  const t=loader.load(path)
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=handheld?1:4
  if(col)t.colorSpace=T.SRGBColorSpace
+ t.userData.shared=1
  textures.set(file,t)
  return t
 }
-function surface(file,color,size,roughness=.85){
+export function surface(file,color,size,roughness=.85){
  let mat=std(color,0,roughness);mat.map=tex(file+'.jpg');mat.normalMap=tex(file+'-n.jpg',false);mat.normalScale.set(.7,.7);mat.userData.tile=size;return mat
 }
 function gradient(){
