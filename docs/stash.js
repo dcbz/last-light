@@ -340,5 +340,5 @@ export function locker(load,save,planning,brief){
   const ground=b??profile.building
   return profile.level===2&&!unlocked(profile,2,ground)?1:profile.level
  }
- return {open,summary,finish,level,available:(i,b)=>unlocked(profile,i,b),wins:(i,b)=>groundWins(profile,b)[i],funds:()=>({cash:profile.cash,points:profile.points}),bonuses:()=>bonuses(profile,load())}
+ return {open,summary,finish,level,profile:()=>profile,available:(i,b)=>unlocked(profile,i,b),wins:(i,b)=>groundWins(profile,b)[i],funds:()=>({cash:profile.cash,points:profile.points}),bonuses:()=>bonuses(profile,load())}
 }

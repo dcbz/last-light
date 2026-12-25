@@ -248,7 +248,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
- .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 // main.js deployed through the same stub renderer: its game.js imports resolve
 // to the test module, optionally through the GPU-failure injector below.
@@ -2007,6 +2007,7 @@ for(const hz of [30,60,120]){
 {
  const {hunts}=await import('./docs/contracts.js')
  for(const level of [1,2,0])for(const lord of lords.keys()){
+  if(lords[lord].building)continue // tagged lords belong to their own ground's draws
   const operation=hunts[level],contract={required:[level===1?'forge':'bell','vault','tower'],lord,level}
   g.start([0,13],{...makeKit(0),contract,focus:3},[])
   const m=g.mission.state,boss=g.monsters[7]
@@ -2268,9 +2269,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   Texture.prototype.dispose=function(){if(this.userData&&this.userData.shared)sharedDrops++;return realDispose.apply(this,arguments)}
   const gl={},base=liveContexts()
   for(let i=0;i<20;i++){
-   assert(L4.useBuilding(i%2?'abbessberg':'vesper'),'swap '+i+' ground missing')
+   assert(L4.useBuilding(['vesper','abbessberg','choir'][i%3]),'swap '+i+' ground missing')
    const gs=swapped({display:gl,controls,pref:settings,sound(){},finish(){},onPause(){}})
    assert(gs.scene.userData.lightField,'swap '+i+' shipped without a light field')
+   {let lamps=0;gs.scene.traverse(o=>{if(o.isPointLight)lamps++})
+    assert(lamps>=10,'swap '+i+' shipped under the fixed lamp budget: '+lamps)}
    {const g=currentMap(),a=auditGround(gs.scene,g)
     assert.equal(a.misses.length,0,'unregistered textures: '+a.misses.join(' | '))
     assert(a.files.length>=2,g+' binds only '+a.files.length+' atlas files: '+a.files.join(','))

@@ -68,7 +68,9 @@ export function huntDriver(){
   // and the host's hero revives it by standing close, per the design.
   wire(){if(!bound||!host)return
    bound.ally=()=>({x:host.s2.x,z:host.s2.z,y:1.4,hp:host.s2.hp})
-   bound.hit=n=>{const s=host.s2;if(s.down)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){s.hp=0;s.down=true;s.rev=0}}},
+   bound.hit=n=>{const s=host.s2;if(s.down)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){s.hp=0;s.down=true;s.rev=0}}
+   bound.partner=()=>{const s=host.s2;return s.down?(s.rev>0?'Reviving partner — '+Math.round(s.rev/1.2*100)+'%':'Partner down — stand close'):''}
+   },
   frame(dt){
    const b=bound;if(!b||!b.world)return
    // Host left the table: the hunt ends for the guest too (COOP_DESIGN).

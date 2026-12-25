@@ -21,7 +21,7 @@ export function scaling(seats){
   cadence:1, // timers untouched — no stretched telegraphs
  }
 }
-export function choirBoss({seats=1,seed=7}={}){
+export function choirBoss({seats=1,seed=7,frac=null}={}){
  let s=seed
  const rnd=()=>(s=s*16807%2147483647)/2147483647
  const sc=scaling(seats)
@@ -34,8 +34,11 @@ export function choirBoss({seats=1,seed=7}={}){
    const ev=[]
    if(st.dead)return ev
    st.t+=dt;st.clock+=dt
-   const frac=st.hp/st.max
-   const want=frac>.7?1:frac>.35?2:3
+   // Bound to a host entity (graduation): phases read the boss's
+   // real hp ratio. Unbound, the machine tracks its own hp (prototype).
+   if(frac)st.hp=Math.max(0,Math.min(1,frac()))*st.max
+   const fracR=st.hp/st.max
+   const want=fracR>.7?1:fracR>.35?2:3
    if(want>st.phase){st.phase=want;ev.push({e:'phase',to:want})
     if(want===2){st.collapsed=1;ev.push({e:'collapse',pier:0})}
     if(want===3){st.collapsed=2;ev.push({e:'collapse',pier:1});ev.push({e:'screen',down:true})}
@@ -77,15 +80,26 @@ export function choirBoss({seats=1,seed=7}={}){
 // The gate at the chapter-house table: the capstone contract refuses a
 // under-dressed hunter and names every shortfall — preparation must matter
 // here as much as on a coven hunt, visibly.
-export function prepCheck({spent=0,armor=0,weapon=0,secondary=0,gadget=0,stakes=0,flasks=0,reserve=0}={}){
- const grades=['Worn','Oiled','Warded','Blessed','Sanctified'] // white..red
+export function prepCheck({spent=0,armor=0,weapon=0,secondary=0,stakes=0,cash=0}={}){
+ const grades=['Issue','White','Green','Blue','Purple','Red']
  const need=[]
- if(spent<12)need.push(['Talent points spent',spent+'/12'])
- if(armor<3)need.push(['Armor tier',grades[armor]||'none','needs '+grades[3]])
- if(weapon<3)need.push(['Primary tier',grades[weapon]||'none','needs '+grades[3]])
- if(secondary<2)need.push(['Secondary tier',grades[secondary]||'none','needs '+grades[2]])
- if(stakes<6)need.push(['Stakes',stakes+'/6'])
- if(flasks<2)need.push(['Flasks',flasks+'/2'])
- if(reserve<120)need.push(['Ammunition',reserve+'/120'])
+ if(spent<12)need.push('Talents trained — '+spent+' of 12 points')
+ if(armor<3)need.push('Armor — '+grades[armor]+', Blessed required')
+ if(weapon<3)need.push('Primary — '+grades[weapon]+', Blessed required')
+ if(secondary<2)need.push('Secondary — '+grades[secondary]+', Warded required')
+ if(stakes<3)need.push('Stakes — '+stakes+' of 3')
+ if(cash<250)need.push('Contingency — $'+cash+' of $250')
  return {ok:need.length===0,missing:need}
+}
+// The shipped save is the source of truth: what the hunter owns, trains and
+// carries into the hall. (progression's slots(): [primary,secondary,armor,
+// tool,trap]; grade t is 0..5; the stake count lives in the snare stat.)
+import {slots,worn} from './progression.js'
+export function prepFrom(profile,load){
+ const [a,b,vest,tool,trap]=slots(load)
+ const spent=profile.ranks.reduce((x,v)=>x+v,0)+
+  profile.spec.reduce((x,s,i)=>x+(s>=0?profile.specRanks[i]:0),0)
+ return {spent,armor:worn(profile,vest)?.t??0,weapon:worn(profile,a)?.t??0,
+  secondary:worn(profile,b)?.t??0,stakes:trap===9?(worn(profile,trap)?.stat|0):0,
+  cash:profile.cash}
 }

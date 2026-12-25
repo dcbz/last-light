@@ -21,9 +21,14 @@ export const lords=[
  {name:'The Warden',warning:'Sidestep the storm',hp:455,color:0x80deff},
  {name:'The Leech',warning:'Break line of sight',hp:340,color:0x8aff64},
  {name:'The Headsman',warning:'Duck under the blades',hp:415,color:0xffa22d},
- {name:'The Abbess',warning:'Drown the candle',hp:395,color:0x7fd8c9,building:'abbessberg'}
+ {name:'The Abbess',warning:'Drown the candle',hp:395,color:0x7fd8c9,building:'abbessberg'},
+ // The capstone lord: never drawn by rollContract (the building filters it
+ // out of every normal keep list); the choir contract pins it by index.
+ {name:'The Ninth Choir',warning:'Grieve breaks the ward',hp:2000,color:0xd8c27a,building:'choir'}
 ]
 export function rollContract(last,random=Math.random,building='vesper',extra=0){
+ // The capstone draw: no rite pack, just the hall and its choir.
+ if(building==='choir')return {required:[],lord:lords.length-1}
  // Shared rites (the marked guard, a supply cache) fit any ground; the rest
  // belong to the building that declared them.
  const choices=Object.keys(rites).filter(k=>rites[k].building?rites[k].building===building:building==='vesper'||['quarry','supplied'].includes(k))

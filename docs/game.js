@@ -11,6 +11,7 @@ import {shove} from './shove.js'
 import {thralls} from './thralls.js'
 import {ritual} from './ritual.js'
 import {vaultRites} from './vault-rites.js'
+import {capstone} from './endgame-mission.js'
 import {grapple} from './grapple.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
@@ -250,6 +251,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(struggle,type,grip.release)
  let danger=null,streak=0,streakUntil=0
  function damage(e,amount){
+  // Harness hook only; shipped code never sets invulnerable.
+  if(invulnerable)return
   // Replica tab (co-op): the host resolves all hero damage.
   if(huntlink&&huntlink.replica)return
   if(gameOver||victim||grip.enemy&&grip.enemy!==e)return
@@ -298,7 +301,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(gameOver||stab||!push.start())return
   aiming=false;syncAim()
  }
- const mission=(builtAs==='abbessberg'?vaultRites:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,restore(cache=false){
+ const mission=(builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,restore(cache=false){
   if(cache)gear.resupply()
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
@@ -443,7 +446,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  hunters.reset(e)
  }
  lighting.prepare()
- mission.reset({...contract,level:stats.level});stats.boss='Unknown lord';horde.reset();hunters.quiet()
+ mission.reset({...contract,level:stats.level,seats:huntlink?2:1});stats.boss='Unknown lord';horde.reset();hunters.quiet()
  $('#directives').textContent=contract.required.map((id,i)=>'0'+(i+1)+'   '+rites[id].label).join('\n')
  $('#notice').textContent='';$('#marker').style.opacity='0';$('#hurt').style.opacity=0
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud()
@@ -925,6 +928,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const battle=ms.awakened&&!ms.escape&&sector(hero.x,hero.z)===sector(boss.g.position.x,boss.g.position.z)
  $('#boss').hidden=!battle
  if(battle){
+  // Co-op capstone pressure valve: a downed partner reads as a clock.
+  if(huntlink?.partner){const p=huntlink.partner();if(p&&messageTime<=0)say(p,.7)}
   writeHud('#bossName',boss.kind+'  '+['I','II','III'][ms.phase-1]+(boss.ward?'  /  Warded':'')+(ms.chant?'  /  '+ms.warning:''))
   $('#bossBar').style.background=boss.ward?'#ffe6a2':'#ce3726'
   $('#castBar').style.transform='scaleX('+ms.castProgress+')'
@@ -1296,5 +1301,6 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   // guest writes that the authority never made).
   revive:id=>{const e=horde.crowd[id];if(e&&!e.live){e.live=true;e.down=0}}
  }
- return {start,pause,resume,stop,destroy,resize,building:()=>builtAs}
+ let invulnerable=false
+ return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}
 }

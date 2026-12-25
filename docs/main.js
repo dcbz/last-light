@@ -9,6 +9,10 @@ import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
 import {retireGL} from './gl.js'
 import {coop} from './coop-hideout.js'
 import {hunt} from './coop-hunt.js'
+import {prepCheck,prepFrom} from './endgame-boss.js'
+// The capstone table entry opens once every playable ground holds a
+// level 3 (third-hunt) clear — the campaign payoff, never a shortcut.
+const capOpen=()=>listBuildings().filter(b=>b.id!=='choir').every(b=>!b.playable||stash.wins(2,b.id)>0)
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -152,7 +156,7 @@ try{
   load=kit(saved)
   if(Number.isInteger(saved.focus)&&saved.focus>=0&&saved.focus<5)focus=saved.focus
   if(entries[saved.entry])entry=saved.entry
-  if(listBuildings().some(b=>b.id===saved.building&&b.playable))building=saved.building
+  if(listBuildings().some(b=>b.id===saved.building&&b.playable&&!(b.id==='choir'&&!capOpen())))building=saved.building
   if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(i=>Number.isInteger(i)&&spots[i]).slice(0,3))
  }
 }catch{}
@@ -255,8 +259,9 @@ function draw(){
  const grounds=$('#buildings')
  if(!grounds.children.length)for(const b of listBuildings()){
   const el=document.createElement('button')
-  el.innerHTML='<small>GROUNDS</small><strong>'+b.name+'</strong>'+(b.playable?'':'<span>Sealed — the survey is unfinished</span>')
-  el.disabled=!b.playable
+  const lock=b.id==='choir'&&!capOpen()
+  el.innerHTML='<small>GROUNDS</small><strong>'+b.name+'</strong>'+(b.playable&&!lock?'':'<span>'+(lock?'A level 3 clear on every ground':"Sealed — the survey is unfinished")+'</span>')
+  el.disabled=!b.playable||lock
   el.onclick=()=>{if(building!==b.id){building=b.id;contract=null;save();draw()}}
   grounds.append(el)
  }
@@ -344,6 +349,13 @@ function finish(stats){
 // Co-op lock-out: a guest tab never starts a hunt; solo sees false instantly.
 $('#depart').onclick=$('#deploy').onclick=()=>{if(!coop.lockedOut())deployHunt(false);else coop.refuse()}
 async function deployHunt(vr){
+ // The capstone names every shortfall at the gate: preparation is the price.
+ if(building==='choir'){
+  const pc=prepCheck(prepFrom(stash.profile(),load))
+  if(!pc.ok){screen('brief');const e=$('#deploymentError');
+   e.textContent='The Ninth Choir turns you away — '+pc.missing.join(' · ');e.hidden=false;return}
+  $('#deploymentError').hidden=true
+ }
  // Co-op: a guest tab rides the host's hunt with the host's orders.
  const shared=hunt.takeContract()
  if(shared)contract=shared.contract
