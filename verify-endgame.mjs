@@ -262,6 +262,20 @@ function auditGround(scene,name){
  assert(standing&&standing.live,'no crowd slot to bury')
  const elder=g.monsters.find(e=>e.id===3)
  elder.g.position.set(spy.x+.4,0,spy.z+.4);elder.hp=100;elder.state='idle'
+ // Survivable before: the row stands until its phase line, so four seconds
+ // under a standing pier — with the hall ticking, waves falling and the lord
+ // fighting — hurt nobody. Then the line falls, and the very same spot
+ // stops being survivable. The lord is pinned every tick exactly as the
+ // fight loop below does it: unpinned it wanders out of the stake's reach
+ // and the hunt never closes, which is the lesson this control taught.
+ boss.hp=Math.round(boss.maxHp*.71) // three percent above the phase II line
+ for(let i=0;i<20;i++){
+  boss.g.position.set(0,1.25,-14);boss.escaped=false;boss.hidden=false
+  standing.g.position.set(spy.x,0,spy.z);standing.head.set(spy.x,1.53,spy.z)
+  run(.2)}
+ assert.equal(g.mission.state.phase,1,'the hall collapsed before its threshold')
+ assert(standing.live&&elder.state!=='down',
+  'standing under a pier was already lethal before it fell: live '+standing.live)
  boss.hp=Math.round(boss.maxHp*.68) // the phase II line, crossed on the next tick
  run(.2)
  assert(!standing.live,'a thrall standing under a falling pier walked away from it')
@@ -286,7 +300,14 @@ function auditGround(scene,name){
  // dropped its distance, so this is the assertion that keeps it honest.
  g.hero.set(24,1.65,-16);run(2)
  assert(!g.stats().escaped,'the capstone ended the hunt wherever it found you')
- g.hero.set(0,1.65,18);run(.4)
+ // The roster walks with the lord: a surviving elder reaches the narthex and
+ // takes a hold, and a held frame waits on input no machine run can give it.
+ // The hall is silent only when the hall is empty, so clear it — the way the
+ // shipping fight's own stake path does, entity by entity.
+ for(const e of g.monsters)if(e.hp>0&&e.id!==7)g.kill(e,'sun')
+ g.hero.set(0,1.65,18)
+ assert(g.mission.atExit(),'the narthex reads closed while the hunter stands on it')
+ run(.4)
  assert(g.stats().escaped,'the narthex doors never opened for the choir')
  assert(![...tips].some(x=>/west wall|cleanse it|cloister doors/.test(x)),
   'the choir HUD advised a Vesper rite site: '+JSON.stringify([...tips].filter(x=>/wall|cleanse|cloister/.test(x))))
