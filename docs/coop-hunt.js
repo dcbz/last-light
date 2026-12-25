@@ -67,7 +67,9 @@ export function huntDriver(){
   // Seat two takes damage through the horde's ally hook: it can go down
   // and the host's hero revives it by standing close, per the design.
   wire(){if(!bound||!host)return
-   bound.ally=()=>({x:host.s2.x,z:host.s2.z,y:1.4,hp:host.s2.hp})
+   // The dual-activator read (co-op polish): a seat that is down reads as
+   // down, so rite hardware answers the living one only.
+   bound.ally=()=>({x:host.s2.x,z:host.s2.z,y:1.4,hp:host.s2.hp,down:host.s2.down})
    bound.hit=n=>{const s=host.s2;if(s.down)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
    // The pressure valve in words, per the coordinator's ruling: a downed
    // partner reads as a clock. Both states count — the wait to reach them
@@ -103,15 +105,22 @@ export function huntDriver(){
     if(host.rx?.fire&&host.cd<=0){
      host.cd=FIRE_CD
      const ax=Math.sin(s.yaw),az=Math.cos(s.yaw)
+     // Seat-two shots answer horde AND rite hardware: seals and sigils
+     // shatter through the authority exactly like a hero's pellet would.
+     const marks=[]
+     for(const t of(w.riteTargets?.()??[]))if(t.g.visible)marks.push({x:t.g.position.x,z:t.g.position.z,rite:t})
+     for(const e of w.horde.crowd)if(e.live)marks.push({x:e.g.position.x,z:e.g.position.z,e})
      let best=null,bd=REACH
-     for(const e of w.horde.crowd)if(e.live){
-      const dx=e.g.position.x-s.x,dz=e.g.position.z-s.z,d=Math.hypot(dx,dz)
+     for(const m of marks){
+      const dx=m.x-s.x,dz=m.z-s.z,d=Math.hypot(dx,dz)
       if(d<bd&&d>1&&(dx/d*az-dz/d*ax)**2+(dx/d*ax+dz/d*az)**2>0&&
-       (dx/d*ax+dz/d*az)>CONE){best=e;bd=d}
+       (dx/d*ax+dz/d*az)>CONE){best=m;bd=d}
      }
-     if(best)w.horde.drop(best,'hit')
+     if(best?.e)w.horde.drop(best.e,'hit')
+     if(best?.rite)w.shatterRite(best.rite)
      host.rx.fire=false
     }
+    if(host.rx?.use){host.rx.use=false;if(w.riteAct)w.riteAct()}
     if(t-(host.sent??-9)>=RATE){
      host.sent=t
      const snap=w.snapshot()
@@ -134,7 +143,9 @@ export function huntDriver(){
     if(t-guest.last>=RATE){
      guest.last=t
      const st=w.stats(),fire=(st.shots??0)>(guest.ls??0);guest.ls=st.shots??0
-     link.session().input({mv:w.move(),aim:w.hero()[3],fire},t)
+     // Rite acts latch locally (stake near a cord, replica-guarded) and ride
+     // the input frame to the authority; nothing about a rite resolves here.
+     link.session().input({mv:w.move(),aim:w.hero()[3],fire,use:!!(w.useAct&&w.useAct())},t)
     }
    }
   },

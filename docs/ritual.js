@@ -9,7 +9,14 @@ const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const bell=new V(0,5.58,-4.95),font=new V(16.7,1.34,-2.4)
 
 const cache=new V(relic[0],1.63,relic[1])
-export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,damage,restore,hunters,horde}){
+export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,damage,restore,hunters,horde,ally}){
+ // Dual-activator rites (co-op polish): with a second seat in the session
+ // its hunter works the rite mechanics too — cache, font, tomb and the bell
+ // cord answer to EITHER living hunter standing on them. Solo passes no
+ // ally accessor and every predicate below is exactly the hero check it
+ // always was.
+ const seats=()=>{const s=[hero],a=ally&&ally();return a&&!a.down?s.concat(a):s}
+ const onSeat=(p,d)=>seats().some(x=>flat(x,p)<d)
  let hunt=hunts[0]
  const gate=new V(),arena=new V()
  const state={},brass=std(0xb6773e,.54,.44),iron=std(0x30252a,.63,.38)
@@ -118,7 +125,7 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
  compact(ward)
  const fight=duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,boss)
  const ground={forge:targets.find(t=>t.id==='forge').g.position,heart:targets[0].g.position,tower:targets[1].g.position,vault:tomb,supplied:cache,bell,font}
- const extra=relics({scene,hero,enemies,shutters,stats,horde,burst,sound,say},state,ground)
+ const extra=relics({scene,hero,enemies,shutters,stats,horde,burst,sound,say,ally},state,ground)
  function reset(contract){
   hunt=hunts[contract.level]||hunts[0]
   const [x,z]=hunt.exit
@@ -192,9 +199,9 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
  }
  function tick(dt,time){
   const room=sector(hero.x,hero.z)
-  if(!state.supplied&&room===3){
+  if(!state.supplied&&seats().some(x=>sector(x.x,x.z)===3)){
    gleam.material.opacity=.19+.045*Math.sin(time*3.6)
-   if(flat(hero,cache)<2.55){
+   if(onSeat(cache,2.55)){
     state.supplied=true;chest.visible=false;restore(true)
     sound('bless');burst(cache,2,15,1.6);say('Cache  ·  Supplies and one gadget charge',2.3)
    }
@@ -209,7 +216,7 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
   ash.rotation.y=time*.38
   sparks.color.setHex(state.escape?0xffc259:state.font?0x81eaff:0xff3a11)
   if(!state.font){
-   state.progress=T.MathUtils.clamp(state.progress+dt*(flat(hero,font)<3.85?.355:-.48),0,1)
+   state.progress=T.MathUtils.clamp(state.progress+dt*(onSeat(font,3.85)?.355:-.48),0,1)
    if(state.progress>=1)bless()
   }else for(const f of enemies)if(f.id!==7&&f.hp>0&&f.g.position.y<1&&flat(f.g.position,font)<5.5)f.wet=Math.max(f.wet,1.9)
   for(const t of targets)if(t.g.visible)t.halo.material.opacity=.49+.18*Math.sin(5*time)
@@ -219,7 +226,7 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
   }
   if(ward.visible){
    ward.rotation.y=time*.16
-   const near=flat(hero,tomb)<3.35
+   const near=onSeat(tomb,3.35)
    if(!state.defend&&near){
     state.defend=true;say('Stay inside the blue circle',1.8)
     spawnWave([[16.9,-32],[15,-35.6],[14.3,-28.2],[8,-34],[8,-30],[18.4,-32]])
@@ -273,9 +280,9 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
   return [state.count+'/3  ·  '+label,pos]
  }
  return {reset,tick,state,fight,goal,ring,escaped,bell,font,gate,targets,shatter,
-  nearTomb:()=>ward.visible&&flat(hero,tomb)<3.35,
+  nearTomb:()=>ward.visible&&onSeat(tomb,3.35),
   splash(p){if(flat(p,font)<2.55&&p.y<3.5)bless()},
-  nearCord:()=>flat(hero,{x:.64,z:-3.94})<1.55&&hero.z>bell.z&&!state.cool,
-  nearFont:()=>!state.font&&flat(hero,font)<3.85,
+  nearCord:()=>!state.cool&&seats().some(x=>flat(x,{x:.64,z:-3.94})<1.55&&x.z>bell.z),
+  nearFont:()=>!state.font&&onSeat(font,3.85),
   atExit:()=>state.escape&&flat(hero,gate)<(state.level?1.9:2.45)}
 }

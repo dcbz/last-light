@@ -4,7 +4,11 @@ import * as T from './three.js'
 import {V,PI,group,mesh,cyl,box,line,oval,glow,lit,std,compact} from './scene.js'
 import {sector} from './layout.js'
 const near=(a,b,d)=>Math.hypot(a.x-b.x,a.z-b.z)<d
-export function relics({scene,hero,enemies,horde,shutters,stats,burst,sound,say},state,ground){
+export function relics({scene,hero,enemies,horde,shutters,stats,burst,sound,say,ally},state,ground){
+ // Dual-activator (co-op polish): relic stand, altar and chalice answer to
+ // either living hunter; solo, with no ally accessor, this is hero-only exact.
+ const seats=()=>{const s=[hero],a=ally&&ally();return a&&!a.down?s.concat(a):s}
+ const nearSeat=(p,d)=>seats().some(x=>near(x,p,d))
  const brass=std(0xe6a448,.57,.34),gold=lit(0xffdf80),ruby=lit(0xff3034)
  const altar=new V(0,1.42,-10.57),stand=new V(49,1.52,1.63)
  const cross=group(scene),chalice=group(scene,20.53,1.56,-9.78),brand=group(scene)
@@ -78,7 +82,7 @@ export function relics({scene,hero,enemies,horde,shutters,stats,burst,sound,say}
  function tick(dt,time){
   const points=state.waypoints
   if(has('relic')){
-   if(!state.carrying&&near(hero,stand,1.64)){
+   if(!state.carrying&&nearSeat(stand,1.64)){
     state.carrying=true
     points.relic=ground.relic=altar
     say('Relic taken  ·  Return it to the nave altar',2.6)
@@ -87,7 +91,7 @@ export function relics({scene,hero,enemies,horde,shutters,stats,burst,sound,say}
    const destination=state.carrying?altar:stand
    cross.position.copy(destination);cross.position.y+=.37+.067*Math.sin(time*2.8)
    cross.rotation.y=time*1.37
-   if(state.carrying&&near(hero,altar,1.73)){
+   if(state.carrying&&nearSeat(altar,1.73)){
     cross.visible=false;complete('relic',altar,'Relic restored  ·  The altar burns')
    }
   }
@@ -110,7 +114,7 @@ export function relics({scene,hero,enemies,horde,shutters,stats,burst,sound,say}
    else complete('dawn',ground.dawn,'Both sun sigils broken')
   }
   if(has('tithe')){
-   if(!state.offering&&near(hero,cup,2.25)){
+   if(!state.offering&&nearSeat(cup,2.25)){
     state.offering=true;firstKill=stats().thralls
     sound('bell');say('Blood tithe  ·  Kill six thralls',2.3)
    }

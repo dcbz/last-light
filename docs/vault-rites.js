@@ -11,7 +11,13 @@ import {openShaft} from './abbessberg.js'
 // cistern. The marked warden and the supply cache behave as they do in
 // St. Vesper. The interface mirrors ritual.js so game.js drives either.
 const near=(a,b,d)=>Math.hypot(a.x-b.x,a.z-b.z)<d
-export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters,horde,restore,stats}){
+export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters,horde,restore,stats,ally}){
+ // Dual-activator rites (co-op polish): the sluice wheel, canoness plinth
+ // and home stone answer to either living hunter; solo, no ally accessor,
+ // every predicate here is exactly the hero check it always was.
+ const seats=()=>{const s=[hero],a=ally&&ally();return a&&!a.down?s.concat(a):s}
+ const nearSeat=(p,d)=>seats().some(x=>near(x,p,d))
+ let carriedBy=0 // which seat lifted the canoness; hero if the seat is lost
  let hunt=huntStage('abbessberg',0)
  const gate=new V(),arena=new V(),wheel=new V(22.9,1.68,-6)
  const plinth=new V(11.5,1.15,-22),home=new V(-3.4,1.5,1),chest=new V(36,-16.5,0)
@@ -160,21 +166,22 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
   wheelHalo.material.opacity=state.cool?.12:.36+.14*Math.sin(time*3)
   if(state.shaft)shaftLight.scale.setScalar(1+.02*Math.sin(time*1.7))
   if(candles.visible)for(const s of candles.children)if(s.material)s.material.opacity=.35+.25*Math.sin(time*5+s.position.x*9)
-  if(state.required.includes('supplied')&&!state.supplied&&near(hero,chest,2.55)){
+  if(state.required.includes('supplied')&&!state.supplied&&nearSeat(chest,2.55)){
    state.supplied=true;crate.visible=false;restore(true)
    sound('bless');burst(chest,2,15,1.6);say('Cache  ·  Supplies and one gadget charge',2.3)
   }
   if(crate.visible)crateGlow.material.opacity=.19+.045*Math.sin(time*3.6)
   if(state.required.includes('casket')&&!state.casketDone){
-   if(!state.carrying&&near(hero,plinth,1.7)){
-    state.carrying=true;state.waypoints.casket=home
+   if(!state.carrying&&nearSeat(plinth,1.7)){
+    state.carrying=true;carriedBy=near(hero,plinth,1.7)?0:1;state.waypoints.casket=home
     say('The canoness rides with you  ·  To the vestibule stone',2.6)
     sound('bell');horde.brood(1,5)
    }
    if(state.carrying){
-    casket.position.set(hero.x,1.32+.05*Math.sin(time*2.8),hero.z)
+    const c=carriedBy&&ally&&ally()||hero
+    casket.position.set(c.x,1.32+.05*Math.sin(time*2.8),c.z)
     casket.rotation.y=Math.sin(time)*.12
-    if(near(hero,home,1.8)){
+    if(nearSeat(home,1.8)){
      state.carrying=false;casket.visible=false
      complete('casketDone',home,'The canoness rests  ·  Health and water restored')
      restore()
@@ -236,6 +243,6 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  }
  return {reset,tick,state,fight,goal,escaped,ring,bell:wheel,gate,targets,shatter,dress,
   splash(){},nearTomb:()=>false,nearFont:()=>false,
-  nearCord:()=>state.cool<=0&&Math.hypot(hero.x-wheel.x,hero.z-wheel.z)<2.1&&sector(hero.x,hero.z)===2,
+  nearCord:()=>state.cool<=0&&seats().some(x=>Math.hypot(x.x-wheel.x,x.z-wheel.z)<2.1&&sector(x.x,x.z)===2),
   atExit:()=>state.escape&&Math.hypot(hero.x-gate.x,hero.z-gate.z)<2.2}
 }

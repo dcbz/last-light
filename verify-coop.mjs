@@ -2,10 +2,14 @@ import assert from 'node:assert/strict'
 import {Scene} from './docs/three.js'
 import {session,seatRoll,MAX_SEATS} from './docs/coop.js'
 // scene.js builds its glow texture at import; the boundary borrows it.
+// Item 1's block runs the real ritual modules, so the stub also covers the
+// texture loader (createElementNS image elements that never fire load).
+const el=()=>({width:0,height:0,style:{},appendChild(){},setAttribute(){},
+ addEventListener(){},removeEventListener(){},dispatchEvent:()=>true,
+ getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},putImageData(){},
+  getImageData:()=>({data:new Uint8ClampedArray(64)})})})
 globalThis.matchMedia=()=>({matches:false})
-globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>({
- createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},putImageData(){},
- getImageData:()=>({data:new Uint8ClampedArray(64)})})})}
+globalThis.document={createElement:el,createElementNS:el}
 
 // The co-op proof of concept: authoritative worlds on a shared bus. The first
 // section is the two-context spike; the second adds the roster rules the owner
@@ -160,4 +164,90 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(sceneA.children.length,0,'a ghost hero stayed in the refuge')
  A.stop();B.stop()
  console.log('Hideout boundary proven: solo inert, joined table shows roster and second hero, guest deploy locked, silence clears the seat')
+}
+{
+ // Co-op polish item 1 — dual-activator rites. The real ritual modules run
+ // against two seats: the cache, font, tomb, relic hardware and the bell
+ // cord answer to EITHER living hunter, and the abbessberg wheel too.
+ // The drivers resolve acts and seat-two shots host-side; a replica tab
+ // only latches intent. Without an ally accessor every predicate is the
+ // exact hero-only check it always was (solo assertions inline).
+ const {ritual}=await import('./docs/ritual.js')
+ const {vaultRites}=await import('./docs/vault-rites.js')
+ const {relic,useBuilding}=await import('./docs/layout.js')
+ const {V}=await import('./docs/scene.js')
+ const mkEnemies=()=>Array.from({length:8},(_,id)=>({id,hp:0,active:false,state:'search',
+  wet:0,g:{position:new V(0,1.4,0),visible:false}}))
+ const env=over=>{const hero={x:-2.2,y:1.7,z:-.6}
+  return Object.assign({hero,enemies:mkEnemies(),scene:new Scene(),
+   shutters:[{stone:false,y:1.95,z:5,part:{visible:true}}],
+   stats:()=>({thralls:0}),
+   horde:{crowd:[],brood(){},purge(){},spawn(){},toll(){},jab:()=>false,get near(){}},
+   hunters:{visible:()=>true,quiet(){},step(){},hear(){}},
+   sound(){},say(){},burst(){},fx:{},damage(){},restore(){}},over,{hero})}
+ const seat2={x:0,z:0,y:1.4,hp:100,down:false}
+ const nave=env({ally:()=>seat2})
+ const m=ritual(nave)
+ m.reset({required:['supplied','font','vault'],lord:0,seed:1,level:0})
+ // The cache sits on the centre sarcophagus in room 3; only seat two stands there.
+ seat2.x=relic[0];seat2.z=relic[1]
+ for(let i=0;i<20;i++)m.tick(.05,i)
+ assert.equal(m.state.supplied,true,'the supply cache ignored a hunter standing on it at seat two')
+ // Font: seat two goes down; the hero working alone must be untouched.
+ nave.hero.x=16.7;nave.hero.z=-2.4;seat2.down=true
+ for(let i=0;i<80;i++)m.tick(.05,i)
+ assert.equal(m.state.font,true,'a downed seat two stopped the hero cleansing the font')
+ // Tomb: seat two rises and holds the ward while the hero stays put.
+ seat2.down=false;seat2.x=11;seat2.z=-32
+ for(let i=0;i<120;i++)m.tick(.05,i)
+ assert.equal(m.state.vault,true,'the tomb ward ignored seat two holding it')
+ // The bell cord answers to either living seat, never to a downed one.
+ seat2.x=.64;seat2.z=-3.94
+ assert(m.nearCord(),'the cord ignored seat two')
+ seat2.down=true;assert(!m.nearCord(),'a downed seat rang the bell')
+ seat2.down=false;seat2.x=0;seat2.z=0
+ assert(!m.nearCord(),'an empty cord rung by nobody')
+ const solo=ritual(env())
+ solo.reset({required:['supplied','font','vault'],lord:0,seed:1,level:0})
+ assert(!solo.nearCord(),'solo grew a phantom second seat')
+ // Abbessberg: the sluice wheel is the same rite mechanic on the other ground.
+ useBuilding('abbessberg')
+ const cellar=env({ally:()=>seat2})
+ const v=vaultRites(cellar)
+ v.reset({required:['wheel','supplied','shaft'],lord:5,seed:1,level:0})
+ seat2.x=22.9;seat2.z=-6;seat2.down=false
+ assert(v.nearCord(),'the sluice wheel ignored seat two')
+ v.ring();assert.equal(v.state.wheel,true,'seat two never turned the wheel')
+ useBuilding('vesper')
+ // Driver authority: a seat-two press rings through riteAct once, and a
+ // seat-two shot shatters visible rite hardware. The replica only latches.
+ const {huntDriver}=await import('./docs/coop-hunt.js')
+ const H=huntDriver()
+ H.linkTo({active:()=>true,host:()=>true,session:()=>({broadcast(){},deploy(){}})})
+ const hb=H.hook()
+ H.start({required:[]})
+ let rings=0,shattered=0
+ const s=H.debug.host.s2;s.x=49;s.z=-14;s.yaw=Math.atan2(.5,-1.2)
+ hb.world={scene:new Scene(),colliders:[],hero:()=>[0,0,0,0],horde:{crowd:[]},move:()=>[0,0],
+  snapshot:()=>({h:[0,1,0],yaw:0,rows:[],t:0,hp:100,stats:{kills:0,time:0}}),
+  setHero(){},setHp(){},replica(){},
+  riteAct:()=>{rings++;return true},
+  riteTargets:()=>[{id:'forge',g:{visible:true,position:{x:49.5,y:3,z:-15.2}}}],
+  shatterRite:()=>shattered++}
+ H.input(2,{fire:true,aim:s.yaw,mv:[0,0]});H.frame(1/15)
+ assert.equal(shattered,1,'seat-two fire never reached the rite hardware')
+ assert.equal(rings,0,'a shot rang the bell cord')
+ H.input(2,{use:true});H.frame(1/15);H.frame(1/15);H.frame(1/15)
+ assert.equal(rings,1,'the guest act never rang through the authority, or rang twice')
+ const H2=huntDriver();let sent=null
+ H2.linkTo({active:()=>true,host:()=>false,session:()=>({input:i=>{sent=i},broadcast(){}})})
+ const gb=H2.hook()
+ gb.world={scene:new Scene(),colliders:[],hero:()=>[0,0,0,0],horde:{crowd:[]},move:()=>[0,0],
+  stats:()=>({shots:0}),setHero(){},setHp(){},replica(){},
+  useAct:(()=>{let l=0;return()=>{if(l++<1)return true;return false}})()}
+ H2.onSnapshot({s2:[0,0,0,100],h:[0,0,0,0],rows:[],t:1,hp:100,stats:{kills:0,time:1}})
+ H2.frame(1)
+ assert(sent&&sent.use===true,'the replica act never left the tab')
+ assert.equal(gb.world.useAct(),false,'the act latch survived the frame that sent it')
+ console.log('Dual-activator rites proven: cache, font, tomb, wheel and cord answer to either living seat; guest acts resolve once through host authority; guest shots shatter seals; solo stays hero-only exact')
 }

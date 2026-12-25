@@ -115,7 +115,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
  const blood=bloodEffects(scene,touch,hero)
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
- let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,held=false,aiming=false,pad,hadLock=false,cleared,gameOver,baseFov=71
+ let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,held=false,aiming=false,pad,hadLock=false,cleared,gameOver,baseFov=71,useAct=0
  let operation=hunts[0],shield=0,revive=0,nextDraw=0
  let bonuses={},guns,loadout,flasks,stab,victim,focus,focusTime
  let firstDraw=true,contextLost=false,frameFailures=0
@@ -330,6 +330,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   shade.set(walkable);cell=-1;revision++
   return gone
  }
+ // The rite hardware answers to either living seat (co-op polish item 1):
+ // `ally` above is one accessor, shared with the horde, so both agree.
  const mission=(builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,reshape,restore(cache=false){
   if(cache)gear.resupply()
   hp=Math.min(100,hp+45);flasks=4
@@ -442,7 +444,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  grip.reset();nextGrab=0;struggle.hidden=true;$('#hud').classList.toggle('grappled',false)
  fx.reset();blood.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
  streak=streakUntil=0;markerCell=-1
- stats={escaped:false,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
+ stats={escaped:false,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};useAct=0;hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
  cleared=gameOver=false;loadout=kit(load);guns=armory(loadout);bonuses=load.bonuses||{};gear.reset(loadout.tool,bonuses.duration)
  for(const [i,item] of arsenal.entries()){
   item.fitAttachment(loadout.modified&&loadout.primary===i)
@@ -676,7 +678,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(stab>0||gameOver||push.busy)return
   victim=closeTarget()
   if(!victim){
-   if(mission.nearCord()){mission.ring();return}
+   if(mission.nearCord()){if(huntlink&&huntlink.replica)useAct=1;else mission.ring();return}
    const live=closeTarget(false)
    if(horde.jab(facing)){
     held=false;aiming=false;syncAim();stab=.64;sound('hit');return
@@ -753,8 +755,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  let attr=trace.o.geometry.attributes.position;attr.setXYZ(0,a.x,a.y,a.z);attr.setXYZ(1,point.x,point.y,point.z);attr.needsUpdate=true
  trace.o.visible=true;trace.ttl=bow?.114:.058;trace.o.material.color.setHex(bow?0xffebc5:0xffb14a)
  }
- if(e===mission){mission.ring();continue}
- if(e?.seal){mission.shatter(e);hit=true;continue}
+ if(e===mission){if(!huntlink?.replica)mission.ring();continue}
+ if(e?.seal){if(!huntlink?.replica)mission.shatter(e);hit=true;continue}
  if(e){
   if(e.state==='down')continue
   if(e.ward){if(!pellet){burst(point,2,7,1.7);sound('impact')}continue}
@@ -1335,6 +1337,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   },
   // Host side: force a thrall alive at a position (revival of divergent
   // guest writes that the authority never made).
+  // Dual-activator rite surface (co-op polish): the host resolves every rite
+  // act from either seat here; the replica tab only latches intent into useAct.
+  riteAct:()=>{if(mission.nearCord()){mission.ring();return true}return false},
+  useAct:()=>{const v=useAct;useAct=0;return !!v},
+  riteTargets:()=>mission.targets,
+  shatterRite:t=>mission.shatter(t),
   revive:id=>{const e=horde.crowd[id];if(e&&!e.live){e.live=true;e.down=0}}
  }
  let invulnerable=false
