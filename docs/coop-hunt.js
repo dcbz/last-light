@@ -10,6 +10,9 @@ import {group,cyl,std,glow} from './scene.js'
 // with no session joined, hook() returns undefined and the shipped solo
 // frame is byte-identical.
 const RATE=1/15,SPEED=3.4,FIRE_CD=.55,REACH=22,CONE=.94
+// Seat two dropping off the wire: the chair is HELD this many seconds of
+// game time for a rejoin, then the seat is expelled from the hunt.
+const HOLD=20
 const q2=v=>Math.round(v*100)/100
 function heroFigure(scene,x,z,yaw){
  // Same prototype hunter the hideout figure uses: dark coat, wide hat,
@@ -59,18 +62,19 @@ export function huntDriver(){
   announce(c,sealed){if(this.active()&&link.host())link.session().deploy({contract:c,sealed})},
   start(c){
    if(!this.active())return
-   if(link.host()){host={rx:null,s2:{x:14,z:14,yaw:0,hp:100,down:false,rev:0},cd:0};this.wire()}
+   if(link.host()){host={rx:null,s2:{x:14,z:14,yaw:0,hp:100,down:false,rev:0,lost:0,seatMsg:0,expelled:0},cd:0};this.wire()}
    else if(deployHook){contract=c;deployHook(false)}
   },
   end(){host=null;guest=null;if(figure)figure.removeFromParent(),figure=null
    if(ally)ally.removeFromParent(),ally=null},
   // Seat two takes damage through the horde's ally hook: it can go down
-  // and the host's hero revives it by standing close, per the design.
+  // and the host's hero revives it by standing close, per the design. A
+  // seat that dropped off the wire reads as present but inert (hp 0, down)
+  // so rites and aggro ignore the frozen body during the hold window.
   wire(){if(!bound||!host)return
-   // The dual-activator read (co-op polish): a seat that is down reads as
-   // down, so rite hardware answers the living one only.
-   bound.ally=()=>({x:host.s2.x,z:host.s2.z,y:1.4,hp:host.s2.hp,down:host.s2.down})
-   bound.hit=n=>{const s=host.s2;if(s.down)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
+   bound.ally=()=>({x:host.s2.x,z:host.s2.z,y:1.4,
+    hp:(host.s2.down||host.s2.lost)?0:host.s2.hp,down:host.s2.down||!!host.s2.lost})
+   bound.hit=n=>{const s=host.s2;if(s.down||s.lost)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
    // The pressure valve in words, per the coordinator's ruling: a downed
    // partner reads as a clock. Both states count — the wait to reach them
    // and the second and a half of hands on the stake — so the line is
@@ -83,7 +87,24 @@ export function huntDriver(){
   frame(dt){
    const b=bound;if(!b||!b.world)return
    // Host left the table: the hunt ends for the guest too (COOP_DESIGN).
+   // Guest left: the host holds the empty chair for HOLD seconds, then
+   // expels the seat; a rejoin inside the hold resumes it where it stood.
    if(!this.active()){
+    if(link.host()){
+     if(!host)return
+     const s=host.s2
+     if(!s.lost){s.lost=dt;const h=bound.world
+      if(h&&h.toast)h.toast('SEAT LOST  ·  holding the chair',2.2)}
+     else s.lost+=dt
+     s.seatMsg=1
+     if(s.lost>HOLD&&!s.expelled){
+      s.expelled=1
+      if(figure)figure.removeFromParent(),figure=null
+      const h=bound.world
+      if(h&&h.toast)h.toast('Seat expelled  ·  the hunt is yours alone',2.4)
+     }
+     return
+    }
     if(!link.host()&&!(guest??(guest={})).aborted){guest.aborted=1;abortHook&&abortHook()}
     return
    }
@@ -91,6 +112,10 @@ export function huntDriver(){
    if(link.host()){
     if(!host)return
     const s=host.s2
+    if(s.lost){
+     if(s.seatMsg&&w.toast)w.toast(s.expelled?'SEAT RETURNS  ·  the chair is filled':'The seat rides back in',2)
+     s.lost=0;s.seatMsg=0;s.expelled=0
+    }
     if(!figure)figure=heroFigure(w.scene,s.x,s.z,0)
     const mv=s.down?[0,0]:(host.rx?.mv||[0,0])
     s.x+=mv[0]*SPEED*dt;s.z+=mv[1]*SPEED*dt;collide(w,s)

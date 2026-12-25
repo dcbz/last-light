@@ -1315,6 +1315,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   hero:()=>[hero.x,hero.y,hero.z,yaw],
   setHero:(x,z,y)=>{hero.x=x;hero.z=z;yaw=y},
   move:()=>[move.x,move.z],
+  toast:(m,t)=>say(m,t),
   hp:()=>hp,setHp:v=>{hp=v},
   snapshot(){
    const rows=[]

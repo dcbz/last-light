@@ -251,3 +251,44 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(gb.world.useAct(),false,'the act latch survived the frame that sent it')
  console.log('Dual-activator rites proven: cache, font, tomb, wheel and cord answer to either living seat; guest acts resolve once through host authority; guest shots shatter seals; solo stays hero-only exact')
 }
+{
+ // Co-op polish item 2 — SEAT LOST hold-then-expel on guest disconnect.
+ // The dropped seat is announced, held with word, stops acting while held,
+ // is expelled with word after the hold, and returns on rejoin either way.
+ const {huntDriver}=await import('./docs/coop-hunt.js')
+ const H=huntDriver()
+ let up=true
+ const toasts=[]
+ H.linkTo({active:()=>up,host:()=>true,session:()=>({broadcast(){},deploy(){},up:()=>up})})
+ const b=H.hook()
+ H.start({required:[]})
+ b.world={scene:new Scene(),colliders:[],hero:()=>[0,0,0,0],horde:{crowd:[]},move:()=>[0,0],
+  snapshot:()=>({h:[0,1,0],yaw:0,rows:[],t:0,hp:100,stats:{kills:0,time:0}}),
+  setHero(){},setHp(){},replica(){},toast:m=>toasts.push(m)}
+ H.frame(1/15)
+ assert(H.debug.figure,'seat two never stood in the host world')
+ up=false
+ toasts.length=0
+ H.frame(.3)
+ assert(toasts.some(t=>t.startsWith('SEAT LOST')),'a guest disconnect passed without word')
+ const s=H.debug.host.s2
+ assert(s.lost>0&&b.ally().down,'the held chair still counted as an acting seat')
+ assert.equal(b.ally().hp,0,'a dropped seat still drew the horde')
+ up=true
+ toasts.length=0
+ H.frame(.05)
+ assert(!s.lost,'a seat riding back inside the hold stayed expelled-from-play')
+ assert(toasts.some(t=>t.includes('rides back')),'the quiet rejoin went unannounced')
+ up=false
+ for(let i=0;i<400&&!s.expelled;i++)H.frame(.1)
+ assert(s.expelled,'the hold never ended in an expulsion')
+ assert(!H.debug.figure,'the expelled ghost still stood in the world')
+ assert(toasts.some(t=>t.includes('expelled')),'the expulsion happened without word')
+ up=true
+ toasts.length=0
+ H.frame(.05)
+ assert(!s.expelled&&!s.lost,'an expelled seat could not return')
+ assert(H.debug.figure,'the returning seat stayed invisible')
+ assert(toasts.some(t=>t.startsWith('SEAT RETURNS')),'the return after expulsion went unannounced')
+ console.log('SEAT LOST proven: disconnect announced, chair held inert, hold ends in a worded expulsion, rejoin retakes the seat during hold and after')
+}
