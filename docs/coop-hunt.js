@@ -68,8 +68,15 @@ export function huntDriver(){
   // and the host's hero revives it by standing close, per the design.
   wire(){if(!bound||!host)return
    bound.ally=()=>({x:host.s2.x,z:host.s2.z,y:1.4,hp:host.s2.hp})
-   bound.hit=n=>{const s=host.s2;if(s.down)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){s.hp=0;s.down=true;s.rev=0}}
-   bound.partner=()=>{const s=host.s2;return s.down?(s.rev>0?'Reviving partner — '+Math.round(s.rev/1.2*100)+'%':'Partner down — stand close'):''}
+   bound.hit=n=>{const s=host.s2;if(s.down)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
+   // The pressure valve in words, per the coordinator's ruling: a downed
+   // partner reads as a clock. Both states count — the wait to reach them
+   // and the second and a half of hands on the stake — so the line is
+   // never a dead end. game.js only lends the notice lane to it.
+   bound.partner=()=>{const s=host.s2
+    if(!s.down)return ''
+    return (s.rev>0?'Reviving partner — '+Math.max(0,1.2-s.rev).toFixed(1)+' s'
+     :'Partner down — '+Math.round(s.downFor||0)+' s, reach them')}
    },
   frame(dt){
    const b=bound;if(!b||!b.world)return
@@ -87,7 +94,8 @@ export function huntDriver(){
     s.x+=mv[0]*SPEED*dt;s.z+=mv[1]*SPEED*dt;collide(w,s)
     if(s.down){
      const h=w.hero()
-     if(Math.hypot(h[0]-s.x,h[2]-s.z)<2.5){s.rev+=dt;if(s.rev>1.2){s.hp=60;s.down=false;s.rev=0}}else s.rev=0
+     s.downFor=(s.downFor||0)+dt
+     if(Math.hypot(h[0]-s.x,h[2]-s.z)<2.5){s.rev+=dt;if(s.rev>1.2){s.hp=60;s.down=false;s.rev=0;s.downFor=0}}else s.rev=0
     }
     if(host.rx?.aim)s.yaw=host.rx.aim
     figure.position.set(s.x,0,s.z);figure.rotation.y=s.yaw;figure.rotation.x=s.down?-1.45:0
@@ -110,6 +118,7 @@ export function huntDriver(){
      link.session().broadcast({h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2])]),
+      boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
       stats:{kills:snap.stats.kills,time:snap.stats.time}},t)
     }
    }else{

@@ -22,6 +22,12 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   size:.95+.11*((id*7%13)/12)
  }))
  const field=new Int16Array(walkable.length)
+ // Two heads, two distance fields: a thrall hunting the second seat has to
+ // be able to walk UP, away from the hero, which the hero's own field
+ // forbids. Solo never floods the second array, so the solo crowd reads
+ // exactly the one it always did.
+ const allyField=new Int16Array(walkable.length)
+ let allyCell=-1
  const push=new V(),origin=new V(),hit=new V(),sphere=new T.Sphere(),box=new T.Box3()
  let landDelay,cell,alive,serial,damageDelay,callDelay,escapeDelay,tide,events,near
  let drifters=0,roamDelay=1.8,ambient=true
@@ -220,18 +226,19 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  function pursue(e,dt,d){
   const p=e.g.position,at=idx(p.x,p.z)
   let x=e.tg.x-p.x,z=e.tg.z-p.z
+  const grid=e.allyRun?allyField:field
   if(d>1.42||!visible(e.chest,e.tg)){
    let best=Infinity,to=at
    for(let j=0;j<dirs.length;j++){
     const off=dirs[j],k=at+off
-    if(!walkable[k]||field[k]===9999||field[k]>=field[at])continue
+    if(!walkable[k]||grid[k]===9999||grid[k]>=grid[at])continue
     // A diagonal must fit past both corners of a screen or tomb.
     if(j>=4){
      const side=off===dirs[4]||off===dirs[7]?1:-1
      if(!walkable[at+side]||!walkable[k-side])continue
     }
     const dx=cx(k)-e.tg.x,dz=cz(k)-e.tg.z
-    const cost=field[k]+(j>=4?.44:0)+hypot(dx,dz)*.24+e.bias*(dx*z-dz*x)*.005
+    const cost=grid[k]+(j>=4?.44:0)+hypot(dx,dz)*.24+e.bias*(dx*z-dz*x)*.005
     if(cost<best){best=cost;to=k}
    }
    if(to!==at){x=cx(to)-p.x;z=cz(to)-p.z}
@@ -269,7 +276,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   const a=ally&&ally()
   const ad=a&&hypot(a.x-p.x,a.z-p.z),hd=distance(hero,p)
   const tg=a&&a.hp>0&&ad<12&&ad<hd?a:hero
-  e.tg=tg
+  e.tg=tg;e.allyRun=tg===a
   const d=distance(tg,p)
   e.age+=dt
   if(e.age<.54)return
@@ -349,6 +356,12 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   const start=idx(hero.x,hero.z)
   if((alive||ms.bell||ms.font||ms.escape)&&cell!==start){
    flood(start,walkable,field);cell=start
+   const a0=ally&&ally()
+   if(a0){allyCell=idx(a0.x,a0.z);flood(allyCell,walkable,allyField)}
+  }else if(ally){
+   // The second seat walks the hall; the field that serves it follows.
+   const a1=ally(),ac=a1?idx(a1.x,a1.z):-1
+   if(ac>=0&&ac!==allyCell){allyCell=ac;flood(ac,walkable,allyField)}
   }
   director(dt,ms)
   damageDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
@@ -420,5 +433,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  reset()
  return {crowd,reset,tick,brood,hear,drop,purge,toll,trace,jab,stride,spawn,
   get near(){return near},get alive(){return alive},
-  get ambient(){return ambient},set ambient(v){ambient=!!v}}
+  get ambient(){return ambient},set ambient(v){ambient=!!v},
+  // Probes for the harness: the second field exists only in a two-head hunt.
+  get allyCell(){return allyCell}}
 }

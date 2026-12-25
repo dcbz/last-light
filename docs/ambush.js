@@ -16,7 +16,11 @@ const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const pairs={cover:0,search:2,high:4,retreat:6,reload:8,wound:10,lord:12}
 
 export function ambushes({enemies,hero,open,sun,visible,colliders,sound}){
- const cover=colliders.filter(c=>!c.base&&c.h>=1.36&&c.kind!=='wall'&&c.kind!=='tree')
+ const cover=[]
+ // Ambush sites follow the geometry: game.js's world-build hook calls this
+ // when a mission drops a choir screen or brings a pier down.
+ function rebuild(){cover.length=0;cover.push(...colliders.filter(c=>!c.base&&c.h>=1.36&&c.kind!=='wall'&&c.kind!=='tree'))}
+ rebuild()
  const candidate=new Vector3(),edge=new Vector3(),takes=new Map()
  let delay=0
  function speak(e,situation){
@@ -83,5 +87,5 @@ export function ambushes({enemies,hero,open,sun,visible,colliders,sound}){
   }
   return goal
  }
- return {hide,circle,sheltered,speak,update(dt){delay=Math.max(0,delay-dt)},reset(){delay=0}}
+ return {hide,circle,sheltered,speak,rebuild,update(dt){delay=Math.max(0,delay-dt)},reset(){delay=0}}
 }

@@ -20,9 +20,16 @@ const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time;e.prowl=''
 export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning,grab=()=>false}){
  const tactics=ambushes({enemies,hero,open,sun,visible,colliders,sound})
  const gaze=new V(),line=new T.Ray(),hit=new V()
- const obstacles=colliders.map(solidBox)
- const pillars=colliders.filter(c=>!c.kind&&c.h>6||c.kind==='pier'||c.kind==='screen')
- const barriers=colliders.filter(c=>c.h>1.7)
+ const obstacles=[],pillars=[],barriers=[]
+ // The capstone's world-build hook calls this after it reshapes the hall:
+ // the three views below are the hunters' whole memory of the geometry.
+ function rebuild(){
+  obstacles.length=0;obstacles.push(...colliders.map(solidBox))
+  pillars.length=0;pillars.push(...colliders.filter(c=>!c.kind&&c.h>6||c.kind==='pier'||c.kind==='screen'))
+  barriers.length=0;barriers.push(...colliders.filter(c=>c.h>1.7))
+  tactics.rebuild?.()
+ }
+ rebuild()
  function visible(a,b){
   line.origin.copy(a);line.direction.subVectors(b,a)
   const len=line.direction.length()
@@ -755,5 +762,5 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.position.copy(point);e.g.position.y=Math.max(floorY(point.x,point.z),point.y-.82)
   drop(e)
  }
- return {reset,step,relocate,visible,down,swarmCenter,reform,hear,update,alertLevel,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
+ return {reset,step,relocate,visible,down,swarmCenter,reform,hear,update,alertLevel,rebuild,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
 }

@@ -21,6 +21,9 @@ export function scaling(seats){
   cadence:1, // timers untouched — no stretched telegraphs
  }
 }
+// One home for the two-head rule, so the hall's entity and the machine
+// can never disagree about what a second hunter is worth.
+export const hpRatio=seats=>scaling(seats).hp/scaling(1).hp
 export function choirBoss({seats=1,seed=7,frac=null}={}){
  let s=seed
  const rnd=()=>(s=s*16807%2147483647)/2147483647
@@ -80,26 +83,37 @@ export function choirBoss({seats=1,seed=7,frac=null}={}){
 // The gate at the chapter-house table: the capstone contract refuses a
 // under-dressed hunter and names every shortfall — preparation must matter
 // here as much as on a coven hunt, visibly.
-export function prepCheck({spent=0,armor=0,weapon=0,secondary=0,stakes=0,cash=0}={}){
- const grades=['Issue','White','Green','Blue','Purple','Red']
+// The gate is the protection — gear loss stays at the normal rates, per the
+// coordinator's ruling — so it has to read the shipped save and say exactly
+// what is missing. The bars are the campaign's own economics: the balance
+// harness (talent-sim.mjs) calls twelve trained points the moment a build
+// has substance, and Blue is what a hunter holding a level 3 clear on every
+// ground can afford to have tempering in. Grade words come from the same
+// table the armory prints, so a refusal never names a tier the shop lacks.
+import {slots,worn} from './progression.js'
+import {grade} from './item-info.js'
+export function prepCheck({spent=0,armor=0,weapon=0,secondary=0,snare=0,cash=0}={}){
  const need=[]
- if(spent<12)need.push('Talents trained — '+spent+' of 12 points')
- if(armor<3)need.push('Armor — '+grades[armor]+', Blessed required')
- if(weapon<3)need.push('Primary — '+grades[weapon]+', Blessed required')
- if(secondary<2)need.push('Secondary — '+grades[secondary]+', Warded required')
- if(stakes<3)need.push('Stakes — '+stakes+' of 3')
+ if(spent<12)need.push('Talents — '+spent+' of 12 points trained')
+ if(armor<3)need.push('Armor — '+grade(armor)+' worn, Blue required')
+ if(weapon<3)need.push('Primary — '+grade(weapon)+' worn, Blue required')
+ if(secondary<2)need.push('Backup — '+grade(secondary)+' worn, Green required')
+ if(!snare)need.push('Snare — the stake trap, not the mine')
  if(cash<250)need.push('Contingency — $'+cash+' of $250')
  return {ok:need.length===0,missing:need}
 }
-// The shipped save is the source of truth: what the hunter owns, trains and
-// carries into the hall. (progression's slots(): [primary,secondary,armor,
-// tool,trap]; grade t is 0..5; the stake count lives in the snare stat.)
-import {slots,worn} from './progression.js'
 export function prepFrom(profile,load){
  const [a,b,vest,tool,trap]=slots(load)
  const spent=profile.ranks.reduce((x,v)=>x+v,0)+
   profile.spec.reduce((x,s,i)=>x+(s>=0?profile.specRanks[i]:0),0)
  return {spent,armor:worn(profile,vest)?.t??0,weapon:worn(profile,a)?.t??0,
-  secondary:worn(profile,b)?.t??0,stakes:trap===9?(worn(profile,trap)?.stat|0):0,
+  secondary:worn(profile,b)?.t??0,snare:trap===9&&worn(profile,9)?1:0,
   cash:profile.cash}
+}
+// The refusal in the page's own words; an empty string means the hall opens.
+// main.js owns the banner element, this owns the rule, so the wording is
+// asserted where the rule lives.
+export function refuse(profile,load){
+ const pc=prepCheck(prepFrom(profile,load))
+ return pc.ok?'':'The Ninth Choir turns you away — '+pc.missing.join(' · ')
 }

@@ -1,4 +1,45 @@
-# Endgame capstone — graduated increment 1 (branch `endgame`, NOT merged)
+# Endgame capstone — increment 2 (branch `endgame`, rebased on main 6f3fe54, NOT merged)
+
+Increment 2 closed the four gaps the ruling named, on top of increment 1 (kept
+below for the graduation record):
+
+* **Real geometry.** game.js gained one world-build hook, `reshape(test,added)`.
+  A fallen pier leaves `colliders` and `groundCover`, its shared `routeBox`
+  (solids.js) is emptied so bolt backing, flask sweeps and the hunters' sight
+  boxes clear with it, `hunters.rebuild()` refreshes hunt.js's and ambush.js's
+  filtered views, and the nav grid re-floods on the revision bump. Rubble takes
+  its place at shoulder height: bodies stop, sight lines pass. A re-deploy puts
+  every pier back (asserted).
+* **The screen drop is a seal.** Phase III drops four colliders (`seals` in
+  endgame-arena.js) into the chancel doors and both aisle mouths, and reveals
+  the meshes the hall renders folded away. The aisles are closed to the swarm
+  and to the hunters, not merely described in a notice.
+* **Duo proven through the game modules.** verify-endgame runs two huntDriver
+  games on the registered choir ground: one hp stream on the wire (the
+  snapshot carries the lord's hp/maxHp), so both halls rewrite themselves in
+  phase, the scaled lord (x1.55) dies to the host's stake, and extraction opens
+  for both seats.
+* **Seat two is hunted.** `thralls` now keeps a second distance field rooted at
+  the ally, because the hero's own field forbids walking uphill away from him;
+  `allyCell` is a probe the harnesses read (solo: never flooded). The choir's
+  grave rooms and patrol routes span both halves, and the machine's summons
+  ring every hunter standing in the hall.
+* **Prep gate reads the shipped save.** `prepFrom` maps the profile through
+  progression's `slots`/`worn` (points trained, armor and primary at Blue,
+  backup at Green, the stake trap equipped, $250 contingency); the old 'stakes
+  x of 3' line was a misread — that stat is a kill threshold, not a count — and
+  the tier words now come from the armory's own grade table. `refuse(profile,
+  load)` owns the banner sentence so main.js is five lines.
+* **The partner clock** rides the co-op seam in words (`huntlink.partner()`,
+  counting the wait to reach them and the 1.2 s of hands on the stake) and one
+  guarded line in game.js's frame, off the lord panel — so it reads anywhere in
+  the hall and never forks the HUD the polish worker owns.
+
+Nine harnesses green on desktop and `--phone`, including `talent-sim.mjs`
+(7/7) now that the branch carries it; `verify.mjs`'s swap rotation still lands
+on the choir every third cycle with the light field and lamp asserts.
+
+## Graduation record (increment 1, 8e36e7b)
 
 Per the coordinator's rulings: the capstone sits BESIDE the hunt list as a
 fourth table entry gated on a level 3 clear on every ground; gear loss uses

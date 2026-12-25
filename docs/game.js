@@ -274,11 +274,14 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,grab,warning:e=>{danger=e}})
  const water=holyWater(scene,colliders,splash)
  const hearing=acoustics(cam,hunters)
+ // The second seat, in one accessor: the horde hunts it and the halls
+ // answer it, so a two-head hunt can never disagree with itself.
+ const ally=()=>huntlink&&huntlink.ally&&huntlink.ally()
  const horde=thralls({scene,mobile:touch,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
   sound,burst,blood,say,breaches,water,traps,trigger:triggerTrap,
   // Co-op two-heads: ally/hurtAlly/pressure stay undefined solo (huntlink
   // absent) and the horde behaves exactly as it always has.
-  ally:()=>huntlink&&huntlink.ally&&huntlink.ally(),
+  ally,
   hurtAlly:(e,n)=>huntlink&&huntlink.hit&&huntlink.hit(n),
   pressure:huntlink&&huntlink.pressure,
   onKill(){
@@ -301,7 +304,33 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(gameOver||stab||!push.start())return
   aiming=false;syncAim()
  }
- const mission=(builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,restore(cache=false){
+ // World-build hook (branch endgame): a mission takes a solid out of the
+ // live hall, or drops one in. Movement and the nav grid read the two
+ // collider lists, the crowd's routes re-flood on the revision bump, and
+ // the hunters rebuild their own filtered views. Precomputed bounds — bolt
+ // backing, flask sweeps, sight boxes — share solidBox's routeBox, so a
+ // fallen pier stops blocking light and line of sight in the same frame.
+ function reshape(test,added=[]){
+  const gone=test?colliders.filter(test):[]
+  for(const c of gone){
+   for(const list of [colliders,groundCover]){const i=list.indexOf(c);if(i>=0)list.splice(i,1)}
+   if(c.routeBox)c.routeBox.makeEmpty()
+  }
+  for(const c of added){
+   const w=c.radius||c.w,d=c.radius||c.d
+   c.routeBox=(c.routeBox??new T.Box3()).set(
+    new V(c.x-w,c.low??c.base??0,c.z-d),new V(c.x+w,c.h,c.z+d))
+   colliders.push(c)
+   if(!c.base)groundCover.push(c)
+  }
+  if(gone.length||added.length){
+   for(let i=0;i<total;i++)walkable[i]=+open(cx(i),cz(i),.32)
+   hunters.rebuild()
+  }
+  shade.set(walkable);cell=-1;revision++
+  return gone
+ }
+ const mission=(builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,reshape,restore(cache=false){
   if(cache)gear.resupply()
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
@@ -928,8 +957,6 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const battle=ms.awakened&&!ms.escape&&sector(hero.x,hero.z)===sector(boss.g.position.x,boss.g.position.z)
  $('#boss').hidden=!battle
  if(battle){
-  // Co-op capstone pressure valve: a downed partner reads as a clock.
-  if(huntlink?.partner){const p=huntlink.partner();if(p&&messageTime<=0)say(p,.7)}
   writeHud('#bossName',boss.kind+'  '+['I','II','III'][ms.phase-1]+(boss.ward?'  /  Warded':'')+(ms.chant?'  /  '+ms.warning:''))
   $('#bossBar').style.background=boss.ward?'#ffe6a2':'#ce3726'
   $('#castBar').style.transform='scaleX('+ms.castProgress+')'
@@ -1119,6 +1146,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // second seat, or receives the host's authoritative state. Solo passes
  // no hunt, so this line is a null check and the frame is byte-identical.
  if(huntlink)huntlink.pump(worldDt)
+ // Co-op pressure valve (branch endgame): the driver owns the words, this
+ // line only lends the notice lane, anywhere in the hall, never solo.
+ if(huntlink?.partner&&messageTime<=0){const p=huntlink.partner();if(p)say(p,.8)}
  danger=null;for(let e of monsters)if(e!==victim)tickEnemy(e,worldDt)
  if(!victim)renderCam=struggleTick(dt)
  if(vr)renderCam=cam
@@ -1285,8 +1315,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   snapshot(){
    const rows=[]
    for(const e of horde.crowd)if(e.live)rows.push([e.id,e.g.position.x,e.g.position.z])
+   // The lord rides the wire by the numbers: the capstone machine reads
+   // its phase off this ratio, so the guest drops its own choir screen and
+   // brings its own piers down without being told to.
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
-    stats:{kills:stats.kills,time:stats.time}}
+    stats:{kills:stats.kills,time:stats.time},boss:[monsters[7].hp,monsters[7].maxHp]}
   },
   replica:s=>{
    const live=new Set(s.rows.map(r=>r[0]))
@@ -1296,6 +1329,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    }
    for(const [id,x,z] of s.rows){const e=horde.crowd[id];if(e){e.g.position.x=x;e.g.position.z=z}}
    stats.kills=s.stats.kills
+   if(s.boss){const e=monsters[7];e.maxHp=s.boss[1];e.hp=s.boss[0]}
   },
   // Host side: force a thrall alive at a position (revival of divergent
   // guest writes that the authority never made).

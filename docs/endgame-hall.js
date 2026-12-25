@@ -1,7 +1,8 @@
 import * as T from './three.js'
 import {std,surface,tex} from './scene.js'
 import {illumination,lampCount} from './illumination.js'
-import {walls,portals,cover,floors,sconces} from './endgame-arena.js'
+import {walls,portals,cover,floors,sconces,seals} from './endgame-arena.js'
+import {solidBox} from './solids.js'
 // The capstone hall renderer. Split from the geometry module on purpose:
 // layout.js must be able to import the choir's DATA without dragging the
 // scene.js/touch.js evaluation chain into harness stubs that install
@@ -17,7 +18,13 @@ export function choir(scene){
  flag.map=tex('flagstone.webp');flag.normalMap=tex('flagstone-n.webp',false)
  flag.roughnessMap=tex('flagstone-r.webp',false);flag.userData.tile=4.6
  flag.normalScale.setScalar(.66)
- const colliders=[...walls,...cover].map(c=>({...c})),shutters=[],mounts=[]
+ // routeBox (solids.js) is the codebase's own live-bounds idiom: every
+// consumer that maps colliders through solidBox — the hunters' sight
+// boxes, bolt backing, flask sweeps — keeps ONE shared Box3 per pier, so
+// the capstone can retire a fallen pier everywhere at once by emptying it.
+ const colliders=[...walls,...cover].map(c=>{const s={...c}
+  if(s.pier)s.routeBox=solidBox(s)
+  return s}),shutters=[],mounts=[]
  const firelight={warm:0,cold:0,direction:new T.Vector3()}
  scene.fog=new T.FogExp2(0x06070a,.045)
  scene.add(new T.HemisphereLight(0x272e38,0x06080a,.55))
@@ -53,6 +60,12 @@ export function choir(scene){
    solid(g,blocks,x,h/2,z,w*2,h,d*2)
    solid(g,gilt,x,h+.06,z,w*2-.6,.12,d*2-.6)
   }else solid(g,kind==='crate'?wood:kind==='confessional'?blocks:stone,x,h/2,z,w*2,h,d*2)
+ }
+ // Phase III drops the choir screen: rendered in place, folded out of sight
+ // until the mission reveals it and asks the world to add its collider.
+ for(const [i,s] of seals.entries()){
+  const o=solid(g,blocks,s.x,s.h/2,s.z,s.w*2,s.h,s.d*2)
+  o.visible=false;o.userData.seal=i;g.add(o)
  }
  for(const {x,z,across,width} of portals)for(const s of [-1,1]){
   solid(g,brass,x+(across?0:width/2*s),5.6,z+(across?width/2*s:0),across?.14:width/2,.14,across?width/2:.14)

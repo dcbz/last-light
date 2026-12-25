@@ -23,7 +23,7 @@ globalThis.document={createElement:()=>mkEl(),createElementNS:()=>({addEventList
  addEventListener(){},removeEventListener(){},pointerLockElement:null,fonts:{load:()=>Promise.resolve([])},documentElement:mkEl()}
 const arena=await import('./docs/endgame-arena.js')
 const hall=await import('./docs/endgame-hall.js')
-const {choirBoss,prepCheck,scaling}=await import('./docs/endgame-boss.js')
+const {choirBoss,prepCheck,prepFrom,refuse,scaling}=await import('./docs/endgame-boss.js')
 
 // auditGround — the item-7 shipping gate, applied to a prototype ground.
 function auditGround(scene,name){
@@ -48,6 +48,14 @@ function auditGround(scene,name){
 }
 {
  const scene=new T.Scene()
+ // Every opening in the hall's shell has to be a real gap: a portal whose
+ // centre a full-height wall covers is a door painted onto stone, and the
+ // connectivity proof below would simply route around it.
+ for(const p of arena.portals){
+  const blocked=[...arena.walls,...arena.cover].some(c=>!c.base&&
+   Math.abs(p.x-c.x)<(c.w||c.radius||0)+.01&&Math.abs(p.z-c.z)<(c.d||c.radius||0)+.01)
+  assert(!blocked,'portal at '+p.x+','+p.z+' is not an opening')
+ }
  const built=hall.choir(scene)
  const a=auditGround(scene,'choir')
  assert.equal(a.misses.length,0,'unregistered arena textures: '+a.misses.join(' | '))
@@ -119,13 +127,36 @@ function auditGround(scene,name){
  assert(d.hp>s.hp&&d.hp<s.hp*2&&d.cadence===1,'scaling rule broken: solo and team share every telegraph')
  console.log('Boss machine proven: '+solo.t.toFixed(0)+'s solo vs '+duo.t.toFixed(0)+'s duo, phases 2-3 in order, '+solo.collapses+' collapses, timers identical per seat count')
 }
-{
- const weak=prepCheck({spent:4,armor:1,weapon:2,secondary:1,stakes:2,cash:40})
- assert(!weak.ok&&weak.missing.length>=5,'an unprepared hunter sailed through the gate')
- const ready=prepCheck({spent:15,armor:3,weapon:4,secondary:3,stakes:8,cash:300})
- assert(ready.ok,'a fully prepared hunter was turned away: '+JSON.stringify(ready.missing))
- console.log('Prep gate proven: '+weak.missing.length+' shortfalls named for a green kit, clean pass for a deep one')
-}
+ {
+ // The gate reads the shipped save, so the proof reads the shipped save:
+ // the same profile object the armory and the talent tree write, at the
+ // totals the balance harness says a finished campaign owns.
+ const {hunter,code}=await import('./docs/progression.js')
+ const piece=(id,t)=>({id,t,key:100+code(id,t),stat:4,traits:{},source:'hunt'})
+ const save=(deep)=>{
+  const h=hunter({version:5,cash:deep?400:40,ranks:deep?[3,3,3]:[1,1,1],
+   spec:deep?[0,0,0]:[-1,-1,-1],specRanks:deep?[3,3,0]:[0,0,0],
+   wins:{vesper:[1,1,1],abbessberg:[1,1,1]}})
+  for(const [id,t] of (deep?[[0,3],[1,2],[3,3],[9,2]]:[[0,1],[1,0],[3,1],[9,0]])){
+   const p=piece(id,t);h.gear[p.key]=p;h.worn[id]=p.key}
+  return h}
+ const KIT={primary:0,secondary:1,tool:0,trap:1}
+ const deep=prepFrom(save(true),KIT)
+ assert(prepCheck(deep).ok,'a campaign-complete save was turned away: '+JSON.stringify(prepCheck(deep).missing))
+ assert.equal(deep.snare,1,'the gate missed the stake trap in the loadout')
+ assert.equal(deep.spent,15,'the gate miscounted trained points: '+deep.spent)
+ const green=prepCheck(prepFrom(save(false),{...KIT,trap:0}))
+ assert(!green.ok&&green.missing.length>=5,'an unprepared hunter sailed through the gate')
+ assert(green.missing.some(t=>/stake trap/.test(t)),'the gate never named the snare')
+ assert(green.missing.some(t=>/Talents/.test(t)),'the gate never named the talent points')
+ assert(!/Blessed|Warded/.test(green.missing.join()),'the gate named a tier the armory does not sell')
+ const mine=prepCheck(prepFrom(save(true),{...KIT,trap:0}))
+ assert(!mine.ok&&mine.missing.length===1,'the gate let the UV mine through: '+JSON.stringify(mine.missing))
+ assert.equal(refuse(save(true),KIT),'','a prepared save was refused in the page words')
+ assert(refuse(save(false),{...KIT,trap:0}).startsWith('The Ninth Choir turns you away — '),
+  'the refusal lost its banner wording')
+ console.log('Prep gate proven against the shipped save: '+green.missing.length+' shortfalls named for a green kit, points and tiers and snare all read, banner wording exact')
+ }
 {
  // Shipping path: the capstone as a real registered ground. The debug game
  // module is rebuilt from verify.mjs's own builder expression so the two can
@@ -150,12 +181,14 @@ function auditGround(scene,name){
  globalThis.requestAnimationFrame=f=>{cb=f;return 1};globalThis.cancelAnimationFrame=()=>{}
  const {createGame:ashore}=await import('./docs/test-choir.mjs')
  const {kit}=await import('./docs/gear.js')
+ const {V}=await import('./docs/scene.js')
+ const choirKit={...kit(0),bonuses:{},contract:{seed:5,level:2,building:'choir',required:[],lord:6}}
  const g=ashore({pref:{quality:0,sense:43,motion:true},sound(){},finish(){},onPause(){}})
  assert.equal(g.building(),'choir')
  assert(g.scene.userData.lightField,'the capstone shipped without a light field')
  let lampN=0;g.scene.traverse(o=>{if(o.isPointLight)lampN++})
  assert(lampN>=10,'the capstone left the lamp budget')
- g.start(entries[0],{...kit(0),bonuses:{},contract:{seed:5,level:2,building:'choir',required:[],lord:6}},[])
+ g.start(entries[0],choirKit,[])
  const run=t=>{for(let i=0;i<Math.ceil(t*60)&&g.params().playing;i++){now+=1000/60;cb(now)}}
  const boss=g.monsters[7]
  assert(Math.abs(boss.g.position.z+18)<1&&Math.abs(boss.g.position.x)<1,'the choir never took the dais')
@@ -164,6 +197,14 @@ function auditGround(scene,name){
  assert(boss.ward,'the choir opened unwarded')
  const hp0=boss.hp;g.wound(boss,60)
  assert.equal(boss.hp,hp0,'the ward let a straight wound through')
+ // The room before the phases rewrite it: the pier ring and every aisle
+ // mouth stand, and the crowd's grid knows it.
+ const shaft=[-10.1,-6],door=[-12,-17],mouth=[-19,14]
+ assert(!g.open(...shaft,.32),'the nave pier did not block the hall')
+ assert(g.open(...door,.32),'the chancel door stood shut before the screen fell: '+JSON.stringify(g.colliders.filter(c=>!c.base&&Math.abs(door[0]-c.x)<(c.w||c.radius||0)+.32&&Math.abs(door[1]-c.z)<(c.d||c.radius||0)+.32)))
+ assert(g.open(...mouth,.32),'the aisle mouth stood shut before the screen fell')
+ const sight=[new V(-9,1.4,-3),new V(-9,1.4,-9)]
+ assert(!g.hunters.visible(sight[0],sight[1]),'a pier did not break the line of sight')
  g.invulnerable=true // the harness pins boss and swarm; the loop under test is the machine
  const phases=new Set([g.mission.state.phase]);let t=0
  while(boss.hp>0&&t<3000){
@@ -173,13 +214,132 @@ function auditGround(scene,name){
   for(const thr of g.horde.crowd)if(thr.live)g.horde.drop(thr,'sun') // swarm kept out; stake
   if(boss.state==='down'){g.hero.set(0,1.65,-12.4);g.stake()} // then closes on the lord only
    else{g.hero.set(24,1.65,-16);if(!boss.ward){g.woundCount=(g.woundCount||0)+1;g.wound(boss,1200)}} // volley in the grieve window
- 
  }
  assert(boss.hp<=0,'the choir never died: '+boss.hp+' simtime '+g.stats().time.toFixed(0)+' wounds '+(g.woundCount||0))
  assert([...phases].sort().join()==='1,2,3','phase walk wrong: '+[...phases])
  assert(g.mission.state.escape,'killing the choir never opened extraction')
+ // The phases rewrote the room for real, not in the pixels alone: the two
+ // rows of piers are out of the collider list, their rubble stands in the
+ // middle, the grid opened around it, sight passes over it, and phase III's
+ // screen shut the chancel doors and both aisle mouths.
+ const piers=g.colliders.filter(c=>c.kind==='pier')
+ assert.equal(piers.length,4,'a fallen pier stayed in the world: '+piers.length+' left')
+ assert.equal(g.colliders.filter(c=>c.kind==='rubble').length,4,'a fallen pier left no rubble')
+ assert(g.open(...shaft,.32),'the fallen pier still blocked movement')
+ assert.equal(g.walkable[g.idx(shaft[0],shaft[1])],1,'the swarm grid never learned the pier had fallen')
+ assert(g.hunters.visible(sight[0],sight[1]),'line of sight still hits a pier that is on the floor')
+ assert(!g.open(...door,.32),'the choir screen did not shut the chancel door')
+ assert(!g.open(...mouth,.32),'the choir screen did not shut the aisle mouth')
+ let sealN=0;g.scene.traverse(o=>{if(o.userData&&o.userData.seal!==undefined&&o.visible)sealN++})
+ assert.equal(sealN,4,'a dropped screen was invisible')
+ // And the next deployment stands the hall up again.
+ g.start(entries[0],choirKit,[])
+ assert.equal(g.colliders.filter(c=>c.kind==='pier').length,8,'a re-deployed choir kept its rubble')
+ assert.equal(g.colliders.filter(c=>c.kind==='rubble').length,0,'rubble survived into the next hunt')
+ assert(!g.colliders.some(c=>c.kind==='screen'),'the choir screen stayed dropped')
+ assert(g.open(...door,.32)&&g.open(...mouth,.32),'the second hall was still sealed')
  g.destroy()
  unlinkSync('docs/test-choir.mjs')
  globalThis.requestAnimationFrame=raf
- console.log('Capstone shipping path proven: registered ground, dais, ward-gated wounds, phase walk I-II-III, extraction open')
+ console.log('Capstone shipping path proven: registered ground, dais, ward-gated wounds, phase walk I-II-III, real geometry rewritten by the collapses, extraction open, hall restored on redeploy')
+}
+
+{
+ // Two heads, through the actual modules: host authority, thin guest, and
+ // both halls rewriting themselves off the one hp stream the wire carries.
+ const {session}=await import('./docs/coop.js')
+ const {huntDriver}=await import('./docs/coop-hunt.js')
+ const src=readFileSync('verify.mjs','utf8')
+ const from=src.indexOf("const code=readFileSync('docs/game.js','utf8')")+6
+ const to=src.indexOf("writeFileSync('docs/test-module.mjs',code)")
+ globalThis.code=undefined
+ writeFileSync('docs/test-choir.mjs',eval(src.slice(from,to).trim().replace(/;+$/,'')))
+ let now=performance.now(),pumps=[]
+ const raf=globalThis.requestAnimationFrame
+ globalThis.requestAnimationFrame=f=>{pumps.push(f);return 1};globalThis.cancelAnimationFrame=()=>{}
+ const {createGame:ashore}=await import('./docs/test-choir.mjs')
+ const {kit}=await import('./docs/gear.js')
+ const {useBuilding,entries}=await import('./docs/layout.js')
+ assert(useBuilding('choir'),'the duo landed on the wrong ground')
+ let cqueue=[];const cboxes={}
+ const cw=n=>n.map(k=>{const ch={postMessage:m=>cqueue.push([k,m]),onmessage:null};cboxes[k]=ch;return ch})
+ const cf=()=>{let guard=0;while(cqueue.length&&guard++<80)for(const[f,m]of cqueue.splice(0))for(const k of Object.keys(cboxes))
+  if(k!==f&&cboxes[k].onmessage)cboxes[k].onmessage?.({data:{...m,from:m.from??f}})}
+ const [chA,chB]=cw(['a','b'])
+ const HA=huntDriver(),HB=huntDriver()
+ const SA=session({seat:1,host:true,channel:chA,onInput:(s2,i)=>HA.input(s2,i),onStart:c=>HA.start(c)})
+ const SB=session({seat:2,channel:chB,onSnapshot:w=>HB.onSnapshot(w),onStart:c=>HB.start(c)})
+ HA.linkTo({active:()=>true,host:()=>true,session:()=>SA})
+ HB.linkTo({active:()=>true,host:()=>false,session:()=>SB})
+ SB.join();cf();SA.publish({ready:true});SB.publish({ready:true});cf()
+ const cycle=(n=6)=>{for(let i=0;i<n;i++){const q=pumps.splice(0);now+=1000/60;for(const f of q)f(now)}
+  cf();const q=pumps.splice(0);now+=1000/60;for(const f of q)f(now)}
+ const contract={seed:9,level:2,building:'choir',required:[],lord:6}
+ const ga=ashore({pref:{quality:0,sense:43,motion:true},sound(){},finish(){},onPause(){},hunt:HA.hook()})
+ const gb=ashore({pref:{quality:0,sense:43,motion:true},sound(){},finish(){},onPause(){},hunt:HB.hook()})
+ assert.equal(ga.building(),'choir');assert.equal(gb.building(),'choir')
+ ga.start(entries[0],{...kit(0),bonuses:{},contract},[])
+ gb.start(entries[0],{...kit(0),bonuses:{},contract},[])
+ cycle(4);HA.announce(contract,{required:[]});cycle(30)
+ const lord=ga.monsters[7],echo=gb.monsters[7]
+ assert.equal(lord.maxHp,Math.round(3400*1.55),'two heads did not scale the lord: '+lord.maxHp)
+ ga.invulnerable=true;gb.invulnerable=true
+ // Stage one: hold the lord at full health for a minute and a half and let
+ // the hall do the work — waves, grave fields, patrol routes — so the second
+ // seat's claim on the swarm is measured, not assumed. Seat two stands in the
+ // east aisle: an open bay with its own graves, twenty metres from the door
+ // the other hunter came in through.
+ const s2=HA.debug.host.s2
+ s2.x=20;s2.z=10
+ let t=0,nearAlly=false,allyPressure=false
+ while(t<90){
+  cycle(6);t+=.1
+  for(const e of ga.horde.crowd)if(e.live&&Math.hypot(e.g.position.x-s2.x,e.g.position.z-s2.z)<9)nearAlly=true
+  if(s2.hp<100)allyPressure=true
+ }
+ assert(nearAlly,'no grave, route or wave ever came within reach of the second seat')
+ assert(allyPressure,'the horde never touched the second hunter: s2 hp '+s2.hp)
+ // Stage two: the fight itself, on both tabs.
+ const hostPhases=new Set(),guestPhases=new Set()
+ while(lord.hp>0&&t<3090){
+  lord.g.position.set(0,1.25,-14);lord.escaped=false;lord.hidden=false // pin: fixture, not flight
+  cycle(6);t+=.1
+  hostPhases.add(ga.mission.state.phase);guestPhases.add(gb.mission.state.phase)
+  if(lord.state==='down'){
+   for(const thr of ga.horde.crowd)if(thr.live)ga.horde.drop(thr,'sun') // cleared only here,
+   ga.hero.set(0,1.65,-12.4);cycle(2);ga.stake();cycle(2) // so the stake sees one lord
+  }else if(!lord.ward)ga.wound(lord,900) // volley in the grieve window
+ } assert(lord.hp<=0,'the duo never silenced the choir: '+lord.hp)
+ for(let i=0;i<12&&!gb.mission.state.escape;i++)cycle(5) // let the last wire land
+ assert(ga.mission.state.escape,'extraction never opened for the host')
+ assert(gb.mission.state.escape,'extraction never opened for the guest seat: guest lord '+echo.hp)
+ assert.equal(echo.maxHp,lord.maxHp,'the guest never learned the scaled lord')
+ assert(echo.hp<=1,'the guest tracked pixels, not numbers: '+echo.hp)
+ assert([...hostPhases].sort().join()==='1,2,3','the host hall never walked its phases: '+[...hostPhases])
+ assert([...guestPhases].sort().join()==='1,2,3','the guest hall never walked its phases: '+[...guestPhases])
+ for(const tab of [ga,gb]){
+  assert(!tab.colliders.some(c=>c.kind==='pier'&&Math.abs(c.z)===6),'a hall kept its middle piers standing')
+  assert.equal(tab.colliders.filter(c=>c.kind==='screen').length,4,'the choir screen fell on one tab only')
+ }
+ // The set piece the ruling asked for: a partner down at the far end of the
+ // sealed transept reads as a clock, in the notice lane and not the lord's
+ // panel, and standing beside them turns the clock into a countdown.
+ Object.assign(s2,{hp:100,down:false,rev:0,downFor:0}) // the set piece starts on its feet
+ ga.hero.set(0,1.65,19);s2.x=-24;s2.z=17
+ cycle(12)
+ HA.debug.bound.hit(1e4)
+ assert(s2.down,'seat two never went down')
+ const lane=[],read=()=>lane.push(document.querySelector('#notice').textContent)
+ for(let i=0;i<90;i++){read();cycle(2)}
+ assert(lane.some(x=>/Partner down — \d+ s, reach them/.test(x)),'a downed partner never read as a clock: '+JSON.stringify(lane.slice(-3)))
+ assert(!/Warded|III/.test(lane.filter(x=>/partner/i.test(x)).join()),'the clock rode the lord panel')
+ const x0=s2.x,z0=s2.z
+ for(let i=0;i<60;i++){read();ga.hero.set(x0+1.2,1.65,z0);cycle(2);if(!s2.down)break}
+ assert(lane.some(x=>/Reviving partner — \d\.\d s/.test(x)),'the revive never counted down')
+ for(let i=0;i<40&&!s2.down;i++){ga.hero.set(x0+1,1.65,z0);cycle(4)}
+ assert(!s2.down&&s2.hp===60,'the host never raised its partner: '+s2.hp)
+ ga.stop();gb.stop();ga.destroy();gb.destroy()
+ unlinkSync('docs/test-choir.mjs')
+ globalThis.requestAnimationFrame=raf
+ console.log('Duo capstone proven through the game modules: scaled lord, one hp stream, both halls rewritten in phase, partner clock in the notice lane, revive set piece ends on its feet')
 }

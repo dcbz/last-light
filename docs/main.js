@@ -9,7 +9,7 @@ import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
 import {retireGL} from './gl.js'
 import {coop} from './coop-hideout.js'
 import {hunt} from './coop-hunt.js'
-import {prepCheck,prepFrom} from './endgame-boss.js'
+import {refuse} from './endgame-boss.js'
 // The capstone table entry opens once every playable ground holds a
 // level 3 (third-hunt) clear — the campaign payoff, never a shortcut.
 const capOpen=()=>listBuildings().filter(b=>b.id!=='choir').every(b=>!b.playable||stash.wins(2,b.id)>0)
@@ -350,11 +350,12 @@ function finish(stats){
 $('#depart').onclick=$('#deploy').onclick=()=>{if(!coop.lockedOut())deployHunt(false);else coop.refuse()}
 async function deployHunt(vr){
  // The capstone names every shortfall at the gate: preparation is the price.
+ // The rule and its words live in endgame-boss.js; this is the whole seam.
  if(building==='choir'){
-  const pc=prepCheck(prepFrom(stash.profile(),load))
-  if(!pc.ok){screen('brief');const e=$('#deploymentError');
-   e.textContent='The Ninth Choir turns you away — '+pc.missing.join(' · ');e.hidden=false;return}
-  $('#deploymentError').hidden=true
+  const no=refuse(stash.profile(),load)
+  const e=$('#deploymentError')
+  if(no){screen('brief');e.textContent=no;e.hidden=false;return}
+  e.hidden=true
  }
  // Co-op: a guest tab rides the host's hunt with the host's orders.
  const shared=hunt.takeContract()

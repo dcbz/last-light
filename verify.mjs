@@ -874,6 +874,8 @@ function pointAt(bone){
  const e=solo(1)
  e.g.position.set(0,0,11.58);e.active=true;e.state='strike'
  e.clock=e.duration=.48;e.struck=false
+ run(.05)
+ assert.equal(g.horde.allyCell,-1,'a solo crowd flooded the two-head field')
  const front=g.horde.spawn(.64,11.64),rear=g.horde.spawn(0,14.25)
  front.age=rear.age=1;front.swing=.56;rear.wait=1.5
  g.aim(0,1.65,7);shove();run(.05)
@@ -2399,7 +2401,8 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   for(let i=0;i<8;i++)ga.horde.spawn(-6+(i%4)*4,-2+(i/4|0)*4) // the authority wakes the horde
   cycle(20) // and the wire carries it
   assert(HA.debug.host,'the host never took authority')
-  assert(HA.debug.figure,'seat two never stood in the host world')
+  assert(ga.horde.allyCell>=0,'the host crowd never built the field that hunts seat two')
+ assert(HA.debug.figure,'seat two never stood in the host world')
   assert(lastSnap&&lastSnap.rows.length>4,'no replicated horde rode the wire: '+(lastSnap?.rows.length??0))
   const la=ga.horde.crowd.filter(e=>e.live).map(e=>e.id).sort((x,y)=>x-y)
   const lb=gb.horde.crowd.filter(e=>e.live).map(e=>e.id).sort((x,y)=>x-y)

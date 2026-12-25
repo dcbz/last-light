@@ -23,11 +23,13 @@ export const extensions=[],vaultPiers=[],boundaries=[],relic=[0,-18]
 export const patrols=[
  [[0,-12],[0,-6],[0,0],[0,6],[0,12]],
  [[-6,-10],[-6,-2],[-6,6],[-2,10],[-6,-10]],
- [[-20,-18],[-20,-6],[-20,6],[-20,14]],
- [[20,-18],[20,-6],[20,8]],
+ // The two aisle walkers each hand over to the transept, so both ends of
+ // the hall are watched by both routes.
+ [[-20,-18],[-20,-6],[-20,6],[-20,14],[-10,18],[0,17]],
+ [[20,-18],[20,-6],[20,8],[20,14],[10,18],[0,17]],
  [[-24,18],[-10,18],[0,18],[12,18],[24,18]],
- [[-20,-10],[-16,0],[-12,8]],
- [[-8,-18],[-4,-19],[4,-19],[8,-18]],
+ [[-20,-10],[-16,0],[-12,8],[-6,-4],[2,-8]],
+ [[-8,-18],[-4,-19],[4,-19],[8,-18],[14,-16],[20,-12]],
  [],
 ].map(route=>route.map(([x,z,action,fx,fz])=>({x,z,action,fx,fz})))
 export const inLight=()=>false
@@ -61,14 +63,14 @@ strip(-30,22,30,24,9)
 strip(-30,-24,-28,22,9);strip(28,-24,30,22,9)
 strip(-30,-24,-30,-22,9);strip(30,-24,30,-22,9)
 // Narthex doors (south wall of the transept) and the transept screen.
-strip(-28,14,-4.5,14,7.4);gate(-4.5,14,4.5,14,5.5);strip(4.5,14,28,14,7.4)
+strip(-12,14,-4.5,14,7.4);gate(-4.5,14,4.5,14,5.5);strip(4.5,14,12,14,7.4)
 // Nave arcades: two-storey openings between the nave and each aisle.
 for(const[x0,x1] of [[-12,-6.5],[-6.5,-1],[-1,4.5],[4.5,9.5],[9.5,12]])gate(x0,-8,x1,-8,6)
 for(const[x0,x1] of [[-12,-6.5],[-6.5,-1],[-1,4.5],[4.5,9.5],[9.5,12]])gate(x0,8,x1,8,6)
 // Chancel: the choir screen at the north, low doors east and west.
 strip(-12,-14,-3.5,-14,7.4);gate(-3.5,-14,3.5,-14,5.5);strip(3.5,-14,12,-14,7.4)
-strip(-12,-22,-12,-14,7.4);gate(-12,-18,-12,-16,4);strip(-12,-16,-12,-14,7.4)
-strip(12,-22,12,-14,7.4);gate(12,-18,12,-16,4);strip(12,-16,12,-14,7.4)
+strip(-12,-22,-12,-18,7.4);gate(-12,-18,-12,-16,4);strip(-12,-16,-12,-14,7.4)
+strip(12,-22,12,-18,7.4);gate(12,-18,12,-16,4);strip(12,-16,12,-14,7.4)
 // Aisle partitions from the transept.
 strip(-28,14,-22,14,7.4);gate(-22,14,-16,14,4.5);strip(-16,14,-12,14,7.4)
 strip(12,14,16,14,7.4);gate(16,14,22,14,4.5);strip(22,14,28,14,7.4)
@@ -76,7 +78,7 @@ strip(12,14,16,14,7.4);gate(16,14,22,14,4.5);strip(22,14,28,14,7.4)
 let pierId=0
 for(const x of [-9,9])for(let z=-12;z<=12;z+=6)
  if(Math.abs(z)>3)cover.push({kind:'pier',x,z,w:.9,d:.9,h:6.8,pier:++pierId})
-cover.push({kind:'dais',x:0,z:-18,w:8,d:4,h:.85})
+cover.push({kind:'dais',x:0,z:-19,w:4,d:2,h:.85})
 for(const[x,z] of [[-20,-18],[20,-18],[-20,6],[20,6]])cover.push({kind:'confessional',x,z,w:1.6,d:2.6,h:3.2})
 for(const[x,z] of [[-17,2],[17,2],[-6,19],[6,19]])cover.push({kind:'crate',x,z,w:1.2,d:.9,h:1.7})
 export const sconces=[
@@ -87,11 +89,23 @@ export const sconces=[
 export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
 export const sector=(x,z)=>z<-14?1:x<-12?2:x>12?3:z>14?4:0
 export const graves=[
- [[-6,-10],[6,-10],[0,-4]], // nave
- [[-4,-20],[4,-20]], // chancel
- [[-20,-18],[-20,-4],[-20,8]], // west aisle
- [[20,-18],[20,-4],[20,8]], // east aisle
- [[-16,18],[0,19],[16,18]], // transept
+ // Two-head doctrine: every seat's resting spot lies within one room of a
+ // grave field, so the swarm flanks a pair instead of mobbing one hunter.
+ [[-6,-10],[6,-10],[0,-4],[-7,5],[7,5]], // nave
+ [[-4,-20],[4,-20]], // chancel: the lord's own ground stays thin
+ [[-20,-18],[-20,-4],[-20,8],[-24,12],[-14,-14]], // west aisle
+ [[20,-18],[20,-4],[20,8],[24,12],[14,-14]], // east aisle
+ [[-16,18],[0,19],[16,18],[-24,17],[24,17]], // transept
 ].map(room=>room.map(([x,z])=>({x,z})))
+// Phase III's choir screen and the two aisle mouths it shuts. Half-extent
+// footprints, so game.js's reshape() can drop them into the live collider
+// list; endgame-hall renders them hidden in place and the mission reveals
+// the mesh with the same index.
+export const seals=[
+ {kind:'screen',x:-12,z:-17,w:.45,d:1.15,h:4.6}, // west chancel door
+ {kind:'screen',x:12,z:-17,w:.45,d:1.15,h:4.6}, // east chancel door
+ {kind:'screen',x:-19,z:14,w:3.1,d:.4,h:5.2}, // west aisle mouth
+ {kind:'screen',x:19,z:14,w:3.1,d:.4,h:5.2}, // east aisle mouth
+]
 export const spawns=[[0,18],[-20,18],[20,18],[-20,-10],[20,-10],[-6,12],[6,12],[0,-12]]
 export const spots=[]
