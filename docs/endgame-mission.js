@@ -15,7 +15,7 @@ const piers=cover.filter(c=>c.kind==='pier')
 // Rows run from the middle of the nave outward: the machine's index 0 is the
 // pair at z = -6, index 1 the pair at z = 6, and so on around the ring.
 const rows=[...new Set(piers.map(c=>c.z))].sort((a,b)=>Math.abs(a)-Math.abs(b))
-export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,reshape}){
+export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,reshape,wound}){
  // Every field game.js's HUD and the settlement read is declared here, with the
  // unit the reader expects: chant and castProgress are the telegraph's seconds
  // and its fraction, progress is the share of the lord's life already spent,
@@ -26,14 +26,27 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,r
   warning:'Grieve breaks the ward',exitName:'Narthex doors'}
  let m=null,boss=null,dead=false
  const taken=[],put=[] // colliders the hall is without, and the ones it gained
+ let buried=0 // and how many things the last pillar flattened
  const rub=group(scene),rubble=std(0x6c737c,.78,.92)
  let pierMeshes=[],sealMeshes=[]
+ // The hall is the weapon, and it is also the hazard: what stands under a
+ // falling pier is buried under it. Thralls die outright; the roster takes a
+ // crush heavy enough to floor an elder, and the lord would drop into its
+ // downed state the same way — the dais keeps it clear of the ring in play.
+ const under=(e,c)=>{const p=e.g.position
+  return Math.abs(p.x-c.x)<c.w+1.35&&Math.abs(p.z-c.z)<c.d+1.35}
+ const crush=(c)=>{
+  let n=0
+  for(const e of horde.crowd)if(e.live&&under(e,c)){horde.drop(e,'crush',e.chest);n++}
+  for(const e of enemies)if(e.hp>0&&e.state!=='down'&&under(e,c)){wound(e,120,.6);n++}
+  return n
+ }
  const down=n=>{for(const o of pierMeshes)if(o.userData.pier===n)o.visible=false}
  return {
   state,
   targets:[],
   reset(contract){
-   dead=false;state.escape=false;state.phase=1;state.count=0
+   dead=false;state.escape=false;state.phase=1;state.count=0;buried=0
    state.awakened=true
    // The plan marker, the escape tip and the settlement read the hall's
    // own exit name, not the level row's Vesper default.
@@ -90,9 +103,11 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,r
       const r={kind:'rubble',x:c.x+(c.x<0?.6:-.6),z:c.z,w:.85,d:.85,h:1.05}
       put.push(r)
       box(rub,rubble,r.x,.5,r.z,r.w*2,r.h,r.d*2).rotation.y=(c.pier*7%6)/6
+      buried+=crush(c)
      }
      reshape(null,put.slice(-gone.length))
      sound('thud');burst(hero,3,9,1.5)
+     if(buried)say('A pillar falls  ·  '+buried+' buried under it',2)
      rub.visible=true
     }
     else if(x.e==='screen'){

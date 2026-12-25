@@ -56,6 +56,15 @@ function auditGround(scene,name){
    Math.abs(p.x-c.x)<(c.w||c.radius||0)+.01&&Math.abs(p.z-c.z)<(c.d||c.radius||0)+.01)
   assert(!blocked,'portal at '+p.x+','+p.z+' is not an opening')
  }
+ // No grave, spawn point or entry may sit inside a solid of its own hall:
+ // a thrall birthed in furniture cannot path, and the connectivity proof
+ // would simply route around the buried cell.
+ const solids=[...arena.walls,...arena.cover].filter(c=>!c.base&&!c.floor)
+ const openAt=(x,z)=>!solids.some(c=>Math.abs(x-c.x)<(c.radius||c.w)+.34&&Math.abs(z-c.z)<(c.radius||c.d)+.34)
+ for(const room of arena.graves)for(const s of room)
+  assert(openAt(s.x,s.z),'a grave site sits inside a solid at '+s.x+','+s.z)
+ for(const s of arena.spawns)assert(openAt(s[0],s[1]),'a spawn sits inside a solid')
+ for(const s of arena.entries)assert(openAt(s[0],s[1]),'an entry sits inside a solid')
  const built=hall.choir(scene)
  const a=auditGround(scene,'choir')
  assert.equal(a.misses.length,0,'unregistered arena textures: '+a.misses.join(' | '))
@@ -243,6 +252,23 @@ function auditGround(scene,name){
  assert(!g.hunters.visible(sight[0],sight[1]),'a pier did not break the line of sight')
  g.invulnerable=true // the harness pins boss and swarm; the loop under test is the machine
  const phases=new Set([g.mission.state.phase]);const tips=new Set();let t=0
+ // A pillar that falls has to fall ON something. Park a thrall and a wounded
+ // elder under the west end of the middle row, bring the row down with the
+ // phase II threshold, and read the room afterwards.
+ const row=arena.cover.filter(c=>c.kind==='pier'&&c.z===-6)
+ assert.equal(row.length,2,'the middle row does not hold one pier per side')
+ const spy=row[0]
+ const standing=g.horde.spawn(spy.x,spy.z)
+ assert(standing&&standing.live,'no crowd slot to bury')
+ const elder=g.monsters.find(e=>e.id===3)
+ elder.g.position.set(spy.x+.4,0,spy.z+.4);elder.hp=100;elder.state='idle'
+ boss.hp=Math.round(boss.maxHp*.68) // the phase II line, crossed on the next tick
+ run(.2)
+ assert(!standing.live,'a thrall standing under a falling pier walked away from it')
+ assert(elder.state==='down'&&elder.hp===1,'the crush left the elder standing: state '+elder.state+' hp '+elder.hp)
+ assert(g.stats().thralls>0,'a crush kill was credited to nothing')
+ standing.fall=0 // free the slot for the blocks below
+
  while(boss.hp>0&&t<3000){
   boss.g.position.set(0,1.25,-14);boss.escaped=false;boss.hidden=false // pin: fixture, not flight
   run(.1);t+=.1
@@ -292,10 +318,37 @@ function auditGround(scene,name){
  assert.equal(g.colliders.filter(c=>c.kind==='rubble').length,0,'rubble survived into the next hunt')
  assert(!g.colliders.some(c=>c.kind==='screen'),'the choir screen stayed dropped')
  assert(g.open(...door,.32)&&g.open(...mouth,.32),'the second hall was still sealed')
+ // The slab has to blind the hall as well as block it. A thrall waits in the
+ // west aisle with a hunter in the transept across the open mouth; it hunts
+ // through the gap until the screen falls, and afterwards it cannot see far
+ // enough to keep hunting at all.
+ const eye=arena.seals.find(s=>s.z===14&&s.x<0)
+ const watcher=g.horde.spawn(eye.x,8)
+ assert(watcher&&watcher.live,'no crowd slot for the watcher')
+ g.hero.set(eye.x,1.65,18)
+ run(.05)
+  assert(g.hunters.visible(watcher.chest,g.hero),'the aisle never saw the transept at all')
+ const near=p=>Math.hypot(p.x-eye.x,p.z-18)
+ const before=near(watcher.g.position)
+ run(1.2)
+ const closed=before-near(watcher.g.position)
+ assert(closed>0.7,'the watcher never hunted through an open mouth: '+closed.toFixed(2)+' m')
+ boss.hp=Math.round(boss.maxHp*.34);run(.2) // phase III: the screen drops
+ assert.equal(g.colliders.filter(c=>c.kind==='screen').length,4,'the screen did not drop')
+ assert(!g.hunters.visible(watcher.chest,g.hero),
+  'the choir screen sealed the path but not the sight')
+ run(6) // the memory of the last sighting goes cold behind the slab
+ const held=near(watcher.g.position);run(3)
+ assert(near(watcher.g.position)>held-0.4,'a thrall behind a sealed mouth kept hunting through it: '
+  +(held-near(watcher.g.position)).toFixed(2)+' m')
+ assert(near(watcher.g.position)>2.2,'a thrall reached the hunter through a sealed mouth: '
+  +near(watcher.g.position).toFixed(2)+' m')
+ assert(closed>0.7,'the open-mouth control never closed before the drop either')
+ for(const thr of g.horde.crowd)if(thr.live)g.horde.drop(thr,'sun')
  g.destroy()
  unlinkSync('docs/test-choir.mjs')
  globalThis.requestAnimationFrame=raf
- console.log('Capstone shipping path proven: registered ground, dais, ward-gated wounds, phase walk I-II-III, geometry rewritten for real, extraction only at the narthex, HUD units honest, no borrowed rite advisories, hall restored on redeploy')
+ console.log('Capstone shipping path proven: registered ground, dais, ward-gated wounds, phase walk I-II-III, geometry rewritten for real and burying what stood under it, extraction only at the narthex, HUD units honest, no borrowed rite advisories, the screen sealing sight as well as path, hall restored on redeploy')
 }
 
 {

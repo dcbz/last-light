@@ -13,9 +13,13 @@ export const name='The Ninth Choir',id='choir',playable=true
 export const entries=[[0,18],[-20,18],[20,18]]
 export const entryNames=['Narthex door','West transept door','East transept door']
 export const names=['Nave','Chancel','West aisle','East aisle','South transept']
-export const floorY=()=>0
+// The dais is a step, not a wall: the choir's only raised deck, and the
+// lord's platform. Anything that walks on it follows this line; nothing is
+// stopped by it, so the chancel graves stay open ground.
+export const dais=[-4,-21,4,-17]
+export const floorY=(x,z)=>x>=dais[0]&&x<=dais[2]&&z>=dais[1]&&z<=dais[3]?.85:0
 export const annex=()=>null
-export const heightAboveFloor=p=>p.y
+export const heightAboveFloor=p=>p.y-floorY(p.x,p.z)
 export const sectors=5
 export const navclip=-1e9
 export const courtX=[],courtBays=[],cryptX=[],cryptZ=[],ossuaryX=[],ossuaryZ=[]
@@ -78,8 +82,10 @@ strip(12,14,16,14,7.4);gate(16,14,22,14,4.5);strip(22,14,28,14,7.4)
 let pierId=0
 for(const x of [-9,9])for(let z=-12;z<=12;z+=6)
  if(Math.abs(z)>3)cover.push({kind:'pier',x,z,w:.9,d:.9,h:6.8,pier:++pierId})
-cover.push({kind:'dais',x:0,z:-19,w:4,d:2,h:.85})
-for(const[x,z] of [[-20,-18],[20,-18],[-20,6],[20,6]])cover.push({kind:'confessional',x,z,w:1.6,d:2.6,h:3.2})
+cover.push({kind:'dais',x:0,z:-19,w:4,d:2,h:.85,floor:true})
+// Confessionals are boxes a man kneels in, not chapels: two metres wide,
+// just over three deep, so the aisle grave fields beside them stay open ground.
+for(const[x,z] of [[-20,-18],[20,-18],[-20,6],[20,6]])cover.push({kind:'confessional',x,z,w:1.1,d:1.6,h:3.2})
 for(const[x,z] of [[-17,2],[17,2],[-6,19],[6,19]])cover.push({kind:'crate',x,z,w:1.2,d:.9,h:1.7})
 export const sconces=[
  [-11.6,-6,1,0],[-11.6,6,1,0],[11.6,-6,-1,0],[11.6,6,-1,0],
@@ -91,10 +97,12 @@ export const sector=(x,z)=>z<-14?1:x<-12?2:x>12?3:z>14?4:0
 export const graves=[
  // Two-head doctrine: every seat's resting spot lies within one room of a
  // grave field, so the swarm flanks a pair instead of mobbing one hunter.
+ // Sites stand clear of the furniture — the harness checks that, because a
+ // thrall birthed inside a confessional never gets out of it.
  [[-6,-10],[6,-10],[0,-4],[-7,5],[7,5]], // nave
  [[-4,-20],[4,-20]], // chancel: the lord's own ground stays thin
- [[-20,-18],[-20,-4],[-20,8],[-24,12],[-14,-14]], // west aisle
- [[20,-18],[20,-4],[20,8],[24,12],[14,-14]], // east aisle
+ [[-25,-19],[-15,-14],[-25,-6],[-20,-11],[-24,12]], // west aisle
+ [[25,-19],[15,-14],[25,-6],[20,-11],[24,12]], // east aisle
  [[-16,18],[0,19],[16,18],[-24,17],[24,17]], // transept
 ].map(room=>room.map(([x,z])=>({x,z})))
 // Phase III's choir screen and the two aisle mouths it shuts. Half-extent

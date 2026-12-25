@@ -22,7 +22,8 @@ export function choir(scene){
 // consumer that maps colliders through solidBox — the hunters' sight
 // boxes, bolt backing, flask sweeps — keeps ONE shared Box3 per pier, so
 // the capstone can retire a fallen pier everywhere at once by emptying it.
- const colliders=[...walls,...cover].map(c=>{const s={...c}
+ // cover entries flagged floor are decks the crowd walks up onto, not solids.
+ const colliders=[...walls,...cover].filter(c=>!c.floor).map(c=>{const s={...c}
   if(s.pier)s.routeBox=solidBox(s)
   return s}),shutters=[],mounts=[]
  const firelight={warm:0,cold:0,direction:new T.Vector3()}

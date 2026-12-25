@@ -1,4 +1,7 @@
-# Endgame capstone — increment 2 (branch `endgame`, rebased on main 6f3fe54, NOT merged)
+# Endgame capstone — shipped to main at the coordinator's ruling
+
+Merged as 127ea51 after clean-clone verification; item 12 below is worked on
+main directly. The `endgame` branch is spent and points at the merge point.
 
 Increment 2 closed the four gaps the ruling named, on top of increment 1 (kept
 below for the graduation record):
@@ -39,6 +42,43 @@ Nine harnesses green on desktop and `--phone`, including `talent-sim.mjs`
 (7/7) now that the branch carries it; `verify.mjs`'s swap rotation still lands
 on the choir every third cycle with the light field and lamp asserts.
 
+## Item 12 (on main): collapses kill, and the screen blinds
+
+* **A falling pier buries what stood under it.** Every pier the hall takes down is
+  followed by `crush(c)`: anything inside the shaft's footprint plus a metre of
+  spray dies outright if it is the swarm (`horde.drop(e,'crush')`) and takes a
+  120-point wound if it is the roster — enough to floor an elder, and the lord
+  would drop into its downed state the same way, though the dais keeps it clear of
+  the ring in play. Asserted standing-before/down-after: a thrall parked on a
+  middle-row pier is gone and credited once the phase II threshold crosses, and
+  the elder beside it is on the floor at one hit point.
+* **The choir screen seals sight as well as path.** That came from reshape's
+  `hunters.rebuild()` rather than from anything new: the hunters' sight boxes are
+  built once from the collider list, so a slab dropped into that list blinds the
+  aisle it shuts. Asserted with a thrall waiting in the west aisle and a hunter in
+  the transept across the open mouth — it hunts through the gap, loses the sight
+  line when the screen falls, and once the memory of the last sighting goes cold
+  it never reaches the hunter again.
+* **Two geometry lies surfaced on the way.** The aisle confessionals were 2.2 by
+  5.2 metres and swallowed the grave fields beside them, and the dais was a full
+  collider, so the two chancel graves sat inside the lord's own platform: a thrall
+  birthed in furniture never gets out of it. The confessionals are booth-sized
+  now, the dais is a floor (`floorY` lifts .85 across the dais rectangle and the
+  cover entry carries `floor:true`, so it enters no collider list), and
+  verify-endgame audits every grave, spawn point and entry against the solids of
+  its own hall.
+
+A cousin of the same class turned up outside the capstone: docs/index.html has
+carried unresolved conflict markers since 4cd1787, which left a second
+`<script type=module src=main.js?v=...>` tag in the page. Two module instances of
+the front end against one canvas, and the markers themselves rendering as text
+at the bottom of the body. No harness reads that file, so nine green suites and
+three clean-clone verifications missed it. versions.mjs now refuses to run on a
+page with markers, a second module tag or a second importmap, and every harness
+already runs `versions.mjs --check`, so it cannot come back unnoticed.
+Both fixes were reversed to prove the assertions bite: without `crush` a thrall
+walks away from a falling pillar, and without `hunters.rebuild()` the screen seals
+the path while the aisle goes on watching the transept.
 ## The field-semantics audit (increment 2, close-out)
 
 The stake misread was not alone. Every stat the capstone path reads was
