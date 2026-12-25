@@ -81,3 +81,23 @@ Shipped shape, in one line each: `docs/endgame-arena.js` and `docs/endgame-hall.
 - Which specializations should unlock after the initial three ranks? Answered for now: two branches per existing line, chosen at rank 3 and trainable to rank 3. Extra lines or deeper tiers are still open.
 - What makes the endgame boss fight distinct, and how should its difficulty scale for solo hunters and teams? Answered for the shipped hall: the arena is the weapon, the ward only drops when the choir grieves, and difficulty scales on health and wave size — never on telegraph time — so reflexes stay identical for one hunter or two.
 - Open as a platform note, not a task: transport beyond one machine. Co-op rides BroadcastChannel, so multi-tab and same-browser play are shipped behaviour; wide-area signalling, relays and the trust model a public peer implies are an owner decision about the product, with no definition of done attached.
+## Verification
+
+Every line above is backed by a harness, not by a play session: the running
+list lives in the README (`verify.mjs` for desktop and `--phone`, plus
+`verify-routes`, `verify-progression`, `verify-xr`, `verify-audio`,
+`verify-coop`, `verify-endgame` and `talent-sim`). All of them gate on
+`node versions.mjs --check`, which now refuses a `docs/index.html` that
+carries unresolved conflict markers, a second `main.js` module tag or a second
+importmap.
+
+That gate exists because of a real defect: since 4cd1787 the shipped page has
+carried an unresolved merge conflict that left a second module tag in the
+body, so every load ran two copies of the front end against one canvas and
+printed the marker lines as text. Nine green harnesses missed it because none
+of them parses the page — and it is a concrete mechanism for the phantom
+second menu in the item 7 texture/light-field report, which may have been two
+render loops rather than a broken material. The rule going forward: a shipped
+artifact that no harness reads is itself untested, so anything the browser
+loads directly gets an integrity check with the same exit-code discipline as
+the code.
