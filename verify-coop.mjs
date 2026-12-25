@@ -10,6 +10,7 @@ const el=()=>({width:0,height:0,style:{},appendChild(){},setAttribute(){},
   getImageData:()=>({data:new Uint8ClampedArray(64)})})})
 globalThis.matchMedia=()=>({matches:false})
 globalThis.document={createElement:el,createElementNS:el}
+let sharedEnv=null // the item-1 fake hunt environment, reused by the item-3 mirror block
 
 // The co-op proof of concept: authoritative worlds on a shared bus. The first
 // section is the two-context spike; the second adds the roster rules the owner
@@ -179,12 +180,14 @@ function flush(){ // drain reply waves too: an admit is a second hop
  const mkEnemies=()=>Array.from({length:8},(_,id)=>({id,hp:0,active:false,state:'search',
   wet:0,g:{position:new V(0,1.4,0),visible:false}}))
  const env=over=>{const hero={x:-2.2,y:1.7,z:-.6}
-  return Object.assign({hero,enemies:mkEnemies(),scene:new Scene(),
+  const e=Object.assign({hero,enemies:mkEnemies(),scene:new Scene(),
    shutters:[{stone:false,y:1.95,z:5,part:{visible:true}}],
    stats:()=>({thralls:0}),
    horde:{crowd:[],brood(){},purge(){},spawn(){},toll(){},jab:()=>false,get near(){}},
    hunters:{visible:()=>true,quiet(){},step(){},hear(){}},
-   sound(){},say(){},burst(){},fx:{},damage(){},restore(){}},over,{hero})}
+   sound(){},say(){},burst(){},fx:{},damage(){},restore(){}},over,{hero})
+  return e}
+ sharedEnv=env
  const seat2={x:0,z:0,y:1.4,hp:100,down:false}
  const nave=env({ally:()=>seat2})
  const m=ritual(nave)
@@ -291,4 +294,37 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(H.debug.figure,'the returning seat stayed invisible')
  assert(toasts.some(t=>t.startsWith('SEAT RETURNS')),'the return after expulsion went unannounced')
  console.log('SEAT LOST proven: disconnect announced, chair held inert, hold ends in a worded expulsion, rejoin retakes the seat during hold and after')
+}
+{
+ // Co-op polish item 3 — the fuller guest HUD. The snapshot now carries the
+ // host's thrall/head/sun counts and an ms[] bitrow (boss, extraction,
+ // awakening, rite completions in contract order); readMirror decodes it for
+ // the replica tab, and old wires still decode to the kills-only mirror.
+ const {readMirror}=await import('./docs/coop-hunt.js')
+ const m=readMirror({stats:{kills:3,time:5,thralls:20,heads:4,sun:2},ms:[1,1,0,1,0,1]})
+ assert.deepEqual([m.kills,m.thralls,m.heads,m.sun],[3,20,4,2],'the mirror lost a count')
+ assert(m.bossSlain&&m.escape&&!m.awake,'the mirror lost the mission bits')
+ assert.deepEqual(m.flags,[1,0,1],'the mirror lost the rite bits')
+ const thin=readMirror({stats:{kills:7,time:2}})
+ assert(thin.flags===null&&!thin.escape&&thin.kills===7,'an old snapshot mirrored into garbage')
+ const bytes=JSON.stringify({stats:{kills:8,time:123.5,thralls:64,heads:9,sun:3},ms:[1,1,0,1,1,1]}).length
+ assert(bytes<140,'the HUD mirror blew the frame budget: '+bytes+' bytes')
+ // The modules emit flags and keys in their own contract order — and the
+ // canoness bit lands on casketDone, matching how each module counts.
+ const {ritual}=await import('./docs/ritual.js')
+ const {vaultRites}=await import('./docs/vault-rites.js')
+ const {useBuilding}=await import('./docs/layout.js')
+ const rm=ritual(sharedEnv())
+ rm.reset({required:['supplied','bell','font'],lord:0,seed:1,level:0})
+ rm.state.supplied=true;rm.ring()
+ assert.deepEqual(rm.flags(),[1,1,0],'nave rite bits drifted from the contract')
+ assert.deepEqual(rm.keys(),['supplied','bell','font'],'nave rite keys drifted')
+ useBuilding('abbessberg')
+ const vv=vaultRites(sharedEnv())
+ vv.reset({required:['casket','wheel','supplied'],lord:5,seed:1,level:0})
+ vv.state.casketDone=true
+ assert.deepEqual(vv.flags(),[1,0,0],'the canoness bit drifted off casketDone')
+ assert.deepEqual(vv.keys(),['casketDone','wheel','supplied'],'abbessberg rite keys drifted')
+ useBuilding('vesper')
+ console.log('Guest HUD mirror proven: counts and ms bits decode both ways, old wires stay kills-only, the mirror costs under 140 bytes a frame, and both grounds emit bits in contract order')
 }

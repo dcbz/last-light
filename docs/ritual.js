@@ -284,5 +284,7 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
   splash(p){if(flat(p,font)<2.55&&p.y<3.5)bless()},
   nearCord:()=>!state.cool&&seats().some(x=>flat(x,{x:.64,z:-3.94})<1.55&&x.z>bell.z),
   nearFont:()=>!state.font&&onSeat(font,3.85),
+  flags:()=>state.required.map(id=>Number(!!state[id])),
+  keys:()=>state.required.slice(),
   atExit:()=>state.escape&&flat(hero,gate)<(state.level?1.9:2.45)}
 }

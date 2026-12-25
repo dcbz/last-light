@@ -19,6 +19,7 @@ import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLig
 import {track,disposeWorld} from './gl.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
+import {readMirror} from './coop-hunt.js'
 import {handling,effects} from './handling.js'
 import {film} from './film.js'
 import * as T from './three.js'
@@ -1323,8 +1324,15 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    // The lord rides the wire by the numbers: the capstone machine reads
    // its phase off this ratio, so the guest drops its own choir screen and
    // brings its own piers down without being told to.
+   // ms[] is the guest HUD mirror (item 3): boss, extraction, awakening and
+   // one completed-bit per rite, in contract order — 6 numbers, ~40 bytes.
+   // A hall without rite hardware carries no ms: the lord's numbers already
+   // tell the guest seat everything its own machine needs.
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
-    stats:{kills:stats.kills,time:stats.time},boss:[monsters[7].hp,monsters[7].maxHp]}
+    stats:{kills:stats.kills,time:stats.time,thralls:stats.thralls,heads:stats.heads,sun:stats.sun},
+    boss:[monsters[7].hp,monsters[7].maxHp],
+    ms:mission.flags&&mission.state.required&&[Number(!!stats.bossSlain),Number(!!mission.state.escape),
+      Number(!!mission.state.awakened),...mission.flags()]}
   },
   replica:s=>{
    const live=new Set(s.rows.map(r=>r[0]))
@@ -1333,7 +1341,20 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     else if(!e.live&&live.has(e.id)){e.live=true;e.down=0}
    }
    for(const [id,x,z] of s.rows){const e=horde.crowd[id];if(e){e.g.position.x=x;e.g.position.z=z}}
-   stats.kills=s.stats.kills
+   // Fuller guest HUD (item 3): counts and mission facts ride readMirror so
+   // a tab that predates ms[] simply keeps the old kills-only mirror.
+   const m=readMirror(s)
+   stats.kills=m.kills
+   if(m.thralls!==undefined)stats.thralls=m.thralls
+   if(m.heads!==undefined)stats.heads=m.heads
+   if(m.sun!==undefined)stats.sun=m.sun
+   stats.bossSlain=m.bossSlain||stats.bossSlain
+   if(m.flags&&mission.state.required){
+    const keys=mission.keys()
+    for(let i=0;i<keys.length;i++)mission.state[keys[i]]=!!m.flags[i]
+    mission.state.escape=m.escape
+    mission.state.awakened=m.awake
+   }
    if(s.boss){const e=monsters[7];e.maxHp=s.boss[1];e.hp=s.boss[0]}
   },
   // Host side: force a thrall alive at a position (revival of divergent

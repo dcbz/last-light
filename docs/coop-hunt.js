@@ -13,6 +13,16 @@ const RATE=1/15,SPEED=3.4,FIRE_CD=.55,REACH=22,CONE=.94
 // Seat two dropping off the wire: the chair is HELD this many seconds of
 // game time for a rejoin, then the seat is expelled from the hunt.
 const HOLD=20
+// Mirror of the host's hunt facts for a replica tab (item 3): the snapshot's
+// stats{} and ms[] decoded into plain values. ms = [bossSlain, escape,
+// awakened, ...one bit per rite in contract order]. An old snapshot without
+// the fields decodes to today's thin mirror, so mixed tab versions still run.
+export function readMirror(s){
+ const st=s.stats||{}
+ return {kills:st.kills,thralls:st.thralls,heads:st.heads,sun:st.sun,
+  bossSlain:!!(s.ms&&s.ms[0]),escape:!!(s.ms&&s.ms[1]),awake:!!(s.ms&&s.ms[2]),
+  flags:s.ms?s.ms.slice(3):null}
+}
 const q2=v=>Math.round(v*100)/100
 function heroFigure(scene,x,z,yaw){
  // Same prototype hunter the hideout figure uses: dark coat, wide hat,
@@ -153,7 +163,7 @@ export function huntDriver(){
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2])]),
       boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
-      stats:{kills:snap.stats.kills,time:snap.stats.time}},t)
+      stats:snap.stats,ms:snap.ms},t)
     }
    }else{
     if(!guest)guest={seen:new Set(),last:-9}

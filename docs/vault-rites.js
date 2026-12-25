@@ -243,6 +243,8 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  }
  return {reset,tick,state,fight,goal,escaped,ring,bell:wheel,gate,targets,shatter,dress,
   splash(){},nearTomb:()=>false,nearFont:()=>false,
+  flags:()=>state.required.map(id=>Number(id==='casket'?state.casketDone:state[id])),
+  keys:()=>state.required.map(id=>id==='casket'?'casketDone':id),
   nearCord:()=>state.cool<=0&&seats().some(x=>Math.hypot(x.x-wheel.x,x.z-wheel.z)<2.1&&sector(x.x,x.z)===2),
   atExit:()=>state.escape&&Math.hypot(hero.x-gate.x,hero.z-gate.z)<2.2}
 }
