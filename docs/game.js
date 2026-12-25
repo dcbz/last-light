@@ -1025,12 +1025,14 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  else if(reload>0)hint=weaponId===1?'Loading bolt':'Reloading'
  else if(!ammo[weaponId])hint='Empty · switch weapons'
  else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?walkKeys()+'  Move    ·    '+key('primary')+' / '+key('secondary')+'  Weapons    ·    '+key('trap')+'  Trap':key('aim')+' to aim  ·  Drag to look  ·  '+walkKeys()+' to move'
- else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the '+operation.exitName.toLowerCase()
+ else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the '+(ms.exitName||operation.exitName).toLowerCase()
  else if(ms.count===3&&!ms.awakened)hint=ms.guards?'Hunt the remaining guards':'Enter the '+operation.arena.toLowerCase()
- else if(!ms.font&&area===1)hint='Hold the tree or cleanse it with holy water'
+ // The two advisories below speak for rite sites: a hall with no rite pack
+ // (the capstone) must not be told to cleanse a font or breach a wall.
+ else if(ms.required.length&&!ms.font&&area===1)hint='Hold the tree or cleanse it with holy water'
  else if(ms.bell&&!ms.font)hint='Blue lamps mark the cloister doors'
  else if(flasks===4&&stats.time<10)hint=touch?'Tap Water to scatter bats':key('water')+'  ·  Throw holy water at bats or vampires'
- else if(!stats.holes&&area===0&&stats.time<15)hint='Shoot the west wall as they pass'
+ else if(ms.required.length&&!stats.holes&&area===0&&stats.time<15)hint='Shoot the west wall as they pass'
  else if(ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':key('reload')+'   Reload'
  if($('#tip').textContent!==hint)$('#tip').textContent=hint
  }

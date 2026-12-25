@@ -155,6 +155,42 @@ function auditGround(scene,name){
  assert.equal(refuse(save(true),KIT),'','a prepared save was refused in the page words')
  assert(refuse(save(false),{...KIT,trap:0}).startsWith('The Ninth Choir turns you away — '),
   'the refusal lost its banner wording')
+ // Same-class audit of every field the capstone brief and settlement read:
+ // the stage row must speak for THIS hall, and the bonus rule must count
+ // something the hunt can actually do.
+ const {hunts,huntStage,bountyText}=await import('./docs/contracts.js')
+ const arena=await import('./docs/endgame-arena.js')
+ for(const [i,h] of hunts.entries()){
+  const st=huntStage('choir',i)
+  assert.equal(st.name,'The Ninth Choir','the choir brief keeps row '+i+'\'s name')
+  assert(arena.inside(...st.exit),'the choir exit '+st.exit+' is outside the hall')
+  assert(arena.inside(...st.boss),'the choir lord spawns outside the hall')
+  assert.equal(st.bounty,'bossSlain','the choir bonus still counts rite work')
+  assert.equal(st.goal,1)
+  assert(/Silence the choir/.test(st.rule),'the choir rule line is another hunt\'s: '+st.rule)
+  assert(/lord falls/.test(bountyText(st)),'the bounty line misnames the hunt: '+bountyText(st))
+  for(const key of ['pay','drops','points','odds','hp','bossHp','hit','tempo'])
+   assert.deepEqual(st[key],h[key],'the capstone invented its own economy at '+key)
+ }
+ {
+  // And the payout path itself: a capstone escape with the lord dead but no
+  // rite work credited must land the bounty, and the same stats on Vesper
+  // must still be gated by hand stakes, untouched.
+  const {settle}=await import('./docs/progression.js')
+  const choir=save(true)
+  const before=Object.fromEntries(Object.entries(choir.wins).map(([b,w])=>[b,[...w]]))
+  const r=settle(choir,{primary:0,secondary:1,tool:0,trap:1},{kills:20,thralls:5,heads:2,rites:0,
+   stake:0,sun:0,bossSlain:true,escaped:true,level:2,building:'choir',focus:0},()=>.42)
+  assert(!!r.bounty,'the choir paid no bounty with the lord dead')
+  assert.equal(r.points,3,'the capstone paid another row\'s points: '+r.points)
+  assert.equal(choir.wins.choir[2],((before.choir||[0,0,0])[2]||0)+1,'the capstone win did not land on its own ground')
+  for(const b of Object.keys(before))if(b!=='choir')assert.deepEqual(choir.wins[b],before[b],
+   'a choir clear credited '+b)
+  const deep=hunter({version:5,cash:400})
+  assert(!settle(deep,{primary:0,secondary:1,tool:0,trap:1},{kills:20,thralls:5,heads:2,rites:0,
+   stake:0,sun:0,bossSlain:true,escaped:true,level:2,building:'vesper',focus:0},()=>.42).bounty,
+   'Vesper\'s bounty gate changed under the audit')
+ }
  console.log('Prep gate proven against the shipped save: '+green.missing.length+' shortfalls named for a green kit, points and tiers and snare all read, banner wording exact')
  }
 {
@@ -206,11 +242,12 @@ function auditGround(scene,name){
  const sight=[new V(-9,1.4,-3),new V(-9,1.4,-9)]
  assert(!g.hunters.visible(sight[0],sight[1]),'a pier did not break the line of sight')
  g.invulnerable=true // the harness pins boss and swarm; the loop under test is the machine
- const phases=new Set([g.mission.state.phase]);let t=0
+ const phases=new Set([g.mission.state.phase]);const tips=new Set();let t=0
  while(boss.hp>0&&t<3000){
   boss.g.position.set(0,1.25,-14);boss.escaped=false;boss.hidden=false // pin: fixture, not flight
   run(.1);t+=.1
   phases.add(g.mission.state.phase)
+  tips.add(String(document.querySelector('#tip').textContent))
   for(const thr of g.horde.crowd)if(thr.live)g.horde.drop(thr,'sun') // swarm kept out; stake
   if(boss.state==='down'){g.hero.set(0,1.65,-12.4);g.stake()} // then closes on the lord only
    else{g.hero.set(24,1.65,-16);if(!boss.ward){g.woundCount=(g.woundCount||0)+1;g.wound(boss,1200)}} // volley in the grieve window
@@ -218,6 +255,23 @@ function auditGround(scene,name){
  assert(boss.hp<=0,'the choir never died: '+boss.hp+' simtime '+g.stats().time.toFixed(0)+' wounds '+(g.woundCount||0))
  assert([...phases].sort().join()==='1,2,3','phase walk wrong: '+[...phases])
  assert(g.mission.state.escape,'killing the choir never opened extraction')
+ // A door, not a flag: the hall is silent and the hunt still runs until the
+ // hunter stands at the narthex. The old atExit copied ritual's shape but
+ // dropped its distance, so this is the assertion that keeps it honest.
+ g.hero.set(24,1.65,-16);run(2)
+ assert(!g.stats().escaped,'the capstone ended the hunt wherever it found you')
+ g.hero.set(0,1.65,18);run(.4)
+ assert(g.stats().escaped,'the narthex doors never opened for the choir')
+ assert(![...tips].some(x=>/west wall|cleanse it|cloister doors/.test(x)),
+  'the choir HUD advised a Vesper rite site: '+JSON.stringify([...tips].filter(x=>/wall|cleanse|cloister/.test(x))))
+ {const ms=g.mission.state
+  for(const [k,ty] of [['required','object'],['phase','number'],['count','number'],
+   ['chant','number'],['castProgress','number'],['progress','number'],
+   ['awakened','boolean'],['escape','boolean'],['warning','string'],['exitName','string']])
+   assert.equal(typeof ms[k],ty,'the capstone state field '+k+' is not the unit the panel reads')
+  assert(ms.castProgress>=0&&ms.castProgress<=1,'castProgress left the panel range')
+  assert(ms.progress>=0&&ms.progress<=1,'progress is not a fraction of the lord')
+  assert.equal(ms.exitName,'Narthex doors','the escape tip lost the hall\'s own door')}
  // The phases rewrote the room for real, not in the pixels alone: the two
  // rows of piers are out of the collider list, their rubble stands in the
  // middle, the grid opened around it, sight passes over it, and phase III's
@@ -234,14 +288,14 @@ function auditGround(scene,name){
  assert.equal(sealN,4,'a dropped screen was invisible')
  // And the next deployment stands the hall up again.
  g.start(entries[0],choirKit,[])
- assert.equal(g.colliders.filter(c=>c.kind==='pier').length,8,'a re-deployed choir kept its rubble')
+ assert.equal(g.colliders.filter(c=>c.kind==='pier').length,8,'a re-deployed hall kept its piers down')
  assert.equal(g.colliders.filter(c=>c.kind==='rubble').length,0,'rubble survived into the next hunt')
  assert(!g.colliders.some(c=>c.kind==='screen'),'the choir screen stayed dropped')
  assert(g.open(...door,.32)&&g.open(...mouth,.32),'the second hall was still sealed')
  g.destroy()
  unlinkSync('docs/test-choir.mjs')
  globalThis.requestAnimationFrame=raf
- console.log('Capstone shipping path proven: registered ground, dais, ward-gated wounds, phase walk I-II-III, real geometry rewritten by the collapses, extraction open, hall restored on redeploy')
+ console.log('Capstone shipping path proven: registered ground, dais, ward-gated wounds, phase walk I-II-III, geometry rewritten for real, extraction only at the narthex, HUD units honest, no borrowed rite advisories, hall restored on redeploy')
 }
 
 {

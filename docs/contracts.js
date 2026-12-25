@@ -51,21 +51,29 @@ export function rollContract(last,random=Math.random,building='vesper',extra=0){
  return {required:pack,lord:(bosses.length?bosses:keep)[Math.floor(random()*(bosses.length||keep.length))]}
 }
 
+// The capstone hall: one room at three difficulties. Its geometry fields and
+ // its bonus rule are its own, so no brief line, plan marker or settlement
+ // sentence can borrow Vesper's crypt for the choir's doors — and the lord
+ // falling IS the bounty, because the hall holds no rite to complete.
+ const choirStage={name:'The Ninth Choir',rule:'Silence the choir. Escape by the narthex doors.',
+  arena:'Great nave',room:0,boss:[0,-18],exit:[0,18],exitName:'Narthex doors',
+  bounty:'bossSlain',goal:1}
+
 // Each hunt has its own route, encounter rules and extraction rewards.
 // Buildings override the geometry-bound fields; payouts stay shared.
 export const hunts=[
  {name:'Vespers',bounty:'stake',goal:3,rank:'Standard',arena:'Upper crypt',room:2,boss:[12.3,-21.8],exit:[0,14.42],exitName:'South doors',
   hp:1,bossHp:1,hit:1,tempo:1,pay:1,drops:2,points:1,odds:[0,0,54,34,10,2],
   rule:'Three sealed orders. Escape through the south doors.',
-  buildings:{abbessberg:{name:'Compline',rule:'Three sealed orders. Escape through the south grate.',arena:'Salt cellar',room:4,boss:[29,-22],exit:[-2.2,-1.3],exitName:'South grate'}}},
+  buildings:{abbessberg:{name:'Compline',rule:'Three sealed orders. Escape through the south grate.',arena:'Salt cellar',room:4,boss:[29,-22],exit:[-2.2,-1.3],exitName:'South grate'},choir:choirStage}},
  {name:'Iron Choir',bounty:'sun',goal:1,rank:'Veteran',arena:'Bell foundry',room:4,boss:[51,-17.4],exit:[36.3,11.6],exitName:'Bell tower',
   hp:1.17,bossHp:1.32,hit:1.18,tempo:1.15,pay:1.5,drops:3,points:2,odds:[0,0,0,65,29,6],
   rule:'Each rite draws a pack. Escape up the tower.',
-  buildings:{abbessberg:{name:'Salt Matins',rule:'Each rite draws a pack. Escape up the bell-cote stair.',arena:'Cistern',room:5,boss:[42,-19],exit:[42.4,-9],exitName:'Bell-cote stair'}}},
+  buildings:{abbessberg:{name:'Salt Matins',rule:'Each rite draws a pack. Escape up the bell-cote stair.',arena:'Cistern',room:5,boss:[42,-19],exit:[42.4,-9],exitName:'Bell-cote stair'},choir:choirStage}},
  {name:'Last Mass',bounty:'stake',goal:5,rank:'Nightmare',arena:'Nave',room:0,boss:[0,-9.7],exit:[9.2,-32],exitName:'Lower crypt',
   hp:1.32,bossHp:1.7,hit:1.35,tempo:1.28,pay:2,drops:4,points:3,odds:[0,0,0,0,80,20],
   rule:'Eliminate all seven guards. Expect reinforcements. Escape into the lower crypt.',
-  buildings:{abbessberg:{name:'Drowned Prime',rule:'Eliminate all seven wardens. Expect reinforcements. Escape up the flood stair.',arena:'Great vault',room:1,boss:[11,-13],exit:[3.4,-28],exitName:'Flood stair'}}}
+  buildings:{abbessberg:{name:'Drowned Prime',rule:'Eliminate all seven wardens. Expect reinforcements. Escape up the flood stair.',arena:'Great vault',room:1,boss:[11,-13],exit:[3.4,-28],exitName:'Flood stair'},choir:choirStage}}
 ]
 export function huntStage(building,level){
  const h=hunts[hunts[level]?level:0]
@@ -74,6 +82,7 @@ export function huntStage(building,level){
 }
 
 export function bountyText(hunt,stats){
- const action=hunt.bounty==='sun'?'Sunlight kill':'Hand stakes'
+ // Each bounty verb names itself; a boolean stat counts as one when it fires.
+ const action={sun:'Sunlight kill',stake:'Hand stakes',bossSlain:'The lord falls'}[hunt.bounty]||'Hand stakes'
  return action+' '+(stats?Math.min(stats[hunt.bounty]||0,hunt.goal)+'/':'× ')+hunt.goal
 }

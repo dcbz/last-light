@@ -1,5 +1,6 @@
 import {choirBoss,hpRatio} from './endgame-boss.js'
-import {cover,seals} from './endgame-arena.js'
+import {cover,seals,entries} from './endgame-arena.js'
+import {huntStage} from './contracts.js'
 import {box,group,std} from './scene.js'
 // The capstone mission (branch endgame). Same dependency surface ritual and
 // vaultRites receive from game.js — plus the world-build hook game.js calls
@@ -15,7 +16,14 @@ const piers=cover.filter(c=>c.kind==='pier')
 // pair at z = -6, index 1 the pair at z = 6, and so on around the ring.
 const rows=[...new Set(piers.map(c=>c.z))].sort((a,b)=>Math.abs(a)-Math.abs(b))
 export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,reshape}){
- const state={required:[],phase:1,escape:false,level:0,count:0,warning:'Grieve breaks the ward',chant:false}
+ // Every field game.js's HUD and the settlement read is declared here, with the
+ // unit the reader expects: chant and castProgress are the telegraph's seconds
+ // and its fraction, progress is the share of the lord's life already spent,
+ // awakened is honest (the choir is awake from the first frame), and required
+ // stays empty so the rite advisories never speak in this hall.
+ const state={required:[],phase:1,escape:false,level:0,count:0,guards:0,hold:0,
+  font:false,bell:false,chant:0,castProgress:0,progress:0,awakened:false,
+  warning:'Grieve breaks the ward',exitName:'Narthex doors'}
  let m=null,boss=null,dead=false
  const taken=[],put=[] // colliders the hall is without, and the ones it gained
  const rub=group(scene),rubble=std(0x6c737c,.78,.92)
@@ -26,6 +34,10 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,r
   targets:[],
   reset(contract){
    dead=false;state.escape=false;state.phase=1;state.count=0
+   state.awakened=true
+   // The plan marker, the escape tip and the settlement read the hall's
+   // own exit name, not the level row's Vesper default.
+   state.exitName=huntStage('choir',state.level).exitName
    boss=enemies[7]
    // game.js re-issues the lord's roster hp on every start, so scaling it
    // here is the whole two-head rule: one number, one source.
@@ -94,6 +106,10 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,r
     else if(x.e==='grieve'){say('The choir grieves — crossfire and stakes',1.8);sound('bell')}
    }
    boss.ward=!dead&&!!m.state.ward
+   // HUD numbers, in the units the panel reads them.
+   state.chant=Math.max(0,m.state.telegraph)
+   state.castProgress=Math.max(0,Math.min(1,1-m.state.telegraph/1.1))
+   state.progress=Math.max(0,Math.min(1,1-boss.hp/boss.maxHp))
    if(boss.hp<=0)this.escaped()
    state.phase=m.state.phase
   },
@@ -102,8 +118,8 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,r
    dead=true;state.escape=true;boss.ward=false
    say('The Ninth Choir falls — reach the transept doors',3);sound('bless')
   },
-  atExit:()=>state.escape,
-  goal:()=>['Silence the choir',[0,-18]],
+  atExit:()=>state.escape&&Math.hypot(hero.x-entries[0][0],hero.z-entries[0][1])<(state.level?1.9:2.45),
+  goal:()=>state.escape?['Reach the '+state.exitName,entries[0]]:['Silence the choir',[0,-18]],
   ring(){return false},
   nearCord(){return false},nearFont(){return false},nearTomb(){return false},
   splash(){},shatter(){},

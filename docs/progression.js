@@ -1,5 +1,5 @@
 import {guns,snares,tools} from './gear.js'
-import {hunts} from './contracts.js'
+import {hunts,huntStage} from './contracts.js'
 
 export const grades=['Issue','White','Green','Blue','Purple','Red']
 export const price=[0,100,250],risk=[0,15,20,25,30,35]
@@ -208,7 +208,9 @@ export function unlocked(h,i,building){return i===0||i===1||i===2&&groundWins(h,
 export function settle(h,load,stats,random=Math.random){
  const score=stats.kills*100+stats.thralls*5+stats.heads*10+(stats.rites||0)*150+
   (stats.bossSlain?400:0)+(stats.escaped?500:0)
- const level=hunts[stats.level]?stats.level:0,hunt=hunts[level]
+ // The stage is the ground's own: payouts stay shared, but a bonus rule that
+ // counts rite work must not be read against a hunt that has no rites.
+ const level=hunts[stats.level]?stats.level:0,hunt=huntStage(stats.building,level)
  // Escaping without dying builds a chain worth 10% per escape, to four.
  const chain=stats.escaped?Math.min(4,h.streak)*.1:0
  const cash=Math.floor(score*(stats.escaped?hunt.pay/4*(1+chain):1/12))

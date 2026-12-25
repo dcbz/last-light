@@ -39,6 +39,39 @@ Nine harnesses green on desktop and `--phone`, including `talent-sim.mjs`
 (7/7) now that the branch carries it; `verify.mjs`'s swap rotation still lands
 on the choir every third cycle with the light field and lamp asserts.
 
+## The field-semantics audit (increment 2, close-out)
+
+The stake misread was not alone. Every stat the capstone path reads was
+re-checked for the unit it is used in, and three more siblings surfaced:
+
+* **`atExit` was a flag, not a door.** ritual.js's rule is
+  `state.escape && flat(hero,gate) < (level?1.9:2.45)`; the capstone copied the
+  shape and dropped the distance, so game.js's frame ended the hunt wherever the
+  hunter stood the instant the lord fell. Fixed, and asserted both ways: mid-hall
+  the hunt keeps running, at the narthex it closes.
+* **The settlement read the wrong row's bounty.** `settle()` took `hunts[level]`
+  raw, so a capstone escape at Nightmare demanded five hand stakes for its bonus
+  drop — rite work the hall does not contain. `settle` now takes
+  `huntStage(stats.building,level)`; payouts are untouched (the overrides carry
+  only geometry and the bonus rule), and the choir's bounty is
+  `bossSlain × 1`, labelled honestly by `bountyText`.
+* **The HUD borrowed Vesper's rooms.** Two advisories keyed off sector and
+  `stats.holes` told a choir hunter to cleanse a font that is not there and to
+  shoot a west wall that cannot break in a sunless hall. Both are now guarded by
+  the rite pack actually existing, and the harness samples `#tip` through a whole
+  fight and fails if either line appears.
+* **The brief and the plan markers lied about geometry.** `hunts[]` had no
+  `choir` override, so `huntStage('choir',n)` fell through to Vesper's arena,
+  exit and boss coordinates — the aerial plan drew the exit at [9.2,-32],
+  hundreds of metres outside the hall. `choirStage` now carries the hall's own
+  `boss`/`exit`/`exitName`/`arena`/`rule`, and every level row is audited: the
+  coordinates must be inside the hall and the payout fields must equal the
+  row's, so the capstone cannot invent its own economy.
+
+Fields left alone on purpose: `ms.count` (0 rites, truthful), `guards`, `bell`,
+`hold`, which the choir has no use for and no read reaches once `required` is
+empty.
+
 ## Graduation record (increment 1, 8e36e7b)
 
 Per the coordinator's rulings: the capstone sits BESIDE the hunt list as a
