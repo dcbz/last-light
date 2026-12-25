@@ -3,6 +3,17 @@
 // gates every ground must pass (texture registration, baked light field,
 // connectivity) and that the boss machine + prep gate behave as designed.
 import assert from 'node:assert/strict'
+
+// docs/test-choir.mjs is a generated build artifact that lives in the deployed
+// surface while it exists, exactly like verify.mjs's test-module.mjs: the duo
+// and shipping blocks rebuild it from game.js and import it, and it is never
+// committed, never linked from index.html, and outside every cache-key sweep
+// because nothing under docs/ except the hashed modules is ever fetched.
+// verify.mjs deletes its artifacts in a finally; this file used to delete
+// them only on the green path, so a failing run left a 1300-line module
+// sitting in the worktree looking like uncommitted WIP. One sweep at exit,
+// green or red.
+process.once('exit',()=>{if(existsSync('docs/test-choir.mjs'))unlinkSync('docs/test-choir.mjs')})
 import {existsSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import * as T from './docs/three.js'
 // scene.js builds its glow texture and touch profile at import.
@@ -367,7 +378,6 @@ function auditGround(scene,name){
  assert(closed>0.7,'the open-mouth control never closed before the drop either')
  for(const thr of g.horde.crowd)if(thr.live)g.horde.drop(thr,'sun')
  g.destroy()
- unlinkSync('docs/test-choir.mjs')
  globalThis.requestAnimationFrame=raf
  console.log('Capstone shipping path proven: registered ground, dais, ward-gated wounds, phase walk I-II-III, geometry rewritten for real and burying what stood under it, extraction only at the narthex, HUD units honest, no borrowed rite advisories, the screen sealing sight as well as path, hall restored on redeploy')
 }
@@ -467,7 +477,6 @@ function auditGround(scene,name){
  for(let i=0;i<40&&!s2.down;i++){ga.hero.set(x0+1,1.65,z0);cycle(4)}
  assert(!s2.down&&s2.hp===60,'the host never raised its partner: '+s2.hp)
  ga.stop();gb.stop();ga.destroy();gb.destroy()
- unlinkSync('docs/test-choir.mjs')
  globalThis.requestAnimationFrame=raf
  console.log('Duo capstone proven through the game modules: scaled lord, one hp stream, both halls rewritten in phase, partner clock in the notice lane, revive set piece ends on its feet')
 }
