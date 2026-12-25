@@ -42,6 +42,25 @@ Nine harnesses green on desktop and `--phone`, including `talent-sim.mjs`
 (7/7) now that the branch carries it; `verify.mjs`'s swap rotation still lands
 on the choir every third cycle with the light field and lamp asserts.
 
+## The reordered half of item 12: before, not just after (92b0b8f)
+
+The coordinator's order described the standing-before/down-after pattern; the
+before-half had been implied rather than run. verify-endgame now ticks the hall
+for four seconds at three percent above the phase II line — lord fighting,
+pinned each tick as the fight loop pins it — and asserts the phase still reads I
+and that the thrall and elder parked under the pier are unharmed, before the
+line crosses and the same spot turns fatal.
+
+The chase left a better fact than the assertion: a surviving elder walks to the
+narthex after the lord falls and takes a hold at the exit, and the held frame
+parks at the struggle branch before the simulation advances at all. That is
+correct shipped behaviour (a player mashes free), but it means a machine-driven
+door walk must empty the roster first, the way the stake path does. The
+shipping-path block now clears the remaining roster with sunlight before the
+extraction assertions, and the file is stable across five back-to-back runs —
+the earlier one-in-a-hall drift was that, not a shipping defect; a candidate
+kill-releases-grip fix was written, reverse-checked, and reverted once the
+struggle branch turned out to cover dead holders on its own.
 ## Item 12 (on main): collapses kill, and the screen blinds
 
 * **A falling pier buries what stood under it.** Every pier the hall takes down is
