@@ -13,7 +13,11 @@ import assert from 'node:assert/strict'
 // them only on the green path, so a failing run left a 1300-line module
 // sitting in the worktree looking like uncommitted WIP. One sweep at exit,
 // green or red.
-process.once('exit',()=>{if(existsSync('docs/test-choir.mjs'))unlinkSync('docs/test-choir.mjs')})
+// A list, not a rename: any harness can drop a generated module into docs/
+// (the choir page today, its siblings tomorrow), and the sweep outlives the
+// name it was written for.
+const generated=['docs/test-choir.mjs','docs/test-module.mjs','docs/test-main.mjs']
+process.once('exit',()=>{for(const f of generated)if(existsSync(f))unlinkSync(f)})
 import {existsSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs'
 import * as T from './docs/three.js'
 // scene.js builds its glow texture and touch profile at import.
