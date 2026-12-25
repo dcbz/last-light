@@ -1,9 +1,24 @@
-# Endgame capstone — design spike (branch `endgame`, prototype only)
+# Endgame capstone — graduated increment 1 (branch `endgame`, NOT merged)
 
-Nothing on this branch ships: `docs/endgame-arena.js` and
-`docs/endgame-boss.js` are new modules no shipped file imports, and
-`verify-endgame.mjs` proves them headlessly. The rule for graduation is in
-§6 — it needs the coordinator's ruling, and until then main is untouched.
+Per the coordinator's rulings: the capstone sits BESIDE the hunt list as a
+fourth table entry gated on a level 3 clear on every ground; gear loss uses
+the normal rates behind the prep gate; phase III's screen drop is the duo
+revive set piece. Increment 1 registered the building (layout catalog + the
+`choir` branch in scene.js's dispatch, split into a data-only module and a
+renderer so layout never drags the scene chain into harness stubs), drew
+the capstone contract (no rites, lord 6, coven's elder mask extended), and
+put the prep gate at the brief screen naming every shortfall (progression
+`slots`/`worn` read through `stash.profile()`). `docs/endgame-mission.js`
+is the boss glue, shaped exactly like ritual/vault-rites to game.js, whose
+shipped diff is now four guarded lines (ternary, seats arg, replica damage
+guard, and a test-only `invulnerable` setter the shipped code never
+touches). verify-endgame drives a FULL fight through the real game module —
+ward blocks straight wounds, grieve windows let stakes and volleys land,
+phases walk I-II-III, extraction opens on the kill — and verify.mjs's
+twenty-switch rotation lands on the sixth ground every third cycle with its
+light field and lamp budget asserted. Main untouched; the merge awaits the
+ruling on the finished fight. Prototype-era wording below kept for the
+mechanics tables; §6's sketch is now the shipped shape.
 
 ## 1. What makes it distinct
 
