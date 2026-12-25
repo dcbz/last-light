@@ -326,5 +326,19 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.deepEqual(vv.flags(),[1,0,0],'the canoness bit drifted off casketDone')
  assert.deepEqual(vv.keys(),['casketDone','wheel','supplied'],'abbessberg rite keys drifted')
  useBuilding('vesper')
- console.log('Guest HUD mirror proven: counts and ms bits decode both ways, old wires stay kills-only, the mirror costs under 140 bytes a frame, and both grounds emit bits in contract order')
+ // The attribution floor the owner ruled: a guest landing (mirroring) the
+ // same counts must bank no less than the host at settle, per-player.
+ const {hunter,settle}=await import('./docs/progression.js')
+ const {kit}=await import('./docs/gear.js')
+ const load={...kit(0),tool:1,trap:1}
+ const rand=(()=>{let s=7;return()=>((s=Math.imul(1664525,s)+1013904223>>>0)>>>0)/4294967296})()
+ const hs={kills:8,thralls:40,heads:9,rites:3,bossSlain:true,escaped:true,level:1,sun:2,stake:5,building:'vesper',focus:0}
+ const g=readMirror({stats:hs,time:5,ms:[1,1,1,1,1,1]})
+ const gs={...hs,kills:g.kills,thralls:g.thralls,heads:g.heads,sun:g.sun,
+  rites:g.flags.reduce((x,y)=>x+y,0),bossSlain:g.bossSlain}
+ const a=hunter(),bb=hunter()
+ const ha=settle(a,load,hs,rand),hb=settle(bb,load,gs,rand)
+ assert(hb.cash>=ha.cash&&hb.points>=ha.points,
+  'the guest seat banked less than the host for the same counts: '+ha.cash+'/'+ha.points+' vs '+hb.cash+'/'+hb.points)
+ console.log('Guest HUD mirror proven: counts and ms bits decode both ways, old wires stay kills-only, the mirror costs under 140 bytes a frame, both grounds emit bits in contract order, and settle honors the per-seat attribution floor')
 }
