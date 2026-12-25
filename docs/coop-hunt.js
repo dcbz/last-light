@@ -14,12 +14,15 @@ const RATE=1/15,SPEED=3.4,FIRE_CD=.55,REACH=22,CONE=.94
 // game time for a rejoin, then the seat is expelled from the hunt.
 const HOLD=20
 // Mirror of the host's hunt facts for a replica tab (item 3): the snapshot's
-// stats{} and ms[] decoded into plain values. ms = [bossSlain, escape,
-// awakened, ...one bit per rite in contract order]. An old snapshot without
-// the fields decodes to today's thin mirror, so mixed tab versions still run.
+// stats{}, ms[] and cred{} decoded into plain values. ms = [bossSlain, escape,
+// awakened, ...one bit per rite in contract order]. stats{} is the HOST seat's
+// own line (for partner display); cred{} is this seat's kill-class account,
+// tallied by the authority at host-side resolution (per-seat credit rule).
+// An old snapshot without the fields decodes to the kills-only mirror.
 export function readMirror(s){
  const st=s.stats||{}
  return {kills:st.kills,thralls:st.thralls,heads:st.heads,sun:st.sun,
+  cred:s.cred||null,
   bossSlain:!!(s.ms&&s.ms[0]),escape:!!(s.ms&&s.ms[1]),awake:!!(s.ms&&s.ms[2]),
   flags:s.ms?s.ms.slice(3):null}
 }
@@ -72,7 +75,8 @@ export function huntDriver(){
   announce(c,sealed){if(this.active()&&link.host())link.session().deploy({contract:c,sealed})},
   start(c){
    if(!this.active())return
-   if(link.host()){host={rx:null,s2:{x:14,z:14,yaw:0,hp:100,down:false,rev:0,lost:0,seatMsg:0,expelled:0},cd:0};this.wire()}
+   if(link.host()){host={rx:null,s2:{x:14,z:14,yaw:0,hp:100,down:false,rev:0,lost:0,seatMsg:0,expelled:0},
+    cd:0,cred:{kills:0,thralls:0,heads:0,sun:0}};this.wire()}
    else if(deployHook){contract=c;deployHook(false)}
   },
   end(){host=null;guest=null;if(figure)figure.removeFromParent(),figure=null
@@ -151,7 +155,18 @@ export function huntDriver(){
       if(d<bd&&d>1&&(dx/d*az-dz/d*ax)**2+(dx/d*ax+dz/d*az)**2>0&&
        (dx/d*ax+dz/d*az)>CONE){best=m;bd=d}
      }
-     if(best?.e)w.horde.drop(best.e,'hit')
+     if(best?.e){
+      // Per-seat credit (owner rule): this drop is the guest's kill, so its
+      // score events move from the host's counters to the seat-two bucket.
+      // The drop path increments synchronously (thralls.js onKill), so the
+      // delta around the call is exactly this shot; the host's own totals
+      // never move with the partner's play, and an idle seat banks nothing.
+      const s0=w.stats(),b=[s0.thralls,s0.kills,s0.heads,s0.sun]
+      w.horde.drop(best.e,'hit')
+      const c=host.cred
+      c.thralls+=s0.thralls-b[0];c.kills+=s0.kills-b[1];c.heads+=s0.heads-b[2];c.sun+=s0.sun-b[3]
+      s0.thralls=b[0];s0.kills=b[1];s0.heads=b[2];s0.sun=b[3]
+     }
      if(best?.rite)w.shatterRite(best.rite)
      host.rx.fire=false
     }
@@ -163,7 +178,7 @@ export function huntDriver(){
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2])]),
       boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
-      stats:snap.stats,ms:snap.ms},t)
+      stats:snap.stats,ms:snap.ms,cred:host.cred},t)
     }
    }else{
     if(!guest)guest={seen:new Set(),last:-9}

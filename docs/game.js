@@ -1111,7 +1111,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  stride.tick(dt,x,z,yaw,!!(keys[binds.sprint]||move.sprint),aiming,!vr&&pref.motion)
  }else if(gameOver){
  gameOver-=dt;if(!cleared)hero.y=Math.max(floorY(hero.x,hero.z)+.34,hero.y-2.5*dt)
- if(gameOver<=0){stop();finish(stats);return}
+ if(gameOver<=0){stop();finish(huntlink&&huntlink.replica&&huntlink.cred
+  ?{...stats,kills:huntlink.cred.kills,thralls:huntlink.cred.thralls,heads:huntlink.cred.heads,sun:huntlink.cred.sun}
+  :stats);return}
  }
  weaponMotion.tick(dt,stride.moving,stride.sprint,x)
  ads+=((aiming&&reload<=0&&swapTime<=0?1:0)-ads)*(1-Math.exp(-dt*18))
@@ -1343,11 +1345,15 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    for(const [id,x,z] of s.rows){const e=horde.crowd[id];if(e){e.g.position.x=x;e.g.position.z=z}}
    // Fuller guest HUD (item 3): counts and mission facts ride readMirror so
    // a tab that predates ms[] simply keeps the old kills-only mirror.
+   // Display keeps the host aggregates (hunt progress reads stats.kills);
+   // the seat's own account rides huntlink.cred and lands only where the
+   // hunt settles — per-seat credit without lying about the partner's board.
    const m=readMirror(s)
    stats.kills=m.kills
    if(m.thralls!==undefined)stats.thralls=m.thralls
    if(m.heads!==undefined)stats.heads=m.heads
    if(m.sun!==undefined)stats.sun=m.sun
+   if(m.cred)huntlink.cred=m.cred
    stats.bossSlain=m.bossSlain||stats.bossSlain
    if(m.flags&&mission.state.required){
     const keys=mission.keys()

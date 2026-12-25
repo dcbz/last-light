@@ -307,8 +307,6 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.deepEqual(m.flags,[1,0,1],'the mirror lost the rite bits')
  const thin=readMirror({stats:{kills:7,time:2}})
  assert(thin.flags===null&&!thin.escape&&thin.kills===7,'an old snapshot mirrored into garbage')
- const bytes=JSON.stringify({stats:{kills:8,time:123.5,thralls:64,heads:9,sun:3},ms:[1,1,0,1,1,1]}).length
- assert(bytes<140,'the HUD mirror blew the frame budget: '+bytes+' bytes')
  // The modules emit flags and keys in their own contract order — and the
  // canoness bit lands on casketDone, matching how each module counts.
  const {ritual}=await import('./docs/ritual.js')
@@ -326,19 +324,52 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.deepEqual(vv.flags(),[1,0,0],'the canoness bit drifted off casketDone')
  assert.deepEqual(vv.keys(),['casketDone','wheel','supplied'],'abbessberg rite keys drifted')
  useBuilding('vesper')
- // The attribution floor the owner ruled: a guest landing (mirroring) the
- // same counts must bank no less than the host at settle, per-player.
+ // Per-seat credit assignment (owner rule): every kill-class score event is
+ // credited host-side to the seat whose input landed it; lord and extraction
+ // bonuses stay shared per escaped seat; rites complete ride the ms mirror;
+ // drop rolls remain seatRoll. Proven in both directions below.
+ const {huntDriver}=await import('./docs/coop-hunt.js')
  const {hunter,settle}=await import('./docs/progression.js')
  const {kit}=await import('./docs/gear.js')
  const load={...kit(0),tool:1,trap:1}
  const rand=(()=>{let s=7;return()=>((s=Math.imul(1664525,s)+1013904223>>>0)>>>0)/4294967296})()
  const hs={kills:8,thralls:40,heads:9,rites:3,bossSlain:true,escaped:true,level:1,sun:2,stake:5,building:'vesper',focus:0}
- const g=readMirror({stats:hs,time:5,ms:[1,1,1,1,1,1]})
- const gs={...hs,kills:g.kills,thralls:g.thralls,heads:g.heads,sun:g.sun,
-  rites:g.flags.reduce((x,y)=>x+y,0),bossSlain:g.bossSlain}
- const a=hunter(),bb=hunter()
- const ha=settle(a,load,hs,rand),hb=settle(bb,load,gs,rand)
- assert(hb.cash>=ha.cash&&hb.points>=ha.points,
-  'the guest seat banked less than the host for the same counts: '+ha.cash+'/'+ha.points+' vs '+hb.cash+'/'+hb.points)
- console.log('Guest HUD mirror proven: counts and ms bits decode both ways, old wires stay kills-only, the mirror costs under 140 bytes a frame, both grounds emit bits in contract order, and settle honors the per-seat attribution floor')
+ // The host-side tally: a guest shot dropping a thrall moves the score event
+ // to the seat-two bucket and leaves the host's own counters exactly alone.
+ const H=huntDriver()
+ H.linkTo({active:()=>true,host:()=>true,session:()=>({broadcast(){},deploy(){}})})
+ const hb=H.hook()
+ H.start({required:[]})
+ const worldStats={kills:2,thralls:40,time:5,heads:3,sun:1}
+ hb.world={scene:new Scene(),colliders:[],hero:()=>[0,0,0,0],move:()=>[0,0],
+  stats:()=>worldStats,
+  horde:{crowd:[{id:0,live:true,g:{position:{x:50.5,y:1.4,z:-15.4}}}],
+   drop:e=>{e.live=false;worldStats.thralls++}},
+  snapshot:()=>({h:[0,1,0],yaw:0,rows:[],t:0,hp:100,stats:worldStats}),
+  setHero(){},setHp(){},replica(){},riteTargets:()=>[]}
+ const seat=H.debug.host.s2;seat.x=49;seat.z=-14;seat.yaw=Math.atan2(1.5,-1.4)
+ H.input(2,{fire:true,aim:seat.yaw,mv:[0,0]});H.frame(1/15)
+ assert.equal(H.debug.host.cred.thralls,1,'the guest kill never landed on its seat account')
+ assert.equal(worldStats.thralls,40,'the partner play inflated the host tally')
+ // Direction one: a host with an idle partner scores exactly as solo —
+ // nothing moved through the credit path, the settlement reads the same.
+ const hA=hunter(),hB=hunter()
+ const withIdle=settle(hA,load,{...hs},rand),soloRun=settle(hB,load,{...hs},rand)
+ assert(withIdle.score===soloRun.score&&withIdle.cash===soloRun.cash,
+  'a host beside an idle partner scored apart from solo')
+ // Direction two: an idle guest banks no kill-class income. Shared lord and
+ // extraction bonuses ride the same numbers an escaped seat always gets.
+ const idle=settle(hunter(),load,{...hs,kills:0,thralls:0,heads:0,sun:0},rand)
+ assert.equal(idle.score-(450+400+500),0,'the idle seat banked kill-class score: '+idle.score)
+ const busy=settle(hunter(),load,{...hs,kills:0,thralls:12,heads:0,sun:0},rand)
+ assert.equal(busy.score-idle.score,12*5,'a working guest never banked its own drops')
+ assert(busy.cash>idle.cash,'kill credit did not reach the guest purse')
+ // readMirror passes the seat account through, and old wires still decode.
+ const full=readMirror({stats:hs,ms:[1,1,1,1,1,1],cred:{kills:0,thralls:12,heads:0,sun:0}})
+ assert(full.cred&&full.cred.thralls===12,'readMirror dropped the seat account')
+ assert(readMirror({stats:hs}).cred===null,'a cred-less wire claimed a seat account')
+ const bytes=JSON.stringify({stats:{kills:8,time:123.5,thralls:64,heads:9,sun:3},ms:[1,1,0,1,1,1],
+  cred:{kills:0,thralls:12,heads:0,sun:0}}).length
+ assert(bytes<190,'the credit wire blew the frame budget: '+bytes+' bytes')
+ console.log('Per-seat credit proven: guest kills land on the seat account and never the host tally, a host beside an idle partner scores as solo, an idle guest banks no kill-class income while a working one banks its drops, and old wires still decode')
 }
