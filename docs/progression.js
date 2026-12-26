@@ -22,7 +22,7 @@ export const talents=[
 // rung needs k copies of its number, which is what makes the line a tail
 // rather than a wall. Effect values sit deliberately below the cheapest
 // frozen talent on the same channel — this line tops up a maxed build, it
-// never outsells one (talent-sim check eight audits that).
+// never outsells one (talent-sim check nine audits that).
 export const marks=[
  {name:'Salt routes',line:0,need:1, desc:'Hand stakes heal 2 more per rank'},
  {name:'Warded steps',line:0,need:6, desc:'Take 2% less damage per rank'},
@@ -34,7 +34,7 @@ export const marks=[
 // Ground Nightmare clears, capstone deliberately excluded: the two columns
 // answer to different records, or one hunt would sell you two marks.
 const nights=h=>Object.entries(h.wins).reduce((a,[b,w])=>a+(b==='choir'?0:(w[2]||0)),0)
-const choirs=h=>(h.wins.choir||[])[2]||0
+const choirs=h=>(h.wins.choir||[]).reduce((a,n)=>a+n,0)
 // The record each column stands on: Nightmare hunts, or choir silences.
 export const markRecord=(h,line)=>line?choirs(h):nights(h)
 // Per-rank strength of a mark: heal, armour, reload, swap, struggle, wind.
@@ -133,10 +133,8 @@ export function hunter(data={}){
   h.spec=[0,1,2].map(i=>data.spec?.[i]===0||data.spec?.[i]===1?data.spec[i]:-1)
   h.specRanks=[0,1,2].map(i=>Math.min(3,count(data.specRanks?.[i])))
   for(const i of[0,1,2])if(h.spec[i]<0)h.specRanks[i]=0
- // The long hunt's marks ride the same sanitiser as the spec fields:
- // out-of-range ranks fall back, and a save that predates the line keeps
- // every bonus it ever had — the mark terms in bonuses() are additive zeros.
- if(Array.isArray(data.marks))h.marks=data.marks.map(n=>Math.min(3,count(n))).slice(0,6)
+  // Always fill every slot, even if an older save has a shorter array.
+  if(Array.isArray(data.marks))h.marks=marks.map((_,i)=>Math.min(3,count(data.marks[i])))
   h.serial=Math.max(1,count(data.serial))
   for(const p of Object.values(data.gear||{})){
    if(!valid(p)||!count(p.key)||p.key<100||p.key%100!==code(p.id,p.t))continue

@@ -13,10 +13,12 @@ const page=readFileSync('docs/index.html','utf8')
 // player stray text, and a second module tag loads main.js twice against the
 // same canvas — neither of which any browserless harness would ever notice.
 const faults=[]
-if(/^<<<<<<<|^=======|^>>>>>>>$/m.test(page))faults.push('unresolved conflict markers')
-const tags=(page.match(/<script[^>]*src="main\.js/g)||[]).length
+if(/^(?:<<<<<<<|=======|>>>>>>>)(?: |$)/m.test(page))faults.push('unresolved conflict markers')
+const tags=(page.match(/<script\b[^>]*\bsrc\s*=\s*["'](?:\.\/)?main\.js(?=[?"'#])/gi)||[]).length
 if(tags!==1)faults.push(tags+' main.js module tags')
-const maps=(page.match(/<script type="importmap">/g)||[]).length
+if(!/<script type="module" src="main\.js[^"]*"><\/script>/.test(page))faults.push('missing main.js module entry')
+if(!/id="coop"/.test(page))faults.push('missing co-op roster')
+const maps=(page.match(/<script\b[^>]*\btype\s*=\s*["']importmap["']/gi)||[]).length
 if(maps!==1)faults.push(maps+' importmaps')
 if(faults.length)throw Error('docs/index.html is not a clean page: '+faults.join(', '))
 const updated=page.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/,'')

@@ -5,20 +5,23 @@ import {lines} from './ambush.js'
 import {bloodEffects} from './blood.js'
 import {profile,inputCode,keyName} from './controls.js'
 import {solidBox,hitSolid} from './solids.js'
-import {rollContract,lords,rites,hunts,bountyText} from './contracts.js'
+import {rollContract,lords,rites,hunts,huntStage,bountyText} from './contracts.js'
 import {movement} from './movement.js'
 import {shove} from './shove.js'
 import {thralls} from './thralls.js'
 import {ritual} from './ritual.js'
+import {graveRites} from './grave-rites.js'
+import {entryYaw as graveYaw} from './graveyard.js'
 import {vaultRites} from './vault-rites.js'
 import {capstone} from './endgame-mission.js'
 import {grapple} from './grapple.js'
 import {execution,duration} from './finish.js'
 import {diagram} from './plan.js'
-import {annex,floorY,heightAboveFloor,inside,spawns,sector,names,lightPath,inLight,useBuilding,currentMap,extent,navclip} from './layout.js'
+import {annex,floorY,heightAboveFloor,inside,spawns,entries,sector,names,lightPath,inLight,useBuilding,currentMap,extent,navclip} from './layout.js'
 import {track,disposeWorld} from './gl.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
+import {entryYaw as vaultYaw,greatAisle} from './abbessberg.js'
 import {readMirror} from './coop-hunt.js'
 import {handling,effects} from './handling.js'
 import {film} from './film.js'
@@ -333,7 +336,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  // The rite hardware answers to either living seat (co-op polish item 1):
  // `ally` above is one accessor, shared with the horde, so both agree.
- const mission=(builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,reshape,wound,restore(cache=false){
+ const mission=(builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,wound,restore(cache=false){
   if(cache)gear.resupply()
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
@@ -419,7 +422,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(!playing)return
   stop()
   const ms=mission.state
-  $('#checklist').textContent=ms.required.map(id=>(ms[id]?'✓ ':'◇ ')+rites[id].label).join('   ·   ')+'   /   '+(ms.awakened?monsters[7].kind:'Lord unknown')
+  const flags=mission.flags?.()||[]
+  const checklist=ms.required.map((id,i)=>(flags[i]?'✓ ':'◇ ')+rites[id].label)
+  $('#checklist').textContent=[...checklist,ms.awakened?monsters[7].kind:'Lord unknown'].join('   /   ')
   $('#checklist').textContent+='  /  '+operation.rank+' · '+bountyText(operation,stats)+' · Exit via '+operation.exitName
   $('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state,gear});onPause()
  }
@@ -446,6 +451,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  fx.reset();blood.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
  streak=streakUntil=0;markerCell=-1
  stats={escaped:false,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};useAct=0;hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
+ if(builtAs==='abbessberg'||builtAs==='graveyard'){
+  const door=entries.findIndex(([x,z])=>x===entry[0]&&z===entry[1])
+  yaw=(builtAs==='graveyard'?graveYaw:vaultYaw)[door]??yaw
+  if(builtAs==='graveyard'||door===greatAisle)pitch=.13
+ }
  cleared=gameOver=false;loadout=kit(load);guns=armory(loadout);bonuses=load.bonuses||{};gear.reset(loadout.tool,bonuses.duration)
  for(const [i,item] of arsenal.entries()){
   item.fitAttachment(loadout.modified&&loadout.primary===i)
@@ -466,13 +476,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const contract=load.contract||rollContract(mission.state.required?mission.state:null,Math.random,builtAs,huntlink?1:0)
  stats.focus=load.focus??0
  stats.level=hunts[contract.level]?contract.level:0
- operation=hunts[stats.level];shield=nextDraw=0;revive=bonuses.revive||0
+ operation=huntStage(builtAs,stats.level);shield=nextDraw=0;revive=bonuses.revive||0
  monsters[7].g.visible=false
  if(monsters[7].flock)monsters[7].flock.cloud.visible=false
  monsters[7]=bosses[contract.lord]??=makeEnemy(7,contract.lord)
  const lord=lords[contract.lord]
  for(let [i,e] of monsters.entries()){
- let [x,z]=i===7?operation.boss:spawns[i];e.g.position.set(x,0,z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
+ let [x,z]=i===7?operation.boss:spawns[i];e.g.position.set(x,floorY(x,z),z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
  const elder=i===3||i===7,maxHp=Math.round(i===7?lord.hp*operation.bossHp:(elder?145:100)*operation.hp)
  Object.assign(e,{hp:maxHp,maxHp,kind:i===7?lord.name:elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
@@ -620,14 +630,14 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   test(center.x,center.y,center.z,half.x,half.y,half.z,null)
   if(best<old)part=a
  }
- for(const [k,low,high] of [['x',-10,55],['z',-37,15.5],['y',-4.5,14]]){
+ for(const [k,low,high] of [['x',-10,55],['z',-37,15.5],['y',builtAs==='graveyard'?-5:-4.5,14]]){
  let t=((aimDir[k]>0?high:low)-origin[k])/aimDir[k]
  if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);wood=false}
  }
  // Intersect the stepped floor on each flight and the level landings.
  // Aiming down must not leave a shot or a long trail below the paving.
  if(aimDir.y<.53){
-  const ground=[0,-4.5,5.04]
+  const ground=builtAs==='graveyard'?[0,-5]:[0,-4.5,5.04]
   if(Math.abs(aimDir.y)>.0001)for(const y of ground){
    const t=(y-origin.y)/aimDir.y
    if(t<=0||t>=best)continue
@@ -635,7 +645,15 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(floorY(pt.x,pt.z)!==y)continue
    best=t;target=part=null;normal.set(0,1,0);wood=false
   }
-  for(const [slope,start,low,minZ,maxZ] of [[.525,19,0,9.3,13.7],[.45,18,-4.5,-34,-30]]){
+  if(builtAs==='graveyard'){
+   const t=(origin.y-(origin.z+7)*.5)/(.5*aimDir.z-aimDir.y)
+   if(t>0&&t<best){
+    ray.at(t,pt)
+    if(inside(pt.x,pt.z)&&annex(pt.x,pt.z)){
+     best=t;target=part=null;normal.set(0,1,-.5).normalize();wood=false
+    }
+   }
+  }else for(const [slope,start,low,minZ,maxZ] of [[.525,19,0,9.3,13.7],[.45,18,-4.5,-34,-30]]){
    const t=(origin.y-low-(origin.x-start)*slope)/(aimDir.x*slope-aimDir.y)
    if(!(t>0&&t<best))continue
    ray.at(t,pt)
@@ -941,9 +959,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   sound('weather',area)
   lastSector=area
  }
- writeHud('#area',({tower:'Bell tower',vault:'Lower crypt'})[annex(hero.x,hero.z)]||names[area])
+ writeHud('#area',({tower:'Bell tower',vault:'Lower crypt',stair:'Mausoleum stairs'})[annex(hero.x,hero.z)]||names[area])
  const [objective,destination]=mission.goal(),ms=mission.state
- $('#revelation').hidden=stats.time>7||ms.count>0||damageTime>0||stats.shots>0
+ $('#revelation').hidden=!ms.required.length||stats.time>7||ms.count>0||damageTime>0||stats.shots>0
  if(ms.awakened)stats.boss=monsters[7].kind
  const waypoint=guide(destination)
  writeHud('#objective',objective)
@@ -967,7 +985,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  const defending=mission.nearTomb()
  $('#rite').hidden=!mission.nearFont()&&!defending
- writeHud('#riteName',defending?'Consecrating the tomb':'Restoring the font')
+ writeHud('#riteName',defending?(builtAs==='graveyard'?'Keeping vigil':'Consecrating the tomb'):'Restoring the font')
  $('#riteBar').style.width=100*(defending?ms.hold:ms.progress)+'%'
 
  writeHud('#hp',shield?hp+' +'+shield:hp);$('.meter div').style.width=hp+'%';writeHud('#remaining',ms.escape?horde.alive:8-stats.kills)
@@ -990,7 +1008,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   $('#crouch').setAttribute('aria-pressed',String(stride.low||stride.sliding))
   $('#push').setAttribute('aria-disabled',String(!push.ready||stab>0))
   writeHud('#water','Water '+flasks)
-  writeHud('#stake',!ready&&mission.nearCord()?'Pull':!ready&&horde.near?'Jab':'Stake')
+  writeHud('#stake',!ready&&mission.nearCord()?(builtAs==='abbessberg'?'Turn':'Pull'):!ready&&horde.near?'Jab':'Stake')
   $('#stake').setAttribute('aria-pressed',String(!!ready))
  }else writeHud('#stance',stride.sliding?'SLIDING':stride.low?'CROUCHED  ·  '+key('crouch')+' TO STAND':(stride.latched?'SPRINT ON  ':'')+(stride.canSlide?key('crouch')+'  /  SLIDE':''))
  writeHud('#traps',(touch?'':key('trap')+'  /  ')+snares[loadout.trap].name.toUpperCase()+' × '+trapCount+(touch?'':'     '+key('water')+'  /  HOLY WATER × '+flasks))
@@ -1017,7 +1035,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  let hint=''
  const alert=hunters.alertLevel()
  if(ready&&!stab)hint=touch?'Tap Stake to finish':key('stake')+'   Stake  ·  Restore '+(15+(bonuses.heal||0))+' health'
- else if(ms.chant>0)hint=boss.ward?ms.warning+'  ·  Save your flask':ms.warning+' or interrupt with holy water'
+ else if(ms.chant>0)hint=!ms.required.length?ms.warning:boss.ward?ms.warning+'  ·  Save your flask':ms.warning+' or interrupt with holy water'
+ else if(mission.nearCord()&&builtAs==='abbessberg')hint=touch?'Tap Turn to open the sluice':key('stake')+'   Turn the sluice wheel'
  else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':key('stake')+'   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
  else if(danger?.hp>0)hint='Incoming dive  ·  Sidestep'
@@ -1029,13 +1048,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  else if(!ammo[weaponId])hint='Empty · switch weapons'
  else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?walkKeys()+'  Move    ·    '+key('primary')+' / '+key('secondary')+'  Weapons    ·    '+key('trap')+'  Trap':key('aim')+' to aim  ·  Drag to look  ·  '+walkKeys()+' to move'
  else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the '+(ms.exitName||operation.exitName).toLowerCase()
- else if(ms.count===3&&!ms.awakened)hint=ms.guards?'Hunt the remaining guards':'Enter the '+operation.arena.toLowerCase()
+ else if(ms.count===ms.required.length&&!ms.awakened)hint=ms.guards?'Hunt the remaining guards':'Enter the '+operation.arena.toLowerCase()
  // The two advisories below speak for rite sites: a hall with no rite pack
  // (the capstone) must not be told to cleanse a font or breach a wall.
- else if(ms.required.length&&!ms.font&&area===1)hint='Hold the tree or cleanse it with holy water'
+ else if(builtAs==='vesper'&&!ms.font&&area===1)hint='Hold the tree or cleanse it with holy water'
  else if(ms.bell&&!ms.font)hint='Blue lamps mark the cloister doors'
  else if(flasks===4&&stats.time<10)hint=touch?'Tap Water to scatter bats':key('water')+'  ·  Throw holy water at bats or vampires'
- else if(ms.required.length&&!stats.holes&&area===0&&stats.time<15)hint='Shoot the west wall as they pass'
+ else if(builtAs==='vesper'&&!stats.holes&&area===0&&stats.time<15)hint='Shoot the west wall as they pass'
  else if(ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':key('reload')+'   Reload'
  if($('#tip').textContent!==hint)$('#tip').textContent=hint
  }
@@ -1106,6 +1125,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(messageTime>0&&(messageTime-=dt)<=0)$('#notice').textContent=''
  if(reload>0&&(reload-=dt)<=0){let n=Math.min(reserve[weaponId],guns[weaponId].cap-ammo[weaponId]);ammo[weaponId]+=n;reserve[weaponId]-=n;reload=0}
  let x=+!!keys[binds.right]-!!keys[binds.left]+move.x,z=+!!keys[binds.back]-!!keys[binds.forward]+move.z
+ if(huntlink?.replica){
+  const blocked=gameOver||victim||grip.enemy
+  huntlink.axes=blocked?[0,0]:[x,z]
+ }
  if(!gameOver&&!victim&&!grip.enemy){
  yaw+=dt*1.7*(+!!keys[binds.lookLeft]-!!keys[binds.lookRight]);pitch=clamp(pitch+dt*1.3*(+!!keys[binds.lookUp]-!!keys[binds.lookDown]),-1.557,1.557)
  stride.tick(dt,x,z,yaw,!!(keys[binds.sprint]||move.sprint),aiming,!vr&&pref.motion)
@@ -1144,7 +1167,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  arsenal[2].pump=Math.max(0,arsenal[2].pump-dt)
  if(!gameOver){
   gear.tick(worldDt);hunters.update(worldDt);mission.tick(worldDt,stats.time);stats.rites=mission.state.count
-  if(mission.atExit()&&!victim&&!grip.enemy){
+  if(!huntlink?.replica&&mission.atExit()&&!victim&&!grip.enemy){
    stats.escaped=cleared=true;gameOver=1.1;sound('bless');say('Extracted')
   }
  }
@@ -1226,8 +1249,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(vr){
   const [label,destination]=mission.goal(),p=guide(destination)
   const angle=Math.atan2(p.x-hero.x,hero.z-p.z)+yaw
-  const order=Math.floor(stats.time/3)
-  const briefing=order<3?'0'+(order+1)+' / 03    '+rites[mission.state.required[order]].label:''
+  const order=Math.floor(stats.time/3),pack=mission.state.required
+  const briefing=order<pack.length?'0'+(order+1)+' / 0'+pack.length+'    '+rites[pack[order]].label:''
   const notice=grip.enemy?'Hold A to struggle  ·  '+Math.round(grip.effort*100)+'%':
    !$('#boss').hidden?$('#bossName').textContent:$('#notice').textContent||briefing
   const status='HP '+hp+(shield?' +'+shield:'')+'   /   '+guns[weaponId].name+'  '+ammo[weaponId]+' | '+reserve[weaponId]+'   /   Water '+flasks+'   /   Gear '+gear.charges+'   /   Traps '+trapCount
@@ -1316,8 +1339,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(huntlink)huntlink.world={
   scene,colliders,horde,stats:()=>stats,
   hero:()=>[hero.x,hero.y,hero.z,yaw],
-  setHero:(x,z,y)=>{hero.x=x;hero.z=z;yaw=y},
-  move:()=>[move.x,move.z],
+  setHero:(x,z)=>{hero.x=x;hero.z=z},
+  move:()=>huntlink.axes??[0,0],moveBy,
+  visible:(seat,to)=>hunters.visible(new V(seat.x,floorY(seat.x,seat.z)+1.65,seat.z),to),
   toast:(m,t)=>say(m,t),
   hp:()=>hp,setHp:v=>{hp=v},
   snapshot(){
@@ -1333,6 +1357,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
     stats:{kills:stats.kills,time:stats.time,thralls:stats.thralls,heads:stats.heads,sun:stats.sun},
     boss:[monsters[7].hp,monsters[7].maxHp],
+    result:gameOver?{escaped:stats.escaped,bossSlain:!!stats.bossSlain,rites:stats.rites,boss:stats.boss}:null,
     ms:mission.flags&&mission.state.required&&[Number(!!stats.bossSlain),Number(!!mission.state.escape),
       Number(!!mission.state.awakened),...mission.flags()]}
   },
@@ -1358,8 +1383,24 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(m.flags&&mission.state.required){
     const keys=mission.keys()
     for(let i=0;i<keys.length;i++)mission.state[keys[i]]=!!m.flags[i]
+    mission.state.count=m.flags.filter(Boolean).length
+    // Run the same reveal and exit effects when the host finishes a rite
+    // outside the guest's room. Assigning the flags alone leaves a sealed lord.
+    if(m.awake&&!mission.state.awakened)mission.wake()
+    if(m.escape&&!mission.state.escape)mission.escaped()
     mission.state.escape=m.escape
     mission.state.awakened=m.awake
+    if(!m.awake||m.bossSlain){
+     monsters[7].sealed=!m.awake
+     monsters[7].g.visible=false
+    }
+   }
+   // A downed guest waits for revival. Only the host's death or extraction
+   // settles the shared hunt, including on grounds without a rite mirror.
+   if(s.result&&!gameOver){
+    Object.assign(stats,s.result)
+    cleared=stats.escaped
+    gameOver=cleared?1.1:.78
    }
    if(s.boss){const e=monsters[7];e.maxHp=s.boss[1];e.hp=s.boss[0]}
   },

@@ -11,6 +11,7 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
  // The last two powers are anchored at the start of a cast. A phase
  // change can move the body, but never moves an attack already in flight.
  function exposure(){
+  if(state.lord===5)return flat(hero,mark)<reach
   if(flat(hero,mark)>reach)return false
   if(state.lord===4)return hero.y-floorY(hero.x,hero.z)>1.3
   center.copy(mark);center.y+=1.42
@@ -28,7 +29,7 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   castPhase=phase
   after=0
   state.chant=e.chant=span
-  reach=lord===4?4.8+.8*phase:13
+  reach=lord===5?3.1:lord===4?4.8+.8*phase:13
   mark.copy(lord===1||lord>=3&&lord!==5?e.g.position:hero)
   mark.y=floorY(mark.x,mark.z)
   axis.subVectors(hero,e.g.position).setY(0).normalize()
@@ -97,7 +98,7 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
    else say('Blades evaded',1)
   }else if(lord===5){
    // The Abbess drowns the ground you stand on; low water still finds you.
-   if(flat(hero,mark)<3.1)damage(e,20+phase*4)
+   if(exposed)damage(e,20+phase*4)
    if(phase>1)horde.brood(sector(hero.x,hero.z),phase)
   }else if(flat(hero,mark)<2.1)damage(e,26)
   // A fresh tell locks each follow-up to a new position. The Warden
@@ -129,7 +130,7 @@ export function duel({scene,hero,horde,hunters,sound,say,damage,burst,fx},state,
   }
   if(state.chant&&state.lord>=3){
    exposed=exposure()
-   state.warning=exposed?lords[state.lord].warning:state.lord===3?'Hidden from siphon':'Clear of blades'
+   state.warning=exposed?lords[state.lord].warning:state.lord===5?'Clear of the flood':state.lord===3?'Hidden from siphon':'Clear of blades'
   }
   e.chant=castPhase===state.phase?state.chant:0
   state.castProgress=state.chant?1-state.chant/span:0

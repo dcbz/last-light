@@ -2113,6 +2113,23 @@ for(const hz of [30,60,120]){
  assert.deepEqual(g.walkable,layout)
  console.log('Sealed orders, live quarry, sun breaches, relic transport, blood tithe and layout resets passed')
 }
+// A duo must finish all four rites. Entering at three must neither wake
+// the lord early nor leave the summoning permanently sealed at four.
+function fourRites(game,building,required,lord,x,z){
+ game.start(entries[0],{...makeKit(0),contract:{building,seed:7,level:0,required,lord}},[])
+ game.hero.set(x,1.65,z)
+ const m=game.mission
+ for(const key of m.keys().slice(0,3))m.state[key]=true
+ m.tick(.01,1)
+ assert.equal(m.state.count,3)
+ assert.match(m.goal()[0],/^3\/4/)
+ assert(!m.state.awakened,building+' summoned with an unfinished fourth rite')
+ m.state[m.keys()[3]]=true
+ m.tick(.01,2)
+ assert.equal(m.state.count,4)
+ assert(m.state.awakened,building+' failed to summon after four rites')
+}
+fourRites(g,'vesper',['bell','font','supplied','tower'],0,11,-20)
 // The Abbess haunts her own ground: wheel, canoness, sigils and shaft all
 // bite under the vault, and her flood finds a hunter standing too close.
 {
@@ -2135,27 +2152,111 @@ for(const hz of [30,60,120]){
  g2.hero.set(11.5,1.65,-22);tick2(.05);assert(ms.carrying,'the canoness stayed in the vault')
  g2.hero.set(-3.4,1.65,1);tick2(.05);assert(ms.casketDone,'the canoness never came to rest')
  assert(g2.mission.targets.every(t=>t.g.visible))
- g2.mission.shatter(g2.mission.targets[0]);g2.mission.shatter(g2.mission.targets[1]);tick2(.05)
+ g2.mission.shatter(g2.mission.targets[0])
+ assert.equal(ms.waypoints.shaft,g2.mission.targets[1].g.position,'map still points to a broken sigil')
+ g2.mission.shatter(g2.mission.targets[1]);tick2(.05)
  assert(ms.shaft&&ms.count===3,'three orders did not close')
  const drowned=g2.horde.spawn(42,-16)
  g2.mission.tick(.01,9);assert(!drowned.live,'the shaft missed a thrall in the well')
  g2.hero.set(29,1.65,-22);g2.mission.tick(.01,9);assert(ms.awakened,'the Abbess slept through the completion')
  assert.equal(g2.monsters[7].kind,'The Abbess')
- ms.next=0;g2.mission.tick(.01,9);tick2(2.2)
- assert(g2.params().hp<100,'the flood never rose under the hunter')
- assert(g2.mission.dress.visible&&g2.mission.dress.children.length===3,'the cellar was never dressed for her office')
+ // Isolate the cast from unrelated warden hits. The opening chant lasts
+ // 2.24 seconds, so stopping after 2.2 could pass on a guard hit alone.
+ const beforeFlood=g2.params().hp
+ assert(ms.chant>0)
+ g2.hero.x+=3.11;g2.mission.tick(.01,9)
+ assert.equal(ms.warning,'Clear of the flood')
+ g2.hero.x-=.02;g2.mission.tick(.01,9)
+ assert.equal(ms.warning,'Leave the flood ring')
+ g2.mission.tick(ms.chant+.01,11.3)
+ assert.equal(g2.params().hp,beforeFlood-24,'the flood missed a hunter inside the ring')
+ g2.mission.fight.wake()
+ g2.hero.x-=3.12
+ g2.mission.tick(ms.chant+.01,13.6)
+ assert.equal(g2.params().hp,beforeFlood-24,'the flood hit a hunter outside the ring')
+ assert(g2.mission.dress.visible&&g2.mission.dress.children.length,'the cellar was never dressed for her office')
+ assert.deepEqual(g2.mission.dress.position.toArray(),[29,0,-22],'cellar seal is off the summoning site')
  g2.mission.escaped()
  g2.hero.set(-2.2,1.65,-1.3);g2.mission.tick(.01,10)
  assert(g2.mission.atExit(),'the grate did not open')
  const {diagram}=await import('./docs/plan.js')
  const svg=diagram({entry:0,selected:new Set(),mission:ms})
  assert(svg.includes('CISTERN')&&svg.includes('SOUTH GRATE'),'rite map lost the vault or its drowned exit')
+ fourRites(g2,'abbessberg',['wheel','casket','shaft','supplied'],5,29,-22)
+ const cache=ms.waypoints.supplied
+ assert.equal(L.sector(cache.x,cache.z),4,'cache waypoint is outside the salt cellar')
+ assert(cache.y>=0&&cache.y<1,'cache is off the ground')
  assert(g2.destroy())
  assert.equal(L.currentMap(),'abbessberg')
  L.useBuilding('vesper')
  assert.equal(g.building(),'vesper')
 }
 console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft and the Abbess herself')
+{
+ const L=await import('./docs/layout.js')
+ const {diagram}=await import('./docs/plan.js')
+ assert(L.useBuilding('graveyard'))
+ let partner
+ const yard=createGame({controls,pref:settings,sound(){},finish(){},onPause(){},hunt:{ally:()=>partner,pump(){}}})
+ const m=yard.mission,p=yard.hero
+ const start=(level,extra)=>{
+  const contract={building:'graveyard',level,seed:17,...rollContract(null,()=>.6,'graveyard',extra)}
+  yard.start(L.entries[1],{...makeKit(0),contract},[])
+  assert.equal(m.state.required.length,3+extra)
+  for(const e of yard.monsters)assert.equal(e.g.position.y,L.floorY(e.g.position.x,e.g.position.z))
+ }
+ start(0,0)
+ const svg=diagram({entry:1,selected:new Set(),mission:m.state})
+ assert(svg.includes('VAMPIRE NEST')&&!svg.includes('UNDEFINED'))
+ // Walk in and out through both mausoleums, using the player's live collision code.
+ for(const x of [16,34]){
+  p.set(x,1.65,-6)
+  for(const dir of [-1,1])for(let i=0;i<180;i++){
+   yard.stride.tick(1/60,0,dir,0,false,false,false)
+   assert(Math.abs(p.y-L.floorY(p.x,p.z)-1.65)<.15)
+  }
+  assert(Math.abs(p.z+6)<.1)
+ }
+ p.set(16,.15,-10);yard.aim(16,-2,-11)
+ const floor=yard.aimHit().point
+ assert(Math.abs(floor.y-L.floorY(floor.x,floor.z))<.01,'a shot missed the sloped floor')
+ for(const [level,extra] of [[0,0],[1,1],[2,0]]){
+  start(level,extra)
+  const ms=m.state
+  assert(!ms.lantern&&!ms.awakened&&!ms.escape&&!ms.hold)
+  p.set(2,1.65,3);m.tick(.05,1)
+  assert(ms.lantern)
+  for(const t of m.targets)if(t.g.visible){
+   const a=t.g.position
+   p.set(a.x+2,a.y,a.z);yard.aim(a.x,a.y,a.z)
+   assert.equal(yard.aimHit().target===t,true,'the grave seal cannot be shot')
+   m.shatter(t)
+  }
+  p.set(17,-3.35,-29);m.tick(.02,2)
+  assert(m.nearTomb()&&ms.hold>0)
+  for(let i=0;i<51;i++)m.tick(.1,2+i*.1)
+  assert(ms.vigil&&ms.count===ms.required.length)
+  p.set(34,-.85,-12.1);m.tick(.05,8)
+  assert(!ms.awakened,'the boss woke on the stairs')
+  if(extra){
+   partner={x:33,y:-3.35,z:-24,down:true}
+   m.tick(.05,8)
+   assert(!ms.awakened,'a downed hunter woke the nest')
+   partner.down=false
+  }else p.set(33,-3.35,-24)
+  m.tick(.05,8)
+  partner=undefined
+  if(level===2){
+   assert(!ms.awakened&&ms.guards===7)
+   for(const e of yard.monsters.slice(0,7))e.hp=0
+   m.tick(.05,8.1)
+  }
+  assert(ms.awakened&&yard.monsters[7].g.position.y===-5)
+  m.escaped();p.copy(m.gate);assert(m.atExit())
+ }
+ yard.destroy();L.useBuilding('vesper')
+ console.log('Blackthorn Cemetery passed: both stairs, sloped shots, two seals, lantern, vigil, nest and three escapes')
+}
  // Rebuilding for a different ground tears the old input set down: exactly
  // one keyboard, pointer, visibility and resize live set remains per game.
  {
@@ -2271,7 +2372,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   Texture.prototype.dispose=function(){if(this.userData&&this.userData.shared)sharedDrops++;return realDispose.apply(this,arguments)}
   const gl={},base=liveContexts()
   for(let i=0;i<20;i++){
-   assert(L4.useBuilding(['vesper','abbessberg','choir'][i%3]),'swap '+i+' ground missing')
+   assert(L4.useBuilding(['vesper','abbessberg','graveyard','choir'][i%4]),'swap '+i+' ground missing')
    const gs=swapped({display:gl,controls,pref:settings,sound(){},finish(){},onPause(){}})
    assert(gs.scene.userData.lightField,'swap '+i+' shipped without a light field')
    {let lamps=0;gs.scene.traverse(o=>{if(o.isPointLight)lamps++})
@@ -2310,8 +2411,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    return real.createGame(o)
   }})
   const kit0=localStorage.getItem('lastLightKit')
-  localStorage.setItem('lastLightKit',JSON.stringify({primary:1,secondary:0,trap:0,entry:1,building:'abbessberg',sites:[20,21,22]}))
+  const original=localStorage.getItem('lastLightHunter1')
+  localStorage.setItem('lastLightHunter1',JSON.stringify({version:5,wins:{vesper:[1,1,1],abbessberg:[1,1,1]}}))
+  localStorage.setItem('lastLightKit',JSON.stringify({primary:1,secondary:0,trap:1,entry:3,building:'choir',sites:[20,21,22]}))
   const {deployment}=await import('./docs/test-main.mjs')
+  assert.equal(deployment.building,'choir','the saved ground was checked before the hunter loaded')
   const settle=()=>new Promise(r=>setImmediate(r))
   async function deploy(){
    const before=deployment.game
@@ -2324,6 +2428,18 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert(!deployment.loading,'the deploy handler never finished')
    return !!(deployment.game&&deployment.game!==before&&deployment.game.params().playing)
   }
+  // The saved Vesper entry and trap sites do not exist in the hall.
+  const prepared=deployment.locker.profile()
+  prepared.ranks.fill(3);prepared.spec.fill(0);prepared.specRanks.fill(1)
+  for(const id of [0,1,3,9]){
+   const key=100+id*6+3
+   prepared.worn[id]=key
+   prepared.gear[key]={id,key,t:3,stat:15,traits:{}}
+  }
+  assert(await deploy(),'a saved plan with foreign sites blocked the Choir')
+  assert.equal(deployment.game.building(),'choir')
+  assert.equal(deployment.game.params().trapCount,3)
+  assert.equal(deployment.game.mission.state.required.length,0)
   deployment.ground('abbessberg')
   assert(await deploy(),'the shipped deploy path never started the hunt')
   assert.equal(deployment.game.building(),'abbessberg','the deploy path assembled the wrong ground')
@@ -2368,7 +2484,6 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
  // corner of the page before, and a fourth line no page can show is a
  // ledger entry, not a feature.
  {
-  const hadSave=localStorage.getItem('lastLightHunter1')
   const profile=deployment.locker.profile()
   profile.points=18;profile.ranks.fill(3);profile.spec=[0,1,0];profile.specRanks=[1,1,1]
   profile.wins={vesper:[1,3,24],abbessberg:[1,3,10],choir:[0,0,9]}
@@ -2383,9 +2498,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   // Locked by ladder, honest about it: rank one of Last breath needs 12
   // choirs and the profile has nine, so the button names the number and
   // the router refuses the click even if one finds its way there.
-  assert(/12 clears to open/.test(drawn),'a locked rank rendered as trainable')
+  assert(/3 Choir clears left/.test(drawn),'Last breath must show the missing Choir clears')
   profile.marks=[1,3,1,3,1,0]
   deployment.locker.open('training')
+  assert(/3 Choir clears left/.test(elements['#skills'].innerHTML))
+  assert(/1 Choir clear left/.test(elements['#skills'].innerHTML),'Loose grip rank two needs one more clear')
   const btn=el=>({dataset:{mark:String(el)},closest:s=>s==='button'?btn(el):null})
   const before=profile.points
   elements['#locker'].listeners.click({target:btn(5)}) // Last breath rank 1: three choirs short
@@ -2393,7 +2510,13 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   elements['#locker'].listeners.click({target:btn(0)}) // Salt routes rank 2: open at 2 clears
   assert.equal(profile.marks[0],2,'the mark button never trained anything')
   assert.equal(profile.points,before-1,'the mark button miscounted points')
-  if(hadSave===null)localStorage.removeItem('lastLightHunter1');else localStorage.setItem('lastLightHunter1',hadSave)
+  const hostSave=localStorage.getItem('lastLightHunter1')
+  deployment.locker.guest()
+  deployment.locker.finish({building:'abbessberg',level:0,escaped:true,kills:0,thralls:0,heads:0},()=>.5)
+  assert.equal(localStorage.getItem('lastLightHunter1'),hostSave,'guest settlement overwrote the host')
+  assert.equal(JSON.parse(localStorage.getItem('lastLightHunter1:guest')).points,before)
+  localStorage.removeItem('lastLightHunter1:guest')
+  if(original===null)localStorage.removeItem('lastLightHunter1');else localStorage.setItem('lastLightHunter1',original)
   console.log('Training panel proven: four lines drawn, the long hunt locked by record and honest about it, one purchase routed')
  }
  } // Co-op increment 3 (branch-only): the shared hunt. One host authority
@@ -2452,11 +2575,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   SB.input({mv:[1,0],aim:HA.debug.host.s2.yaw,fire:false});cf()
   cycle(18)
   assert(HA.debug.host.s2.x>sx+.6,'a guest input never reached the authority')
-  const victim=ga.horde.crowd.find(e=>e.live)
+  const victim=ga.horde.crowd.find(e=>e.live&&ga.open(e.g.position.x,e.g.position.z+2,.34)&&HA.debug.bound.world.visible({x:e.g.position.x,z:e.g.position.z+2},e.chest))
   assert(victim,'no thrall to shoot')
   const s2=HA.debug.host.s2,p=victim.g.position
-  s2.x=p.x;s2.z=p.z+2 // two metres behind the thrall, facing north: yaw=PI
-  SB.input({mv:[0,0],aim:Math.PI,fire:true});cf()
+  s2.x=p.x;s2.z=p.z+2 // two metres behind the thrall, facing north along the camera's -Z axis
+  SB.input({mv:[0,0],aim:0,fire:true});cf()
   cycle(8)
   assert(!victim.live,'seat two never dropped the thrall')
   cycle(24)
@@ -2491,6 +2614,17 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert(!seat2.down&&seat2.hp===60,'the host never revived seat two from beside it')
   cycle(20)
   assert(Math.abs(gb.params().hp-60)<1,'the guest hero did not inherit seat-two hp: '+gb.params().hp+' snap '+JSON.stringify(HB.debug.guest?.snap?.s2))
+  // The host can summon in another room and finish without the replica
+  // reaching the local trigger. The guest still sees a live, unsealed lord.
+  const snapshot=HA.debug.bound.world.snapshot()
+  const wire=HB.debug.bound.world
+  const ms=[0,0,1,...contract.required.map(()=>1)]
+  wire.replica({...snapshot,ms,boss:[100,200]})
+  assert(gb.monsters[7].g.visible&&!gb.monsters[7].sealed)
+  assert.equal(gb.mission.state.count,contract.required.length)
+  wire.replica({...snapshot,ms:[1,1,1,...ms.slice(3)],boss:[0,200],
+   result:{escaped:true,bossSlain:true,rites:contract.required.length}})
+  assert(gb.stats().escaped&&gb.stats().bossSlain)
   coopUp=false
   cycle(6)
   assert(aborted===1,'losing the host did not end the hunt for the guest')

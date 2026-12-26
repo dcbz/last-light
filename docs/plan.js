@@ -1,13 +1,14 @@
 import {routeWalls} from './routes.js'
 import {rites,lords,huntStage} from './contracts.js'
 import {boundaries,vaultPiers,cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,sconces,currentMap} from './layout.js'
-const scale=7.4,X=x=>88+x*scale,Z=z=>293+z*scale
+// Keep the whole hall inside the 512 × 430 planning and pause maps.
+const scale=7.4,X=x=>(currentMap()==='choir'?256:currentMap()==='graveyard'?138:88)+x*scale,Z=z=>(currentMap()==='choir'?215:293)+z*scale
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
 const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="13" letter-spacing="1.6" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width=".35">'+str+'</text>'
 export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,gear}){
  let m=''
- const vesper=currentMap()==='vesper'
+ const vesper=currentMap()==='vesper',graveyard=currentMap()==='graveyard'
  for(const [x,z,r,b] of floors){
   const i=sector((x+r)/2,(z+b)/2)
   m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18','#35211b','#24242e'][i])
@@ -26,7 +27,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   m+=rect(0,-12.3,6,2,'#88795e')
  }
  for(const c of [...cover,...vaultPiers]){
-  if(c.kind==='tree'){m+=circle(c.x,c.z,17,'#675949')+circle(c.x,c.z,12,'#272527')+circle(c.x,c.z,5,'#948574');continue}
+  if(vesper&&c.kind==='tree'){m+=circle(c.x,c.z,17,'#675949')+circle(c.x,c.z,12,'#272527')+circle(c.x,c.z,5,'#948574');continue}
   m+=rect(c.x,c.z,c.w*2,c.d*2,c.kind==='screen'||c.kind==='pier'?'#a0927a':'#715f50')
  }
  if(vesper)for(let z=-10;z<=10;z+=5){
@@ -34,24 +35,36 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   m+=rect(-10,z,.68,3.1,'#ffae51')
   if(!hero)m+='<path stroke="#f6ac59" stroke-opacity=".68" stroke-dasharray="3 3" d="M'+X(-9.7)+' '+Z(z)+'H'+X(beam.end)+'"/>'
  }
+ if(graveyard){
+  for(const [l,t,r,b] of floors.slice(names.length))
+   for(let z=t+1;z<b;z++)m+=rect((l+r)/2,z,r-l-1,.2,'#c6bfa9')
+ }
  for(const [x,z] of sconces)m+=circle(x,z,2.35,'#ff9038')
- for(const [i,[x,z]] of (vesper?[[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]],[4,[49,-22.1]],[5,[46,14.8]]]:floors.map(([l,t,r,b],i)=>[i,[(l+r)/2,(t+b)/2]]))){
+ for(const [i,[x,z]] of (vesper?[[0,[.3,7.61]],[1,[16.83,-5.55]],[2,[5.5,-23.17]],[3,[31.8,-12.35]],[4,[49,-22.1]],[5,[46,14.8]]]:floors.slice(0,names.length).map(([l,t,r,b],i)=>[i,[(l+r)/2,(t+b)/2]]))){
   const count=hero?enemies.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===i).length:0
+  if(graveyard){
+   // Keep the room names clear of trap buttons and mission markers.
+   const title=names[i].toUpperCase(),row=i<3?(hero?-4:-1.75):(hero?-33:-26)
+   const ink=hero&&!count?'#99d9b3':'#fff3de'
+   m+=rect(x,row+(hero?.38:-.56),title.length*1.08+1.3,hero?3.75:1.9,'#111418d9')+label(x,row,title,ink)
+   if(hero)m+=label(x,row+1.92,count?String(count):'CLEAR',ink)
+   continue
+  }
   const text=(vesper?(i===2?'Upper crypt':i===4?'Foundry':names[i]):names[i]).toUpperCase()+(hero?' · '+(count||'CLEAR'):'')
   const w=text.length*.96+1.48
   m+=rect(x,z-.55,w,1.74,'#111418d9')+label(x,z,text,hero&&!count?'#99d9b3':'#fff3de')
  }
- m+='<path fill="#caaf88" d="M39 46l6-19 6 19-6-3z"/>'+label(-5.8,-31.3,'N')
+ m+='<path fill="#caaf88" d="M39 46l6-19 6 19-6-3z"/>'+(currentMap()==='choir'?label(-28,-21,'N'):label(graveyard?-12.55:-6.7,-31.3,'N'))
  const markers=[]
  const hunt=huntStage(mission?.building,mission?.level)
  if(hero&&mission){
   for(const id of mission.required||[]){
    const {x,z}=mission.waypoints?.[id]||rites[id]
-   if(x==null||z==null||mission[id])continue
+   if(x==null||z==null||(id==='casket'?mission.casketDone:mission[id]))continue
    const label=id==='relic'&&mission.carrying?'Altar':id==='tithe'&&mission.offering?'Thrall':rites[id].map
    markers.push([x,z,label,true])
   }
-  if(mission.count===3&&!mission.escape&&!mission.guards){
+  if(mission.count===mission.required?.length&&!mission.escape&&!mission.guards){
    const target=mission.awakened?enemies[7].g.position:{x:hunt.boss[0],z:hunt.boss[1]}
    markers.push([target.x,target.z,mission.awakened?lords[mission.lord].name:'Summon',true])
   }
@@ -59,7 +72,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  }else if(mission){
   const [x,z]=hunt.exit
   m+='<path d="M'+X(x)+' '+Z(z)+'m0 -10 10 10 -10 10 -10 -10Z" fill="none" stroke="#a5e7bc" stroke-width="2"/>'
-  m+=label(vesper?44:x,vesper?-32:z,'◇ EXIT   '+hunt.exitName.toUpperCase(),'#a5e7bc')
+  m+=label(vesper?44:graveyard?16:x,vesper?-32:graveyard?17:z,'◇ EXIT   '+hunt.exitName.toUpperCase(),'#a5e7bc')
  }
  for(const [x,z,name,show] of markers){
   if(!show)continue

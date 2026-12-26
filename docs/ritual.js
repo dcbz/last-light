@@ -8,7 +8,6 @@ import {sector,relic,annex,floorY} from './layout.js'
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const bell=new V(0,5.58,-4.95),font=new V(16.7,1.34,-2.4)
 
-const cache=new V(relic[0],1.63,relic[1])
 export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,damage,restore,hunters,horde,ally}){
  // Dual-activator rites (co-op polish): with a second seat in the session
  // its hunter works the rite mechanics too — cache, font, tomb and the bell
@@ -47,6 +46,7 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
  const court=pool(scene,font.x,font.z,9,9,0xff3422,.81,.032)
  // A one-use supply chest on the centre sarcophagus. The cross and
  // vials disappear when collected, leaving the tomb in place for cover.
+ const cache=new V(relic[0],1.63,relic[1])
  const chest=group(scene,cache.x,1.36,cache.z),glass=lit(0x8adaff)
  box(chest,iron,0,.172,0,.95,.344,.57)
  for(const s of [-1,1]){
@@ -239,12 +239,12 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
   }
   extra.tick(dt,time)
   const count=state.required.reduce((n,key)=>n+Number(state[key]),0)
-  const previous=state.guards
+  const previous=state.guards,completePack=count===state.required.length
   state.guards=state.level===2?enemies.filter(e=>e.id!==7&&e.hp>0).length:0
   if(count>state.count&&state.level)horde.brood(room,3+state.level*2)
-  if(count===3&&(state.count<3||previous&&!state.guards))say(state.guards?'Break the ward  ·  Hunt the remaining guards':'Rites complete  ·  Enter the '+hunt.arena.toLowerCase(),2.4)
+  if(completePack&&(state.count<count||previous&&!state.guards))say(state.guards?'Break the ward  ·  Hunt the remaining guards':'Rites complete  ·  Enter the '+hunt.arena.toLowerCase(),2.4)
   state.count=count
-  if(count===3&&!state.guards&&!state.awakened&&room===hunt.room&&!annex(hero.x,hero.z))wake()
+  if(completePack&&!state.guards&&!state.awakened&&room===hunt.room&&!annex(hero.x,hero.z))wake()
   if(state.awakened&&!state.escape)fight.tick(dt,time,room)
   if((state.beat-=dt)<=0){
    const chase=state.escape||state.awakened&&room===hunt.room
@@ -262,12 +262,13 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
    for(const e of enemies)if(e.id!==7&&e.hp>0&&(!target||flat(e.g.position,hero)<flat(target,hero)))target=e.g.position
    if(target)return ['Break the ward  ·  '+state.guards+' left',target]
   }
-  if(!pending.length)return ['3/3  ·  Enter the '+hunt.arena.toLowerCase(),arena]
+  const progress=state.count+'/'+state.required.length+'  ·  '
+  if(!pending.length)return [progress+'Enter the '+hunt.arena.toLowerCase(),arena]
   if(state.offering&&!state.tithe){
    let nearest=null
    for(const e of horde.crowd)if(e.live&&(!nearest||flat(hero,e.g.position)<flat(hero,nearest)))nearest=e.g.position
    state.waypoints.tithe=nearest||ground.tithe
-   return [state.count+'/3  ·  Kill thralls '+state.paid+'/6',state.waypoints.tithe]
+   return [progress+'Kill thralls '+state.paid+'/6',state.waypoints.tithe]
   }
   const area=annex(hero.x,hero.z),room=sector(hero.x,hero.z)
   const score=id=>flat(hero,ground[id])+(area===id?-100:sector(ground[id].x,ground[id].z)===room?-15:0)
@@ -277,9 +278,9 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
   const label=id==='relic'?(state.carrying?'Return to nave altar':'Take the labyrinth relic'):
    id==='dawn'?'Shoot sun sigils '+state.suns+'/2':
    seals&&area===id?'Shoot seals '+state.seals+'/3':rites[id].label
-  return [state.count+'/3  ·  '+label,pos]
+  return [progress+label,pos]
  }
- return {reset,tick,state,fight,goal,ring,escaped,bell,font,gate,targets,shatter,
+ return {reset,tick,state,fight,wake,goal,ring,escaped,bell,font,gate,targets,shatter,
   nearTomb:()=>ward.visible&&onSeat(tomb,3.35),
   splash(p){if(flat(p,font)<2.55&&p.y<3.5)bless()},
   nearCord:()=>!state.cool&&seats().some(x=>flat(x,{x:.64,z:-3.94})<1.55&&x.z>bell.z),

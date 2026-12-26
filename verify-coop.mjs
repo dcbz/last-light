@@ -101,7 +101,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(hostStarts,1,'the host did not run its own start')
  assert.deepEqual(guestStarts,{seed:9},'the guest never received the hunt')
  // Presence: the guest beating keeps its seat; silence drops it.
- guest.beat(2);flush()
+ host.tick(2);guest.beat(2);flush()
  assert(host.up(2),'a beating seat was dropped')
  host.tick(3)
  assert(host.up(2),'a beating seat was dropped')
@@ -127,6 +127,32 @@ function flush(){ // drain reply waves too: an admit is a second hop
  console.log('Co-op increment 1 proven: two-seat roster, host-only deploy, seed×1000+seat loot, third tab turned away, silent seat dropped')
 }
 {
+ // Browser tabs each ask for seat 2 and have unrelated clock origins. A
+ // hunt starts its own clock at zero. Neither can be used to age a peer.
+ const [a,b,c]=wire(['a','b','c'])
+ let actions=0,refused=0
+ const host=session({seat:1,host:true,channel:a,onInput:()=>actions++})
+ const guest=session({seat:2,channel:b,onReject:()=>assert.fail('original guest rejected')})
+ const third=session({seat:2,channel:c,onReject:()=>refused++})
+ host.tick(410);guest.tick(2)
+ guest.join();flush();third.join();flush()
+ assert.equal(refused,1)
+ assert(!third.up(1))
+ third.input({});guest.input({},.1);host.broadcast({},.1);flush()
+ assert.equal(actions,1,'a rejected tab steered seat two')
+ host.tick(411);guest.tick(3)
+ assert(host.up(2)&&guest.up(1),'hunt-relative timestamps evicted a live seat')
+ guest.beat(800);flush()
+ host.tick(415)
+ assert(!host.up(2),'a future timestamp pinned a silent seat')
+ guest.beat(801);flush()
+ assert(host.up(2)&&!host.roster.get(2).down,'a resumed seat stayed offline')
+ guest.leave();flush();third.join();flush()
+ assert(third.up(1),'a fresh tab could not take a vacated seat')
+ guest.input({});third.input({});flush()
+ assert.equal(actions,2,'the departed seat retained control')
+}
+{
  // Hideout boundary (increment 2): two tabs of the real module. Solo it is
  // inert — no panel, no figure, no deploy lock. Joined, the table appears
  // in the roster panel, a second hero waits by the chapter-house table,
@@ -136,9 +162,9 @@ function flush(){ // drain reply waves too: an admit is a second hop
  const {coop}=await import('./docs/coop-hideout.js')
  assert.equal(coop.lockedOut(),false,'the shipped singleton must idle solo')
  const hudA={hidden:true},hudB={hidden:true},sceneA=new Scene()
- const A=boundary(),B=boundary()
+ const A=boundary(),B=boundary(),seats=[]
  A.configure({factory:()=>chA,scene:sceneA,hud:hudA,drive:false})
- B.configure({factory:()=>chB,hud:hudB,drive:false})
+ B.configure({factory:()=>chB,hud:hudB,drive:false,onSeat:s=>seats.push(s)})
  const sleep=ms=>new Promise(r=>setTimeout(r,ms))
  A.start()
  await sleep(320) // A installs host; its claim stays queued unsent
@@ -146,12 +172,15 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(A.active(),false,'a solo tab counted itself cooperative')
  assert(hudA.hidden,'the roster panel woke without a peer')
  assert.equal(sceneA.children.length,0,'the refuge gained a figure uninvited')
+ A.step(10);flush() // the initial claim and ping predate the second tab
  B.start()
- flush() // the claim lands while B's election window is open
+ flush() // discovery prompts a fresh claim even if the host timer is throttled
  await sleep(320)
+ assert.deepEqual(seats,[],'a guest opened the shared save before admission')
  flush() // B has joined; hello and admit exchange hands
+ assert.deepEqual(seats,[2],'the admitted guest did not open the seat-two save')
  assert.equal(B.host,false,'the second tab never joined as guest')
- A.step(10);flush();B.step(10.01);flush();A.step(10.02);flush()
+ B.step(.01);flush();A.step(10.02);flush()
  assert(A.active()&&B.active(),'the table never joined up')
  assert(!hudA.hidden&&hudA.innerHTML.includes('Seat 2'),'the panel lost the guest')
  assert(hudB.innerHTML.includes('host holds the table'),'the guest was told nothing')
@@ -159,7 +188,9 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(B.lockedOut(),true,'a guest tab could still deploy')
  assert.equal(A.lockedOut(),false,'the host got locked out of its own table')
  // A seat that stops beating leaves: panel, figure and lock all unwind.
- A.step(14);flush();A.step(15);flush()
+ A.step(14)
+ assert(A.active(),'a single stalled render frame evicted a live partner')
+ flush();A.step(15);flush()
  assert(!A.active(),'a silent guest stayed seated')
  assert(hudA.hidden,'the panel outlived the seat')
  assert.equal(sceneA.children.length,0,'a ghost hero stayed in the refuge')
@@ -230,7 +261,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
  const hb=H.hook()
  H.start({required:[]})
  let rings=0,shattered=0
- const s=H.debug.host.s2;s.x=49;s.z=-14;s.yaw=Math.atan2(.5,-1.2)
+ const s=H.debug.host.s2;s.x=49;s.z=-14;s.yaw=Math.atan2(-.5,1.2)
  hb.world={scene:new Scene(),colliders:[],hero:()=>[0,0,0,0],horde:{crowd:[]},move:()=>[0,0],
   snapshot:()=>({h:[0,1,0],yaw:0,rows:[],t:0,hp:100,stats:{kills:0,time:0}}),
   setHero(){},setHp(){},replica(){},
@@ -240,17 +271,32 @@ function flush(){ // drain reply waves too: an admit is a second hop
  H.input(2,{fire:true,aim:s.yaw,mv:[0,0]});H.frame(1/15)
  assert.equal(shattered,1,'seat-two fire never reached the rite hardware')
  assert.equal(rings,0,'a shot rang the bell cord')
- H.input(2,{use:true});H.frame(1/15);H.frame(1/15);H.frame(1/15)
+ H.input(2,{use:true});H.input(2,{use:false});H.frame(1/15);H.frame(1/15);H.frame(1/15)
  assert.equal(rings,1,'the guest act never rang through the authority, or rang twice')
- const H2=huntDriver();let sent=null
+ hb.hit(100);H.input(2,{use:true,fire:true});H.frame(1)
+ assert.equal(shattered,1,'a downed hunter kept shooting')
+ assert.equal(rings,1,'a downed hunter rang the cord')
+ hb.world.hero=()=>[-8,1.65,8,0]
+ hb.world.moveBy=(p,x,z)=>{p.x+=x;p.z+=z}
+ H.start({required:[]})
+ const fresh=H.debug.host.s2
+ assert.deepEqual([fresh.x,fresh.z],[-8,8],'seat two did not spawn at the deployment entry')
+ H.input(2,{mv:[0,-1],aim:Math.PI/2});H.frame(.1)
+ assert(Math.abs(fresh.x+8.34)<1e-6&&fresh.z===8,'forward ignored the camera')
+ H.input(2,{mv:[0,-1],aim:0});H.frame(.1)
+ assert.equal(fresh.yaw,0,'turning to zero yaw failed')
+ assert(Math.abs(fresh.z-7.66)<1e-6,'forward at zero yaw should move toward negative Z')
+ const H2=huntDriver();let sent=null,aim=.7
  H2.linkTo({active:()=>true,host:()=>false,session:()=>({input:i=>{sent=i},broadcast(){}})})
  const gb=H2.hook()
- gb.world={scene:new Scene(),colliders:[],hero:()=>[0,0,0,0],horde:{crowd:[]},move:()=>[0,0],
-  stats:()=>({shots:0}),setHero(){},setHp(){},replica(){},
+ gb.world={scene:new Scene(),colliders:[],hero:()=>[0,0,0,aim],horde:{crowd:[]},move:()=>[0,0],
+  stats:()=>({shots:0}),setHero(x,z,yaw){if(yaw!==undefined)aim=yaw},setHp(){},replica(){},
   useAct:(()=>{let l=0;return()=>{if(l++<1)return true;return false}})()}
  H2.onSnapshot({s2:[0,0,0,100],h:[0,0,0,0],rows:[],t:1,hp:100,stats:{kills:0,time:1}})
  H2.frame(1)
+ assert.equal(H2.debug.ally.visible,false,'the overlapping host blocks the guest camera')
  assert(sent&&sent.use===true,'the replica act never left the tab')
+ assert.equal(sent.aim,.7,'the last snapshot overwrote local aim before delivery')
  assert.equal(gb.world.useAct(),false,'the act latch survived the frame that sent it')
  console.log('Dual-activator rites proven: cache, font, tomb, wheel and cord answer to either living seat; guest acts resolve once through host authority; guest shots shatter seals; solo stays hero-only exact')
 }
@@ -270,6 +316,11 @@ function flush(){ // drain reply waves too: an admit is a second hop
   setHero(){},setHp(){},replica(){},toast:m=>toasts.push(m)}
  H.frame(1/15)
  assert(H.debug.figure,'seat two never stood in the host world')
+ assert.equal(H.debug.figure.visible,false,'the overlapping guest blocks the host camera')
+ H.debug.host.s2.x=1
+ H.frame(1/15)
+ assert(H.debug.figure.visible,'the guest stayed hidden after moving away')
+ H.input(2,{mv:[1,0],fire:true})
  up=false
  toasts.length=0
  H.frame(.3)
@@ -281,6 +332,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
  toasts.length=0
  H.frame(.05)
  assert(!s.lost,'a seat riding back inside the hold stayed expelled-from-play')
+ assert.equal(H.debug.host.rx,null,'stale input replayed on reconnect')
  assert(toasts.some(t=>t.includes('rides back')),'the quiet rejoin went unannounced')
  up=false
  for(let i=0;i<400&&!s.expelled;i++)H.frame(.1)
@@ -294,6 +346,24 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(H.debug.figure,'the returning seat stayed invisible')
  assert(toasts.some(t=>t.startsWith('SEAT RETURNS')),'the return after expulsion went unannounced')
  console.log('SEAT LOST proven: disconnect announced, chair held inert, hold ends in a worded expulsion, rejoin retakes the seat during hold and after')
+}
+{
+ const {huntDriver}=await import('./docs/coop-hunt.js')
+ const H=huntDriver(),G=huntDriver()
+ let aborted=false,result=null
+ H.linkTo({active:()=>true,host:()=>true,session:()=>({broadcast:w=>G.onSnapshot(w)})})
+ G.linkTo({active:()=>true,host:()=>false,session:()=>({input(){}})})
+ G.bindAbort(()=>{aborted=true})
+ H.hook().world={scene:new Scene(),hero:()=>[1,1,1,0],
+  snapshot:()=>({h:[1,1,1],yaw:0,rows:[],stats:{kills:0},result:{escaped:true,rites:4}})}
+ G.hook().world={scene:new Scene(),hero:()=>[0,0,0,0],setHero(){},setHp(){},move:()=>[0,0],
+  stats:()=>({}),replica:s=>{result=s.result}}
+ H.start({});H.frame(.1);G.frame(.1)
+ assert.deepEqual(result,{escaped:true,rites:4},'the host outcome never reached the guest')
+ H.end()
+ assert(!aborted,'a settled hunt was aborted')
+ H.start({});H.end(true)
+ assert(aborted,'host retreat left the guest stranded')
 }
 {
  // Co-op polish item 3 — the fuller guest HUD. The snapshot now carries the
@@ -347,7 +417,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
    drop:e=>{e.live=false;worldStats.thralls++}},
   snapshot:()=>({h:[0,1,0],yaw:0,rows:[],t:0,hp:100,stats:worldStats}),
   setHero(){},setHp(){},replica(){},riteTargets:()=>[]}
- const seat=H.debug.host.s2;seat.x=49;seat.z=-14;seat.yaw=Math.atan2(1.5,-1.4)
+ const seat=H.debug.host.s2;seat.x=49;seat.z=-14;seat.yaw=Math.atan2(-1.5,1.4)
  H.input(2,{fire:true,aim:seat.yaw,mv:[0,0]});H.frame(1/15)
  assert.equal(H.debug.host.cred.thralls,1,'the guest kill never landed on its seat account')
  assert.equal(worldStats.thralls,40,'the partner play inflated the host tally')

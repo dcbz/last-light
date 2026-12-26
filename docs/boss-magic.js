@@ -24,6 +24,16 @@ const fissures=shared+`
  varying vec2 st;
  void main(){
   vec2 p=st*2.-1.;
+  if(kind>4.5){
+   // Ring at exactly the damage boundary. Concentric waves flow inward.
+   float r=length(p)/.89;
+   float foam=noise(p*12.+clock*.44);
+   float wave=.5+.5*cos(28.*r+clock*5.+3.*foam);
+   float edge=exp(-65.*abs(r-1.));
+   float surf=(.08+.34*wave*wave)*foam*(1.-smoothstep(.93,1.,r));
+   gl_FragColor=vec4((ink*surf+vec3(.48,1.,.91)*edge)*(.72+.63*charge+blast),fade);
+   return;
+  }
   bool storm=kind>1.5;
   float d=storm?max(abs(p.x),abs(p.y)):length(p);
   vec2 q=p*(storm?vec2(2.,12.):vec2(4.));
@@ -64,7 +74,15 @@ const weave=shared+`
   float a=i*2.4+clock*(.66+seed)+h*(1.2+seed);
   float energy=.19+.64*charge*charge+blast*1.46;
   vec3 p;
-  if(kind>3.5){
+  if(kind>4.5){
+   float turn=i*2.4+clock*.22+h*.27;
+   float radius=reach*(1.-.22*h*h)+.14*blast*sin(i+h*5.);
+   float rise=.21+charge*charge*.78+blast*(1.4+seed);
+   float width=s*(.15+.22*seed)*(1.-.68*h);
+   vec2 dir=vec2(sin(turn),cos(turn));
+   vec2 foot=radius*dir+width*vec2(dir.y,-dir.x);
+   p=vec3(foot.x,h*rise*(.57+.43*twist),foot.y);
+  }else if(kind>3.5){
    // Curved, overlapping scythes uncoil from the caster's waist. The
    // long leading edge is exactly at the height the player must clear.
    float arm=mod(i,8.);
@@ -132,6 +150,12 @@ const stream=shared+`
  varying vec3 coords;
  void main(){
   float h=coords.y,id=coords.z;
+  if(kind>4.5){
+   float spray=noise(vec2(coords.x+id,h*6.-clock*2.5));
+   float foam=(1.-abs(coords.x))*(1.-smoothstep(.13,.65+.35*spray,h));
+   gl_FragColor=vec4(ink*(.3+.54*spray+blast),fade*foam);
+   return;
+  }
   if(kind>3.5){
    float edge=exp(-11.*abs(coords.x-1.));
    float ripple=noise(vec2(h*35.-clock*4.+id,coords.x*2.));
@@ -254,9 +278,9 @@ export function bossMagic(scene){
   const p=e.g.position,ward=e.ward
   const strike=after>0,fade=strike?Math.min(1,after*2):1
   const blast=strike?Math.sin(Math.PI*Math.pow(1-after/.8,.56)):0
-  const storm=lord===2,widow=lord===1,leech=lord===3,blade=lord===4
+  const storm=lord===2,widow=lord===1,leech=lord===3,blade=lord===4,flood=lord===5
   root.visible=true
-  ink.setHex([0xff2606,0xbb3eff,0x53cfff,0x7ce04d,0xff7918][lord])
+  ink.setHex([0xff2606,0xbb3eff,0x53cfff,0x7ce04d,0xff7918,0x37e3bd][lord])
   earth.visible=!leech&&!blade
   if(leech||blade)curtain.geometry.setDrawRange(0,steps*6*(handheld?16:24))
   else curtain.geometry.setDrawRange(0,Infinity)
@@ -264,11 +288,13 @@ export function bossMagic(scene){
    uniforms.link.value=+exposed
    uniforms.victim.value.subVectors(hero,mark);uniforms.victim.value.y-=.32
   }
-  if(blade)uniforms.reach.value=reach
+  if(blade||flood)uniforms.reach.value=reach
   uniforms.clock.value=time;uniforms.charge.value=u;uniforms.kind.value=lord
   uniforms.fade.value=fade;uniforms.blast.value=blast
   field.position.copy(mark);field.rotation.y=storm?Math.atan2(axis.x,axis.z):0
-  earth.scale.set(storm?2.38:widow?6.96:4.74,storm?17.8:widow?6.96:4.74,1)
+  const size=flood?reach*2/.89:widow?6.96:4.74
+  earth.scale.set(storm?2.38:size,storm?17.8:size,1)
+  earth.position.y=flood?.097:.039
   const a=field.rotation.y
   shards.count=0
   // A closing cage recedes to reveal the vulnerable cast.
@@ -281,7 +307,7 @@ export function bossMagic(scene){
    const h=cage*(.42+.16*sin(3*i+2*time))+.085*(1-u)
    if(wings.visible&&h>.01)put(shards,p.x+cos(b)*r,p.y+.58+.46*sin(i*7+time),p.z-sin(b)*r,h*.085,h,b,.71)
   }
-  const n=leech||blade?0:shards.instanceMatrix.count-14
+  const n=leech||blade||flood?0:shards.instanceMatrix.count-14
   for(let i=0;i<n;i++){
    const b=i*2.39996,s=(i*31%67)/67,r=(widow?3.05:2.08)*Math.sqrt(s)
    const h=(.11+.39*u+blast*(storm?2.9:widow?1.1:3.2))*(.29+.71*((i*23)%71)/71)*fade
@@ -292,7 +318,7 @@ export function bossMagic(scene){
   dust.count=0;dust.material.color.copy(ink).multiplyScalar(2.7).addScalar(.22);dust.material.opacity=fade
   for(let i=0;i<dust.instanceMatrix.count;i++){
    const t=(i*.618+time*(.38+(i%5)*.066))%1,b=i*2.4+time*(widow?2.8:.72)+t
-   const r=(.4+.6*(i*19%43)/43)*(widow?3.1:2.1)*(1-.48*t+blast*.56)
+   const r=(.4+.6*(i*19%43)/43)*(flood?reach:widow?3.1:2.1)*(1-.48*t+blast*.56)
    const h=t*(1.1+2.1*u+blast*2.6),w=.008*(1-t)+.003
    if(blade){
     const sweepRadius=reach*(.25+.75*t)*(.3+.7*u)

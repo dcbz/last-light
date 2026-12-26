@@ -101,7 +101,7 @@ export const air=`
  uniform mat4 inverseLens,viewWorld;
  uniform sampler2D mist;
  uniform float darkness;
- uniform bool localLight;
+ uniform bool localLight,flooded,cemetery;
  uniform sampler2D field;
  float chord(vec2 a,vec2 b,float distanceToWall,out float along){
   float invLen=inversesqrt(max(dot(b,b),.00001));
@@ -128,19 +128,30 @@ export const air=`
   float billow=texture2D(mist,uv).r;
   float wisps=texture2D(mist,uv*2.7+vec2(-.011*time,0.)+billow*.14).r;
   float fog=smoothstep(.21,.84,.68*billow+.32*wisps);
+  if(cemetery){
+   // Keep the moving ground fog close to each landing and the stair grade.
+   float z=eye.z+dir.z*reach;
+   float elevation=eye.y+dir.y*reach-clamp((z+7.)*.5,-5.,0.);
+   float outside=smoothstep(-16.,-6.,z);
+   float low=1.-smoothstep(.1,1.+fog*1.28,elevation);
+   vec3 color=mix(vec3(.065,.017,.029),vec3(.09,.156,.24),outside);
+   float density=low*(.13+.66*fog)*(.62+.38*outside);
+   return mix(c,color,density*(1.-exp(-reach*.136)));
+  }
   float floorMist=(1.-smoothstep(.04,1.24+fog*.76,h))*(.12+.88*fog);
   float amount=(1.-exp(-reach*.134))*floorMist;
   float court=smoothstep(9.7,13.,sampleAt.x)*(1.-smoothstep(20.,23.,sampleAt.x))*smoothstep(-15.,-11.,sampleAt.z);
   float crypt=1.-smoothstep(-18.,-14.,sampleAt.z);
   vec3 vapor=mix(vec3(.115,.164,.22),vec3(.125,.27,.39),court);
-  vapor=mix(vapor,vec3(.196,.12,.11),crypt);
+  vapor=flooded?vec3(.061,.153,.187):mix(vapor,vec3(.196,.12,.11),crypt);
   // The mist picks up light along the sightline. At a threshold the
   // courtyard can remain cool and bright behind a dark foreground arch.
   float shade=darkness;
   vec3 bounce=vec3(0.);
   if(localLight){
-   vec4 airLight=texture2D(field,(sampleAt.xz+vec2(16.,40.))/64.);
-   vec4 surfaceLight=texture2D(field,(eye.xz+delta.xz+vec2(16.,40.))/64.);
+   vec2 fieldSpan=vec2(textureSize(field,0))*.25;
+   vec4 airLight=texture2D(field,(sampleAt.xz+vec2(16.,40.))/fieldSpan);
+   vec4 surfaceLight=texture2D(field,(eye.xz+delta.xz+vec2(16.,40.))/fieldSpan);
    shade=1.-mix(airLight.r,surfaceLight.r,.43);
    bounce=airLight.b*vec3(.044,.017,.004)+airLight.a*vec3(.005,.02,.047);
   }
@@ -148,6 +159,23 @@ export const air=`
   c=mix(c,vapor,amount*(.49+.18*court));
   if(shade>.985)return c;
   float light=0.;
+  if(flooded){
+   // Moonlight slants through three banks of west lancets in the great vault.
+   vec2 slant=vec2(.62,.17);
+   vec2 slope=dir.yz+dir.x*slant;
+   for(int i=0;i<3;i++){
+    float z=i==0?-18.5:i==1?-8.5:-3.5;
+    vec2 offset=eye.yz+slant*(eye.x-2.39)-vec2(4.3,z);
+    float t;
+    vec2 scale=vec2(.53,.62);
+    float path=chord(offset*scale,slope*scale,len,t);
+    float x=eye.x+dir.x*t;
+    float fade=smoothstep(2.39,2.94,x)*(1.-smoothstep(6.,11.,x));
+    float panes=.64+.36*cos((offset.y+slope.y*t)*5.32);
+    light+=path*fade*panes;
+   }
+   return c+vec3(.23,.69,1.)*light*(.023+.025*wisps);
+  }
   // Light from the tall west windows falls across the nave. Destructible
   // boards below the windows have their own brighter, lethal shafts.
   if(eye.x<12.&&eye.z> -17.){

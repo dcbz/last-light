@@ -22,7 +22,7 @@ export function film(renderer,pref){
  })
  const aerial=pass({
   frame:{value:world.texture},depthMap:{value:world.depthTexture},mist:{value:weather()},
-  inverseLens:{value:null},viewWorld:{value:null},darkness:{value:0},field:{value:null},localLight:{value:false},occlusion:{value:false}
+  inverseLens:{value:null},viewWorld:{value:null},darkness:{value:0},field:{value:null},localLight:{value:false},cemetery:{value:false},flooded:{value:false},occlusion:{value:false}
  },`
   ${air}
   uniform bool occlusion;
@@ -107,6 +107,8 @@ export function film(renderer,pref){
    for(let b of bloom)b.setSize(Math.max(1,x>>2),Math.max(1,y>>2))
   },
   render(scene,cam,rig,view,t,dark=0){
+   aerial.uniforms.cemetery.value=!!scene.userData.cemetery
+   aerial.uniforms.flooded.value=!!scene.userData.flooded
    aerial.uniforms.localLight.value=!!scene.userData.lightField
    aerial.uniforms.field.value=scene.userData.lightField??null
    time.value=t

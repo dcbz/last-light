@@ -145,6 +145,16 @@ console.log('Marks of the long hunt: record gates, ladder costs, live channels, 
  const green=hunter();green.points=18
  for(let i=0;i<6;i++)assert(!trainMark(green,i),'a mark opened without its record at '+marks[i].name)
  assert.equal(markRecord(green,0),0);assert.equal(markRecord(green,1),0)
+ // The capstone can be cleared at any difficulty. Only ordinary grounds
+ // use the Nightmare counter, and a clear must never count in both columns.
+ const first=hunter({version:5,points:2,marks:[1]})
+ assert.deepEqual(first.marks,[1,0,0,0,0,0])
+ assert.equal(bonuses(first,L).reload,0)
+ for(const level of [0,1,2])settle(first,L,{...success,building:'choir',level},()=>.5)
+ assert.equal(markRecord(first,0),0)
+ assert.equal(markRecord(first,1),3)
+ assert(trainMark(first,3))
+ assert.equal(bonuses(first,L).swap,5)
  const deep=hunter({version:5,wins:{vesper:[1,3,24],abbessberg:[1,3,10],choir:[0,0,7]},points:18})
  assert.equal(markRecord(deep,0),34,'the Nightmare record miscounted')
  assert.equal(markRecord(deep,1),7,'the capstone record miscounted')
@@ -209,6 +219,21 @@ console.log('Marks of the long hunt: record gates, ladder costs, live channels, 
  assert.equal(hunter({version:2,gear:{}}).building,'vesper')
 }
 console.log('Specialization save compatibility passed')
+// Blackthorn has no sunlight kills. Each optional bounty requires hand stakes.
+{
+ const profile=hunter(),building='graveyard'
+ assert(!unlocked(profile,2,building))
+ for(const level of [0,1,2]){
+  assert(unlocked(profile,level,building))
+  const run={...success,building,focus:0,level}
+  assert(!settle(profile,load,{...run,stake:level+2},()=>.5).bounty)
+  assert(settle(profile,load,{...run,stake:level+3},()=>.5).bounty)
+ }
+ const saved=copy(profile)
+ assert.deepEqual(saved.wins.graveyard,[2,2,2])
+ assert(!unlocked(saved,2,'vesper')&&!unlocked(saved,2,'abbessberg'))
+ assert.equal(markRecord(saved,0),2)
+}
 // v5: wins and the Nightmare gate are recorded per ground. The legacy global
 // array folds into the vesper key on read and survives every round trip.
 {

@@ -1,0 +1,123 @@
+import * as T from './three.js'
+import {group,cyl,line,lit,glow,compact,PI} from './scene.js'
+import {masonry} from './stonework.js'
+import {archivolt} from './masonry.js'
+import {churchyard} from './churchyard.js'
+import {nest} from './nest.js'
+import {bats} from './bats.js'
+import {moonrise} from './moonrise.js'
+import {walls,portals,stairs,cover,floors,sconces,ceilings,floorY} from './graveyard.js'
+
+export function cemetery(scene){
+ const kit=masonry(scene,walls,cover)
+ const {solid,light,stone,slates,blocks,brass,dark,flag}=kit
+ const assets={...kit,cover,walls,portals,sconces}
+ scene.userData.cemetery=true
+ scene.fog=new T.FogExp2(0x4c678a,.045)
+ scene.add(new T.HemisphereLight(0xa0c4ff,0x594461,.86))
+ const moon=new T.DirectionalLight(0xa1cfff,1.7)
+ moon.position.set(-.47,.43,-1);scene.add(moon)
+ const sky=moonrise(scene)
+ // A small flock clears the chapel roofs, silhouetted against the moon.
+ const flock=bats(scene,true,9),west=new T.Vector3(-9,8,-9),east=new T.Vector3(41,11,-12)
+ flock.cloud.material.fog=false
+ flock.cloud.material.color.setScalar(.12)
+ const lower=group(scene),steps=group(scene)
+ for(let i=3;i<=5;i++){
+  const [l,t,r,b]=floors[i],x=(l+r)/2,z=(t+b)/2
+  solid(lower,flag,x,-5.16,z,r-l,.32,b-t)
+  solid(lower,slates,x,ceilings[i]+.17,z,r-l,.34,b-t)
+ }
+ for(const {x,z,w,d,h,kind,low} of walls){
+  if(kind==='fence')continue
+  if(kind==='stair')continue
+  solid(lower,stone,x,(low+h)*.5,z,w*2,h-low,d*2)
+  for(const y of [-4.81,-4.47,h-.17])solid(lower,blocks,x,y,z,w*2+.18,.22,d*2+.18)
+ }
+ for(const {x,z,width} of portals){
+  const top=x===25?2.5:-.5
+  solid(lower,stone,x,(top-1.3)/2,z,.64,top+1.3,width)
+ }
+ compact(lower)
+ const garden=churchyard(scene,assets),brood=nest(lower,assets)
+ // The inclined roof follows the stairs. Each step stays within ten
+ // centimetres of the continuous grade used for movement and aiming.
+ for(const x of stairs){
+  for(let i=0;i<25;i++){
+   const z=-7.2-i*.4,y=floorY(x,z)
+   solid(steps,blocks,x,y-.18,z,5,.36,.4)
+   solid(steps,slates,x,y-.064,z+.193,4.62,.125,.063)
+  }
+  for(const s of [-1,1]){
+   const a=x+s*2.5
+   solid(steps,stone,a,-.52,-12,.64,4.75,11.18).rotation.x=-Math.atan(.5)
+   line(steps,brass,[a-s*.46,.89,-7],[a-s*.46,-4.11,-17],.048)
+   for(let j=0;j<=4;j++)cyl(steps,dark,a-s*.46,.44-1.25*j,-7-2.5*j,.04,.074,.91,8)
+  }
+  solid(steps,slates,x,1.56,-12,5.62,.41,11.24).rotation.x=-Math.atan(.5)
+  for(const z of [-8,-11,-14,-17]){
+   const y=floorY(x,z)
+   for(const s of [-1,1])solid(steps,blocks,x+2.13*s,y+1.19,z,.32,2.73,.44)
+   archivolt(steps,blocks,x-2.13,y+2.48,z,x+2.13,z,1.29,.14)
+  }
+  const h=x===16?-.5:2.5
+  solid(steps,stone,x,(h-1.21)/2,-17,5,h+1.21,.64)
+ }
+ compact(steps)
+ // Hooded amber lamps mark the path. Low lights on the steps carry it
+ // all the way through the change from moonlight to candlelight.
+ const lamps=group(scene),glass=lit(0xffad4c)
+ glass.color.multiplyScalar(3)
+ for(const [x,z,dx=0,dz=0] of sconces){
+  const y=floorY(x,z)+2.08
+  const p=group(lamps,x,y,z)
+  if(!dx&&!dz){
+   cyl(p,dark,0,-1.22,0,.061,.113,1.75,8)
+   cyl(p,blocks,0,-1.91,0,.19,.265,.35,8)
+   for(const h of [-1.68,-.63])cyl(p,brass,0,h,0,.12,.14,.09,8)
+  }else line(p,dark,[-dx*.35,-.68,-dz*.35],[0,-.29,0],.069)
+  cyl(p,dark,0,-.297,0,.22,.085,.185,6)
+  cyl(p,glass,0,.01,0,.185,.14,.48,6)
+  cyl(p,dark,0,.38,0,.04,.27,.29,6)
+  for(let i=0;i<6;i++)cyl(p,dark,.17*Math.sin(i*PI/3),0,.17*Math.cos(i*PI/3),.023,.021,.56,5)
+  glow(scene,x+.17*dx,y,z+.17*dz,0xff943c,2.35,2.7,.44)
+  light(x+.36*dx,y,z+.36*dz,z< -7?10:15,9,0xff964b)
+ }
+ compact(lamps)
+ // Amber pinpoints drift over the grass. Reuse one buffer for the swarm.
+ const seeds=new Float32Array(3*140)
+ for(let i=0;i<seeds.length;i+=3){
+  seeds[i]=16+23*Math.sin(i*7.1);seeds[i+1]=.22+1.2*Math.cos(i*4.2)**2;seeds[i+2]=4+9*Math.sin(i*1.73)
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.BufferAttribute(seeds,3))
+ const clock={value:0}
+ const motes=new T.Points(geo,new T.ShaderMaterial({
+  uniforms:{clock},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`uniform float clock; varying float v;
+   void main(){
+    vec3 pos=position;
+    float t=clock*.65+position.x*6.;
+    pos+=vec3(sin(t),.27*sin(t*1.7),cos(t*.8));
+    vec4 p=modelViewMatrix*vec4(pos,1.);
+    v=pow(.5+.5*sin(3.*t),4.)*smoothstep(0.,2.,-p.z);
+    gl_Position=projectionMatrix*p;gl_PointSize=clamp(47./max(.1,-p.z),1.,9.);
+   }`,
+  fragmentShader:`varying float v;
+   void main(){gl_FragColor=vec4(1.,.65,.18,v*(1.-smoothstep(.05,.5,length(gl_PointCoord-.5))));}`
+ }))
+ scene.add(motes)
+ const blue=new T.Color(0x354d70)
+ const skyLight=(x,z)=>.19+.48*T.MathUtils.smoothstep(z,-14,-6)
+ return kit.build(skyLight,(t,eye)=>{
+  const outside=T.MathUtils.smoothstep(eye.z,-16,-6)
+  sky(t);clock.value=t
+  const crossing=((t+4)%24)/11
+  if(eye.z> -6&&crossing<1)flock.fly(t,crossing,west,east,1.5)
+  else flock.cloud.visible=false
+  garden(t,eye);brood(t,eye)
+  lower.visible=eye.z< -2
+  scene.fog.color.setHex(0x331521).lerp(blue,outside)
+  return .77-.17*outside
+ })
+}

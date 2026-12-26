@@ -101,14 +101,21 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  for(let h=0;h<q.length;h++){const x=px(q[h]),z=pz(q[h])
   for(const[dx,dz] of [[s,0],[-s,0],[0,s],[0,-s]]){const j=index(x+dx,z+dz)
    if(j>=0&&j<cells&&!seen[j]&&walk(j)){seen[j]=1;q.push(j)}}}
+ for(const [x,z] of [[20,-18.3],[38,-11]])for(const dx of [-1,-.5,0,.5,1])
+  assert(seen[index(x+dx,z)],'blocked shortcut at '+[x,z])
  for(const p of H.spawns)assert(seen[index(...p)],'spawn cut off at '+p)
  for(const p of H.spots)assert(walk(index(...p))&&seen[index(...p)],'trap site unusable at '+p)
  for(const room of H.graves)for(const m of room)assert(walk(index(m.x,m.z))&&seen[index(m.x,m.z)],'grave cut off at '+[m.x,m.z])
  for(const route of H.patrols)for(const p of route)assert(seen[index(p.x,p.z)],'patrol stop unreachable at '+[p.x,p.z])
  assert.equal(new Set(q.map(i=>H.sector(px(i),pz(i)))).size,H.names.length,'a room is cut off')
  assert(q.length>2500,'the vault is far too small: '+q.length)
- for(const [id,name] of [[H.entries[0],'South grate'],[H.entries[1],'Flood stair'],[H.entries[2],'Bell-cote stair']])
-  assert(walk(index(...id)),name+' is not walkable')
+ assert.equal(H.entries.length,H.entryNames.length)
+ for(const [i,p] of H.entries.entries()){
+  assert(seen[index(...p)],H.entryNames[i]+' is not walkable')
+  const yaw=H.entryYaw[i]
+  assert(walk(index(p[0]-Math.sin(yaw)*2,p[1]-Math.cos(yaw)*2)),H.entryNames[i]+' faces a wall')
+ }
+ assert.equal(H.sector(...H.entries[H.greatAisle]),1)
  const L=await import('./docs/layout.js')
  assert(L.useBuilding('abbessberg'))
  const {vault}=await import('./docs/vault.js')
@@ -120,14 +127,55 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  let drawn=0
  gallery.traverse(o=>{if(o.isMesh)drawn++})
  assert(drawn>60,'nothing was drawn: '+drawn)
- const lit=new T.Vector3(...H.spawns[2],0).setY(1.6)
+ const [x,z]=H.spawns[2],lit=new T.Vector3(x,1.6,z)
  const dark=built.animate(1.5,false,.016,lit,[])
  assert(dark>0&&dark<1&&Number.isFinite(built.firelight.warm)&&built.firelight.warm>0,'torchlight never reached the shaders')
- const atlas=new Set();const litMats=new Set()
+ const atlas=new Set()
  gallery.traverse(o=>{if(o.material&&o.material.map)atlas.add(o.material.map)})
  assert(atlas.size>=3,'the vault renders with fewer than three atlas textures: '+atlas.size)
  assert(gallery.userData.lightField,'the vault shipped without a baked light field: the aerial sampler would run unbound')
- assert(built.lamps.some(l=>l.intensity>0),'no torch ever reached the fixed light budget')
+ const {data,width}=gallery.userData.lightField.image
+ for(const [i,[l,t,r,b]] of H.floors.entries()){
+  const u=Math.floor(((l+r)/2+16)*4),v=Math.floor(((t+b)/2+40)*4)
+  assert(data[4*(v*width+u)]>0,H.names[i]+' lost its ambient light')
+ }
+ assert(built.lamps.some(l=>l.intensity>0&&l.color.r>l.color.b),'no warm lamp reached the tide hall')
+ assert(built.lamps.some(l=>l.intensity>0&&l.color.b>l.color.r),'no window light reached the tide hall')
  assert(L.useBuilding('vesper'))
  console.log('Abbessberg vault geometry passed: six connected rooms, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
+}
+
+// Blackthorn has two routes beneath the hill. Block each stair in turn
+// and make sure a hunter on the other side can still finish and extract.
+{
+ const H=await import('./docs/graveyard.js'),L=await import('./docs/layout.js')
+ const {rites}=await import('./docs/contracts.js')
+ assert(L.useBuilding(H.id))
+ const world=new T.Scene(),built=cathedral(world)
+ const [x0,z0,x1,z1]=H.extent,w=2*(x1-x0),n=w*2*(z1-z0)
+ const index=(x,z)=>Math.floor((x-x0)*2)+w*Math.floor((z-z0)*2)
+ const px=i=>x0+.25+i%w*.5,pz=i=>z0+.25+Math.floor(i/w)*.5
+ const open=(x,z)=>H.inside(x,z)&&!built.colliders.some(c=>!c.base&&Math.abs(x-c.x)<c.w+.34&&Math.abs(z-c.z)<c.d+.34)
+ const walk=Uint8Array.from({length:n},(_,i)=>+open(px(i),pz(i)))
+ const points=[...H.entries,...H.spots,...H.spawns,
+  ...[...H.graves.flat(),...H.patrols.flat(),...Object.values(rites).filter(r=>r.building===H.id)].map(p=>[p.x,p.z]),
+  ...hunts.flatMap(({buildings:b})=>[b.graveyard.boss,b.graveyard.exit])]
+ for(const x of H.stairs){
+  for(let z=-7;z>=-17;z-=.25)assert(open(x,z)&&H.floorY(x,z)===(z+7)/2)
+  const queue=[index(...H.entries[1])],seen=new Set(queue)
+  for(const i of queue)for(const j of [i-1,i+1,i-w,i+w]){
+   if(!walk[j]||seen.has(j)||Math.abs(px(j)-x)<3&&Math.abs(pz(j)+12)<1)continue
+   seen.add(j);queue.push(j)
+  }
+  for(const p of points)if(p[1]<=-17||p[1]>=-7)assert(open(...p)&&seen.has(index(...p)),'unreachable site '+p+' without stair '+x)
+ }
+ for(const [i,[l,t,r,b]] of H.floors.slice(0,6).entries()){
+  const x=(l+r)/2,z=(t+b)/2
+  assert.equal(H.sector(x,z),i)
+  const eye=new T.Vector3(x,H.floorY(x,z)+1.65,z)
+  assert(Number.isFinite(built.animate(2,false,.016,eye)))
+  assert(built.lamps.some(l=>l.intensity>0))
+ }
+ L.useBuilding('vesper')
+ console.log('Blackthorn paths passed with either stair blocked, including all objectives and escapes.')
 }

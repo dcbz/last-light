@@ -12,16 +12,18 @@ import {group,cyl,mesh,std,lit,glow} from './scene.js'
 // relay could drop in later (see COOP_DESIGN.md's open platform note).
 const ROOM_H=1.62
 export function boundary(){
- let chan=null,me=null,driver=null,seat=0,host=false,claim=false
+ let chan=null,me=null,driver=null,election=null,seat=0,host=false,claim=false
  let cfg={scene:null,hud:null,kit:()=>''}
- let figure=null,lastPublish=-9
+ let figure=null,lastPublish=-9,lastTick=null,presence=0
  function install(isHost){
   host=isHost;seat=isHost?1:2
+  if(host)cfg.onSeat?.(seat)
   const channel={postMessage:m=>chan.postMessage(m),set onmessage(f){chan.onmessage=e=>{
+   if(e.data?.discover&&host){chan.postMessage({claim:true,from:1});return}
    if(e.data&&e.data.from!==seat)f({data:e.data})}}
   }
   hunt.linkTo({active:()=>active(),host:()=>host,session:()=>me})
-  me=session({seat,host:isHost,channel,timeout:2.5,
+  me=session({seat,host:isHost,channel,timeout:2.5,onAdmit:()=>cfg.onSeat?.(seat),
    onSnapshot:(w,t,roster)=>{if(roster)cfg.roster=roster;hunt.onSnapshot(w,t)},
    onInput:(s,i,t)=>hunt.input(s,i,t),onStart:c=>hunt.start(c)})
   if(isHost)chan.postMessage({claim:true,from:1})
@@ -73,21 +75,44 @@ export function boundary(){
     new BroadcastChannel('lastlight-hideout'):null)
    chan=factory()
    if(!chan)return
+   // A background tab's timer can be throttled well past the election
+   // window. Prompt the existing host instead of waiting for its next ping.
+   claim=false
    chan.onmessage=e=>{if(e.data&&(e.data.claim||e.data.from===1))claim=true}
-   setTimeout(()=>{
+   chan.postMessage({discover:true})
+   election=setTimeout(()=>{
     chan.onmessage=null
     install(!claim)
-    if(cfg.drive!==false)driver=setInterval(()=>this.step(performance.now()/1000),250)
+    if(cfg.drive!==false){
+     this.step(performance.now()/1000)
+     driver=setInterval(()=>this.step(performance.now()/1000),250)
+    }
    },250)
   },
-  step(t){if(!me)return;me.beat(t);me.tick(t);if(t-lastPublish>1){lastPublish=t;me.publish({name:host?'Host hunter':'Guest hunter',kit:cfg.kit(),ready:true},t)}sync(t)},
+  step(t){
+   if(!me)return
+   // Compiling the first frame can block this tab past the peer timeout.
+   // Give queued heartbeats a chance to run before declaring the host gone.
+   presence+=Math.min(1.6,Math.max(0,t-(lastTick??t)));lastTick=t
+   me.beat(t);me.tick(presence)
+   if(t-lastPublish>1){
+    lastPublish=t
+    me.publish({name:host?'Host hunter':'Guest hunter',kit:cfg.kit(),ready:true,choirReady:cfg.choirReady?.()},t)
+   }
+   sync(t)
+  },
   enter(kit){cfg.kit=typeof kit==='function'?kit:(()=>String(kit||''));if(me)this.step(performance.now()/1000)},
   get seat(){return seat},get host(){return host},get session(){return me},
   active:()=>active(),
   // Guest tabs may not start a hunt while the table is joined.
   lockedOut:()=>!!me&&!host&&active(),
   refuse(){panel('<b>LOCKED</b><span>The host starts the hunt</span>')},
-  stop(){if(driver)clearInterval(driver);driver=null;hunt.end();me?.leave();me=null;chan=null;hero(false);panel('')}
+  stop(){
+   clearTimeout(election);clearInterval(driver);lastPublish=-9;lastTick=null;presence=0
+   hunt.end();me?.leave();me=null
+   if(chan){chan.onmessage=null;chan.close?.();chan=null}
+   hero(false);panel('')
+  }
  }
 }
 export const coop=boundary()

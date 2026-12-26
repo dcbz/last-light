@@ -25,12 +25,12 @@ export const navclip=-1e9
 export const courtX=[],courtBays=[],cryptX=[],cryptZ=[],ossuaryX=[],ossuaryZ=[]
 export const extensions=[],vaultPiers=[],boundaries=[],relic=[0,-18]
 export const patrols=[
- [[0,-12],[0,-6],[0,0],[0,6],[0,12]],
+ [[0,-12],[0,-6],[0,0],[0,6],[0,12,'vigil',0,-18]],
  [[-6,-10],[-6,-2],[-6,6],[-2,10],[-6,-10]],
  // The two aisle walkers each hand over to the transept, so both ends of
  // the hall are watched by both routes.
- [[-20,-18],[-20,-6],[-20,6],[-20,14],[-10,18],[0,17]],
- [[20,-18],[20,-6],[20,8],[20,14],[10,18],[0,17]],
+ [[-22,-18],[-22,-6],[-22,6],[-20,14],[-10,18],[0,17]],
+ [[22,-18],[22,-6],[22,8],[20,14],[10,18],[0,17]],
  [[-24,18],[-10,18],[0,18],[12,18],[24,18]],
  [[-20,-10],[-16,0],[-12,8],[-6,-4],[2,-8]],
  [[-8,-18],[-4,-19],[4,-19],[8,-18],[14,-16],[20,-12]],
@@ -93,7 +93,7 @@ export const sconces=[
  [-27,-16,1,0],[27,-16,-1,0],[-27,10,1,0],[27,10,-1,0],[0,13.9,0,1],
 ]
 export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
-export const sector=(x,z)=>z<-14?1:x<-12?2:x>12?3:z>14?4:0
+export const sector=(x,z)=>z>14?4:x<-12?2:x>12?3:z<-14?1:0
 export const graves=[
  // Two-head doctrine: every seat's resting spot lies within one room of a
  // grave field, so the swarm flanks a pair instead of mobbing one hunter.
@@ -115,5 +115,5 @@ export const seals=[
  {kind:'screen',x:-19,z:14,w:3.1,d:.4,h:5.2}, // west aisle mouth
  {kind:'screen',x:19,z:14,w:3.1,d:.4,h:5.2}, // east aisle mouth
 ]
-export const spawns=[[0,18],[-20,18],[20,18],[-20,-10],[20,-10],[-6,12],[6,12],[0,-12]]
+export const spawns=[[0,12],[-12,18],[12,18],[-20,-10],[20,-10],[-6,12],[6,12],[0,-12]]
 export const spots=[]

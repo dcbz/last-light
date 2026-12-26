@@ -1,3 +1,4 @@
+import {ceilings} from './graveyard.js'
 import {ambushes} from './ambush.js'
 import {solidBox,hitSolid} from './solids.js'
 import {resetPatrol,patrol,faceHeading,gestureWeights} from './patrol.js'
@@ -26,7 +27,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  function rebuild(){
   obstacles.length=0;obstacles.push(...colliders.map(solidBox))
   pillars.length=0;pillars.push(...colliders.filter(c=>!c.kind&&c.h>6||c.kind==='pier'||c.kind==='screen'))
-  barriers.length=0;barriers.push(...colliders.filter(c=>c.h>1.7))
+  barriers.length=0;barriers.push(...colliders.filter(c=>c.h-(c.low??0)>1.7))
   tactics.rebuild?.()
  }
  rebuild()
@@ -115,11 +116,24 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  function perch(e,type){
   const p=e.g.position,s=e.side
   const room=sector(p.x,p.z)
+  if(currentMap()==='graveyard'){
+   if(room<3){
+    // Cling to a real trunk in the open air. There is no outdoor ceiling.
+    const tree=colliders.filter(c=>c.kind==='tree'&&sector(c.x,c.z)===room)
+     .sort((a,b)=>flat(p,a)-flat(p,b))[0]
+    const n=new V(p.x-tree.x,0,p.z-tree.z).normalize()
+    return {point:new V(tree.x,2.74,tree.z).addScaledVector(n,.83),normal:n,type:'wall'}
+   }
+   const [l,t,r,b]=floors[room]
+   const x=clamp(p.x,l+1.7,r-1.7)
+   if(type==='ceiling')return {point:new V(x,ceilings[room]-.48,clamp(p.z-2,t+1.4,b-1.4)),normal:roof,type}
+   return {point:new V(x,ceilings[room]-1.64,t+.87),normal:new V(0,0,1),type}
+  }
   if(currentMap()!=='vesper'){
    // Other grounds ledge on the faces of their own room rectangle.
    const [l,tt,r,b]=floors[room]||floors[0]
-   const w=Math.max(3,r-l),d=Math.max(3,b-tt)
-   if(type==='ceiling')return {point:new V(clamp(p.x,l+1.5,r-1.5),Math.min(4.2,tt+0)+3.4,clamp(p.z,tt+1.6,b-1.6)),normal:roof,type}
+   const w=Math.max(3,r-l)
+   if(type==='ceiling')return {point:new V(clamp(p.x,l+1.5,r-1.5),3.4,clamp(p.z,tt+1.6,b-1.6)),normal:roof,type}
    const east=p.x>(l+r)/2
    const dz=Math.abs(p.z-(tt+b)/2)>w*.45
    return {point:new V(east?r-1.05:l+1.05,3.3,clamp(p.z,tt+1.2,b-1.2)),
@@ -600,7 +614,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     glance=.37*Math.sin(e.anim*.73)
     if(e.clock<=0&&!e.stun){
      if(stairs||!tracking||room!==sector(p.x,p.z)){drop(e)}
-     else if(e.state==='wall'&&!e.chain&&(e.id%2===0||d>8||seen&&Math.random()<.52)){
+     else if(e.state==='wall'&&!e.chain&&!(currentMap()==='graveyard'&&room<3)&&(e.id%2===0||d>8||seen&&Math.random()<.52)){
       e.chain++;travel(e,perch(e,'ceiling'),'jump')
      }else if(e.state==='ceiling'&&d>9&&e.chain<2){
       // A moving player can draw a hunter back off its beam onto a side wall.

@@ -42,10 +42,13 @@ export function choirBoss({seats=1,seed=7,frac=null}={}){
    if(frac)st.hp=Math.max(0,Math.min(1,frac()))*st.max
    const fracR=st.hp/st.max
    const want=fracR>.7?1:fracR>.35?2:3
-   if(want>st.phase){st.phase=want;ev.push({e:'phase',to:want})
-    if(want===2){st.collapsed=1;ev.push({e:'collapse',pier:0})}
-    if(want===3){st.collapsed=2;ev.push({e:'collapse',pier:1});ev.push({e:'screen',down:true})}
+   // A delayed snapshot may span both thresholds. Replay each collapse once.
+   while(st.phase<want){
+    ev.push({e:'phase',to:++st.phase})
+    ev.push({e:'collapse',pier:st.collapsed++})
+    if(st.phase===3)ev.push({e:'screen',down:true})
    }
+   if(st.hp<=0){st.dead=true;return ev}
    // Waves: heavier but slower-breathed in phase 3; scaled by seats.
    if((st.waveIn-=dt)<=0){
     st.waveIn=[24,18,14][st.phase-1]
@@ -105,7 +108,8 @@ export function prepCheck({spent=0,armor=0,weapon=0,secondary=0,snare=0,cash=0}=
 export function prepFrom(profile,load){
  const [a,b,vest,tool,trap]=slots(load)
  const spent=profile.ranks.reduce((x,v)=>x+v,0)+
-  profile.spec.reduce((x,s,i)=>x+(s>=0?profile.specRanks[i]:0),0)
+  profile.spec.reduce((x,s,i)=>x+(s>=0?profile.specRanks[i]:0),0)+
+  (profile.marks||[]).reduce((x,v)=>x+v,0)
  return {spent,armor:worn(profile,vest)?.t??0,weapon:worn(profile,a)?.t??0,
   secondary:worn(profile,b)?.t??0,snare:trap===9&&worn(profile,9)?1:0,
   cash:profile.cash}

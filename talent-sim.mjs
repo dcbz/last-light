@@ -14,7 +14,8 @@
 // neutralised, line 2 as hit points saved per hunt. Action counts live in
 // the scenarios; assumptions are stated inline and kept conservative.
 import assert from 'node:assert/strict'
-import {hunter,bonuses,train,choose,trainSpec,trainMark,settle,temper,buy,fee,price,slots} from './docs/progression.js'
+import {hunter,bonuses,train,choose,trainSpec,trainMark,settle,temper,buy,fee,price,slots,unlocked} from './docs/progression.js'
+import {refuse} from './docs/endgame-boss.js'
 import {guns,kit} from './docs/gear.js'
 
 const json=process.argv.includes('--json')
@@ -92,7 +93,7 @@ for(const x of [0,1])for(const y of [0,1])for(const z of [0,1]){
  for(let i=0;i<3;i++)for(let r=0;r<3;r++)trainSpec(h,i)
  const b=bonuses(h,{primary:0,secondary:1,tool:2,trap:1})
  const c=composites({steady:b.steady,swap:b.swap,healDelta:b.heal-15,strike:b.strike,armor:b.armor,wind:b.wind,hurl:b.hurl})
- archetypes.push({name:`${x?'swift':'steady'}+${y?'vital':'bulwark'}+${z?'wind':'breakaway'}`,up:c.up,life:c.life})
+ archetypes.push({name:`${x?'swift':'steady'}+${y?'bulwark':'vital'}+${z?'wind':'breakaway'}`,up:c.up,life:c.life})
 }
 
 // ---- campaign simulation -------------------------------------------------
@@ -107,19 +108,14 @@ const deaths=new Set([6,13,27,41])
 let spentTotal=0, markSpent=0
 for(let n=0;n<48;n++){
  let ground=GROUNDS[n%2]
- // The choir gate is the shipped one — a level 3 clear on every ground —
- // and once the campaign is walked, every fourth hunt is a capstone repeat:
- // the long tail's real shape. Income rules do not move: a level 2 escape
- // pays its row's 3 PT whoever the opponent is; only the rite score leaves,
- // because the hall has none.
- if(n%4===3&&p.wins.vesper[2]>0&&p.wins.abbessberg[2]>0)ground='choir'
- const own=p.wins[ground]||[0,0,0]
- // Nightmare is only worth dying for once the build has substance: ladder
- // veteran until twelve points are trained, then engage per ground gate.
- const level=ground==='choir'?2:own[1]>0&&spentTotal>=12?2:own[0]>0?1:0
+ // Use the same preparation and difficulty gates as the plan table.
+ // The first Choir run needs a Veteran win before Nightmare opens.
+ if(n%4===3&&GROUNDS.every(g=>p.wins[g][2]>0)&&!refuse(p,load))ground='choir'
+ const veteran=ground==='choir'||p.wins[ground]?.[0]>0
+ const level=spentTotal>=12&&unlocked(p,2,ground)?2:veteran?1:0
  const escaped=!deaths.has(n)&&n%7!==5
  const stats={kills:8,thralls:12,heads:5,rites:ground==='choir'?0:3,bossSlain:escaped,escaped,level,focus:0,building:ground,stake:5,sun:2}
- if(!escaped){stats.kills=5;stats.rites=2;stats.bossSlain=false}
+ if(!escaped){stats.kills=5;stats.rites=ground==='choir'?0:2;stats.bossSlain=false}
  const r=settle(p,load,stats,random)
  let spent=0
  const spend=()=>{
@@ -134,7 +130,13 @@ for(let n=0;n<48;n++){
  while(p.points&&spend()){}
  campaign.push({n,ground,lvl:level,outcome:escaped?'escape':'death',cash:r.cash,chain:+(r.chain||0).toFixed(2),ptSpent:spent,bank:p.points})
  for(const [i,item] of (p.stock||[]).entries())if(item&&price[item.t]<=p.cash*.4)buy(p,i)
- for(const id of slots(load)){const w=p.worn[id];if(w&&p.gear[w]&&p.cash>fee[p.gear[w].t]*2)temper(p,w,random)}
+ // Equip the best available copy, including spares after a death.
+ for(const id of slots(load)){
+  const best=Object.values(p.gear).filter(g=>g.id===id).sort((a,b)=>b.t-a.t||b.stat-a.stat)[0]
+  if(!best)continue
+  p.worn[id]=best.key
+  if(p.cash>fee[best.t]*2)temper(p,best.key,random)
+ }
 }
 const income=campaign.reduce((a,c)=>a+c.ptSpent,0)+p.points
 const coverage=(p.ranks.reduce((a,b)=>a+b,0)+p.specRanks.reduce((a,b)=>a+b,0))/18
@@ -212,7 +214,7 @@ check('the long hunt absorbs the tail',markSpent>=8&&p.marks.slice(0,3).reduce((
 
 // The surplus, after the sink: demand is 36 PT, and the marks only open
 // as the record does, so the tail still banks — this is the honest number.
-const overflow=campaign.reduce((a,c)=>a+(c.ptSpent===0&&c.bank>=36?1:0),0)
+const overflow=campaign.length-1-campaign.findLastIndex(c=>c.ptSpent>0)
 if(!json)console.log(`\nlong-hunt sink: ${markSpent} PT absorbed into marks ${JSON.stringify(p.marks)} (of 18 offered), coverage ${(coverage36*100).toFixed(0)}% of 36, ${p.points} banked, ${overflow} hunts since last useful purchase`)
 
 const failed=fail.filter(f=>!f.ok).length

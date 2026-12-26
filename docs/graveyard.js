@@ -1,0 +1,78 @@
+// Blackthorn, a hillside burial ground. The two mausoleums cut through
+// the bank to the same crypt five metres below the surface.
+export const id='graveyard',name='Blackthorn Cemetery',playable=true
+export const names=['West graves','Lychgate','East graves','Ossuary','Crypt','Vampire nest']
+export const entries=[[-4,11],[16,12],[36,11],[7,11]]
+export const entryNames=['Yew walk','Lychgate','East gate','Mourners’ path']
+export const entryYaw=[-.64,0,.46,-.41]
+export const extent=[-9,-37,41,15],navclip=-1e9
+export const stairs=[16,34]
+export const floors=[[-8,-7,8,14],[8,-7,24,14],[24,-7,40,14],
+ [-6,-36,9,-17],[9,-36,25,-17],[25,-36,40,-17],
+ ...stairs.map(x=>[x-2.5,-17,x+2.5,-7])]
+export const ceilings=[0,0,0,-.5,-.5,2.5]
+export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
+export const sector=(x,z)=>z<-12?x<9?3:x<25?4:5:x<8?0:x<24?1:2
+export const floorY=(x,z)=>Math.min(0,Math.max(-5,(z+7)*.5))
+export const heightAboveFloor=p=>p.y-floorY(p.x,p.z)
+export const annex=(x,z)=>z< -7&&z> -17?'stair':null
+export const courtX=[],courtBays=[],cryptX=[],cryptZ=[],ossuaryX=[],ossuaryZ=[]
+export const extensions=[],vaultPiers=[],boundaries=[],portals=[],walls=[],cover=[]
+export const lightPath=()=>({start:-999,end:-999,y:0,z:0,fall:0})
+export const inLight=()=>false,relic=[17,-29]
+function wall(x,z,X,Z,h,kind='wall',low=-5){
+ walls.push({kind,x:(x+X)/2,z:(z+Z)/2,w:Math.abs(X-x)/2||.32,d:Math.abs(Z-z)/2||.32,h,low})
+}
+for(const line of [[-8,14,40,14],[-8,-7,-8,14],[40,-7,40,14],[-8,-7,13.5,-7],[18.5,-7,31.5,-7],[36.5,-7,40,-7]])
+ wall(...line,2.25,'fence',0)
+for(const x of stairs)for(const dx of [-2.5,2.5])wall(x+dx,-7,x+dx,-17,4,'stair')
+wall(-6,-36,-6,-17,-.5)
+wall(-6,-36,25,-36,-.5)
+wall(25,-36,40,-36,2.5)
+wall(40,-36,40,-17,2.5)
+for(const [l,r] of [[-6,13.5],[18.5,25],[25,31.5],[36.5,40]])wall(l,-17,r,-17,l>=25?2.5:-.5)
+for(const x of [9,25]){
+ for(const [t,b] of [[-36,-33],[-29,-23],[-19,-17]])wall(x,t,x,b,x===25?2.5:-.5)
+ for(const z of [-31,-21])portals.push({x,z,width:4,across:false,h:3.7})
+}
+function add(kind,x,z,w,d,height){
+ const low=floorY(x,z)
+ cover.push({kind,x,z,w:w/2,d:d/2,low,h:low+height})
+}
+for(const [x,z] of [[-5,-4],[-1,7],[6,-3],[10,9],[22,-3],[27,9],[30,-4],[38,4]])add('tree',x,z,1.3,1.3,5.5)
+for(const [x,z] of [[1,-3],[8,3],[12,-2],[20,4],[26,-4],[32,6],[37,-2]])add('tomb',x,z,1.52,2.65,1.26)
+for(const [x,zs] of [[-5,[1,5]],[-2,[-2,2,10]],[4,[-1,6,9]],[7,[-4,0,7]],[10,[-1,5]],
+ [12,[2,7,10]],[20,[-2,0,9]],[23,[2,6,11]],[28,[-1,4,7]],[32,[-2,2,10]],[36,[1,7]]]){
+ for(const z of zs)add('headstone',x,z,1.02,.54,1.1+.62*Math.cos(x*z+z)**2)
+}
+for(const x of [-3,5,12,22,28,37])for(const z of [-23.5,-30]){
+ add('pier',x,z,1.18,1.18,x<25?4.5:7.5)
+}
+for(const [x,z] of [[1,-21],[1,-32],[13,-26.5],[20,-26.5],[17,-33]])add('tomb',x,z,1.56,2.75,1.21)
+for(const [x,z] of [[-4,-26],[6,-26],[29,-34],[36,-34],[38,-27],[27,-27],[31,-20]])add('coffin',x,z,1.32,2.43,1.17)
+export const sconces=[
+ [13,-6],[19,-6],[13,5],[19,5],[31,-6],[37,-6],[-6,9],[6,5],[30,10],
+ [14,-11,1,0],[18,-14,-1,0],[32,-11,1,0],[36,-14,-1,0],
+ [-5.5,-21,1,0],[-5.5,-31,1,0],[2,-35.5,0,1],[8.5,-26,-1,0],
+ [12,-17.5,0,-1],[21,-17.5,0,-1],[16,-35.5,0,1],[24.5,-26,-1,0],
+ [26,-17.5,0,-1],[39.5,-22,-1,0],[39.5,-32,-1,0],[25.5,-26,1,0]
+]
+export const inTorchlight=(x,z)=>sconces.some(([a,b])=>(x-a)**2+(z-b)**2<10)
+export const spots=[[-3,0],[2,6],[5,2],[7,-5],[10,2],[14,8],[16,1],[16,-5],[23,4],[26,6],[30,1],[34,-4],[34,7],
+ [16,-19],[34,-19],[9,-21],[9,-31],[25,-21],[25,-31],[17,-24],[11,-32],[23,-33],[2,-24],[6,-32],[-3,-20],[-2,-29],
+ [30,-24],[35,-30],[31,-32],[37,-20],[33,-25]]
+export const spawns=[[1,-1],[10,-4],[28,1],[1,-30],[19,-23],[35,-29],[6,-20]]
+export const graves=[
+ [[-5,3],[0,-5],[4,4],[6,8]],[[9,-5],[11,3],[18,0],[22,7]],
+ [[24,9],[28,-5],[37,9],[34,-2]],[[0,-19],[5,-33],[-4,-29],[7,-22]],
+ [[11,-19],[17,-22],[19,-31],[23,-28]],[[27,-19],[36,-21],[38,-32],[31,-34]]
+].map(room=>room.map(([x,z])=>({x,z})))
+export const patrols=[
+ [[1,-1],[-4,-1],[-4,8],[2,8],[5,3,'vigil',2,3]],
+ [[10,-4],[15,-4],[17,3,'listen',16,9],[14,6],[9,6],[9,-4]],
+ [[28,1],[34,1],[35,9],[29,8],[29,2,'vigil',26,2]],
+ [[1,-30],[-2,-30],[-2,-21],[3,-19],[3,-30],[6,-31]],
+ [[19,-23],[16,-19],[15,-26],[15,-32],[19,-32],[19,-23]],
+ [[35,-29],[35,-21],[33,-21],[30,-24],[30,-31],[35,-31]],
+ [[6,-20],[11,-21],[16,-21],[16,-10],[16,-4,'listen',16,6],[16,-19],[11,-21]], []
+].map(route=>route.map(([x,z,action,fx,fz])=>({x,z,action,fx,fz})))

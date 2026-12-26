@@ -36,15 +36,14 @@ const info=el=>item(+el.dataset.key)
 const clamp=(x,limit)=>Math.max(6,Math.min(limit-6,x))
 
 export function locker(load,save,planning,brief){
- let profile,section='storage',page=0,offer=0
+ let key=saveKey,profile,section='storage',page=0,offer=0
  try{profile=hunter(JSON.parse(localStorage.getItem(saveKey)))}catch{profile=hunter()}
  const dialog=$('#locker'),grid=$('#cells'),notice=$('#purchase'),tip=$('#inspect'),ghost=$('#dragGear')
- const {ranks}=profile
  if(!profile.stock.length)restock(profile)
  persist()
  let pinned,drag,hover,turnTimer,turnButton,messageTimer
  function persist(){
-  try{localStorage.setItem(saveKey,JSON.stringify(profile));$('#volatile').hidden=true}
+  try{localStorage.setItem(key,JSON.stringify(profile));$('#volatile').hidden=true}
   catch{$('#volatile').hidden=false}
  }
  function summary(){
@@ -109,8 +108,9 @@ export function locker(load,save,planning,brief){
   if(section==='storage')shelves()
   if(section==='shop')shop()
   if(section==='training'){
+   const {ranks}=profile
    const pips=n=>[1,2,3].map(r=>'<i class="'+(r<=n?'lit':'')+'"></i>').join('')
-   $('#skills').innerHTML=talents.map(([title,desc,branches],i)=>{
+   const lines=talents.map(([title,desc,branches],i)=>{
     const spec=profile.spec[i],sr=profile.specRanks[i]
     const rank='<div><div><strong>'+title+'</strong><p>'+desc+'</p><div class="ranks" aria-label="Rank '+ranks[i]+' of 3">'+
      pips(ranks[i])+'</div></div><button data-train="'+i+'" '+
@@ -127,14 +127,16 @@ export function locker(load,save,planning,brief){
    // three familiar rows above keep their exact shape. Each rank shows what
    // it stands on — the clearing count it costs as much as the point.
    const records=[markRecord(profile,0),markRecord(profile,1)]
-   $('#skills').innerHTML+='<div class="lineHead"><div><strong>Marks of the long hunt</strong><p>'+
-    'Repeat the deep endgame: every rank needs the clears as much as the point.</p></div>'+
+   $('#skills').innerHTML=lines+'<div class="lineHead"><div><strong>Marks of the long hunt</strong><p>'+
+    'Each rank costs 1 PT. Clear Nightmare on the other grounds or silence the Ninth Choir on any difficulty.</p></div>'+
     '<small class="baseHint">'+records[0]+' Nightmare clears · '+records[1]+' choirs silenced</small></div>'+
     marks.map((m,i)=>{const r=profile.marks[i],open=markOpen(profile,i)
+     const left=m.need*(r+1)-records[m.line]
+     const need=left+(m.line?' Choir':' Nightmare')+' clear'+(left===1?'':'s')+' left'
      return '<div class="mark"><div><strong>'+m.name+'</strong><p>'+m.desc+
       '</p><div class="ranks" aria-label="Mark rank '+r+' of 3">'+pips(r)+'</div></div><button data-mark="'+i+'" '+
       (open&&profile.points?'':'disabled')+'>'+
-      (r===3?'Max rank':open?'Train · 1 PT':'+'+m.need*(r+1)+' clears to open')+'</button></div>'
+      (r===3?'Max rank':open?'Train · 1 PT':need)+'</button></div>'
     }).join('')
   }
   summary()
@@ -339,8 +341,20 @@ export function locker(load,save,planning,brief){
   const b=e.target.closest('[data-reward]')
   if(b)reveal(+b.dataset.reward)
  })
- function finish(stats){
-  const result=settle(profile,load(),stats)
+ // BroadcastChannel peers share localStorage. Seed the guest's own slot
+ // from the current hunter once, then keep gear, losses and rewards separate.
+ function guest(){
+  key=saveKey+':guest'
+  try{
+   const saved=localStorage.getItem(key)
+   if(saved)profile=hunter(JSON.parse(saved))
+  }catch{}
+  if(!profile.stock.length)restock(profile)
+  persist()
+  if(dialog.open)refresh()
+ }
+ function finish(stats,random){
+  const result=settle(profile,load(),stats,random)
   const {score,cash,loot,lost,points}=result
   const {cells}=arrange(profile,load())
   persist()
@@ -356,5 +370,5 @@ export function locker(load,save,planning,brief){
   const ground=b??profile.building
   return profile.level===2&&!unlocked(profile,2,ground)?1:profile.level
  }
- return {open,summary,finish,level,profile:()=>profile,available:(i,b)=>unlocked(profile,i,b),wins:(i,b)=>groundWins(profile,b)[i],funds:()=>({cash:profile.cash,points:profile.points}),bonuses:()=>bonuses(profile,load())}
+ return {open,summary,guest,finish,level,profile:()=>profile,available:(i,b)=>unlocked(profile,i,b),wins:(i,b)=>groundWins(profile,b)[i],funds:()=>({cash:profile.cash,points:profile.points}),bonuses:()=>bonuses(profile,load())}
 }

@@ -9,33 +9,39 @@
 // and the headless harness (wired boxes) run the same code path.
 export const MAX_SEATS=2
 export const seatRoll=(seed,seat)=>seed*1000+seat
-export function session({seat,host=false,channel,onInput,onSnapshot,onStart,onReject,timeout=2}){
- let seq=0
+export function session({seat,host=false,channel,onInput,onSnapshot,onStart,onReject,onAdmit,timeout=2}){
+ let seq=0,time=0
+ // Every guest tab asks for seat 2. Address admission to the requesting
+ // tab so a third tab can neither steer nor refresh the admitted seat.
+ const id=Math.random().toString(36).slice(2)
+ let peer=null
  const known=new Set([seat]) // seats the host will execute inputs for
  const roster=new Map([[seat,{name:'Hunter '+seat,ready:false}]])
  const down=new Set()
  const seen=new Map() // seat → last message time
  const up=s=>known.has(s)&&!down.has(s)
- function post(m){channel.postMessage({...m,from:seat})}
+ function post(m){channel.postMessage({to:peer,...m,from:seat,id})}
  channel.onmessage=e=>{
   const m=e.data
-  if(!m||m.from===seat)return
-  const was=down.has(m.from)
-  seen.set(m.from,m.t??0)
-  // A silent seat stays out for inputs; a fresh timestamped heartbeat (a
-  // tab that woke up) or a rejoin hello seats it again.
-  if(was&&((m.type==='ping'||m.type==='roster')&&m.t>0||m.type==='hello'))down.delete(m.from)
-  if(m.type==='hello'){
-   if(host){
-    if(m.from>MAX_SEATS||(known.has(m.from)&&m.from!==seat)){post({type:'full',to:m.from});return}
-    known.add(m.from);down.delete(m.from);roster.set(m.from,{name:'Hunter '+m.from,ready:false})
-    post({type:'admit',to:m.from})
-   }
-  }else if(m.type==='full'){
-   if(m.to===seat)onReject?.()
-  }else if(m.type==='admit'){if(m.to===seat)known.add(1)}
-  else if(m.type==='bye'){
-   if(host){down.add(m.from);const r=roster.get(m.from);if(r)roster.set(m.from,{...r,down:true})}
+  if(!m||m.from===seat||m.to&&m.to!==id)return
+  if(m.type==='hello'&&host){
+   if(m.from!==2||up(2)&&m.id!==peer){post({type:'full',to:m.id});return}
+   peer=m.id;known.add(2);down.delete(2)
+   roster.set(2,{name:'Hunter 2',ready:false})
+   post({type:'admit',to:peer})
+  }else if(m.type==='full'&&!host){onReject?.();return}
+  else if(m.type==='admit'&&!host&&m.from===1){peer=m.id;known.add(1);onAdmit?.()}
+  if(m.id!==peer||!known.has(m.from))return
+  // Snapshot clocks reset every hunt and performance.now() is tab-local.
+  // Age messages against the receiver's own presence clock only.
+  seen.set(m.from,time)
+  if(down.has(m.from)&&(m.type==='ping'||m.type==='roster')){
+   down.delete(m.from)
+   roster.set(m.from,{...roster.get(m.from),down:false})
+  }
+  if(m.type==='bye'){
+   down.add(m.from)
+   roster.set(m.from,{...roster.get(m.from),down:true})
   }else if(m.type==='roster'){
    if(known.has(m.from))roster.set(m.from,{...roster.get(m.from),...m.r})
   }else if(m.type==='input'){
@@ -70,7 +76,7 @@ export function session({seat,host=false,channel,onInput,onSnapshot,onStart,onRe
    onStart?.(contract,new Map(roster))
    return true
   },
-  tick(t){for(const s of known)if(s!==seat&&t-(seen.get(s)??0)>timeout){
+  tick(t){time=t;for(const s of known)if(s!==seat&&t-(seen.get(s)??0)>timeout){
    down.add(s)
    const r=roster.get(s)
    if(r)roster.set(s,{...r,down:true})

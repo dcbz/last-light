@@ -1,5 +1,6 @@
 import * as vesper from './vesper.js'
 import * as abbessberg from './abbessberg.js'
+import * as graveyard from './graveyard.js'
 import * as choir from './endgame-arena.js'
 
 // World metres. The same walls drive the floor plan, movement, shooting,
@@ -12,7 +13,7 @@ import * as choir from './endgame-arena.js'
 // mission builds its colliders.
 // The capstone hall registers like any ground: the endgame boss hunt
 // gates its own table entry in main.js on per-ground level 3 clears.
-const catalog={vesper,abbessberg,choir}
+const catalog={vesper,abbessberg,graveyard,choir}
 let map=vesper
 export let entries,entryNames,spots,spawns,names,floors,walls,portals,cover,courtX,courtBays,
  cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols,

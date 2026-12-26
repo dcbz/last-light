@@ -1,7 +1,7 @@
 import {routeWalls} from './routes.js'
 import * as T from './three.js'
-import {entries,entryNames,spots,walls,floors,boundaries} from './layout.js'
-import {hunts} from './contracts.js'
+import {entries,entryNames,spots,walls,floors,boundaries,listBuildings} from './layout.js'
+import {huntStage} from './contracts.js'
 
 // Physical charts and fabric are drawn at print resolution, independent
 // of screen size. The brass pins refer to the actual mission coordinates.
@@ -23,7 +23,8 @@ export function chart(){
  const texture=print(1024,768,()=>{})
  function update({entry,contract,selected}){
   const g=texture.image.getContext('2d')
-  const ink='#362417',blood='#92281e',x=a=>142+9.88*a,y=b=>492+11.8*b
+  const ground=contract.building||'vesper',choir=ground==='choir'
+  const ink='#362417',blood='#92281e',x=a=>(choir?370:142)+9.88*a,y=b=>(choir?380:492)+11.8*b
   g.fillStyle='#c9af82';g.fillRect(0,0,1024,768)
   g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(22,22,980,724);g.strokeRect(29,29,966,710)
   g.fillStyle='#ae966e'
@@ -36,31 +37,33 @@ export function chart(){
   g.fillStyle=ink
   for(const c of walls)if(!c.base)g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*23.6)
   g.fillStyle=blood
-  for(const c of routeWalls(contract.seed))g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*23.6)
+  if(ground==='vesper')for(const c of routeWalls(contract.seed))g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*23.6)
   g.fillStyle=ink
   for(const [a,b,c,d] of boundaries)g.fillRect(x(a),y(b),(c-a)*9.88||6,(d-b)*11.8||6)
   const text=(str,X,Y,size=22,color=ink)=>{
    g.fillStyle=color;g.font='bold '+size+'px Georgia,serif';g.fillText(str,X,Y,266)
   }
-  text('ST. VESPER',718,115,43);text('CATHEDRAL',720,148,21)
-  const hunt=hunts[contract.level||0]
+  const hunt=huntStage(ground,contract.level)
+  text(listBuildings().find(b=>b.id===ground).name.toUpperCase(),718,115,43)
+  text(hunt.rank.toUpperCase(),720,148,21)
   text(hunt.name.toUpperCase(),720,183,23,blood)
-  text('TARGET',720,233,18,blood);text('UNKNOWN',720,273,35)
-  text('Await the summoning',720,307,20)
-  text('RITES',720,350,18,blood)
+  text('TARGET',720,233,18,blood);text(choir?'NINTH CHOIR':'UNKNOWN',720,273,35)
+  text(choir?'Grieve breaks the ward':'Await the summoning',720,307,20)
+  text(choir?'OBJECTIVE':'RITES',720,350,18,blood)
   function pin([a,b],color,r){
    g.fillStyle=color;g.beginPath();g.arc(x(a),y(b),r,0,2*Math.PI);g.fill()
   }
-  text('ORDERS SEALED',720,393,24,blood)
-  text('Open on entry',720,425,21)
+  text(choir?'SILENCE THE CHOIR':'ORDERS SEALED',720,393,24,blood)
+  text(choir?'Escape through the nave':'Open on entry',720,425,21)
   text('PLAN  '+(contract.seed||0).toString(36).toUpperCase(),720,470,18)
   for(const i of selected)pin(spots[i],'#214e61',10)
   pin(entries[entry],'#253a25',13)
   text('EXIT   '+hunt.exitName.toUpperCase(),720,526,19,blood)
   pin(hunt.exit,'#416c51',12)
   text('ENTRY',720,572,18,blood);text(entryNames[entry],720,614,32)
-  text(selected.length+' / 3 traps placed',720,678,21)
-  text('N',74,97,22);text('NAVE',117,504,19);text('CHOIR',157,277,17)
+  text(selected.size+' / 3 traps placed',720,678,21)
+  text('N',74,97,22)
+  if(ground==='vesper'){text('NAVE',117,504,19);text('CHOIR',157,277,17)}
   grain(g,1024,768,.15);texture.needsUpdate=true
  }
  return {texture,update}

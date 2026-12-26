@@ -2,7 +2,7 @@
 
 **[Play Last Light on GitHub Pages](https://dcbz.github.io/last-light/)**
 
-A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws three objectives and one vampire lord. Study the map, choose an entry and customize your gear. On Nightmare you must also eliminate all seven guards.
+Hunt vampire lords solo or with a second hunter in WebGL 2. St. Vesper Cathedral, Abbessberg Vault and Blackthorn Cemetery each draw three objectives for solo hunts and four for a pair. On Nightmare you must also eliminate all seven guards.
 
 [Read the long-term game plan](GAME_PLAN.md) for the co-op hideout, new coven missions, equipment progression, talent trees and endgame boss hunt.
 
@@ -12,11 +12,13 @@ A single-player WebGL 2 assault on St. Vesper Cathedral. Each assault draws thre
 
 Choose **Enter hideout** to walk around the chapter house. Approach a station and face it, then press **E** (Stake / interact), click, or tap the prompt. On a phone, drag on the left to move and on the right to look.
 
-- At the **table**, choose the difficulty, bounty, entry and traps. Check which passages are open. Changing your equipment keeps the same layout. The three rites appear when you enter the cathedral. The lord’s identity stays secret until the summoning.
+- At the **table**, choose the difficulty, bounty, entry and traps. Check which passages are open. Changing your equipment keeps the same layout. The rites appear when the hunt begins. The lord’s identity stays secret until the summoning.
 - At the **armory**, drag to turn the rifle, crossbow or shotgun. Preview its modification and press **Equip primary** to carry it into the hunt. Choosing your current secondary swaps the two weapons.
 - Use the **supply counter** to buy gear and the **talents** altar to spend points.
-- At the **plan table**, choose the grounds: St. Vesper Cathedral or the Abbessberg Vault. Each keeps its own rites, lord, escapes and records.
+- Choose **St. Vesper Cathedral**, **Abbessberg Vault** or **Blackthorn Cemetery** at the plan table. Each has its own rites, escapes and records. Clear Nightmare at St. Vesper and Abbessberg to unlock **The Ninth Choir**. Bring your traps into the hall and place them during the fight.
 - Walk around the table to the **gate** to review your orders and deploy. You can also start at the table or use **Plan assault** directly from the title screen.
+
+For **local co-op**, enter the hideout in one browser tab, then enter in a second tab in the same browser profile. Wait for the roster to appear. The first tab deploys both hunters. On first admission, the guest starts with a copy of the current hunter. Later guest sessions use a separate saved inventory and talent record.
 
 ![Rifle on the armory bench with the suppressor option and ammunition details](armory.webp)
 
@@ -32,6 +34,8 @@ You start with $300 and free issue gear. The **Shop** offers four White or Green
 
 **Talents** at the altar: each escape pays 1–3 talent points depending on difficulty, and training survives death. **Quick hands**, **Fortitude** and **Iron will** train to rank 3. Maxing a line commits you permanently to one of two specializations, each trainable to rank 3 of its own. Quick hands picks **Steady hands** (aimed reloads are faster) or **Swift swaps** (weapon swaps settle faster); Fortitude picks **Vital strike** (hand stakes heal and shield more) or **Bulwark** (extra damage reduction); Iron will picks **Breakaway** (a freed attacker reels longer) or **Second wind** (escaping a hold restores health). Escaping hunts in a row adds a chain bonus worth 10% more cash per escape, up to +40%; a death resets it.
 
+**Marks of the long hunt** cost one point per rank. Nightmare escapes at St. Vesper, Abbessberg and Blackthorn unlock Salt routes, Warded steps and Powder discipline. Escapes from the Ninth Choir on any difficulty unlock Requiem drills, Loose grip and Last breath. Each button shows how many more clears the next rank needs.
+
 ## Choose a hunt
 
 | Hunt | Lord’s chamber | Escape | Guaranteed haul | Optional bounty |
@@ -42,11 +46,39 @@ You start with $300 and free issue gear. The **Shop** offers four White or Green
 
 Pick a loadout item under **Optional bounty**. Meet the condition and escape for an extra copy with a guaranteed hunt trait. Try armor for Last rites, which saves you from a fatal blow once per hunt. Veteran draws a pack at every rite. Extract on Veteran to unlock Nightmare, where the lord calls reinforcements at each phase change. Each ground unlocks on its own record — a Nightmare cleared under the cathedral is still sealed under the vault.
 
-The plan table also picks the **grounds**. Below St. Vesper lies the **Abbessberg Vault**, a drowned nunnery's salt cellar: six vaulted rooms, a sluice wheel that stuns the packs, a drowned canoness to carry home, and a bell-cote light shaft you can open on the cistern. Its warden is **the Abbess**, who drowns the ground you stand on. Its hunts — Compline, Salt Matins and Drowned Prime — pay the same as their cathedral counterparts and keep their own fastest-escape records.
+## Blackthorn Cemetery
 
-![The foundry seal beneath a bronze bell between two burning kilns](docs/foundry.webp)
+![Bats crossing the full moon above the path from the lychgate to the two mausoleums](docs/blackthorn-gate.webp)
+
+Choose **Plan assault → Blackthorn Cemetery → Lychgate** for a view of both mausoleums. Blackthorn is open from the start. Pick up the blue lantern in the west graves to restore health and supplies. Shoot the marked seal in the east graves or the underground ossuary. A pair of hunters must break both seals.
+
+Take the central stairs down to the crypt and hold the blue circle for five seconds. Follow the red light through the eastern arches to awaken **The Widow**. After the fight, use the stairs in the nest for a short route back to the surface.
+
+| The crypt | The vampire nest |
+| --- | --- |
+| ![The blue vigil circle between candlelit tombs](docs/blackthorn-crypt.webp) | ![The beating heart above the coffins and hanging cocoons](docs/blackthorn-nest.webp) |
+
+| Hunt | Escape | Optional bounty |
+| --- | --- | --- |
+| Night watch · Standard | Lychgate | 3 hand stakes |
+| Blood moon · Veteran | East gate | 4 hand stakes |
+| Last vigil · Nightmare | Yew walk | 5 hand stakes |
+
+## Inside Abbessberg Vault
+
+![The raised aisle leading to the altar beneath the rose window](docs/abbessberg-great.webp)
+
+The **Abbessberg Vault** is a flooded abbey beneath St. Vesper. Start in the Great aisle for a clear view of the altar and rose window. The east arch near the altar leads straight to the salt cellar. Take the longer route through the burial gallery for cover. The tide hall connects to the cistern, so you can reach the bell without crossing the cellar.
+
+Turn the sluice wheel to stun the packs, return the canoness to the cross by the south grate, or shoot both red sigils under the bell to open the light shaft. When **the Abbess** starts a flood, step outside the turquoise ring before it erupts. The three Vault hunts — Compline, Salt Matins and Drowned Prime — pay the same as their cathedral counterparts and keep their own fastest-escape records.
+
+| The cistern | The Abbess’s flood |
+| --- | --- |
+| ![Two red sigils hang under the cistern bell](docs/abbessberg-cistern.webp) | ![A turquoise wave converges on the summoning circle in the cellar](docs/abbessberg-flood.webp) |
 
 ## Inside St. Vesper
+
+![The foundry seal beneath a bronze bell between two burning kilns](docs/foundry.webp)
 
 | The bell tower | The lower crypt |
 | --- | --- |
@@ -294,7 +326,7 @@ Run `node verify.mjs` and `node verify.mjs --phone` with a recent Node.js versio
 
 
 Both harnesses gate on `node versions.mjs --check`, which regenerates nothing and refuses a page carrying unresolved conflict markers, a second `main.js` module tag or a second importmap — the shipped page has to be one page, which no other check can see.
-The geometry checks cover column footprints, shots past the shafts, clearance through the vaults and stairs, solid burial niches and textured skulls. The pursuit tests require enemies to land a hit after taking each stairway in both directions. They also check crowded landings, shoves and stake finishers on slopes.
+The Blackthorn tests walk both stairways, aim at the sloping floor, complete the rites and check all three escapes. The geometry checks cover column footprints, shots past the shafts, clearance through the vaults and stairs, solid burial niches and textured skulls. The pursuit tests require enemies to land a hit after taking each stairway in both directions. They also check crowded landings, shoves and stake finishers on slopes.
 
 [Compare the Ravager’s original stance on the left with the current one on the right.](docs/posture.webp) Both models were rendered at the same distance from the in-game camera.
 
@@ -302,7 +334,7 @@ Run `node verify-coop.mjs` for the two-seat hunt: the shared hideout boundary (a
 
 Run `node verify-endgame.mjs` for The Ninth Choir: the hall passes the same ground and connectivity gates as every building, its piers fall into the live collider list and bury what stood under them, the phase III screen seals sight through the aisle mouths as well as path, extraction opens only at the narthex doors, and the whole hunt is driven frame by frame through the shipped game module, solo and with a second seat on the wire.
 
-Run `node talent-sim.mjs` to play the campaign economically against the real progression functions — every hunt, both grounds, scripted death and escape mixes with chain streaks — and check seven balance claims about point income, specialization coverage and effective multipliers per build archetype. Exit code is the number of failed claims; `--json` dumps the tables.
+Run `node talent-sim.mjs` to play the campaign economically against the real progression functions — every hunt, both grounds, scripted death and escape mixes with chain streaks — and check nine balance claims about point income, specialization coverage and effective multipliers per build archetype. Exit code is the number of failed claims; `--json` dumps the tables.
 Run `node verify-audio.mjs` to check loop synchronization, mix transitions, stereo calls, playback limits and missing-file fallback with a simulated Web Audio context.
 
 ## Art and software

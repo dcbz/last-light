@@ -2,12 +2,12 @@ import * as T from './three.js'
 import {V,mesh,rand,PI} from './scene.js'
 
 // Older cached hunters call fly with five arguments and use a straight path.
-const straight=new V()
 
 // One dynamic mesh per flock. The wing fingers fold on the upstroke and
 // their trailing membranes lag behind the leading edge.
-export function bats(scene,mobile){
- const count=mobile?20:34,vertices=[],indices=[],colors=[],flock=[]
+export function bats(scene,mobile,count=mobile?20:34){
+ const straight=new V()
+ const vertices=[],indices=[],colors=[],flock=[]
  const paint=[0x0a090f,0x24151e,0x4b2026,0x130e16,0xff4017].map(c=>new T.Color(c))
  function point(x,y,z,c){
   vertices.push({x,y,z});colors.push(...paint[c].toArray())

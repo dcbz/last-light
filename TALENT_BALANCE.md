@@ -101,26 +101,22 @@ cash, never PT*):
   cash magnitude except the starvation floor, which co-op only relaxes.
   The endgame cash drown (finding 3's corollary) is marginally worse in
   a two-seat session, not better.
-* **Ceiling caveat:** the guest tab replicates only the host's kill
-  count; local rite/boss counters on a thin guest can bank *less* than
-  the numbers above, never more. If that asymmetry matters to co-op
-  economy it is an owner call on the co-op side — out of scope here.
+* **Attribution.** The guest receives the host's extraction, rite and boss
+  results. Each seat earns its own kill credit. The cash comparison above
+  models the upper bound for a hunter credited with all kills.
 
 ## The fourth line — Marks of the long hunt (item 11, shipped)
 
-The owner ruled the surplus a design fact to fix with a sink, not a faucet
-cut: income rules stay exactly as shipped (102 PT over the campaign, the
-per-contract and per-clear schedule untouched, and every PT still earned by
-an escape), and Stalk, Circle and Bulwark — all three frozen lines — keep
-their talents, values and byte-identical behavior.
+Per-escape point rewards and the three original talent lines are unchanged.
+The earlier figures above describe the original campaign simulation.
 
 **Shape.** Six talents, three ranks each, 18 PT — the demand the three
 sibling lines hold in total, offered as one line. It buys nothing new at
 the till: a rank costs a point *and* stands on the record the surplus
 actually comes from. Nightmarks (Salt routes +2 heal, Warded steps +2% armour,
-Powder discipline +2% reload) count Nightmare clears across the grounds;
+Powder discipline +2% reload) count Nightmare clears at St. Vesper and Abbessberg.
 Choirmarks (Requiem drills +5% swap, Loose grip +4% struggle, Last breath
-+2 wind) count capstone repeats. Rank k of a rung needs k copies of its
++2 wind) count Choir escapes at every difficulty. Rank k of a rung needs k copies of its
 number — 1/2/3 for Salt routes, 16/32/48 for Powder discipline — so the
 line is a tail, not a wall: no finished campaign walks over it in an evening.
 
@@ -131,17 +127,17 @@ a fourth line that cannot front-load the campaign: the sim's line-first
 build finishes the frozen 18 by hunt 11 exactly as before, and only starts
 buying marks once the hunts that unlock them have happened.
 
-**The 102-vs-18 arithmetic, in its new form.** Demand is now 36. Over the
-simulated campaign (48 hunts, both grounds, and after the grounds fall, a
-choir repeat every fourth run) the min-max build absorbs **11 PT into marks
-— ranks [3,3,1,3,1,0] — coverage 81% of 36, bank 73**. So the honest
-statement: the fourth line takes 11 of the 84 surplus inside one campaign,
-and its remaining 7 PT sits behind rank-2/3 ladders at 32 Nightmare clears
-and 24–36 choir silences, i.e. dozens of endgame repeats. The surplus is
-not *solved* — 66-73 PT still banks — but for the first time every banked
-point after hunt 11 has a named thing it is saving toward.
+**Current campaign.** The simulator equips the best available copies before
+tempering them and checks the live preparation gate before scheduling the
+Choir. The first Choir run is Veteran, which unlocks Nightmare there. This
+reduces modeled income by one point compared with starting on Nightmare.
 
-**Guards.** Check eight audits live from `bonuses()`: no mark's per-point
+The default 48 hunts now yield **101 PT**. The hunter spends 18 on the original
+lines and 11 on marks, reaching ranks `[3,3,1,3,1,0]`. That covers 81% of the
+36 available ranks and leaves **72 PT** banked. Ten hunts pass after the last
+purchase. End cash is $1,602 with gear replacement, loss and tempering active.
+
+**Guards.** Check eight measures purchases. Check nine reads `bonuses()` to verify that no mark's per-point
 delta may reach the cheapest frozen source on the same channel (heal 2<5,
 armour 2<6, reload 2<8, swap 5<15, struggle 4<12, wind 2<8), so the line
 tops up a maxed build and never outsells one. Legacy profiles train nothing

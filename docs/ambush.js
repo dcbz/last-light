@@ -19,7 +19,7 @@ export function ambushes({enemies,hero,open,sun,visible,colliders,sound}){
  const cover=[]
  // Ambush sites follow the geometry: game.js's world-build hook calls this
  // when a mission drops a choir screen or brings a pier down.
- function rebuild(){cover.length=0;cover.push(...colliders.filter(c=>!c.base&&c.h>=1.36&&c.kind!=='wall'&&c.kind!=='tree'))}
+ function rebuild(){cover.length=0;cover.push(...colliders.filter(c=>!c.base&&c.h-(c.low??0)>=1.36&&c.kind!=='wall'&&c.kind!=='tree'))}
  rebuild()
  const candidate=new Vector3(),edge=new Vector3(),takes=new Map()
  let delay=0

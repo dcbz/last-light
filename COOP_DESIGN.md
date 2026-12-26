@@ -44,15 +44,15 @@ Branch-only notes for milestone 3. Nothing here is merged; the protocol proof li
 
 ## Inventory persistence
 
-- Each human keeps their **own profile in their own localStorage** (the existing
-  `lastLightHunter1` schema). Nothing about gear or cash ever crosses the wire; peers
-  exchange only the small public facts: display name, seat, chosen kit (item ids and
-  grades), bonuses summary, and readiness.
-- Loot: the host rolls the reward table once per hunt with `seed × 1000 + seat`, and each
-  player's drops apply to that player's own profile on their own machine, keyed by the
-  existing item-code format. Individual reward rolls are thus independent but
-  reproducible for the post-hunt screen; no shared stash in v1 (open question: trading).
-- Profile sync conflicts are impossible by construction: one writer per localStorage.
+BroadcastChannel peers share browser storage. The host uses `lastLightHunter1`
+and `lastLightKit`. The guest switches to `lastLightHunter1:guest` and
+`lastLightKit:guest` after admission. The guest slot starts with a copy of
+the current hunter and keeps its own progress across later sessions.
+The roster publishes readiness for the Choir without sharing inventory.
+
+Each tab uses the contract seed and its seat at launch to roll rewards locally.
+The random sequence starts at `seed × 1000 + seat`. A partner disconnecting
+during the hunt leaves the surviving hunter's roll unchanged.
 
 ## Hideout planning sync
 
