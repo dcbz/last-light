@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {hunter,buy,buyCase,settle,slots,bonuses,train,choose,trainSpec,risk,odds,price,casePrice,restock,unlocked,sell,temper,fee,band,perks,traits,inventory} from './docs/progression.js'
+import {hunter,buy,buyCase,settle,slots,bonuses,train,choose,trainSpec,trainMark,markOpen,markRecord,marks,risk,odds,price,casePrice,restock,unlocked,sell,temper,fee,band,perks,traits,inventory} from './docs/progression.js'
 import {arrange,transfer,item,code} from './docs/storage.js'
 import {kit} from './docs/gear.js'
 import {hunts,rollContract,rites,lords} from './docs/contracts.js'
@@ -135,6 +135,61 @@ console.log('Consecutive escape chain payout passed')
  assert.equal(b.hurl,.75);assert.equal(b.wind,0) // Breakaway
 }
 console.log('Talent branches, permanent choice, specialization ranks and bonuses passed')
+console.log('Marks of the long hunt: record gates, ladder costs, live channels, legacy zeros and save round-trip passed')
+// The fourth line: Marks of the long hunt. It must cost a point AND stand
+// on the record it is a sink for; it must change nothing for a profile
+// that never trained it; and no mark may outsell a frozen talent.
+{
+ const L={primary:0,secondary:1,tool:2,trap:1}
+ // Gates: no clears, no marks — even with a fat bank.
+ const green=hunter();green.points=18
+ for(let i=0;i<6;i++)assert(!trainMark(green,i),'a mark opened without its record at '+marks[i].name)
+ assert.equal(markRecord(green,0),0);assert.equal(markRecord(green,1),0)
+ const deep=hunter({version:5,wins:{vesper:[1,3,24],abbessberg:[1,3,10],choir:[0,0,7]},points:18})
+ assert.equal(markRecord(deep,0),34,'the Nightmare record miscounted')
+ assert.equal(markRecord(deep,1),7,'the capstone record miscounted')
+ assert(markOpen(deep,0));assert(markOpen(deep,3));assert(!markOpen(deep,5),'Last breath opened at 7 of 12')
+ // The ladder doubles the demand each rank: rank one of Loose grip needs
+ // 5 choirs, rank two needs 10 — a finished campaign sits between them.
+ assert(trainMark(deep,4));assert.equal(deep.marks[4],1);assert.equal(deep.points,17,'a mark trained for free')
+ assert(!markOpen(deep,4),'rank two opened under its record')
+ for(let i=0;i<40;i++)trainMark(deep,i%6)
+ assert(marks.every((_,i)=>deep.marks[i]<=3),'a mark outran rank 3')
+ // The channels, read live: each mark adds exactly its printed number.
+ const probe=hunter({version:5,wins:{vesper:[1,3,60],abbessberg:[1,3,60],choir:[0,0,60]},points:60})
+ for(let i=0;i<6;i++)for(let r=0;r<3;r++)assert(trainMark(probe,i))
+ const b=bonuses(probe,L),bare=bonuses(hunter(),L),delta=k=>b[k]-bare[k]
+ assert.equal(delta('heal'),6,'Salt routes miscounted heal')
+ assert.equal(delta('armor'),6,'Warded steps miscounted armour')
+ assert.equal(delta('reload'),6,'Powder discipline miscounted reload')
+ assert.equal(delta('swap'),15,'Requiem drills miscounted swaps')
+ assert.equal(delta('struggle'),12,'Loose grip miscounted struggle')
+ assert.equal(delta('wind'),6,'Last breath miscounted wind')
+ // Nothing may outsell a frozen talent: probe the live per-rank deltas of
+ // the frozen lines on each shared channel (Fortitude 5 heal, Bulwark 6
+ // armour, Quick hands 8 reload, Swift 15 swap, Iron will 12 struggle,
+ // Second wind 8) and keep every mark below them.
+ const bump=(f,key)=>{const h=hunter();h.points=99;const a=bonuses(h,L)[key];f(h);return bonuses(h,L)[key]-a}
+ const F={heal:bump(h=>train(h,1),'heal'),
+  armor:bump(h=>{for(let i=0;i<3;i++)train(h,1);choose(h,1,1);trainSpec(h,1)},'armor'),
+  reload:bump(h=>train(h,0),'reload'),
+  swap:bump(h=>{for(let i=0;i<3;i++)train(h,0);choose(h,0,1);trainSpec(h,0)},'swap'),
+  struggle:bump(h=>train(h,2),'struggle'),
+  wind:bump(h=>{for(let i=0;i<3;i++)train(h,2);choose(h,2,1);trainSpec(h,2)},'wind')}
+ assert.equal(F.heal,5);assert.equal(F.armor,6);assert.equal(F.reload,8)
+ assert.equal(F.swap,15);assert.equal(F.struggle,12);assert.equal(F.wind,8)
+ const M={heal:2,armor:2,reload:2,swap:5,struggle:4,wind:2}
+ for(const k of Object.keys(M))assert(M[k]<F[k],'the mark on '+k+' outsells the frozen line')
+ // Legacy: every pre-line save keeps exactly the bonuses it shipped with.
+ for(const v2 of [{},{version:2},{version:5,cash:900,ranks:[3,0,0]}]){
+  const old=hunter(v2);assert.deepEqual(old.marks,[0,0,0,0,0,0],'a legacy save gained marks')
+  assert.equal(bonuses(old,L).reload,8*old.ranks[0],'the mark reload term leaked into a legacy save')
+  assert.equal(bonuses(old,L).heal,5*old.ranks[1],'the mark heal term leaked')}
+ // A save round-trips, and junk ranks fall back the way spec fields do.
+ const kept=hunter(JSON.parse(JSON.stringify({...deep,version:5})))
+ assert.deepEqual(kept.marks,deep.marks,'marks did not survive the save')
+ assert.deepEqual(hunter({version:5,marks:[9,-2,2.5,'x',3,0]}).marks,[3,0,0,0,3,0],'mark ranks skipped the sanitiser')
+}
 // Older saves load with no specializations; corrupt fields fall back.
 {
  const old=hunter({version:2,gear:{}})

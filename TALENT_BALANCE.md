@@ -106,10 +106,46 @@ cash, never PT*):
   the numbers above, never more. If that asymmetry matters to co-op
   economy it is an owner call on the co-op side — out of scope here.
 
-## Fourth talent line — recommendation only, not implemented
+## The fourth line — Marks of the long hunt (item 11, shipped)
 
-Finding 3 stands after the tuning: point income (102 PT) is 5.7× the
-three-line demand (18 PT) over a 48-hunt campaign, and 84 PT bank with 30
-hunts since the last useful purchase. Recommended shape: a mastery tier
-beyond spec rank 3, or a utility line buying cosmetic/kit slots, so late
-grinds keep a progression sink. **Needs owner go-ahead before any code.**
+The owner ruled the surplus a design fact to fix with a sink, not a faucet
+cut: income rules stay exactly as shipped (102 PT over the campaign, the
+per-contract and per-clear schedule untouched, and every PT still earned by
+an escape), and Stalk, Circle and Bulwark — all three frozen lines — keep
+their talents, values and byte-identical behavior.
+
+**Shape.** Six talents, three ranks each, 18 PT — the demand the three
+sibling lines hold in total, offered as one line. It buys nothing new at
+the till: a rank costs a point *and* stands on the record the surplus
+actually comes from. Nightmarks (Salt routes +2 heal, Warded steps +2% armour,
+Powder discipline +2% reload) count Nightmare clears across the grounds;
+Choirmarks (Requiem drills +5% swap, Loose grip +4% struggle, Last breath
++2 wind) count capstone repeats. Rank k of a rung needs k copies of its
+number — 1/2/3 for Salt routes, 16/32/48 for Powder discipline — so the
+line is a tail, not a wall: no finished campaign walks over it in an evening.
+
+**Why these, and this theme.** The 84-PT bank in finding 3 is what a hunter
+earns running the *same deep content again* — level 2 clears and choir
+repeats. A sink that opens only against that record is the only version of
+a fourth line that cannot front-load the campaign: the sim's line-first
+build finishes the frozen 18 by hunt 11 exactly as before, and only starts
+buying marks once the hunts that unlock them have happened.
+
+**The 102-vs-18 arithmetic, in its new form.** Demand is now 36. Over the
+simulated campaign (48 hunts, both grounds, and after the grounds fall, a
+choir repeat every fourth run) the min-max build absorbs **11 PT into marks
+— ranks [3,3,1,3,1,0] — coverage 81% of 36, bank 73**. So the honest
+statement: the fourth line takes 11 of the 84 surplus inside one campaign,
+and its remaining 7 PT sits behind rank-2/3 ladders at 32 Nightmare clears
+and 24–36 choir silences, i.e. dozens of endgame repeats. The surplus is
+not *solved* — 66-73 PT still banks — but for the first time every banked
+point after hunt 11 has a named thing it is saving toward.
+
+**Guards.** Check eight audits live from `bonuses()`: no mark's per-point
+delta may reach the cheapest frozen source on the same channel (heal 2<5,
+armour 2<6, reload 2<8, swap 5<15, struggle 4<12, wind 2<8), so the line
+tops up a maxed build and never outsells one. Legacy profiles train nothing
+they did not before: every mark term is an additive zero for a save without
+`marks`, and verify-progression holds the old bonus literals against it.
+Deleting the line turns the sim's absorption check and verify-progression's
+gate block red; that control was run, not assumed.

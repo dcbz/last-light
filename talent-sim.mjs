@@ -14,7 +14,7 @@
 // neutralised, line 2 as hit points saved per hunt. Action counts live in
 // the scenarios; assumptions are stated inline and kept conservative.
 import assert from 'node:assert/strict'
-import {hunter,bonuses,train,choose,trainSpec,settle,temper,buy,fee,price,slots} from './docs/progression.js'
+import {hunter,bonuses,train,choose,trainSpec,trainMark,settle,temper,buy,fee,price,slots} from './docs/progression.js'
 import {guns,kit} from './docs/gear.js'
 
 const json=process.argv.includes('--json')
@@ -104,15 +104,21 @@ const campaign=[]
 const p=hunter()
 const load={...kit(0),tool:1,trap:1}
 const deaths=new Set([6,13,27,41])
-let spentTotal=0
+let spentTotal=0, markSpent=0
 for(let n=0;n<48;n++){
- const ground=GROUNDS[n%2]
+ let ground=GROUNDS[n%2]
+ // The choir gate is the shipped one — a level 3 clear on every ground —
+ // and once the campaign is walked, every fourth hunt is a capstone repeat:
+ // the long tail's real shape. Income rules do not move: a level 2 escape
+ // pays its row's 3 PT whoever the opponent is; only the rite score leaves,
+ // because the hall has none.
+ if(n%4===3&&p.wins.vesper[2]>0&&p.wins.abbessberg[2]>0)ground='choir'
  const own=p.wins[ground]||[0,0,0]
  // Nightmare is only worth dying for once the build has substance: ladder
  // veteran until twelve points are trained, then engage per ground gate.
- const level=own[1]>0&&spentTotal>=12?2:own[0]>0?1:0
+ const level=ground==='choir'?2:own[1]>0&&spentTotal>=12?2:own[0]>0?1:0
  const escaped=!deaths.has(n)&&n%7!==5
- const stats={kills:8,thralls:12,heads:5,rites:3,bossSlain:escaped,escaped,level,focus:0,building:ground,stake:5,sun:2}
+ const stats={kills:8,thralls:12,heads:5,rites:ground==='choir'?0:3,bossSlain:escaped,escaped,level,focus:0,building:ground,stake:5,sun:2}
  if(!escaped){stats.kills=5;stats.rites=2;stats.bossSlain=false}
  const r=settle(p,load,stats,random)
  let spent=0
@@ -120,6 +126,9 @@ for(let n=0;n<48;n++){
   for(let i=0;i<3;i++)if(p.ranks[i]<3&&train(p,i)){spent++;spentTotal++;return true}
   for(let i=0;i<3;i++)if(p.ranks[i]===3&&p.spec[i]<0)return choose(p,i,0)
   for(let i=0;i<3;i++)if(p.spec[i]===0&&p.specRanks[i]<3&&trainSpec(p,i)){spent++;spentTotal++;return true}
+  // The frozen lines being full, the marks are the last positive-value
+  // purchase on the table, and the record gates decide who may take them.
+  for(let i=0;i<6;i++)if(trainMark(p,i)){spent++;markSpent++;spentTotal++;return true}
   return false
  }
  while(p.points&&spend()){}
@@ -129,6 +138,8 @@ for(let n=0;n<48;n++){
 }
 const income=campaign.reduce((a,c)=>a+c.ptSpent,0)+p.points
 const coverage=(p.ranks.reduce((a,b)=>a+b,0)+p.specRanks.reduce((a,b)=>a+b,0))/18
+const markRanks=p.marks.reduce((a,b)=>a+b,0)
+const coverage36=(p.ranks.reduce((a,b)=>a+b,0)+p.specRanks.reduce((a,b)=>a+b,0)+markRanks)/36
 const chainAvg=campaign.reduce((a,c)=>a+c.chain,0)/campaign.length
 const maxBank=Math.max(...campaign.map(c=>c.bank))
 
@@ -157,7 +168,8 @@ if(json){
  console.log(JSON.stringify({branchValues:B,
   archetypes:archetypes.map(a=>({name:a.name,up:+a.up.toFixed(1),life:+a.life.toFixed(1)})),
   coop,
-  campaign:{rows:campaign,income,coverage:+coverage.toFixed(2),chainAvg:+chainAvg.toFixed(3),maxBank,cash:p.cash}}))
+  campaign:{rows:campaign,income,coverage:+coverage.toFixed(2),chainAvg:+chainAvg.toFixed(3),maxBank,cash:p.cash},
+   marks:{ranks:p.marks,absorbed:markSpent,coverage36:+coverage36.toFixed(2)}}))
 }else{
  console.log('=== branch value at full spec (best case, per line currency) ===')
  console.log(`steady ${fmt(B.steady)} s/hunt    swift ${fmt(B.swift)} s/hunt`)
@@ -167,7 +179,7 @@ if(json){
  for(const a of archetypes)console.log(a.name.padEnd(30)+fmt(a.up)+'s  '+fmt(a.life)+'hp')
  console.log('\n=== campaign: 48 hunts across both grounds ===')
  console.table(campaign)
- console.log(`points income ${income}, banked ${p.points}, max bank ${maxBank}, coverage ${(coverage*100).toFixed(0)}%, chain avg ${(chainAvg*100).toFixed(1)}%, cash ${p.cash}`)
+ console.log(`points income ${income}, banked ${p.points}, max bank ${maxBank}, frozen coverage ${(coverage*100).toFixed(0)}% of 18, chain avg ${(chainAvg*100).toFixed(1)}%, cash ${p.cash}`)
  console.log('\n=== co-op two-head scaling: per-hunter escape income (host-side ceiling) ===')
  for(const c of coop)console.log(`level ${c.level}  PT ${c.pt} both seats  cash $${c.cashSolo} solo -> $${c.cashPair} two heads (+${c.gain}%)`)
 }
@@ -181,11 +193,27 @@ check('campaign covers the 18-point build',coverage>=1,`${(coverage*100).toFixed
 check('chain bonus averages under 30%',chainAvg<.3,`average ${(chainAvg*100).toFixed(1)}%`)
 check('cash never starves the fees',campaign.every(c=>c.cash>0),`lowest run payout ${Math.min(...campaign.map(c=>c.cash))}`)
 check('two-heads scales cash, never PT',coop.every(c=>c.pt===c.ptPair&&c.gain>0&&c.gain<=10),coop.map(c=>`L${c.level} PT ${c.pt}/${c.ptPair}, cash +${c.gain}%`).join(' '))
+// The fourth line must be a live sink, not a mural: the min-max build
+// above spent real campaign points into marks, and both columns bought.
+check('the long hunt absorbs the tail',markSpent>=8&&p.marks.slice(0,3).reduce((a,b)=>a+b,0)>=3&&p.marks.slice(3).reduce((a,b)=>a+b,0)>=3,
+ `${markSpent} PT absorbed into marks ${JSON.stringify(p.marks)}, demand now 36 vs income ${income}`)
+// And nothing in it may outsell a frozen talent: probe every channel's
+// live per-point delta from bonuses() — a mark must sit below the cheapest
+// frozen source of the same channel, or the frozen lines are dominated.
+{
+ const deep=()=>{const h=hunter();h.points=99;h.wins={vesper:[9,9,60],abbessberg:[9,9,60],choir:[0,0,60]};return h}
+ const bump=(key,frozen,mark)=>{const a=bonuses(deep(),load)[key];const h=deep();frozen(h);const f=bonuses(h,load)[key]-a;const k=deep();mark(k);return{f,m:bonuses(k,load)[key]-a}}
+ const C={heal:[h=>train(h,1),h=>trainMark(h,0)],armor:[h=>{for(let i=0;i<3;i++)train(h,1);choose(h,1,1);trainSpec(h,1)},h=>trainMark(h,1)],
+  reload:[h=>train(h,0),h=>trainMark(h,2)],swap:[h=>{for(let i=0;i<3;i++)train(h,0);choose(h,0,1);trainSpec(h,0)},h=>trainMark(h,3)],
+  struggle:[h=>train(h,2),h=>trainMark(h,4)],wind:[h=>{for(let i=0;i<3;i++)train(h,2);choose(h,2,1);trainSpec(h,2)},h=>trainMark(h,5)]}
+ const v=Object.entries(C).map(([k,[f,m]])=>bump(k,f,m))
+ check('no mark outsells a frozen talent',v.every(x=>x.m<x.f),v.map((x,i)=>`${Object.keys(C)[i]} ${x.m}<${x.f}`).join(' '))
+}
 
-// Not an assertion (fixing it needs a fourth line, which needs the owner's
-// go): once the build completes, every escape adds unspendable points.
-const overflow=campaign.reduce((a,c)=>a+(c.ptSpent===0&&c.bank>=18?1:0),0)
-if(!json)console.log(`\npoint overflow: ${p.points} banked with the build complete, ${overflow} hunts since last useful purchase — three lines undersupply demand after content clear (recommend a fourth line; not implemented)`)
+// The surplus, after the sink: demand is 36 PT, and the marks only open
+// as the record does, so the tail still banks — this is the honest number.
+const overflow=campaign.reduce((a,c)=>a+(c.ptSpent===0&&c.bank>=36?1:0),0)
+if(!json)console.log(`\nlong-hunt sink: ${markSpent} PT absorbed into marks ${JSON.stringify(p.marks)} (of 18 offered), coverage ${(coverage36*100).toFixed(0)}% of 36, ${p.points} banked, ${overflow} hunts since last useful purchase`)
 
 const failed=fail.filter(f=>!f.ok).length
 if(!json)console.log(`\n${fail.length-failed}/${fail.length} balance checks pass`)

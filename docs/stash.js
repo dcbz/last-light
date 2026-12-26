@@ -1,4 +1,4 @@
-import {grades,price,risk,inventory,casePrice,odds,talents,slots,hunter,saveKey,bonuses,buy,buyCase,train,choose,trainSpec,settle,effect,restock,worn,perks,value,unit,band,fee,temper,sell,resale,unlocked,groundWins} from './progression.js'
+import {grades,price,risk,inventory,casePrice,odds,talents,marks,slots,hunter,saveKey,bonuses,buy,buyCase,train,choose,trainSpec,trainMark,markOpen,markRecord,settle,effect,restock,worn,perks,value,unit,band,fee,temper,sell,resale,unlocked,groundWins} from './progression.js'
 import {arrange,transfer,slotNames,fits,item,code,pageSize} from './storage.js'
 import {name,icon,grade,details} from './item-info.js'
 import {listBuildings} from './layout.js'
@@ -123,6 +123,19 @@ export function locker(load,save,planning,brief){
      '</div></div><button data-spec="'+i+'" '+(!profile.points||sr===3?'disabled':'')+'>'+
      (sr===3?'Max rank':'Train · 1 PT')+'</button></div>'
    }).join('')
+   // The fourth line: a record-gated tail, drawn as its own block so the
+   // three familiar rows above keep their exact shape. Each rank shows what
+   // it stands on — the clearing count it costs as much as the point.
+   const records=[markRecord(profile,0),markRecord(profile,1)]
+   $('#skills').innerHTML+='<div class="lineHead"><div><strong>Marks of the long hunt</strong><p>'+
+    'Repeat the deep endgame: every rank needs the clears as much as the point.</p></div>'+
+    '<small class="baseHint">'+records[0]+' Nightmare clears · '+records[1]+' choirs silenced</small></div>'+
+    marks.map((m,i)=>{const r=profile.marks[i],open=markOpen(profile,i)
+     return '<div class="mark"><div><strong>'+m.name+'</strong><p>'+m.desc+
+      '</p><div class="ranks" aria-label="Mark rank '+r+' of 3">'+pips(r)+'</div></div><button data-mark="'+i+'" '+
+      (open&&profile.points?'':'disabled')+'>'+
+      (r===3?'Max rank':open?'Train · 1 PT':'+'+m.need*(r+1)+' clears to open')+'</button></div>'
+    }).join('')
   }
   summary()
  }
@@ -296,6 +309,9 @@ export function locker(load,save,planning,brief){
   }else if('spec' in d){
    const i=+d.spec
    if(trainSpec(profile,i))update(talents[i][2][profile.spec[i]][0]+' advanced to rank '+profile.specRanks[i])
+  }else if('mark' in d){
+   const i=+d.mark
+   if(trainMark(profile,i))update(marks[i].name+' marked · rank '+profile.marks[i])
   }else if(b.id==='closeLocker')dialog.close()
   else if(b.id==='basePlan'){dialog.close();if(!planning())brief()}
   else if(pinned&&'cell' in pinned.dataset&&('slot' in d||'cell' in d&&!('key' in d)))move(ref(pinned),ref(b))

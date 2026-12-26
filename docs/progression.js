@@ -13,6 +13,40 @@ export const talents=[
  ['Iron will','Break holds 12% faster per rank',
   [['Breakaway','A freed attacker reels 0.25 s longer per rank'],['Second wind','Escaping a hold restores 8 health per rank']]]
 ]
+// The fourth line — not a fifth skill but a sink for the long tail. Six
+// talents of three ranks each (18 PT, the shape the three sibling lines
+// hold in total), and none of them can be bought with points alone: every
+// rank also demands the record the surplus actually comes from. Nightmarks
+// stand on Nightmare clears anywhere; Choirmarks on capstone repeats, the
+// hall a finished campaign walks back into hunt after hunt. Rank k of a
+// rung needs k copies of its number, which is what makes the line a tail
+// rather than a wall. Effect values sit deliberately below the cheapest
+// frozen talent on the same channel — this line tops up a maxed build, it
+// never outsells one (talent-sim check eight audits that).
+export const marks=[
+ {name:'Salt routes',line:0,need:1, desc:'Hand stakes heal 2 more per rank'},
+ {name:'Warded steps',line:0,need:6, desc:'Take 2% less damage per rank'},
+ {name:'Powder discipline',line:0,need:16,desc:'Reload 2% faster per rank'},
+ {name:'Requiem drills',line:1,need:1, desc:'Weapon swaps settle 5% faster per rank'},
+ {name:'Loose grip',line:1,need:5, desc:'Break holds 4% faster per rank'},
+ {name:'Last breath',line:1,need:12,desc:'Escaping a hold restores 2 health per rank'}
+]
+// Ground Nightmare clears, capstone deliberately excluded: the two columns
+// answer to different records, or one hunt would sell you two marks.
+const nights=h=>Object.entries(h.wins).reduce((a,[b,w])=>a+(b==='choir'?0:(w[2]||0)),0)
+const choirs=h=>(h.wins.choir||[])[2]||0
+// The record each column stands on: Nightmare hunts, or choir silences.
+export const markRecord=(h,line)=>line?choirs(h):nights(h)
+// Per-rank strength of a mark: heal, armour, reload, swap, struggle, wind.
+// The record buys the rung, not the value: rank and record stay separate
+// in the save, so loaded bonuses never drift from the ones that were paid.
+const markPower=[2,2,2,5,4,2]
+export const markAt=(h,i)=>markPower[i]*h.marks[i]
+export function markOpen(h,i){
+ const m=marks[i]
+ return !!m&&h.marks[i]<3&&markRecord(h,m.line)>=m.need*(h.marks[i]+1)
+}
+
 export const slots=load=>[load.primary,load.secondary,3,4+load.tool,8+load.trap]
 export const saveKey='lastLightHunter1'
 // A key's last two digits identify the model and grade. Small keys are
@@ -92,13 +126,17 @@ export function groundWins(h,building){
 export function hunter(data={}){
  const h={gear:{},serial:1,worn:inventory.map(()=>0),positions:[],cash:data?.cash===undefined?300:count(data.cash),
   ranks:talents.map((_,i)=>Math.min(3,count(data?.ranks?.[i]))),points:count(data?.points),
-  spec:[-1,-1,-1],specRanks:[0,0,0],streak:count(data?.streak),
+  spec:[-1,-1,-1],specRanks:[0,0,0],marks:marks.map(()=>0),streak:count(data?.streak),
   building:typeof data?.building==='string'&&data.building?data.building:'vesper',
   wins:Object.assign({vesper:hunts.map(()=>0)},foldWins(data?.wins)),level:0,stock:[],version:5}
  if(data?.version>=2){
   h.spec=[0,1,2].map(i=>data.spec?.[i]===0||data.spec?.[i]===1?data.spec[i]:-1)
   h.specRanks=[0,1,2].map(i=>Math.min(3,count(data.specRanks?.[i])))
   for(const i of[0,1,2])if(h.spec[i]<0)h.specRanks[i]=0
+ // The long hunt's marks ride the same sanitiser as the spec fields:
+ // out-of-range ranks fall back, and a save that predates the line keeps
+ // every bonus it ever had — the mark terms in bonuses() are additive zeros.
+ if(Array.isArray(data.marks))h.marks=data.marks.map(n=>Math.min(3,count(n))).slice(0,6)
   h.serial=Math.max(1,count(data.serial))
   for(const p of Object.values(data.gear||{})){
    if(!valid(p)||!count(p.key)||p.key<100||p.key%100!==code(p.id,p.t))continue
@@ -137,10 +175,13 @@ const branch=(h,i)=>h.spec?.[i]===0||h.spec?.[i]===1?[h.spec[i]?0:h.specRanks[i]
 export function bonuses(h,load){
  const [a,b,vest,tool,trap]=slots(load),stat=id=>value(id,worn(h,id)?.stat||0)
  const [steady,swap]=branch(h,0),[vital,wall]=branch(h,1),[hurl,wind]=branch(h,2)
- return {damage:{[a]:stat(a),[b]:stat(b)},armor:stat(vest)+6*wall,duration:stat(tool),
-  mine:trap===8?stat(trap):0,stake:trap===9?stat(trap):0,reload:8*h.ranks[0],
-  heal:5*h.ranks[1]+4*vital,strike:6*vital,steady:5*steady,swap:15*swap,hurl:.25*hurl,wind:8*wind,
-  struggle:12*h.ranks[2],
+ // Every mark term below starts at zero for a profile that never trained
+ // the line: solo play and every legacy save come out byte-identical.
+ const mk=i=>markAt(h,i)
+ return {damage:{[a]:stat(a),[b]:stat(b)},armor:stat(vest)+6*wall+mk(1),duration:stat(tool),
+  mine:trap===8?stat(trap):0,stake:trap===9?stat(trap):0,reload:8*h.ranks[0]+mk(2),
+  heal:5*h.ranks[1]+4*vital+mk(0),strike:6*vital,steady:5*steady,swap:15*swap+mk(3),
+  hurl:.25*hurl,wind:8*wind+mk(5),struggle:12*h.ranks[2]+mk(4),
   weapons:{[a]:worn(h,a)?.traits,[b]:worn(h,b)?.traits},...worn(h,vest)?.traits,...worn(h,tool)?.traits,...worn(h,trap)?.traits}
 }
 export const fee=[0,60,140,300,650,1200]
@@ -192,6 +233,11 @@ export function choose(h,line,branch){
 export function trainSpec(h,line){
  if(!talents[line]||h.spec[line]<0||!h.points||h.specRanks[line]>=3)return false
  h.points--;h.specRanks[line]++
+ return true
+}
+export function trainMark(h,i){
+ if(!h.points||!markOpen(h,i))return false
+ h.points--;h.marks[i]++
  return true
 }
 function award(h,random,weights,source,id=pick(inventory.length,random)){

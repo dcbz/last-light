@@ -482,6 +482,16 @@ b[data-tier]{color:var(--grade);font-weight:500}
 #skills .spec{padding:12px 0 14px 22px;border-bottom-color:#ffffff14}
 #skills .spec strong{font-size:clamp(15px,1.2vw,19px)}
 #skills .spec p{font-size:14px}
+
+/* Marks of the long hunt: six rows that must not crowd the three familiar
+   ones. Tighter rhythm and a lighter type, same flex skeleton as #skills>div,
+   so phone keeps its one-column behaviour without a second media query. */
+#skills .lineHead{padding:clamp(14px,2.8dvh,24px) 0 clamp(6px,1dvh,10px)}
+#skills .lineHead strong{letter-spacing:.06em}
+#skills .mark{padding:clamp(7px,1.3dvh,12px) 0}
+#skills .mark strong{font-size:clamp(14px,1.1vw,17px)}
+#skills .mark p{font-size:13px}
+#skills .mark .ranks{opacity:.9}
 .ranks{display:flex;max-width:220px;gap:6px;margin-top:16px}
 .ranks i{height:5px;flex:1;background:#ffffff22}
 .ranks i.lit{background:var(--brass)}

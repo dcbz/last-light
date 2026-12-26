@@ -2361,8 +2361,42 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   deployment.game.stop()
   if(kit0===null)localStorage.removeItem('lastLightKit');else localStorage.setItem('lastLightKit',kit0)
   console.log('Shipped deploy path proven: per-building contract draw, ground activation, one-context retry and GPU fail-soft fallback')
+
+ // The locker itself, through the shipped stash closure: the training panel
+ // must render all four talent lines, and its mark buttons must move the
+ // profile through the shipped click router. No harness ever drew this
+ // corner of the page before, and a fourth line no page can show is a
+ // ledger entry, not a feature.
+ {
+  const hadSave=localStorage.getItem('lastLightHunter1')
+  const profile=deployment.locker.profile()
+  profile.points=18;profile.ranks.fill(3);profile.spec=[0,1,0];profile.specRanks=[1,1,1]
+  profile.wins={vesper:[1,3,24],abbessberg:[1,3,10],choir:[0,0,9]}
+  elements['#locker'].showModal=()=>{}
+  deployment.locker.open('training')
+  const drawn=String(elements['#skills'].innerHTML)
+  assert.equal((drawn.match(/data-train=/g)||[]).length,3,'the three familiar lines lost their row')
+  assert.equal((drawn.match(/data-spec=/g)||[]).length,3,'the specialization rows lost their train buttons')
+  assert(/Marks of the long hunt/.test(drawn),'the fourth line never rendered')
+  assert.equal((drawn.match(/data-mark=/g)||[]).length,6,'the long hunt did not draw six marks')
+  assert(/34 Nightmare clears/.test(drawn),'the panel lost the record read-out')
+  // Locked by ladder, honest about it: rank one of Last breath needs 12
+  // choirs and the profile has nine, so the button names the number and
+  // the router refuses the click even if one finds its way there.
+  assert(/12 clears to open/.test(drawn),'a locked rank rendered as trainable')
+  profile.marks=[1,3,1,3,1,0]
+  deployment.locker.open('training')
+  const btn=el=>({dataset:{mark:String(el)},closest:s=>s==='button'?btn(el):null})
+  const before=profile.points
+  elements['#locker'].listeners.click({target:btn(5)}) // Last breath rank 1: three choirs short
+  assert.equal(profile.points,before,'a locked rank took points anyway')
+  elements['#locker'].listeners.click({target:btn(0)}) // Salt routes rank 2: open at 2 clears
+  assert.equal(profile.marks[0],2,'the mark button never trained anything')
+  assert.equal(profile.points,before-1,'the mark button miscounted points')
+  if(hadSave===null)localStorage.removeItem('lastLightHunter1');else localStorage.setItem('lastLightHunter1',hadSave)
+  console.log('Training panel proven: four lines drawn, the long hunt locked by record and honest about it, one purchase routed')
  }
- // Co-op increment 3 (branch-only): the shared hunt. One host authority
+ } // Co-op increment 3 (branch-only): the shared hunt. One host authority
  // steps the world; the guest sends inputs only, enters through the host's
  // contract, and renders the host's replicated state. The drivers are
  // huntDriver() instances, not the shipped page singleton; both games run

@@ -438,6 +438,9 @@ hunt.bindAbort(()=>{contract=null;if(game)useBuilding(game.building());enterHous
 // calls. The page itself never touches this.
 export const deployment={
  get game(){return game},get display(){return display},get state(){return state},get building(){return building},get loading(){return loading},
+ // The locker facade, for the same eyes only: the training panel renders
+ // through the shipped stash closure, whose handle the page keeps private.
+ get locker(){return stash},
  // Switching grounds mirrors a selector click: clear the sealed draw, then
  // re-issue the assignment exactly as the plan table would.
  ground(b){building=b;contract=null;assignment()},
