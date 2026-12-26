@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import {handheld} from './touch.js'
+import {lampCount} from './illumination.js'
 import {weather,air} from './atmosphere.js'
 
 // Render the cathedral and the close-focus weapon on separate depth layers.
@@ -11,7 +12,7 @@ export function film(renderer,pref){
  const format=full?{type:T.HalfFloatType}:{type:T.UnsignedByteType,colorSpace:T.SRGBColorSpace}
  const combined=new T.WebGLRenderTarget(1,1,format)
  const world=new T.WebGLRenderTarget(1,1,{...format,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
- const bloom=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{...format,depthBuffer:false}))
+ const divisors=[4,4,12,12],bloom=divisors.map(()=>new T.WebGLRenderTarget(1,1,{...format,depthBuffer:false}))
  const camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false
  const px={value:new T.Vector2()},time={value:0},direction={value:new T.Vector2()}
@@ -20,10 +21,15 @@ export function film(renderer,pref){
   vertexShader,depthTest:false,depthWrite:false,uniforms:{px,time,...uniforms},
   fragmentShader:'varying vec2 uv0;uniform vec2 px; uniform float time;\n'+code
  })
+ const empty=Array.from({length:lampCount},()=>new T.Vector4())
+ const unlit=empty.map(()=>new T.Color(0))
  const aerial=pass({
+  roseLight:{value:null},scatter:{value:false},lampTiles:{value:null},lampMask:{value:empty},lampCenter:{value:empty},
+  lampFlux:{value:unlit},
   frame:{value:world.texture},depthMap:{value:world.depthTexture},mist:{value:weather()},
   inverseLens:{value:null},viewWorld:{value:null},darkness:{value:0},field:{value:null},localLight:{value:false},cemetery:{value:false},flooded:{value:false},occlusion:{value:false}
  },`
+  #define LAMP_COUNT ${lampCount}
   ${air}
   uniform bool occlusion;
   uniform sampler2D frame;
@@ -52,16 +58,17 @@ export function film(renderer,pref){
   }`)
  const blur=pass({source:{value:combined.texture},direction,threshold:{value:1}},`
   uniform sampler2D source;uniform vec2 direction;uniform float threshold;
+  vec3 bright(vec2 uv){
+   // Extract before averaging so thin flames survive minification.
+   vec3 v=min(texture2D(source,uv).rgb,vec3(6.));
+   return v*smoothstep(.34,1.12,max(v.r,max(v.g,v.b)));
+  }
   vec3 light(vec2 uv){
-   vec3 v=texture2D(source,uv).rgb;
    if(threshold>.5){
-    // Prefilter the quarter-resolution bloom. A hot point must not flash
-    // in and out as it crosses the gaps between downsampled texels.
-    vec2 p=px*1.13;
-    v=(v*2.+texture2D(source,uv+p).rgb+texture2D(source,uv-p).rgb
-      +texture2D(source,uv+vec2(-p.x,p.y)).rgb+texture2D(source,uv+vec2(p.x,-p.y)).rgb)/6.;
+    vec2 d=vec2(px.x,-px.y);
+    return .25*(bright(uv+px)+bright(uv-px)+bright(uv+d)+bright(uv-d));
    }
-   return min(v,vec3(4.))*mix(1.,smoothstep(.29,1.08,max(v.r,max(v.g,v.b))),threshold);
+   return texture2D(source,uv).rgb;
   }
   void main(){
    vec3 c=light(uv0)*.227;
@@ -69,8 +76,8 @@ export function film(renderer,pref){
    c+=(light(uv0+direction*3.231)+light(uv0-direction*3.231))*.0705;
    gl_FragColor=vec4(c,1.);
   }`)
- const grade=pass({frame:{value:combined.texture},glowTex:{value:bloom[1].texture},strength:{value:0}},`
-  uniform sampler2D frame,glowTex;uniform float strength;
+ const grade=pass({frame:{value:combined.texture},glowTex:{value:bloom[1].texture},halo:{value:bloom[3].texture},strength:{value:0}},`
+  uniform sampler2D frame,glowTex,halo;uniform float strength;
   float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
   void main(){
    vec3 c=clamp(texture2D(frame,uv0).rgb,0.,24.);
@@ -84,7 +91,7 @@ export function film(renderer,pref){
    // without punching black pinholes into the light beside them.
    vec3 detail=clamp((c-avg)*.12,-c*.10,c*.12);
    c=mix(c+detail,avg,.28*smoothstep(.06,.33,diff));
-   c+=texture2D(glowTex,uv0).rgb*strength;
+   if(strength>0.)c+=strength*(texture2D(glowTex,uv0).rgb+.76*texture2D(halo,uv0).rgb);
    vec2 mid=uv0-.5;
    c*=1.15-.64*dot(mid,mid);
    c=mix(vec3(lum(c)),c,.86);
@@ -104,28 +111,41 @@ export function film(renderer,pref){
    const x=Math.max(1,Math.round(w)),y=Math.max(1,Math.round(h))
    px.value.set(1/x,1/y)
    combined.setSize(x,y);world.setSize(x,y)
-   for(let b of bloom)b.setSize(Math.max(1,x>>2),Math.max(1,y>>2))
+   for(const [i,d] of divisors.entries())bloom[i].setSize(Math.max(1,Math.round(x/d)),Math.max(1,Math.round(y/d)))
   },
   render(scene,cam,rig,view,t,dark=0){
-   aerial.uniforms.cemetery.value=!!scene.userData.cemetery
-   aerial.uniforms.flooded.value=!!scene.userData.flooded
-   aerial.uniforms.localLight.value=!!scene.userData.lightField
-   aerial.uniforms.field.value=scene.userData.lightField??null
+   const {lampMist,roseLight,cemetery,flooded,lightField}=scene.userData,u=aerial.uniforms
+   // The lens survives ground changes. Rebind every sampler, including
+   // unused ones, so a retired ground cannot bleed into the next render.
+   u.roseLight.value=roseLight??u.mist.value
+   u.scatter.value=!!lampMist&&pref.quality>=1
+   u.lampTiles.value=lampMist?.shadows??u.mist.value
+   u.lampMask.value=lampMist?.slots??empty
+   u.lampCenter.value=lampMist?.centers??empty
+   u.lampFlux.value=lampMist?.radiance??unlit
+   u.cemetery.value=!!cemetery
+   u.flooded.value=!!flooded
+   u.localLight.value=!!lightField
+   u.field.value=lightField??u.mist.value
    time.value=t
    renderer.setRenderTarget(world);renderer.clear();renderer.render(scene,cam)
-   aerial.uniforms.occlusion.value=!!full&&pref.quality>=1
-   aerial.uniforms.inverseLens.value=cam.projectionMatrixInverse
-   aerial.uniforms.viewWorld.value=cam.matrixWorld
-   aerial.uniforms.darkness.value=dark
+   u.occlusion.value=!!full&&pref.quality>=1
+   u.inverseLens.value=cam.projectionMatrixInverse
+   u.viewWorld.value=cam.matrixWorld
+   u.darkness.value=dark
    draw(aerial,combined)
    renderer.clearDepth();renderer.render(rig,view)
    if(pref.quality>=1){
-    direction.value.set(3.05*px.value.x,0);blur.uniforms.source.value=combined.texture;blur.uniforms.threshold.value=1
-    draw(blur,bloom[0])
-    direction.value.set(0,3.05*px.value.y);blur.uniforms.source.value=bloom[0].texture;blur.uniforms.threshold.value=0
-    draw(blur,bloom[1])
+    // Preserve the narrow glow and spread a second, diffuse halo.
+    for(let i=0;i<4;i++){
+     const radius=Math.max(i<2?3.4:11,(i<2?.005:.021)/px.value.y)
+     direction.value.set(i%2?0:radius*px.value.x,i%2?radius*px.value.y:0)
+     blur.uniforms.source.value=i?bloom[i-1].texture:combined.texture
+     blur.uniforms.threshold.value=i?0:1
+     draw(blur,bloom[i])
+    }
    }
-   grade.uniforms.strength.value=pref.quality>=1?.185:0
+   grade.uniforms.strength.value=pref.quality>=1?(full?.33:.5):0
    draw(grade,null)
   }
  }

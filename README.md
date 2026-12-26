@@ -257,7 +257,9 @@ The hit marker pulses on each shot that deals damage. White indicates a body or 
 
 Hip fire works best up close. The rifle climbs and pulls sideways as you hold the trigger. Watch the crosshair widen as you move or keep firing. Pause between bursts to let it settle. Aim down sights to steady the rifle or shotgun and tighten your grouping at range. The crossbow stays quiet, with a single silver bolt per reload. Each shot flashes with a fresh powder pattern: a white-hot core, gas jets from the crown and drifting sparks, with the shotgun throwing a wider fireball. Check your accuracy and headshots in the debrief.
 
-Balanced and High add bloom. On supported desktops they also add HDR lighting and screen-space contact shadows. Performance skips those passes. Phones use lower-resolution textures and cache the building’s sunlight shadows. On phones and desktops, nearby torches cast moving shadows from the vampire’s animated joints. Each foot has its own contact shadow on the stairs. Both shadows disappear when the vampire turns into bats.
+In **Settings → Graphics quality**, choose **Balanced** or **High** for bloom around bright sources and volumetric light around lamps. Supported desktops also get HDR lighting and screen-space contact shadows. **Performance** skips those passes. It keeps the shafts of moonlight, stained glass projections and the roughness maps that control reflections on stone, metal and wet earth.
+
+Phones use lower-resolution textures and cache the building’s sunlight shadows. On phones and desktops, nearby torches cast moving shadows from the vampire’s animated joints. Each foot has its own contact shadow on the stairs. Both shadows disappear when the vampire turns into bats.
 
 ## Customize controls
 

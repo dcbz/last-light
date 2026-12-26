@@ -6,12 +6,15 @@ import {heights,sector} from './abbessberg.js'
 export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cover,portals,sconces}){
  const g=group(scene),fixtures=group(scene),cold=0x64d9ff,amber=0xffaa52
  const wax=std(0xffdda1),flame=lit(0xffb13e),jade=lit(0x5eced9)
- flame.color.multiplyScalar(3)
+ flame.color.multiplyScalar(4.5)
+ jade.color.multiplyScalar(1.52)
  const iron=std(0x241f1b,.38),gilt=std(0xedb861,.38,.31)
+ iron.roughnessMap=gilt.roughnessMap=brass.roughnessMap
  const velvet=std(0xa0162e,.02)
  velvet.normalMap=tex('weave-n.webp',false)
  const glass=new T.MeshBasicMaterial({map:tex('rose.png'),color:0x83daff})
- glass.color.multiplyScalar(2.9)
+ glass.color.multiplyScalar(3.25)
+ scene.userData.roseLight=glass.map
  const ring=(p,m,x,y,z,r,t)=>mesh(p,new T.TorusGeometry(r,t,6,36),m,x,y,z)
  const band=(p,m,x,y,z,r,t)=>{const o=ring(p,m,x,y,z,r,t);o.rotation.x=PI/2;return o}
  const arch=(p,x,y,z,X,Z,h,w=.16)=>archivolt(p,blocks,x,y,z,X,Z,h,w)
@@ -211,6 +214,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  solid(bell,wood,0,2.38,0,7.8,.39,.45)
  const profile=[[1.33,0],[1.38,.14],[1.16,.31],[.92,.68],[.78,1.48],[.72,1.71],[.52,1.92],[.1,2.02]]
  const bronze=std(0x936638,.52,.41);bronze.side=T.DoubleSide
+ bronze.roughnessMap=brass.roughnessMap
  mesh(bell,new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),32),bronze)
  for(const [r,y] of [[1.34,.12],[.8,1.32],[.76,1.53]])band(bell,gilt,0,y,0,r,.053)
  line(bell,iron,[0,1.98,0],[0,-.18,0],.1)

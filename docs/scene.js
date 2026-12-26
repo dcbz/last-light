@@ -2,7 +2,7 @@ import {archivolt} from './masonry.js'
 import {charnel} from './bone.js'
 import {storm} from './storm.js'
 import {glassLight} from './scenery.js'
-import {dusk,particles} from './atmosphere.js'
+import {dusk,particles,weather} from './atmosphere.js'
 import {illumination,skylight,lampCount} from './illumination.js'
 import {choir} from './endgame-hall.js'
 import {labyrinth} from './labyrinth.js'
@@ -46,8 +46,40 @@ export function tex(file,col=true){
  textures.set(file,t)
  return t
 }
+// A tileable film of moisture breaks up highlights across the stone.
+// The normal map still describes individual stones and mortar joints.
+let damp
+function dampMap(){
+ if(damp)return damp
+ const {width:n,data}=weather().image
+ const pixels=new Uint8Array(n*n*4)
+ const at=(x,y)=>data[(x%n)+(y%n)*n]/255
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const k=(x+y*n)*4
+  const wet=T.MathUtils.smoothstep(.59*at(x,y)+.27*at(y*3,x*3)+.14*at(11*x,11*y),.28,.73)
+  pixels[k+1]=Math.round(246-137*wet)
+  pixels[k+3]=255
+ }
+ damp=new T.DataTexture(pixels,n,n)
+ damp.wrapS=damp.wrapT=T.RepeatWrapping
+ damp.magFilter=T.LinearFilter;damp.minFilter=T.LinearMipmapLinearFilter
+ damp.generateMipmaps=damp.needsUpdate=true
+ damp.userData.shared=1
+ return damp
+}
 export function surface(file,color,size,roughness=.85){
- let mat=std(color,0,roughness);mat.map=tex(file+'.jpg');mat.normalMap=tex(file+'-n.jpg',false);mat.normalScale.set(.7,.7);mat.userData.tile=size;return mat
+ const mat=std(color,0,roughness)
+ mat.map=tex(file+'.jpg');mat.normalMap=tex(file+'-n.jpg',false)
+ mat.normalScale.setScalar(.78);mat.userData.tile=size
+ mat.roughnessMap=dampMap()
+ mat.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   // Porous joints stay matte. Smooth wet faces darken and catch the lamps.
+   float pore=1.-smoothstep(.009,.095,dot(diffuseColor.rgb,vec3(.24,.67,.09)));
+   roughnessFactor=mix(roughnessFactor,.91,pore*.65);
+   diffuseColor.rgb*=.78+.24*texelRoughness.g;`)
+ }
+ return mat
 }
 function gradient(){
  let c=document.createElement('canvas');c.width=c.height=128;let ctx=c.getContext('2d'),r=ctx.createRadialGradient(64,64,0,64,64,64)

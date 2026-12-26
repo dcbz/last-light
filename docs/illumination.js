@@ -95,6 +95,17 @@ export function illumination(scene,lights,colliders,sun=skylight){
  const {sky,shadows}=bake(lights,colliders,undefined,sun),casters=castShadows(lampCount)
  const slots=Array.from({length:lampCount},()=>new T.Vector4(0,0,0,0))
  scene.userData.lightField=sky
+ // The mist uses the same shadow tiles and fading lights as the stone.
+ const centers=slots.map(()=>new T.Vector4()),radiance=slots.map(()=>new T.Color())
+ scene.userData.lampMist={centers,radiance,slots,shadows}
+ function project(actors,lamps){
+  casters.update(actors,lamps,slots)
+  for(const [i,l] of lamps.entries()){
+   const radius=Math.min(3.6,l.distance*.31)
+   centers[i].set(l.position.x,l.position.y,l.position.z,radius)
+   radiance[i].copy(l.color).multiplyScalar(Math.min(l.intensity,60)*.002)
+  }
+ }
  const begin=T.ShaderChunk.lights_fragment_begin
   .replace('getDirectionalLightInfo( directionalLight, directLight );','$&\n directLight.color *= area.g;')
   .replace('getPointLightInfo( pointLight, geometryPosition, directLight );',`$&
@@ -135,5 +146,5 @@ export function illumination(scene,lights,colliders,sun=skylight){
   }
   m.needsUpdate=true
  }
- return {slots,rebake(){bake(lights,colliders,{sky,shadows},sun)},project(actors,lamps){casters.update(actors,lamps,slots)},prepare(){scene.traverse(o=>mount(o.material))}}
+ return {slots,rebake(){bake(lights,colliders,{sky,shadows},sun)},project,prepare(){scene.traverse(o=>mount(o.material))}}
 }

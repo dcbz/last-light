@@ -103,6 +103,31 @@ export const air=`
  uniform float darkness;
  uniform bool localLight,flooded,cemetery;
  uniform sampler2D field;
+ uniform bool scatter;
+ uniform sampler2D lampTiles,roseLight;
+ uniform vec4 lampCenter[LAMP_COUNT],lampMask[LAMP_COUNT];
+ uniform vec3 lampFlux[LAMP_COUNT];
+ // Integrate each pool of light only on the visible ray segment. Sample
+ // the masonry shadow at its midpoint to keep glow out of adjacent rooms.
+ vec3 lampHaze(vec3 eye,vec3 dir,float len){
+  vec3 sum=vec3(0.);
+  for(int i=0;i<LAMP_COUNT;i++){
+   vec3 v=lampCenter[i].xyz-eye;
+   float radius=lampCenter[i].w;
+   float along=dot(v,dir);
+   vec3 offset=v-dir*along;
+   float d2=dot(offset,offset);
+   float halfPath=sqrt(max(0.,radius*radius-d2));
+   float lo=max(0.,along-halfPath),hi=min(len,along+halfPath);
+   if(hi<=lo)continue;
+   vec3 mid=eye+dir*((lo+hi)*.5);
+   vec3 mask=lampMask[i].xyz;
+   float lit=mask.z>0.?texture2D(lampTiles,mask.xy+mid.xz*mask.z).r:1.;
+   float radial=1.-d2/(radius*radius);
+   sum+=lampFlux[i]*lit*((hi-lo)*radial*radial/(1.6+5.*d2));
+  }
+  return sum;
+ }
  float chord(vec2 a,vec2 b,float distanceToWall,out float along){
   float invLen=inversesqrt(max(dot(b,b),.00001));
   vec2 n=b*invLen;
@@ -128,6 +153,7 @@ export const air=`
   float billow=texture2D(mist,uv).r;
   float wisps=texture2D(mist,uv*2.7+vec2(-.011*time,0.)+billow*.14).r;
   float fog=smoothstep(.21,.84,.68*billow+.32*wisps);
+  if(scatter)c+=lampHaze(eye,dir,len)*(.58+.82*fog);
   if(cemetery){
    // Keep the moving ground fog close to each landing and the stair grade.
    float z=eye.z+dir.z*reach;
@@ -136,7 +162,27 @@ export const air=`
    float low=1.-smoothstep(.1,1.+fog*1.28,elevation);
    vec3 color=mix(vec3(.065,.017,.029),vec3(.09,.156,.24),outside);
    float density=low*(.13+.66*fog)*(.62+.38*outside);
-   return mix(c,color,density*(1.-exp(-reach*.136)));
+   c=mix(c,color,density*(1.-exp(-reach*.136)));
+   // Gaps between the yews admit ribbons of moonlight. Project along the
+   // same direction as the disc in the sky and fade at the cemetery wall.
+   if(eye.z> -16.){
+    vec2 slant=vec2(-.47,.43);
+    vec2 slope=dir.xy+dir.z*slant;
+    vec2 start=eye.xy+eye.z*slant;
+    float silver=0.;
+    for(int i=0;i<4;i++){
+     vec2 axis=i==0?vec2(1.,1.2):i==1?vec2(9.4,1.6):i==2?vec2(21.8,1.):vec2(30.,1.7);
+     vec2 across=start-axis;
+     float t;
+     float path=chord(across*.51,slope*.51,len,t);
+     vec3 p=eye+dir*t;
+     vec2 q=across+slope*t;
+     float gaps=.17+.83*smoothstep(.38,.74,texture2D(mist,q*.23+axis*.1+time*.002).r);
+     silver+=path*gaps*smoothstep(-7.,-2.4,p.z)*(1.-smoothstep(9.,14.,p.z))*(1.-smoothstep(3.,5.9,p.y));
+    }
+    c+=vec3(.39,.64,1.)*silver*(.012+.034*fog);
+   }
+   return c;
   }
   float floorMist=(1.-smoothstep(.04,1.24+fog*.76,h))*(.12+.88*fog);
   float amount=(1.-exp(-reach*.134))*floorMist;
@@ -171,10 +217,38 @@ export const air=`
     float path=chord(offset*scale,slope*scale,len,t);
     float x=eye.x+dir.x*t;
     float fade=smoothstep(2.39,2.94,x)*(1.-smoothstep(6.,11.,x));
-    float panes=.64+.36*cos((offset.y+slope.y*t)*5.32);
+    vec2 pane=offset+slope*t;
+    float panes=.21+.79*smoothstep(-.5,.9,cos(pane.y*5.32));
     light+=path*fade*panes;
    }
-   return c+vec3(.23,.69,1.)*light*(.023+.025*wisps);
+   c+=vec3(.26,.64,1.)*light*(.035+.041*wisps);
+   // The rose windows project a sloping shaft divided by their tracery.
+   // Both the shaft and the pool at its foot use the same aperture.
+   for(int i=0;i<2;i++){
+    vec3 source=i==0?vec3(11.55,6.77,-23.63):vec3(42.,5.4,-29.6);
+    vec2 tilt=vec2(i==0?.135:-.11,.57);
+    vec3 origin=eye-source;
+    vec2 a=(origin.xy+origin.z*tilt)/2.42;
+    vec2 b=(dir.xy+dir.z*tilt)/2.42;
+    float t;
+    float path=chord(a,b,len,t);
+    float z=origin.z+dir.z*t;
+    vec2 p=a+b*t;
+    // Filter the glass at a fixed scale in the air. Sharp radial spokes
+    // alias into a bright line when the eye ray crosses the shaft axis.
+    vec3 pane=textureLod(roseLight,p*.5+.5,4.).rgb;
+    float frame=.28+.72*smoothstep(.04,.48,dot(pane,vec3(.21,.72,.07)));
+    float fall=smoothstep(.05,1.2,z)*(1.-smoothstep(7.,15.,z));
+    c+=vec3(.36,.64,1.)*path*frame*fall*(.027+.028*billow);
+    vec2 hit=a+b*len;
+    float height=eye.y+delta.y;
+    if(abs(height)<.1&&dot(hit,hit)<1.){
+     vec3 glass=texture2D(roseLight,hit*.5+.5,1.7).rgb;
+     float edge=1.-smoothstep(.79,1.,dot(hit,hit));
+     c+=glass*glass*vec3(.31,.59,.93)*edge*(.22+min(c.g, .18)*2.6);
+    }
+   }
+   return c;
   }
   // Light from the tall west windows falls across the nave. Destructible
   // boards below the windows have their own brighter, lethal shafts.

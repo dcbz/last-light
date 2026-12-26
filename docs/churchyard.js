@@ -17,12 +17,13 @@ function path(x,z){
  return min(main,aisle,max(east,z-3))
 }
 
-// A single nonrepeating coat of wet earth, with flecks of chalk in the mud.
-// Keeping this texture across hunts also avoids relying on a 2D canvas.
+// Generate the colour and surface data together. In the linear texture R
+// carries height for the bump map and G controls microfacet roughness.
 let earth
 function earthMap(){
  if(earth)return earth
  const random=seeded(317),w=handheld?768:1536,h=w*7/16,data=new Uint8ClampedArray(w*h*4)
+ const relief=new Uint8ClampedArray(data.length)
  const noise=Float32Array.from({length:256*256},()=>random()-.5)
  const at=(x,z)=>noise[(x&255)+(z&255)*256]
  function grain(x,z){
@@ -33,16 +34,26 @@ function earthMap(){
   const x=-8+i*48/w,z=14-j*21/h,k=(j*w+i)*4
   const patch=grain(x*.82,z*.82),moss=grain(x*4,z*4),dust=random()-.5
   const blend=smoothstep(path(x,z)+patch*.81+moss*.64+dust*.39,-.45,.42)
-  const light=1+.35*patch+.29*moss+.34*grain(x*12,z*12)+.48*dust+(random()<.022?.46:0)
+  const gravel=grain(x*12,z*12),chalk=random()<.022
+  const rain=(1-blend)*smoothstep(-patch-.36*moss-.1*gravel,-.04,.28)
+  const light=(1+.35*patch+.29*moss+.34*gravel+.48*dust+(chalk?.46:0))*(1-rain*.26)
+  relief[k]=128+(92*gravel+47*dust+54*moss)*(1-rain*.89)+(chalk?66:0)
+  relief[k+1]=181+51*blend+21*dust-128*rain
+  relief[k+3]=255
   data[k]=lerp(149,66+32*moss,blend)*light
   data[k+1]=lerp(127,83+22*patch,blend)*light
   data[k+2]=lerp(101,55,blend)*light
   data[k+3]=255
  }
- earth=new T.DataTexture(new Uint8Array(data.buffer),w,h)
- earth.colorSpace=T.SRGBColorSpace
- earth.generateMipmaps=true;earth.minFilter=T.LinearMipmapLinearFilter
- earth.magFilter=T.LinearFilter;earth.anisotropy=handheld?1:4;earth.needsUpdate=true
+ function layer(pixels){
+  const map=new T.DataTexture(new Uint8Array(pixels.buffer),w,h)
+  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
+  map.magFilter=T.LinearFilter;map.anisotropy=handheld?1:4;map.needsUpdate=true
+  map.userData.shared=1
+  return map
+ }
+ earth={color:layer(data),relief:layer(relief)}
+ earth.color.colorSpace=T.SRGBColorSpace
  return earth
 }
 
@@ -52,10 +63,11 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
  const bark=std(0xb7b0ac)
  bark.map=tex('yew.webp');bark.normalMap=tex('yew-n.webp',false)
  const iron=std(0x26252a,.53,.47),gold=std(0xe7b369,.48,.36)
+ iron.roughnessMap=gold.roughnessMap=tex('pitted-r.webp',false)
  const wax=std(0xd9b791),fire=lit(0xffac4b)
  fire.color.multiplyScalar(4)
- const soil=std(0xffffff,0,.76)
- soil.map=soil.bumpMap=earthMap();soil.bumpScale=.019
+ const soil=std(0xffffff,0,1),ground=earthMap()
+ soil.map=ground.color;soil.bumpMap=soil.roughnessMap=ground.relief;soil.bumpScale=.026
  const bed=mesh(yard,new T.PlaneGeometry(48,21),soil,16,0,3.5)
  bed.rotation.x=-PI/2;bed.receiveShadow=true
  const shade=new T.MeshBasicMaterial({map:soft,color:0x07090a,transparent:true,depthWrite:false,opacity:.87})
@@ -129,6 +141,7 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
  // The low stones are worn round at the shoulders. In alternate plots the
  // carved cross has survived, standing alone in a socket in the pedestal.
  const limestone=std(0x9a9887)
+ limestone.roughnessMap=stone.roughnessMap
  limestone.normalMap=tex('rough_block_wall-n.jpg',false);limestone.normalScale.setScalar(.19)
  function cross(p,m,x,y,z,r){
   box(p,m,x,y,z,.155*r,r,.144*r)

@@ -9,7 +9,8 @@ export function nest(scene,{solid,light,stone,slates,blocks,wood,brass,cover,sco
  const ossuary=group(scene),crypt=group(scene),lair=group(scene)
  const base=-5
  const bone=std(0xe4d6b5,.04,.62),iron=std(0x171417,.35,.54),flame=lit(0xffad3c)
- flame.color.multiplyScalar(3.7)
+ iron.roughnessMap=brass.roughnessMap
+ flame.color.multiplyScalar(4.2)
  const vein=lit(0xe4192b)
  const shade=new T.MeshBasicMaterial({map:soft,color:0x07030b,transparent:true,opacity:.92,depthWrite:false})
  const foot=new T.PlaneGeometry()
@@ -172,6 +173,9 @@ export function nest(scene,{solid,light,stone,slates,blocks,wood,brass,cover,sco
  // vessels taper toward their tips; each has a glowing thread laid
  // along the raised ridge. Keep the low roots against the masonry.
  const bark=std(0x571325,.1,.37),shell=std(0x2e1321,.19,.34)
+ bark.roughnessMap=shell.roughnessMap=stone.roughnessMap
+ bark.normalMap=shell.normalMap=wood.normalMap
+ bark.normalScale.setScalar(.28);shell.normalScale.setScalar(.16)
  bark.emissive.setHex(0x230513)
  shell.emissive.setHex(0x12040b)
  const shrine=group(lair,32.5,-1.58,-35.59)

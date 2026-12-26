@@ -178,28 +178,46 @@ const {V}=await import('./docs/scene.js')
  const {film}=await import('./docs/film.js')
  const {PerspectiveCamera,Scene}=await import('./docs/three.js')
  const world=new Scene(),rig=new Scene(),pref={quality:1},renderer=makeRenderer()
- const order=[]
- let target,worldDepth,air
+ const {illumination,lampCount}=await import('./docs/illumination.js')
+ const {PointLight}=await import('./docs/three.js')
+ const lighting=illumination(world,[{x:0,y:2,z:0,r:6,flame:[0,2,0]}],[])
+ const lamps=Array.from({length:lampCount},()=>new PointLight(0xffb053,14,8))
+ lamps[0].position.set(1,2,3)
+ lighting.project([],lamps)
+ const order=[],blur=[]
+ let target,worldDepth,air,grade
  renderer.extensions={has:()=>true}
  renderer.setRenderTarget=t=>{target=t}
  renderer.clearDepth=()=>order.push('clear')
  renderer.render=o=>{
-  if(o===world){worldDepth=target.depthTexture;order.push('world')}
+  if(o.isScene&&o!==rig){worldDepth=target.depthTexture;order.push('world')}
   else if(o===rig)order.push('weapon')
   else if(o.material.uniforms.depthMap){
    air=o.material.uniforms
    assert(worldDepth&&air.depthMap.value===worldDepth)
    assert.notEqual(target.depthTexture,worldDepth)
    order.push('mist')
-  }
+  }else if(o.material.uniforms.threshold){
+   assert.notEqual(o.material.uniforms.source.value,target.texture)
+   blur.push(target)
+  }else if(o.material.uniforms.halo)grade=o.material.uniforms
  }
  const lens=film(renderer,pref)
  for(const [quality,near,far,dark] of [[1,.04,65,0],[.75,.025,2000,1]]){
   const eye=new PerspectiveCamera(71,16/9,near,far)
-  pref.quality=quality;order.length=0
+  pref.quality=quality;order.length=blur.length=0
   lens.resize(960,540);lens.render(world,eye,rig,eye,12,dark)
   assert.deepEqual(order,['world','mist','clear','weapon'])
   assert.equal(air.occlusion.value,!mobile&&quality>=1)
+  assert.equal(air.scatter.value,quality>=1)
+  assert.equal(air.lampTiles.value,world.userData.lampMist.shadows)
+  assert.equal(air.lampCenter.value[0].y,2)
+  assert(air.lampFlux.value[0].r>air.lampFlux.value[0].b)
+  assert.deepEqual(blur.map(t=>t.width),quality>=1?[240,240,80,80]:[])
+  if(quality>=1){
+   assert.equal(grade.glowTex.value,blur[1].texture)
+   assert.equal(grade.halo.value,blur[3].texture)
+  }else assert.equal(grade.strength.value,0)
   assert.equal(air.darkness.value,dark)
   assert.equal(air.viewWorld.value,eye.matrixWorld)
   for(const depth of [.1,1.6,15,35]){
@@ -207,7 +225,9 @@ const {V}=await import('./docs/scene.js')
    assert(Math.abs(1/(m[11]*z+m[15])-depth)<.00001)
   }
  }
- console.log('World mist, camera depth, weapon separation and quality changes passed')
+ lens.render(new Scene(),new PerspectiveCamera(),rig,new PerspectiveCamera(),13)
+ assert(!air.scatter.value&&air.lampTiles.value===air.mist.value)
+ console.log('Shadowed mist, bloom, camera depth, weapon separation and quality changes passed')
 }
 {
  // A previous release of the AI calls fly without the optional path bend.
@@ -2141,6 +2161,7 @@ fourRites(g,'vesper',['bell','font','supplied','tower'],0,11,-20)
  // leaves film.js binding its `field` sampler to null — desktop GL tolerates
  // it, WebKit renders the aerial pass as dark garbage.
  assert(g2.scene.userData.lightField,'Abbessberg shipped without a baked light field')
+ assert(g2.scene.userData.roseLight?.isTexture)
  const tick2=t=>{for(let i=0;i<Math.ceil(t*60)&&g2.params().playing;i++)cb(now+=1000/60)}
  g2.start([-2.2,-.6],{...makeKit(0),tool:2,bonuses:{},contract:{seed:7,level:0,building:'abbessberg',required:['wheel','casket','shaft'],lord:5}},[])
  const ms=g2.mission.state
@@ -2199,6 +2220,10 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
  let partner
  const yard=createGame({controls,pref:settings,sound(){},finish(){},onPause(){},hunt:{ally:()=>partner,pump(){}}})
  const m=yard.mission,p=yard.hero
+ let mud
+ yard.scene.traverse(o=>{if(o.material?.bumpMap?.isDataTexture) mud=o.material})
+ assert(mud&&mud.map!==mud.bumpMap&&mud.roughnessMap===mud.bumpMap)
+ assert.equal(mud.roughnessMap.colorSpace,'')
  const start=(level,extra)=>{
   const contract={building:'graveyard',level,seed:17,...rollContract(null,()=>.6,'graveyard',extra)}
   yard.start(L.entries[1],{...makeKit(0),contract},[])

@@ -9,7 +9,8 @@ export function masonry(scene,walls,cover){
  const slates=surface('castle_wall_slates',0x818a92,2.6),wood=surface('wood_table_001',0x90623e,2)
  const blocks=surface('medieval_blocks_03',0xc2bba5,4),dark=std(0x343839,.31,.7)
  const brass=std(0xce9148,.43,.36)
- const flag=std(0x999f9c,.22,.55)
+ dark.roughnessMap=brass.roughnessMap=tex('pitted-r.webp',false)
+ const flag=std(0x999f9c,.04,.65)
  flag.map=tex('flagstone.webp');flag.normalMap=tex('flagstone-n.webp',false)
  flag.roughnessMap=tex('flagstone-r.webp',false);flag.userData.tile=4.2
  flag.normalScale.setScalar(.66)
