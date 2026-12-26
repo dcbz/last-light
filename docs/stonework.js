@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {std,surface,tex} from './scene.js'
+import {std,surface,tex,hardware} from './scene.js'
 import {illumination,lampCount} from './illumination.js'
 
 const {smoothstep}=T.MathUtils
@@ -7,9 +7,8 @@ const {smoothstep}=T.MathUtils
 export function masonry(scene,walls,cover){
  const stone=surface('rough_block_wall',0xa3acac,3.6)
  const slates=surface('castle_wall_slates',0x818a92,2.6),wood=surface('wood_table_001',0x90623e,2)
- const blocks=surface('medieval_blocks_03',0xc2bba5,4),dark=std(0x343839,.31,.7)
- const brass=std(0xce9148,.43,.36)
- dark.roughnessMap=brass.roughnessMap=tex('pitted-r.webp',false)
+ const blocks=surface('medieval_blocks_03',0xc2bba5,4),dark=hardware(0x575b60)
+ const brass=hardware(0xebb25a)
  const flag=std(0x999f9c,.04,.65)
  flag.map=tex('flagstone.webp');flag.normalMap=tex('flagstone-n.webp',false)
  flag.roughnessMap=tex('flagstone-r.webp',false);flag.userData.tile=4.2

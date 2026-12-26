@@ -1,7 +1,7 @@
 import {relics} from './relics.js'
 import {duel} from './duel.js'
 import * as T from './three.js'
-import {V,PI,mesh,cyl,line,box,oval,group,lit,std,glow,pool,compact,tex} from './scene.js'
+import {V,PI,mesh,cyl,line,box,oval,group,lit,std,glow,pool,compact,hardware} from './scene.js'
 import {rites,lords,hunts} from './contracts.js'
 import {sector,relic,annex,floorY} from './layout.js'
 
@@ -18,8 +18,7 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
  const onSeat=(p,d)=>seats().some(x=>flat(x,p)<d)
  let hunt=hunts[0]
  const gate=new V(),arena=new V()
- const state={},brass=std(0xb6773e,.54,.44),iron=std(0x30252a,.63,.38)
- brass.normalMap=tex('leather-n.webp',false)
+ const state={},brass=hardware(0xd79353),iron=hardware(0x53494f)
  const assembly=group(scene,0,6.65,bell.z),bowl=group(assembly),runes=lit(0xffc36a)
  const profile=[[.1,0],[.31,-.11],[.51,-.18],[.55,-.24],[.52,-.3],[.58,-.89],[.68,-1.21],[.86,-1.46],[.89,-1.57],[.77,-1.6],[.53,-1.3],[.41,-.47],[.12,-.25]]
  brass.side=T.DoubleSide

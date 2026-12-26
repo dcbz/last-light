@@ -38,7 +38,7 @@ const loader=new T.TextureLoader()
 const textures=new Map()
 export function tex(file,col=true){
  if(textures.has(file))return textures.get(file)
- const path=handheld&&(!file.endsWith('.webp')||/^(flagstone|bone(?:-n)?\.|yew)/.test(file))?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
+ const path=handheld&&(!file.endsWith('.webp')||/^(prop-|flagstone|bone(?:-n)?\.|yew)/.test(file))?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
  const t=loader.load(path);t.userData.path=path
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=handheld?1:4
  if(col)t.colorSpace=T.SRGBColorSpace
@@ -46,6 +46,20 @@ export function tex(file,col=true){
  textures.set(file,t)
  return t
 }
+// Albedo is sRGB. Normals and the packed occlusion/roughness/metallic
+// texture are linear and share UVs, so a chip dulls the same spot it dents.
+export function prop(name,color=0xffffff,strength=1,metallic=false,tile=0){
+ const m=std(color,metallic?1:0,1)
+ m.map=tex('prop-'+name+'.webp')
+ m.normalMap=tex('prop-'+name+'-n.webp',false)
+ m.normalScale.setScalar(strength)
+ m.aoMap=m.roughnessMap=tex('prop-'+name+'-orm.webp',false)
+ if(metallic)m.metalnessMap=m.roughnessMap
+ if(tile)m.userData.tile=tile
+ return m
+}
+export const hardware=color=>prop('patina',color,.78,true,.54)
+export const limestone=color=>prop('limestone',color,.65,false,1.48)
 // A tileable film of moisture breaks up highlights across the stone.
 // The normal map still describes individual stones and mortar joints.
 let damp
@@ -180,11 +194,11 @@ export function cathedral(scene){
  if(currentMap()==='graveyard')return cemetery(scene)
  if(currentMap()==='choir')return choir(scene)
  if(currentMap()!=='vesper')return vault(scene)
- let stone=surface('medieval_blocks_03',0xb0a8a0,4),rock=surface('rough_block_wall',0x978e83,3),floor=std(0xc6c9d0,.035,.58),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=std(0x292625,.62),brass=std(0xb4864a,.45,.34),cloth=std(0x671618),flame=lit(0xffedaa),wax=std(0xe1ceab),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
+ let stone=surface('medieval_blocks_03',0xb0a8a0,4),rock=surface('rough_block_wall',0x978e83,3),floor=std(0xc6c9d0,.035,.58),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=hardware(0x544f4b),brass=hardware(0xd69b46),cloth=std(0x671618),flame=lit(0xffedaa),wax=prop('wax',0xffedd0,.52),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
  floor.map=tex('flagstone.webp');floor.normalMap=tex('flagstone-n.webp',false);floor.roughnessMap=tex('flagstone-r.webp',false);floor.userData.tile=4.2;floor.normalScale.set(.66,.66)
  cloth.normalMap=tex('weave-n.webp',false);cloth.normalScale.setScalar(.47)
  const tapestry=std(0xffffff);tapestry.map=tex('vestment.webp');tapestry.side=T.DoubleSide
- const border=std(0x937a54,.6,.43)
+ const border=hardware(0xc8a66c)
  const warmGlass=lit(0xffd994);warmGlass.color.multiplyScalar(2.7)
  flame.color.multiplyScalar(3.5)
  let env=group(scene),colliders=[],shutters=[],lights=[],fx=group(scene)

@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {group,mesh,box,cyl,compact,lit,std,glow,pool,V,PI} from './scene.js'
+import {group,mesh,box,cyl,compact,lit,hardware,glow,pool,V,PI} from './scene.js'
 import {duel} from './duel.js'
 import {lords,huntStage,rites} from './contracts.js'
 import {floorY,sector,annex} from './graveyard.js'
@@ -13,7 +13,7 @@ export function graveRites(context){
  const {scene,hero,enemies,ally,horde,sound,say,burst,fx,restore}=context
  const state={},boss=()=>enemies[7],fight=duel(context,state,boss)
  const gate=new V(),arena=new V()
- const iron=std(0x332c2d,.42),bronze=std(0xda9954,.38,.4),blue=lit(0x5dedff),red=lit(0xff1632)
+ const iron=hardware(0x645655),bronze=hardware(0xffb961),blue=lit(0x5dedff),red=lit(0xff1632)
  const waypoints={lantern:location('lantern',1.31),vigil:location('vigil',.17)}
  let hunt
  const lamp=group(scene,...waypoints.lantern.toArray())

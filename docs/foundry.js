@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import {cover} from './layout.js'
-import {PI,mesh,group,line,cyl,oval,glow,pool,lit,std,compact,tex} from './scene.js'
+import {PI,mesh,group,line,cyl,oval,glow,pool,lit,hardware,compact} from './scene.js'
 
 // The hoists leave two side aisles and a clear lane from the ossuary
 // to the suspended seal. The kilns and benches share the map footprints.
@@ -11,8 +11,8 @@ export function foundry({scene,block,support,stone,rock,iron,brass,wood,floor,ar
  slab(floor,49,-.13,-17,12.1,.25,14.1)
  support(rock,41,4.9,-17.4,4.3,.4,3.5,shop)
  support(rock,49,8,-17,12.2,.5,14.2,shop)
- const bronze=std(0xba7639,.61,.37),coal=lit(0xf8490b),gold=lit(0xffac32)
- bronze.normalMap=tex('leather-n.webp',false);bronze.normalScale.set(.14,.14);bronze.side=T.DoubleSide
+ const bronze=hardware(0xe9aa57),coal=lit(0xf8490b),gold=lit(0xffac32)
+ bronze.side=T.DoubleSide
  const profile=[[.07,0],[.36,-.04],[.51,-.14],[.57,-.22],[.54,-.31],[.61,-.94],[.71,-1.25],[.88,-1.49],[.98,-1.56],[.99,-1.66],[.84,-1.68],[.65,-1.4],[.47,-.87],[.37,-.29],[.07,-.21]]
  const cast=new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),44)
  const link=new T.TorusGeometry(.076,.019,5,10)

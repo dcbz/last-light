@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {PI,V,group,mesh,box,cyl,line,compact,std,lit,glow,tex,soft} from './scene.js'
+import {PI,V,group,mesh,box,cyl,line,compact,std,lit,glow,tex,soft,prop,hardware,limestone as hewn} from './scene.js'
 import {archivolt} from './masonry.js'
 import {handheld} from './touch.js'
 
@@ -62,9 +62,8 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
  const yard=group(scene),g=group(yard),trees=group(yard),halo=[]
  const bark=std(0xb7b0ac)
  bark.map=tex('yew.webp');bark.normalMap=tex('yew-n.webp',false)
- const iron=std(0x26252a,.53,.47),gold=std(0xe7b369,.48,.36)
- iron.roughnessMap=gold.roughnessMap=tex('pitted-r.webp',false)
- const wax=std(0xd9b791),fire=lit(0xffac4b)
+ const iron=hardware(0x504c53),gold=hardware(0xf7c375)
+ const wax=prop('wax',0xffdeab,.54),fire=lit(0xffac4b)
  fire.color.multiplyScalar(4)
  const soil=std(0xffffff,0,1),ground=earthMap()
  soil.map=ground.color;soil.bumpMap=soil.roughnessMap=ground.relief;soil.bumpScale=.026
@@ -140,9 +139,40 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
   [41,-6,10],[43,6,13],[40,17,8],[24,16,9],[7,17,12],[-5,17,7]])tree(x,z,.52,h,true)
  // The low stones are worn round at the shoulders. In alternate plots the
  // carved cross has survived, standing alone in a socket in the pedestal.
- const limestone=std(0x9a9887)
- limestone.roughnessMap=stone.roughnessMap
- limestone.normalMap=tex('rough_block_wall-n.jpg',false);limestone.normalScale.setScalar(.19)
+ const limestone=hewn(0xf1eddb),basalt=hewn(0x858895)
+ const memorial=prop('memorial',0xffffff,.77)
+ // Bevel the whole silhouette in one sweep. Project one inscription across
+ // the flat front and map the reverse and bevels as untreated cut stone.
+ function tablet(parent,w,h,d,variant){
+  const curve=new T.Shape(),rise=h*.26
+  curve.moveTo(-w,0);curve.lineTo(w,0);curve.lineTo(w,h-rise)
+  curve.absellipse(0,h-rise,w,rise,0,PI)
+  curve.closePath()
+  const geo=new T.ExtrudeGeometry(curve,{depth:2*d-.048,bevelThickness:.024,
+   bevelSize:.024,bevelSegments:2,curveSegments:10})
+  const {position:p,normal:n,uv}=geo.attributes
+  // ExtrudeGeometry is non-indexed. Split at triangle boundaries so each
+  // batch retains a single material after the churchyard is compacted.
+  const face=[],rim=[]
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+   if(n.getZ(i)>.9999){
+    const u=.5+.48*x/w,v=.02+.96*y/h
+    uv.setXY(i,(variant%2+u)/2,(1-Math.floor(variant/2)+v)/2)
+    face.push(i)
+   }else{
+    const lateral=Math.abs(n.getX(i))>.6
+    uv.setXY(i,(lateral?z:x)/1.48,(Math.abs(n.getY(i))>.6?z:y)/1.48)
+    rim.push(i)
+   }
+  }
+  for(const [indices,material] of [[rim,limestone],[face,memorial]]){
+   const part=new T.BufferGeometry()
+   for(const [name,attr] of Object.entries(geo.attributes))part.setAttribute(name,attr)
+   part.setIndex(indices)
+   mesh(parent,part,material,0,.012,.024-d)
+  }
+ }
  function cross(p,m,x,y,z,r){
   box(p,m,x,y,z,.155*r,r,.144*r)
   box(p,m,x,y+.19*r,z,.66*r,.148*r,.149*r)
@@ -156,12 +186,12 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
   const p=group(g,x,0,z),a=max(w,d),b=min(w,d)
   if(d>w)p.rotation.y=PI/2
   if(kind==='tomb'){
-   solid(p,stone,0,h*.45,0,2*a-.14,.86*h,2*b-.14)
-   for(const y of [.09,h-.09])solid(p,blocks,0,y,0,a*2,.18,b*2)
+   solid(p,limestone,0,h*.45,0,2*a-.14,.86*h,2*b-.14)
+   for(const y of [.09,h-.09])solid(p,basalt,0,y,0,a*2,.18,b*2)
    for(const s of sides){
     for(let i=-1;i<=1;i++){
      const u=i*a*.59
-     box(p,slates,u,h*.48,s*(b-.062),a*.44,h*.39,.05)
+     solid(p,basalt,u,h*.48,s*(b-.062),a*.44,h*.39,.05)
      box(p,brass,u,h*.48,s*(b-.03),.036,h*.28,.025)
      box(p,brass,u,h*.53,s*(b-.03),.17,.033,.026)
     }
@@ -172,23 +202,15 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
    return
   }
   p.rotation.y+=between(-.18,.18)
-  solid(p,slates,0,.085,0,2*a,.17,2*b)
+  solid(p,basalt,0,.085,0,2*a,.17,2*b)
   const q=group(p,0,.13,0),high=h-.13
   q.rotation.z=between(-.132,.132);q.rotation.x=between(-.068,.068)
   if(index%3===0){
-   solid(q,blocks,0,high*.14,0,a*1.67,.28*high,b*1.46)
+   solid(q,basalt,0,high*.14,0,a*1.67,.28*high,b*1.46)
    cross(q,limestone,0,high*.63,0,high*.74)
    if(index%2===0)ring(q,limestone,0,high*.77,0,.164*high,.046,16)
   }else{
-   const wide=.81*a,depth=.53*b,rise=high*.26
-   const face=index%4?limestone:stone
-   solid(q,face,0,(high-rise)*.5,0,2*wide,high-rise,depth*2)
-   const crown=cyl(q,face,0,high-rise,0,wide,wide,depth*2-.004,16)
-   crown.rotation.x=PI/2;crown.scale.z=rise/wide
-   for(const s of sides){
-    cross(q,dark,0,high*.71,s*depth,high*.33)
-    for(let j=0;j<4;j++)box(q,dark,0,high*(.4-j*.055),s*depth,a*between(.55,1.22),.017,.013)
-   }
+   tablet(q,.79*a,high-.03,.53*b,index%4)
   }
   if(index%5===1)tapers(p,0,.17,b*.81,3)
  }

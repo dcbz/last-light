@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {group,mesh,box,cyl,line,oval,compact,lit,std,glow,soft,PI} from './scene.js'
+import {group,mesh,box,cyl,line,oval,compact,lit,std,glow,soft,PI,hardware,limestone,prop,surface} from './scene.js'
 import {archivolt,pier} from './masonry.js'
 import {charnel} from './bone.js'
 
@@ -8,8 +8,10 @@ import {charnel} from './bone.js'
 export function nest(scene,{solid,light,stone,slates,blocks,wood,brass,cover,sconces}){
  const ossuary=group(scene),crypt=group(scene),lair=group(scene)
  const base=-5
- const bone=std(0xe4d6b5,.04,.62),iron=std(0x171417,.35,.54),flame=lit(0xffad3c)
- iron.roughnessMap=brass.roughnessMap
+ const bone=std(0xe4d6b5,.04,.62),iron=hardware(0x463e42),flame=lit(0xffad3c)
+ const cap=limestone(0xa09c9c),tomb=limestone(0xdbd6c2)
+ const casket=surface('wood_table_001',0xca8561,1.5,.59)
+ const wax=prop('wax',0xffe9c2,.52)
  flame.color.multiplyScalar(4.2)
  const vein=lit(0xe4192b)
  const shade=new T.MeshBasicMaterial({map:soft,color:0x07030b,transparent:true,opacity:.92,depthWrite:false})
@@ -20,7 +22,7 @@ export function nest(scene,{solid,light,stone,slates,blocks,wood,brass,cover,sco
  function candles(p,x,y,z){
   for(let i=-1;i<=1;i++){
    const h=.16+.081*(i+1),u=x+i*.126,v=z+.075*(i%2)
-   cyl(p,bone,u,y+h/2,v,.044,.055,h,7)
+   cyl(p,wax,u,y+h/2,v,.044,.055,h,7)
    cyl(p,flame,u,y+h+.064,v,.004,.031,.136,6)
   }
  }
@@ -106,30 +108,44 @@ export function nest(scene,{solid,light,stone,slates,blocks,wood,brass,cover,sco
    shape.lineTo(a,b*.53);shape.lineTo(-a*.56,b);shape.lineTo(-a,b*.6);shape.closePath()
    const body=new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false})
    const layer=(m,y,t,r)=>{
-    const o=mesh(p,body,m,0,y,0)
+    // Lay the grain along the length of the lid. The sides need UVs
+    // in metres after the extrusion is scaled to each band's thickness.
+    const geo=body.clone(),{position:n,normal,uv}=geo.attributes
+    const pitch=m.userData.tile||1
+    for(let i=0;i<n.count;i++){
+     const across=Math.abs(normal.getX(i))>.72
+     const u=across?n.getY(i):n.getX(i)
+     const v=Math.abs(normal.getZ(i))>.5?n.getY(i)*r:n.getZ(i)*t+y
+     uv.setXY(i,(u*r+x)/pitch,(v+z)/pitch)
+    }
+    const o=mesh(p,geo,m,0,y,0)
     o.rotation.x=-PI/2;o.scale.set(r,r,t)
    }
-   layer(wood,0,height-.2,.956)
+   layer(casket,0,height-.2,.956)
    layer(iron,.075,.093,1)
    layer(brass,height-.25,.058,.987)
    layer(vein,height-.192,.017,.956)
    layer(iron,height-.175,.082,1)
-   layer(wood,height-.093,.093,.924)
+   layer(casket,height-.093,.093,.924)
    for(const s of [-1,1]){
     box(p,brass,s*a*.54,height+.01,0,.09,.023,b*(s<0?1.88:1.22))
-    const grip=hoop(p,brass,0,height*.48,s*b*.81,.105,.023)
+    for(const j of [-1,1]){
+     const width=b*(s<0?.91:.59)
+     cyl(p,iron,s*a*.54,height+.025,j*width*.84,.018,.023,.014,8)
+    }
+    const grip=hoop(p,brass,0,height*.48,s*b*.76,.105,.023)
     grip.rotation.y=s*.14
    }
    box(p,brass,0,height+.018,0,a*.83,.026,.068)
    box(p,brass,-a*.16,height+.018,0,.068,.026,b*.8)
   }else{
-   solid(p,stone,0,height*.49,0,2*a-.16,height*.94,2*b-.15)
-   for(const y of [.095,height-.095])solid(p,blocks,0,y,0,2*a,.19,2*b)
-   solid(p,slates,0,height-.243,0,2*a-.03,.106,2*b-.03)
+   solid(p,tomb,0,height*.49,0,2*a-.16,height*.94,2*b-.15)
+   for(const y of [.095,height-.095])solid(p,cap,0,y,0,2*a,.19,2*b)
+   solid(p,tomb,0,height-.243,0,2*a-.03,.106,2*b-.03)
    for(const s of [-1,1]){
     for(const i of [-1,0,1]){
      const u=i*a*.53
-     box(p,slates,u,height*.48,s*(b-.07),a*.44,height*.41,.043)
+     solid(p,cap,u,height*.48,s*(b-.07),a*.44,height*.41,.043)
      box(p,brass,u,height*.48,s*(b-.045),.044,height*.31,.032)
      box(p,brass,u,height*.536,s*(b-.045),.17,.042,.035)
     }

@@ -1,15 +1,15 @@
 import * as T from './three.js'
-import {group,box,oval,cyl,line,mesh,compact,std,lit,glow,soft,tex,PI} from './scene.js'
+import {group,box,oval,cyl,line,mesh,compact,std,lit,glow,soft,tex,PI,limestone,hardware,prop} from './scene.js'
 import {pier,archivolt} from './masonry.js'
 import {heights,sector} from './abbessberg.js'
 
 export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cover,portals,sconces}){
  const g=group(scene),fixtures=group(scene),cold=0x64d9ff,amber=0xffaa52
- const wax=std(0xffdda1),flame=lit(0xffb13e),jade=lit(0x5eced9)
+ const wax=prop('wax',0xffe7b5,.52),flame=lit(0xffb13e),jade=lit(0x5eced9)
  flame.color.multiplyScalar(4.5)
  jade.color.multiplyScalar(1.52)
- const iron=std(0x241f1b,.38),gilt=std(0xedb861,.38,.31)
- iron.roughnessMap=gilt.roughnessMap=brass.roughnessMap
+ const iron=hardware(0x52473e),gilt=hardware(0xffcd75)
+ const tombstone=limestone(0xd4d6c6),cap=limestone(0xa1a4a2)
  const velvet=std(0xa0162e,.02)
  velvet.normalMap=tex('weave-n.webp',false)
  const glass=new T.MeshBasicMaterial({map:tex('rose.png'),color:0x83daff})
@@ -125,7 +125,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  box(g,jade,-2.2,1.71,-2.21,2.82,3.58,.04)
  light(-2.2,2,-1.54,7,5,cold,true)
  const tomb=group(g,-3.4,0,1.59);tomb.rotation.y=PI
- solid(tomb,slates,0,1.24,0,1.59,2.48,.17)
+ solid(tomb,tombstone,0,1.24,0,1.59,2.48,.17)
  solid(tomb,blocks,0,1,.09,1.85,.16,.44)
  ring(tomb,brass,0,1.84,.14,.47,.048)
  box(tomb,gilt,0,1.8,.16,.091,1.24,.07)
@@ -213,8 +213,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  line(bell,iron,[0,2.13,0],[0,4,0],.088)
  solid(bell,wood,0,2.38,0,7.8,.39,.45)
  const profile=[[1.33,0],[1.38,.14],[1.16,.31],[.92,.68],[.78,1.48],[.72,1.71],[.52,1.92],[.1,2.02]]
- const bronze=std(0x936638,.52,.41);bronze.side=T.DoubleSide
- bronze.roughnessMap=brass.roughnessMap
+ const bronze=hardware(0xbc8248);bronze.side=T.DoubleSide
  mesh(bell,new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),32),bronze)
  for(const [r,y] of [[1.34,.12],[.8,1.32],[.76,1.53]])band(bell,gilt,0,y,0,r,.053)
  line(bell,iron,[0,1.98,0],[0,-.18,0],.1)
@@ -281,11 +280,22 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
    solid(p,wood,0,.78,-b+.06,2*a,.57,.12)
    box(p,brass,0,1.05,-b+.06,2*a,.06,.15)
   }else{
-   solid(p,kind==='screen'?slates:stone,0,h*.5,0,2*a-.12,h-.03,2*b-.09)
-   for(const y of [.14,h-.09])solid(p,blocks,0,y,0,2*a,.18,2*b)
+   solid(p,kind==='screen'?slates:tombstone,0,h*.5,0,2*a-.12,h-.03,2*b-.09)
+   for(const y of [.14,h-.09])solid(p,cap,0,y,0,2*a,.18,2*b)
    for(const s of [-1,1]){
     box(p,brass,0,h*.55,b*s,.095,h*.55,.05)
     box(p,brass,0,h*.63,b*s,.5,.086,.052)
+   }
+   if(kind==='grave'){
+    // Recess each bronze cross in a framed relief on both long faces.
+    for(const s of [-1,1]){
+     ring(p,brass,0,h*.58,s*(b+.012),h*.225,.021)
+     for(const t of [-1,1]){
+      solid(p,cap,t*(a-.16),h*.5,b*s,.078,h-.28,.124)
+      solid(p,cap,0,h*.5+t*(h*.5-.235),b*s,2*a-.21,.055,.086)
+      for(const u of [-1,1])oval(p,gilt,t*(a-.16),h*.5+u*(h*.5-.235),s*(b+.069),.033,.033,.015)
+     }
+    }
    }
    if(kind!=='altar')votives(p,0,h,0)
    if(kind==='screen'||kind==='shrine'){

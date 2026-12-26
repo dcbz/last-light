@@ -1,7 +1,7 @@
 // Multi-step rites publish their live destination to the field map and
 // the waypoint system. Nothing here is created or rerolled on pause.
 import * as T from './three.js'
-import {V,PI,group,mesh,cyl,box,line,oval,glow,lit,std,compact} from './scene.js'
+import {V,PI,group,mesh,cyl,box,line,oval,glow,lit,hardware,limestone,compact} from './scene.js'
 import {sector} from './layout.js'
 const near=(a,b,d)=>Math.hypot(a.x-b.x,a.z-b.z)<d
 export function relics({scene,hero,enemies,horde,shutters,stats,burst,sound,say,ally},state,ground){
@@ -9,7 +9,7 @@ export function relics({scene,hero,enemies,horde,shutters,stats,burst,sound,say,
  // either living hunter; solo, with no ally accessor, this is hero-only exact.
  const seats=()=>{const s=[hero],a=ally&&ally();return a&&!a.down?s.concat(a):s}
  const nearSeat=(p,d)=>seats().some(x=>near(x,p,d))
- const brass=std(0xe6a448,.57,.34),gold=lit(0xffdf80),ruby=lit(0xff3034)
+ const brass=hardware(0xffc064),gold=lit(0xffdf80),ruby=lit(0xff3034)
  const altar=new V(0,1.42,-10.57),stand=new V(49,1.52,1.63)
  const cross=group(scene),chalice=group(scene,20.53,1.56,-9.78),brand=group(scene)
  // A processional cross set with garnets. After collection a ghost of
@@ -23,7 +23,7 @@ export function relics({scene,hero,enemies,horde,shutters,stats,burst,sound,say,
  mesh(cross,new T.TorusGeometry(.245,.021,6,32),brass,0,.15,0)
  compact(cross);glow(cross,0,.1,0,0xffba4c,1.6,1.8,.34)
  // Open chalice on a basalt plinth. The blood drains as the pack falls.
- const stone=std(0x393034,.14,.68)
+ const stone=limestone(0x786567)
  for(const [top,base,y,h] of [[.38,.49,.1,.2],[.246,.31,.49,.6],[.425,.298,.87,.19]]){
   cyl(chalice,stone,0,y,0,top,base,h,8)
   cyl(chalice,brass,0,y+h/2,0,top+.013,top+.013,.032,8)

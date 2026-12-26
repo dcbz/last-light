@@ -1,6 +1,6 @@
 import {duel} from './duel.js'
 import * as T from './three.js'
-import {V,PI,mesh,cyl,line,box,group,lit,std,glow,pool,compact} from './scene.js'
+import {V,PI,mesh,cyl,line,box,group,lit,std,hardware,limestone,glow,pool,compact} from './scene.js'
 import {lords,huntStage} from './contracts.js'
 import {sector} from './layout.js'
 import {openShaft} from './abbessberg.js'
@@ -21,7 +21,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  let hunt=huntStage('abbessberg',0)
  const gate=new V(),arena=new V(),wheel=new V(22.9,1.68,-6)
  const plinth=new V(11.5,1.01,-21.9),home=new V(-3.4,1.5,1),chest=new V(36,.03,-16.5)
- const state={},stone=std(0x767d84,.7),iron=std(0x30252a,.63,.38),brass=std(0xb6773e,.54,.44),gold=lit(0xffdf80),ruby=lit(0xff3034)
+ const state={},stone=limestone(0xb2bdc6),iron=hardware(0x54484c),brass=hardware(0xe39b52),gold=lit(0xffdf80),ruby=lit(0xff3034)
  const stand=group(scene,wheel.x,0,wheel.z-.24)
  cyl(stand,iron,0,.83,0,.11,.19,1.66)
  for(const y of [.13,.28,1.18,1.58])cyl(stand,brass,0,y,0,.21,.24,.075)

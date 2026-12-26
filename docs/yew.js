@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {V,PI,mesh,box,oval,cyl,line,glow,lit,std,tex} from './scene.js'
+import {V,PI,mesh,box,oval,cyl,line,glow,lit,std,tex,prop} from './scene.js'
 import {handheld} from './touch.js'
 
 // A fixed silhouette keeps the playable lanes and the altar sightline
@@ -8,7 +8,7 @@ export function yew({env,fx,rock,stone,brass,iron,colliders,lights}){
  const x=16.7,z=-2.4,tips=[],tau=2*PI
  const bark=std(0xe0d0bf,.025,.88)
  bark.map=tex('yew.webp');bark.normalMap=tex('yew-n.webp',false);bark.normalScale.setScalar(1.13)
- const wax=std(0xe7bc83),flame=lit(0xffba64)
+ const wax=prop('wax',0xffe5b8,.52),flame=lit(0xffba64)
  let seed=431
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
  const between=(a,b)=>a+random()*(b-a)

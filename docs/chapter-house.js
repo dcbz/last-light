@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {V,PI,group,mesh,box,oval,cyl,line,std,lit,compact,pool,glow,tex} from './scene.js'
+import {V,PI,group,mesh,box,oval,cyl,line,std,lit,compact,pool,glow,tex,prop,hardware,surface as tiled} from './scene.js'
 import {archivolt,pier} from './masonry.js'
 import {weapon} from './models.js'
 import {stations,piers,shelves} from './refuge-plan.js'
@@ -13,13 +13,17 @@ export function chapterHouse(){
   const m=std(color,0,rough)
   m.map=tex(file+ext);m.normalMap=tex(file+'-n'+ext,false);return m
  }
- const oak=surface('wood_table_001',0x93684e),walnut=surface('wood_table_001',0x50332b)
+ const oak=tiled('wood_table_001',0xb68662,1.4,.72),walnut=tiled('wood_table_001',0x845740,1.2,.68)
  const stone=surface('medieval_blocks_03',0x91887d),rock=surface('rough_block_wall',0x807774)
  const paving=surface('flagstone',0x847971,'.webp',.53)
- const iron=std(0x27242a,.54,.49),brass=std(0xa57439,.54,.34),gilt=std(0xecbb69,.4,.32)
- const linen=std(0xe1bd87),wine=std(0x5c1014),green=std(0x263833,.28,.47)
- const covers=[wine,std(0x231919),std(0x463124),std(0x1b3034),std(0x42190e)]
- const wax=std(0xffdfa4),wick=lit(0xffcc78),bulb=lit(0xffda95)
+ paving.roughnessMap=tex('flagstone-r.webp',false)
+ const iron=hardware(0x555158),brass=hardware(0xd69a4f),gilt=hardware(0xffcf7b)
+ const linen=std(0xe1bd87),wine=std(0x6c2417),green=hardware(0x496459)
+ linen.normalMap=tex('weave-n.webp',false);linen.normalScale.setScalar(.38)
+ wine.normalMap=tex('leather-n.webp',false)
+ const covers=prop('binding',0xffffff,.68,true),leaves=prop('leaves',0xffffff,.57)
+ const folio=prop('folio',0xc6bdae,.55,true)
+ const wax=prop('wax',0xffefc8,.52),wick=lit(0xffcc78),bulb=lit(0xffda95)
  wick.color.setRGB(4,1.53,.23);bulb.color.setRGB(3.4,2.3,.95)
  const flames=[],rack=[]
  function block(m,x,y,z,w,h,d,parent=shell,size=2.5){
@@ -52,13 +56,27 @@ export function chapterHouse(){
  function book(parent,x,y,z,seed,flat=false){
   const g=group(parent,x,y,z)
   if(flat)g.rotation.z=PI/2
-  const h=.28+.11*Math.sin(seed*5)**2,d=.244,m=covers[seed%covers.length]
-  box(g,linen,0,0,0,.072,h-.02,d-.02)
+  const h=.28+.11*Math.sin(seed*5)**2,d=.244
+  // Rotate page edges across the thickness of an upright volume.
+  const pages=new T.BoxGeometry(.072,h-.02,d-.02)
+  const {uv,position}=pages.attributes
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getY(i),.5+position.getX(i)/.072)
+  mesh(g,pages,leaves)
+  // Both covers and all eight spines share one material after batching.
   for(const s of [-1,1]){
-   box(g,m,s*.041,0,0,.012,h,d)
-   box(g,brass,0,s*h*.36,d*.5,.098,.013,.019)
+   const board=new T.BoxGeometry(.012,h,d),a=board.attributes.uv
+   for(let i=0;i<a.count;i++)a.setXY(i,(seed%2+.014+.972*a.getX(i))*.5,.007+.486*a.getY(i))
+   mesh(g,board,covers,s*.041,0,0)
+   box(g,brass,0,s*h*.31,d*.5+.007,.095,.005,.017)
   }
-  box(g,m,0,0,d*.5,.093,h,.015);box(g,gilt,0,.055,d*.5+.009,.051,.021,.005)
+  const spine=new T.PlaneGeometry(.094,h,6,1),a=spine.attributes
+  for(let i=0;i<a.uv.count;i++){
+   const u=a.uv.getX(i),v=a.uv.getY(i)
+   a.position.setZ(i,.014*(1-(2*u-1)**2))
+   a.uv.setXY(i,(seed%8+.036+.928*u)/8,.507+.486*v)
+  }
+  spine.computeVertexNormals()
+  mesh(g,spine,covers,0,0,d*.5)
  }
  function chest(parent,x,y,z,k=1){
   const g=group(parent,x,y,z);g.scale.setScalar(k)
@@ -207,8 +225,8 @@ export function chapterHouse(){
    for(const s of [-1,1]){
     if((i+s+3)%4===0){chest(g,s*.81,y+.04,.04,.82);continue}
     for(let j=0;j<12;j++){
-     const seed=i*37+j*9+s,h=.28+.11*Math.sin(seed*5)**2
-     book(g,s*(.15+j*.106),y+.04+h/2,.07+.04*Math.cos(seed),seed+5)
+     const seed=i*37+j*9+s+5,h=.28+.11*Math.sin(seed*5)**2
+     book(g,s*(.15+j*.106),y+.04+h/2,.07+.04*Math.cos(seed),seed)
     }
    }
   }
@@ -254,13 +272,21 @@ export function chapterHouse(){
    cross(g,0,2.11,-.48,1.49)
    mesh(g,new T.TorusGeometry(.55,.036,6,48),brass,0,2.39,-.46)
    for(const s of [-1,1]){
-    const page=group(g,s*.28,1.186,.141)
+    const page=group(g,s*.281,1.211,.141)
     page.rotation.set(.44,0,s*.17)
     box(page,wine,0,-.061,0,.564,.027,.735)
-    box(page,linen,0,0,0,.534,.107,.696)
-    for(let i=0;i<20;i++)box(page,covers[2],0,.055,-.253+.027*i,.348+.055*Math.sin(i*8),.002,.007)
+    box(page,leaves,0,0,0,.534,.107,.696)
+    // Give the parchment a gutter and curl the two outer tips upward.
+    const sheet=new T.PlaneGeometry(.549,.705,22,10),{position:p,uv}=sheet.attributes
+    for(let i=0;i<p.count;i++){
+     const u=uv.getX(i),v=uv.getY(i),t=s<0?1-u:u
+     p.setZ(i,.026*Math.sin(PI*t)+.014*t**7*(2*v-1)**4)
+     uv.setX(i,(s<0?0:.5)+.004+.492*u)
+    }
+    sheet.computeVertexNormals()
+    mesh(page,sheet,folio,0,.055,0).rotation.x=-PI/2
    }
-   box(g,wine,0,1.043,.164,.092,.16,.49)
+   box(g,wine,0,1.091,.141,.071,.08,.396).rotation.x=.44
    candles(g,-1.21,.97,.28,5)
    for(let j=0;j<3;j++)book(g,-.87,1.019+j*.1,-.24,2+j,true)
   }
@@ -270,7 +296,9 @@ export function chapterHouse(){
  for(const m of shell.children)m.receiveShadow=true
  scene.add(new T.HemisphereLight(0xc6d9ff,0x94838a,1.13))
  const fill=new T.DirectionalLight(0xa0c4ff,1.04);fill.position.set(4,6,-5);scene.add(fill)
- point(0,3.6,4.7,0x799dc4,8,7)
+ // Raking light on the east shelves reveals the raised spine bands.
+ point(4.24,2.43,2.03,0xffd4a0,4.3,3.6)
+ point(0,3.6,4.7,0x99bce0,12,7)
  point(0,3.4,-1.8,0xffaa62,4.1,6)
  const flecks=new T.BufferGeometry(),count=handheld?120:380
  const motes=new Float32Array(count*3)

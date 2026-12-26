@@ -2,13 +2,14 @@ import {yew} from './yew.js'
 import {pier,archivolt} from './masonry.js'
 import {garlands,skyline} from './scenery.js'
 import * as T from './three.js'
-import {PI,mesh,cyl,line,pool,glow,lit,std,rand} from './scene.js'
+import {PI,mesh,cyl,line,pool,glow,lit,rand,limestone,hardware} from './scene.js'
 import {walls,portals,cover,floors,courtX,courtBays,cryptX,cryptZ} from './layout.js'
 
 export const braziers=[[-4,-18.6],[3.35,-20],[11.7,-20.62],[16,-16.8]]
 
 export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders}){
- const ember=lit(0xff8531),rust=std(0x41211f)
+ const ember=lit(0xff8531),rust=hardware(0x794d36)
+ const cap=limestone(0xe7dfce),tombstone=limestone(0xa1a09b)
  for(const [x,z,X,Z] of floors.slice(1,6))block(floor,(x+X)/2,-.13,(z+Z)/2,X-x+.12,.25,Z-z+.12)
  // Wall sections share their exact bounds with the bullet and sight tests.
  for(const c of walls){
@@ -58,7 +59,7 @@ export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,b
  function tomb(c){
   const {x,z,w,d,h}=c
   for(const [a,k,r,m] of [[.09,.18,1,rock],[.23,.105,.94,stone],[.55,.55,.83,rock],[.828,.084,.94,stone],[.925,.105,1,rock],[.988,.043,.93,stone]]){
-   block(m,x,a*h,z,w*2*r,k*h,d*2*r)
+   block(m===rock?cap:tombstone,x,a*h,z,w*2*r,k*h,d*2*r)
   }
   for(const s of [-1,1]){
    for(let j=-1;j<=1;j++){
@@ -68,7 +69,7 @@ export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,b
     block(brass,X,h*.6,Z,w>d?.19:.089,.048,w>d?.089:.19)
    }
   }
-  if(c.kind==='grave')cross(x+.46*w,h,z-.49*d,.76,rock)
+  if(c.kind==='grave')cross(x+.46*w,h,z-.49*d,.76,cap)
   else {
    block(cloth,x,h+.024,z,w>d?.58:w*1.86,.043,w>d?d*1.88:.57)
    candles(x-w*.47,z-d*.44,h+.049,4)

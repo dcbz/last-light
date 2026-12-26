@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {std,surface,tex} from './scene.js'
+import {std,surface,tex,hardware} from './scene.js'
 import {illumination,lampCount} from './illumination.js'
 import {walls,portals,cover,floors,sconces,seals} from './endgame-arena.js'
 import {solidBox} from './solids.js'
@@ -12,8 +12,8 @@ const ROOMH=[10.4,12.4,8.4,8.4,7.4]
 export function choir(scene){
  const stone=surface('rough_block_wall',0x767e88,3.4)
  const slates=surface('castle_wall_slates',0x7c858e,2.6),wood=surface('wood_table_001',0x5d4530,2)
- const blocks=surface('medieval_blocks_03',0x8b929b,4.4),dark=std(0x1f242a,.55,.92)
- const brass=std(0xb4864a,.45,.34),gilt=std(0x8a6d2f,.55,.3)
+ const blocks=surface('medieval_blocks_03',0x8b929b,4.4),dark=hardware(0x494e56)
+ const brass=hardware(0xd59f57),gilt=hardware(0xd2ac57)
  const flag=std(0x767f88,.35,.6)
  flag.map=tex('flagstone.webp');flag.normalMap=tex('flagstone-n.webp',false)
  flag.roughnessMap=tex('flagstone-r.webp',false);flag.userData.tile=4.6

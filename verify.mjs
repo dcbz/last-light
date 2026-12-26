@@ -38,9 +38,9 @@ execFileSync(process.execPath,['versions.mjs','--check'])
 const elements={},events={},captures=new Map()
 class MockElement {
  style={setProperty(k,v){this[k]=v}}
- getContext(){return {createRadialGradient:()=>({addColorStop(){}}),fillText(){},fillRect(){},
+ getContext(){return {createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),fillText(){},fillRect(){},
   measureText:()=>({width:960,actualBoundingBoxAscent:440}),getImageData:()=>({data:new Uint8ClampedArray(64)}),
-  putImageData(){},save(){},restore(){},translate(){},scale(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}}}
+  putImageData(){},save(){},restore(){},rotate(){},strokeRect(){},translate(){},scale(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}}}
  append(...kids){if(kids.length)this.child=kids[kids.length-1]}
  get lastElementChild(){return this.child??=new MockElement()}
  replaceChildren(...kids){if(kids.length)this.child=kids[kids.length-1]}
@@ -116,6 +116,34 @@ globalThis.makeRenderer=(opts)=>({domElement:(opts&&opts.canvas)||new MockElemen
 const {handling}=await import('./docs/handling.js')
 const {bats}=await import('./docs/bats.js')
 const {V}=await import('./docs/scene.js')
+function verifySurfaces(scene,expected){
+ const root='assets/'+(mobile?'mobile/':'')+'prop-'
+ const found=new Set()
+ scene.traverse(o=>{
+  const m=o.material,file=m?.map?.userData.path
+  if(!file?.includes('prop-'))return
+  assert(file.startsWith(root),file)
+  const name=file.slice(root.length,-5)
+  found.add(name)
+  assert.equal(m.map.colorSpace,'srgb')
+  assert.equal(m.normalMap.userData.path,root+name+'-n.webp')
+  assert.equal(m.roughnessMap.userData.path,root+name+'-orm.webp')
+  assert.equal(m.aoMap,m.roughnessMap)
+  if(['patina','binding','folio'].includes(name))assert.equal(m.metalnessMap,m.roughnessMap)
+  for(const t of [m.map,m.normalMap,m.aoMap]){
+   assert(t.userData.shared&&existsSync('docs/'+t.userData.path))
+   if(t!==m.map)assert.equal(t.colorSpace,'')
+  }
+  assert(o.geometry.attributes.uv.array.every(Number.isFinite))
+  if(name==='memorial')assert.equal(o.geometry.index.count%3,0)
+ })
+ for(const name of expected)assert(found.has(name),'missing prop surface '+name)
+}
+{
+ const {chapterHouse}=await import('./docs/chapter-house.js')
+ verifySurfaces(chapterHouse().scene,['patina','binding','leaves','folio','wax'])
+ console.log('Chapter house PBR materials, atlas paths and texture channels passed')
+}
 {
  const {illumination,skylight}=await import('./docs/illumination.js')
  const {Scene,ShaderLib,MeshStandardMaterial,Mesh}=await import('./docs/three.js')
@@ -2445,6 +2473,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    {const g=currentMap(),a=auditGround(gs.scene,g)
     assert.equal(a.misses.length,0,'unregistered textures: '+a.misses.join(' | '))
     assert(a.files.length>=2,g+' binds only '+a.files.length+' atlas files: '+a.files.join(','))
+    if(i<4)verifySurfaces(gs.scene,g==='graveyard'?['memorial','limestone','wax','patina']:g==='choir'?['patina']:['limestone','patina'])
     if(i<2)console.log('Texture registration audit '+g+': '+a.files.join(', '))}
    assert.equal(liveContexts(),base+1,'ground swap '+i+' opened a second live WebGL context')
    gs.stop();gs.destroy()
