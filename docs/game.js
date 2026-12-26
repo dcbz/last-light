@@ -28,7 +28,7 @@ import {film} from './film.js'
 import * as T from './three.js'
 import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight,setPanel} from './scene.js'
 import {gadgets} from './gadgets.js'
-import {armory,kit,snares,damageFor} from './gear.js'
+import {armory,kit,snares,damageFor,guns as catalog} from './gear.js'
 import {holyWater} from './holy.js'
 import {vampire} from './coven.js'
 import {weapon,stakeRig} from './models.js'
@@ -107,7 +107,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   return true
  }
  const {configureRoutes,colliders,shutters,mounts,weather,lighting,firelight,animate}=cathedral(scene)
- const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=[weapon(rig,false),weapon(rig,true),weapon(rig,false,true)],jab=stakeRig(rig),blade=execution(scene)
+ const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=catalog.map((_,i)=>weapon(rig,i===1,i===2,false,i)),jab=stakeRig(rig),blade=execution(scene)
  const sky=new T.HemisphereLight(0xffedde,0x9b9aaa,1.7);rig.add(sky)
  let rim=new T.DirectionalLight(0xffd5a2,3.9);rim.position.set(-4,6,-4);rig.add(rim)
  let front=new T.DirectionalLight(0xcbd7f3,2.4);front.position.set(3,1,4);rig.add(front)
@@ -388,6 +388,41 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  for(let i=0;i<n;i++){let a=particles[pIdx++%particles.length];a.o.visible=true;a.o.position.copy(p);a.o.material=colors[kind===3&&i%2?0:kind];a.life=a.max=rand(.17,.74)
  a.size=kind===1?rand(.004,.017):rand(.007,.032);a.o.scale.setScalar(a.size);a.v.set(rand(-1,1),rand(.1,2.4),rand(-1,1)).multiplyScalar(strength);a.gravity=kind===3?-1.8:7}
  }
+ // Each guard can leave one seal. Pickups and the cache reward are
+ // shared objectives. Only the host decides which seals have been taken.
+ const drops=Array.from({length:7},()=>{
+  const root=group(scene),coin=group(root)
+  const rim=lit(0xffbc46),face=std(0x53231a,.45,.36)
+  mesh(coin,new T.TorusGeometry(.155,.017,6,24),rim)
+  cyl(coin,face,0,0,0,.149,.149,.035,24).rotation.x=PI/2
+  box(coin,rim,0,0,0,.028,.218,.044)
+  box(coin,rim,0,.03,0,.128,.026,.044)
+  glow(root,0,0,0,0xffb233,1.24,1.42,.56)
+  pool(root,0,0,.92,.92,0xffa030,.48,-.67)
+  root.visible=false
+  return {root,coin}
+ })
+ const sealEye=new V()
+ function updateSeals(){
+  const partner=ally()
+  for(const {root,coin} of drops){
+   if(!root.visible)continue
+   const p=root.position
+   coin.rotation.y=stats.time*2.45
+   coin.position.y=.072*Math.sin(stats.time*3.7+p.x)
+   if(huntlink?.replica)continue
+   const near=v=>v&&!v.down&&dist(v,p)<1.65&&Math.abs(v.y-p.y)<2&&hunters.visible(sealEye.copy(v),p)
+   if(!near(hero)&&!near(partner))continue
+   root.visible=false
+   stats.seals++
+   hp=Math.min(100,hp+(bonuses.dressing||0))
+   sealNotice()
+  }
+ }
+ function sealNotice(){
+  sound('bless')
+  say(stats.seals===3?'Named weapon secured  ·  Extract to keep it':'Gold seals  ·  '+stats.seals+(stats.seals<3?' / 3':'')+'  ·  $'+20*stats.seals+' on escape',1.8)
+ }
  function trapAt(x,z){
  const a=traps.find(t=>!t.active);if(!a||!open(x,z,.15))return false
  a.g.position.set(x,floorY(x,z),z);a.g.visible=a.active=true;trapCount--;return true
@@ -426,7 +461,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   const checklist=ms.required.map((id,i)=>(flags[i]?'✓ ':'◇ ')+rites[id].label)
   $('#checklist').textContent=[...checklist,ms.awakened?monsters[7].kind:'Lord unknown'].join('   /   ')
   $('#checklist').textContent+='  /  '+operation.rank+' · '+bountyText(operation,stats)+' · Exit via '+operation.exitName
-  $('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state,gear});onPause()
+  $('#checklist').textContent+='  /  Gold seals '+stats.seals+(stats.seals<3?' of 3':' · Named weapon')
+  $('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state,gear,drops});onPause()
  }
  // Three restores its WebGL state before our restoration listener runs.
  // Keep the simulation stopped until the player explicitly resumes.
@@ -450,7 +486,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  grip.reset();nextGrab=0;struggle.hidden=true;$('#hud').classList.toggle('grappled',false)
  fx.reset();blood.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
  streak=streakUntil=0;markerCell=-1
- stats={escaped:false,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};useAct=0;hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
+ for(const d of drops)d.root.visible=false
+ stats={escaped:false,seals:0,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};useAct=0;hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
  if(builtAs==='abbessberg'||builtAs==='graveyard'){
   const door=entries.findIndex(([x,z])=>x===entry[0]&&z===entry[1])
   yaw=(builtAs==='graveyard'?graveYaw:vaultYaw)[door]??yaw
@@ -458,10 +495,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  cleared=gameOver=false;loadout=kit(load);guns=armory(loadout);bonuses=load.bonuses||{};gear.reset(loadout.tool,bonuses.duration)
  for(const [i,item] of arsenal.entries()){
-  item.fitAttachment(loadout.modified&&loadout.primary===i)
+  item.fitAttachment(loadout.primary===i?loadout.modified:false)
   item.feed=0
  }
- ammo=guns.map(g=>g.cap);reserve=guns.map(g=>g.stock);weaponId=loadout.primary;trapCount=3
+ ammo=guns.map(g=>g.cap);reserve=guns.map(g=>Math.ceil(g.stock*(1+(bonuses.extraAmmo||0)/100)));weaponId=loadout.primary;trapCount=3
  push.reset();blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
  stride.reset();ads=fireWait=reload=swapTime=hitTime=damageTime=messageTime=muzzle=0
  if(touch)renderer.shadowMap.needsUpdate=true
@@ -476,7 +513,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const contract=load.contract||rollContract(mission.state.required?mission.state:null,Math.random,builtAs,huntlink?1:0)
  stats.focus=load.focus??0
  stats.level=hunts[contract.level]?contract.level:0
- operation=huntStage(builtAs,stats.level);shield=nextDraw=0;revive=bonuses.revive||0
+ operation=huntStage(builtAs,stats.level);shield=bonuses.startShield||0;nextDraw=0;revive=bonuses.revive||0
  monsters[7].g.visible=false
  if(monsters[7].flock)monsters[7].flock.cloud.visible=false
  monsters[7]=bosses[contract.lord]??=makeEnemy(7,contract.lord)
@@ -516,9 +553,18 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(e.hp<=0)return
  e.hp=0;e.death=1.06;e.savePose();e.burn.visible=how==='sun'
  stats.kills++;stats[how]++
+ if(drops[e.id]&&!huntlink?.replica){
+  const {root}=drops[e.id],{x,z}=e.g.position
+  root.position.set(x,floorY(x,z)+.69,z)
+  root.visible=true
+ }
  if(how==='stake'){
   hp=Math.min(100,hp+15+(bonuses.heal||0))
   shield=Math.max(shield,(bonuses.reprisal||0)+(bonuses.strike||0))
+  if(bonuses.signatures?.[weaponId]==='choir'){
+   const rounds=Math.min(guns[weaponId].cap-ammo[weaponId],reserve[weaponId])
+   ammo[weaponId]+=rounds;reserve[weaponId]-=rounds
+  }
   if(bonuses.recycle&&stats.stake%bonuses.recycle===0)gear.resupply()
  }
  e.flock.cloud.visible=false;e.g.visible=true
@@ -739,10 +785,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   mission.splash(p)
  }
  function buckshot(){
-  return weaponId===2&&!(loadout.modified&&loadout.primary===2)
+  return weaponId===2&&!(loadout.modified===true&&loadout.primary===2)
  }
  function shotSpread(outerPellet){
-  return weaponMotion.cone(ads,weaponId===1)+(outerPellet?.062-.019*ads:0)
+  const gun=guns[weaponId]
+  return (weaponMotion.cone(ads,weaponId===1)*(gun.spread||1)+(outerPellet?(.062-.019*ads)*(gun.pattern||1):0))*(1-ads*(bonuses.accuracy||0)/100)
  }
  function fire(){
  if(fireWait>0||reload>0||gameOver||!playing||stab||push.busy)return
@@ -750,16 +797,17 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(!ammo[weaponId]){if(vr){held=false;say(reserve[weaponId]?'Grip ammo on your left hip':'Empty · swap weapons');return}if(reserve[weaponId])reloadNow();else say('Empty  ·  switch weapons');return}
  ammo[weaponId]--;stats.shots++
  const bow=weaponId===1,pump=weaponId===2
- const modified=loadout.modified&&weaponId===loadout.primary
- const suppressed=modified&&weaponId===0
+ const modified=weaponId===loadout.primary?loadout.modified:false
+ const gun=guns[weaponId],suppressed=!!gun.quiet
+ const signature=bonuses.signatures?.[weaponId]
  fireWait=guns[weaponId].delay+(held?Math.max(-.032,fireWait):0)
  // A wide shotgun ignition burns a moment longer than a rifle; a can
  // holds the fireball but glows through the baffles a touch longer.
  muzzle=muzzleMax=bow?0:suppressed?.03:pump?.05:.038
  muzzleSide=suppressed
- sound(bow?'bow':pump?'shotgun':suppressed?'quietShot':'shot')
+ sound(bow?'bow':pump?'shotgun':suppressed?'quietShot':weaponId===3?'revolver':weaponId===4?'smg':'shot')
  if(!bow){
-  const reach=suppressed?7:pump?22:17
+  const reach=gun.quiet||(pump?22:17)
   hunters.hear(hero,reach);horde.hear(hero,reach)
  }
  if(!vr)cam.rotation.set(clamp(pitch+weaponMotion.lift,-1.557,1.557),yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
@@ -781,7 +829,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(e.ward){if(!pellet){burst(point,2,7,1.7);sound('impact')}continue}
   hit=true;head||=zone==='head'
   if(e.thrall){finishHit=true;horde.drop(e,'hit',point,aimDir,pump?4.3:bow?2.8:3.45);continue}
-  if(bow&&!modified&&e.state!=='down'){
+  if(bow&&modified!==true&&e.state!=='down'){
    const anchor=boltAnchor(e,point)
    if(anchor){e.anchor=anchor;e.pin=e.id===7?.65:3.6}
   }
@@ -792,7 +840,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    reactions|=1<<e.id;e.react(point,zone,pump?1:bow?.78:.48)
   }
   const soaked=e.wet>0?(e.id===7?1.25:1.6)*(1+(traits.douse||0)/100):1
-  wound(e,damageFor(weaponId,zone,point.distanceTo(hero),modified)*(1+(bonuses.damage?.[weaponId]||0)/100)*soaked,bow?.42:pump?.25:.084)
+  const range=point.distanceTo(hero)
+  const bonus=(bonuses.damage?.[weaponId]||0)+(zone==='head'?bonuses.headshot||0:0)+(range<=5?bonuses.close||0:0)
+  const opener=signature==='vesper'&&ammo[weaponId]===gun.cap-1?1.35:1
+  wound(e,damageFor(weaponId,zone,range,modified)*(1+bonus/100)*soaked*opener,bow?.42:pump?.25:.084)
+  if(signature==='abbessberg'&&zone==='head')e.wet=Math.max(e.wet||0,3)
+  if(signature==='graveyard'&&e.state==='down')hp=Math.min(100,hp+12)
   if(zone==='head'&&traits.draught&&!drawn&&stats.time>=nextDraw&&hp<100){
    drawn=true;nextDraw=stats.time+3
    say('Blood draw  ·  +'+Math.min(100-hp,traits.draught)+' HP',.9)
@@ -822,10 +875,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   marker.style.opacity='1'
   marker.style.transform='translate(-50%,-50%) scale(1.32)'
  }else if(impact)sound(impact)
- weaponMotion.impulse(bow,ads,pump)
+ weaponMotion.impulse(bow,ads,pump,gun.recoil)
  if(pump)arsenal[2].pump=.51
  if(!bow){
-  if(!vr)fx.eject(ads)
+  if(!vr&&weaponId!==3)fx.eject(ads)
   const crown=vr?.origin||new V(.103*(1-ads),-.125,-1.17).applyQuaternion(cam.quaternion).add(hero)
   fx.smoke(crown,suppressed?.44:.31,suppressed?0xcac7c1:0xc4c1b8,suppressed?.38:.26)
   arsenal[weaponId].flashRoll()
@@ -833,7 +886,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(suppressed)fx.smoke(crown,.15,0xb9b6b0,.3)
   else burst(crown,0,pump?5:3,1.55)
  }
- if(bow){held=false;if(modified)arsenal[1].feed=.26}
+ if(bow){held=false;if(modified===true)arsenal[1].feed=.26}
  if(!vr&&!ammo[weaponId]&&reserve[weaponId])reloadNow()
  }
  function triggerTrap(t,e){
@@ -1166,7 +1219,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  focusTime-=worldDt;water.tick(worldDt,monsters,hunters.swarmCenter,horde.crowd)
  arsenal[2].pump=Math.max(0,arsenal[2].pump-dt)
  if(!gameOver){
-  gear.tick(worldDt);hunters.update(worldDt);mission.tick(worldDt,stats.time);stats.rites=mission.state.count
+  gear.tick(worldDt);hunters.update(worldDt);updateSeals();mission.tick(worldDt,stats.time);stats.rites=mission.state.count
   if(!huntlink?.replica&&mission.atExit()&&!victim&&!grip.enemy){
    stats.escaped=cleared=true;gameOver=1.1;sound('bless');say('Extracted')
   }
@@ -1355,7 +1408,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    // A hall without rite hardware carries no ms: the lord's numbers already
    // tell the guest seat everything its own machine needs.
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
-    stats:{kills:stats.kills,time:stats.time,thralls:stats.thralls,heads:stats.heads,sun:stats.sun},
+    drops:drops.flatMap(({root},i)=>root.visible?[[i,root.position.x,root.position.z]]:[]),
+    stats:{seals:stats.seals,kills:stats.kills,time:stats.time,thralls:stats.thralls,heads:stats.heads,sun:stats.sun},
     boss:[monsters[7].hp,monsters[7].maxHp],
     result:gameOver?{escaped:stats.escaped,bossSlain:!!stats.bossSlain,rites:stats.rites,boss:stats.boss}:null,
     ms:mission.flags&&mission.state.required&&[Number(!!stats.bossSlain),Number(!!mission.state.escape),
@@ -1374,6 +1428,17 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    // the seat's own account rides huntlink.cred and lands only where the
    // hunt settles — per-seat credit without lying about the partner's board.
    const m=readMirror(s)
+   if(s.drops){
+    for(const d of drops)d.root.visible=false
+    for(const [i,x,z] of s.drops){
+     drops[i].root.visible=true
+     drops[i].root.position.set(x,floorY(x,z)+.69,z)
+    }
+    if(s.stats.seals>stats.seals){
+     stats.seals=s.stats.seals
+     sealNotice()
+    }
+   }
    stats.kills=m.kills
    if(m.thralls!==undefined)stats.thralls=m.thralls
    if(m.heads!==undefined)stats.heads=m.heads

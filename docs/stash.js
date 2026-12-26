@@ -1,4 +1,5 @@
-import {grades,price,risk,inventory,casePrice,odds,talents,marks,slots,hunter,saveKey,bonuses,buy,buyCase,train,choose,trainSpec,trainMark,markOpen,markRecord,settle,effect,restock,worn,perks,value,unit,band,fee,temper,sell,resale,unlocked,groundWins} from './progression.js'
+import {isGun,gunIndex} from './gear.js'
+import {signatureName,grades,price,risk,inventory,casePrice,odds,talents,marks,slots,hunter,saveKey,bonuses,buy,buyCase,train,choose,trainSpec,trainMark,markOpen,markRecord,settle,effect,restock,worn,perks,value,unit,band,fee,temper,sell,resale,unlocked,groundWins} from './progression.js'
 import {arrange,transfer,slotNames,fits,item,code,pageSize} from './storage.js'
 import {name,icon,grade,details} from './item-info.js'
 import {listBuildings} from './layout.js'
@@ -29,7 +30,8 @@ export function groundRecords(){
 const $=s=>document.querySelector(s)
 const all=s=>[...document.querySelectorAll(s)]
 const elapsed=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
-const piece=p=>'<b data-tier="'+p.t+'">'+grades[p.t]+' '+inventory[p.id]+' +'+value(p.id,p.stat)+unit(p.id)+'</b>'
+const titleOf=p=>signatureName(p)?signatureName(p)+' · '+inventory[p.id]:inventory[p.id]
+const piece=p=>'<b data-tier="'+p.t+'">'+grades[p.t]+' '+titleOf(p)+' +'+value(p.id,p.stat)+unit(p.id)+'</b>'
 
 const ref=el=>el.hasAttribute('data-slot')?{slot:+el.dataset.slot}:{cell:+el.dataset.cell}
 const info=el=>item(+el.dataset.key)
@@ -69,8 +71,8 @@ export function locker(load,save,planning,brief){
  function tile(key,attributes,label='',p=profile.gear[key]){
   const {id,t}=item(key)
   return '<button '+attributes+' data-key="'+key+'" data-tier="'+t+'" aria-label="'+
-   [label,grade(t),name(id),p?effect(id,p.stat):''].filter(Boolean).join(' ')+'">'+
-   (label?'<small>'+label+'</small>':'')+icon(id)+'<span>'+name(id)+'</span>'+
+   [label,grade(t),signatureName(p),name(id),p?effect(id,p.stat):''].filter(Boolean).join(' ')+'">'+
+   (label?'<small>'+label+'</small>':'')+icon(id)+'<span>'+(signatureName(p)||name(id))+'</span>'+
    (p?'<b class="rollValue">+'+value(id,p.stat)+unit(id)+'</b>':'')+(p&&attributes.startsWith('data-cell')&&perks(p).length?'<em>'+perks(p)[0][0]+(perks(p).length>1?' +':'')+'</em>':'')+(t?'<i aria-hidden="true">'+'ⅠⅡⅢⅣⅤ'[t-1]+'</i>':'')+'</button>'
  }
  function shelves(){
@@ -100,7 +102,7 @@ export function locker(load,save,planning,brief){
   $('#points').textContent=profile.points+' PT'
   $('#atRisk').textContent=equipped.filter(k=>item(k).t).length+' at risk'
   $('#loadSlots').innerHTML=equipped.map((k,i)=>tile(k,'data-slot="'+i+'"',slotNames[i])).join('')+
-   tile(code(11,0),'data-fixed','Permanent')
+   tile(code(13,0),'data-fixed','Permanent')
   for(const b of all('[data-section]')){
    const active=b.dataset.section===section
    b.setAttribute('aria-pressed',String(active));$('#'+b.dataset.section).hidden=!active
@@ -111,7 +113,7 @@ export function locker(load,save,planning,brief){
    const {ranks}=profile
    const pips=n=>[1,2,3].map(r=>'<i class="'+(r<=n?'lit':'')+'"></i>').join('')
    const lines=talents.map(([title,desc,branches],i)=>{
-    const spec=profile.spec[i],sr=profile.specRanks[i]
+    const spec=profile.spec[i]??-1,sr=profile.specRanks[i]??0
     const rank='<div><div><strong>'+title+'</strong><p>'+desc+'</p><div class="ranks" aria-label="Rank '+ranks[i]+' of 3">'+
      pips(ranks[i])+'</div></div><button data-train="'+i+'" '+
      (!profile.points||ranks[i]===3?'disabled':'')+'>'+(ranks[i]===3?'Max rank':'Train · 1 PT')+'</button></div>'
@@ -123,9 +125,7 @@ export function locker(load,save,planning,brief){
      '</div></div><button data-spec="'+i+'" '+(!profile.points||sr===3?'disabled':'')+'>'+
      (sr===3?'Max rank':'Train · 1 PT')+'</button></div>'
    }).join('')
-   // The fourth line: a record-gated tail, drawn as its own block so the
-   // three familiar rows above keep their exact shape. Each rank shows what
-   // it stands on — the clearing count it costs as much as the point.
+   // Marks show the clear count needed for each rank alongside the point cost.
    const records=[markRecord(profile,0),markRecord(profile,1)]
    $('#skills').innerHTML=lines+'<div class="lineHead"><div><strong>Marks of the long hunt</strong><p>'+
     'Each rank costs 1 PT. Clear Nightmare on the other grounds or silence the Ninth Choir on any difficulty.</p></div>'+
@@ -169,16 +169,16 @@ export function locker(load,save,planning,brief){
  }
  function inspect(el,pin=false,x,y){
   const {id,t}=info(el)
-  const {slot}=ref(el),modified=load().modified&&load().primary===id
+  const {slot}=ref(el),modified=load().primary===gunIndex(id)?load().modified:false
   const key=+el.dataset.key,p='ware' in el.dataset?profile.stock[+el.dataset.ware]:profile.gear[key]
   const actions=[]
   if(pin&&el.hasAttribute('data-cell')){
    slotNames.forEach((label,i)=>{
-    if(fits(id,i))actions.push('<button data-place="'+i+'">'+(id<3?label:'Equip')+'</button>')
+    if(fits(id,i))actions.push('<button data-place="'+i+'">'+(isGun(id)?label:'Equip')+'</button>')
    })
   }else if(pin&&slot!=null){
    if(t)actions.push('<button data-stow>Stow</button>')
-   if(id<3)actions.push('<button data-place="'+(1-slot)+'">Swap weapons</button>')
+   if(isGun(id))actions.push('<button data-place="'+(1-slot)+'">Swap weapons</button>')
   }
   if(pin&&profile.gear[key]){
    if(!p.tempered&&p.stat<band(id,t)[1])actions.push('<button data-temper '+(profile.cash<fee[t]?'disabled':'')+'>Temper $'+fee[t]+'</button>')
@@ -304,7 +304,7 @@ export function locker(load,save,planning,brief){
    if(loot)showLoot(loot,'Case opened')
   }else if('train' in d){
    const i=+d.train
-   if(train(profile,i))update(talents[i][0]+' advanced to rank '+ranks[i])
+   if(train(profile,i))update(talents[i][0]+' advanced to rank '+profile.ranks[i])
   }else if('choose' in d){
    const [i,k]=d.choose.split(':').map(Number)
    if(choose(profile,i,k))update(talents[i][2][k][0]+' chosen · permanent')
@@ -321,7 +321,7 @@ export function locker(load,save,planning,brief){
   else dismiss()
  })
  $('#odds').textContent=grades.slice(1,4).map((g,i)=>g+' '+odds[i+1]+'%').join(' · ')
- $('#caseArt').innerHTML=icon(10)
+ $('#caseArt').innerHTML=icon(12)
  $('#roll').textContent='Open $'+casePrice
  for(const button of all('[data-locker]'))button.onclick=()=>open()
  function open(tab='storage'){
@@ -359,9 +359,10 @@ export function locker(load,save,planning,brief){
   const {cells}=arrange(profile,load())
   persist()
   if(loot.length)page=Math.floor(cells.indexOf(loot[0].key)/pageSize)
-  const line=loot.length?loot.map(p=>'<button class="reward" data-tier="'+p.t+'" data-reward="'+p.key+'">'+icon(p.id)+'<span>'+piece(p)+'<small>'+(p===result.bounty?'Bounty · ':'')+perks(p).map(a=>a[0]).join(' · ')+'</small></span>›</button>').join(''):
+  const line=loot.length?loot.map(p=>'<button class="reward" data-tier="'+p.t+'" data-reward="'+p.key+'">'+icon(p.id)+'<span>'+piece(p)+'<small>'+(p===result.bounty?'Bounty · ':p===result.cache?'Gold seals · ':'')+perks(p).map(a=>a[0]).join(' · ')+'</small></span>›</button>').join(''):
    lost.length?'Lost · '+lost.map(piece).join(', '):'No equipment lost'
   $('#payout').innerHTML='<strong>'+score+' points &nbsp; +$'+cash+(result.chain?' &nbsp; +'+Math.round(result.chain*100)+'% chain':'')+(points?' &nbsp; +'+points+' talent PT':'')+'</strong>'+
+   (result.seals?'<p>'+result.seals+' gold seals · $'+20*result.seals+' included'+(result.cache?' · '+signatureName(result.cache):'')+'</p>':'')+
    (result.unlocked?'<p>Nightmare unlocked · '+huntStage(profile.building,2).name+'</p>':'')+'<div>'+line+'</div>'
  }
  function level(i,b){

@@ -1,8 +1,14 @@
 export const guns=[
  {name:'Rifle',cap:30,stock:150,reload:1.65,delay:.092,desc:'Heavy hip recoil. Aim down sights for tight bursts at range.'},
  {name:'Crossbow',cap:1,stock:23,reload:1.06,delay:.61,desc:'Quiet bolts pin only against a nearby wall or ceiling.'},
- {name:'Shotgun',cap:6,stock:36,reload:2.25,delay:.79,desc:'Ten silver pellets per shell. Devastating within five metres.'}
+ {name:'Shotgun',cap:6,stock:36,reload:2.25,delay:.79,desc:'Ten silver pellets per shell. Devastating within five metres.'},
+ {name:'Revolver',cap:6,stock:54,reload:1.85,delay:.39,spread:.63,recoil:1.65,desc:'Six heavy rounds. Accurate from the hip with a strong headshot bonus.'},
+ {name:'SMG',cap:36,stock:216,reload:1.38,delay:.059,spread:1.26,recoil:.7,desc:'Fast automatic fire. Damage falls off beyond eight metres.'}
 ]
+// Armour, tools and traps keep their original save slots (3–9).
+export const weaponIds=[0,1,2,10,11]
+export const gunIndex=id=>weaponIds.indexOf(id)
+export const isGun=id=>weaponIds.includes(id)
 export const snares=[
  {name:'UV mine',desc:'Drops a group for five seconds. Move in and stake them.'},
  {name:'Stake trap',desc:'Kills one vampire at half strength or less. Healthy targets pass safely.'}
@@ -10,9 +16,18 @@ export const snares=[
 export function kit(load){
  if(typeof load==='number')load={primary:load,secondary:load===0?1:0,trap:0}
  const {primary,secondary,trap,tool,modified}=load
- return {primary,secondary,trap,tool:tools[tool]?tool:0,modified:modified===true}
+ return {primary,secondary,trap,tool:tools[tool]?tool:0,modified:modified===2?2:modified===true}
 }
 export function damageFor(id,zone,distance,modified=false){
+ if(id===3){
+  const hit=zone==='head'?76:zone==='limb'?20:35
+  return hit*(modified===2?.8:modified?1.2:1)
+ }
+ if(id===4){
+  const hit=zone==='head'?15:zone==='limb'?5:9
+  return hit*(modified===true?.85:1)*Math.max(.39,Math.min(1,1-(distance-8)/19))
+ }
+ if(modified===2)return damageFor(id,zone,distance)*(id===1?1.32:1)
  if(modified){
   if(id===2)return zone==='head'?92:zone==='limb'?32:54
   return damageFor(id,zone,distance)*(id===0?.8:.75)
@@ -25,10 +40,20 @@ export function damageFor(id,zone,distance,modified=false){
 // Only the primary can be modified. The backup always retains its normal
 // behaviour, so swapping a weapon to the other slot changes its role.
 export const mods=[
- {name:'Suppressor',label:'Suppressed rifle',desc:'Cuts hearing range from 17 m to 7 m. Deals 20% less damage.'},
+ {name:'Suppressor',quiet:7,label:'Suppressed rifle',desc:'Cuts hearing range from 17 m to 7 m. Deals 20% less damage.'},
  {name:'Repeater',label:'Repeating bow',desc:'Three quick shots per load. Light bolts deal 25% less damage and cannot pin.',cap:3,stock:21,reload:1.65,delay:.29},
- {name:'Silver slug',label:'Slug shotgun',desc:'One accurate slug instead of ten pellets. Harder to hit a swarm, stronger at range.'}
+ {name:'Silver slug',label:'Slug shotgun',desc:'One accurate slug instead of ten pellets. Harder to hit a swarm, stronger at range.'},
+ {name:'Magnum',label:'Magnum',desc:'20% more damage. The heavier rounds take longer to fire and reload.',delay:.55,reload:2.14,recoil:2.3},
+ {name:'Silencer',label:'Silent SMG',desc:'Guards hear shots within 6 m. Deals 15% less damage.',quiet:6}
 ]
+export const alternate=[
+ {name:'Drum',label:'Drum rifle',desc:'60 rounds per load. Slower reload and 20% more recoil.',cap:60,stock:120,reload:2.45,recoil:1.2},
+ {name:'Steel limbs',label:'Siege bow',desc:'Heavy bolts deal 32% more damage and still pin. Slower to span.',reload:1.55,delay:.8},
+ {name:'Choke',label:'Choked shotgun',desc:'Tighter pellet spread for mid-range shots. Holds four shells.',cap:4,stock:38,pattern:.48},
+ {name:'Fanning',label:'Fan revolver',desc:'Fire twice as fast. Wider spread and 20% less damage.',delay:.195,spread:1.55,recoil:1.25},
+ {name:'Brace',label:'Braced SMG',desc:'Lower recoil and tighter groups at a slower rate of fire.',recoil:.4,spread:.68,delay:.077}
+]
+export const modFor=(id,mode)=>mode===2?alternate[id]:mode?mods[id]:guns[id]
 export const tools=[
  {name:'Blood lure',short:'Lure',count:2,time:8,desc:'Aim at the floor or a trap. Draw nearby guards and thralls for 8s. Close attackers and the boss resist.'},
  {name:'Echo lens',short:'Scan',count:3,time:10,desc:'Track vampires through walls within 18 m for 10s. Check the field map for targets behind you.'},
@@ -44,6 +69,9 @@ export const plans=[
 export function armory(load){
  const gunsForRun=guns.slice()
  const i=load.primary
- if(load.modified)gunsForRun[i]={...guns[i],...mods[i],name:mods[i].label}
+ if(load.modified){
+  const mod=modFor(i,load.modified)
+  gunsForRun[i]={...guns[i],...mod,name:mod.label}
+ }
  return gunsForRun
 }

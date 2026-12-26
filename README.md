@@ -13,7 +13,7 @@ Hunt vampire lords solo or with a second hunter in WebGL 2. St. Vesper Cathedral
 Choose **Enter hideout** to walk around the chapter house. Approach a station and face it, then press **E** (Stake / interact), click, or tap the prompt. On a phone, drag on the left to move and on the right to look.
 
 - At the **table**, choose the difficulty, bounty, entry and traps. Check which passages are open. Changing your equipment keeps the same layout. The rites appear when the hunt begins. The lord’s identity stays secret until the summoning.
-- At the **armory**, drag to turn the rifle, crossbow or shotgun. Preview its modification and press **Equip primary** to carry it into the hunt. Choosing your current secondary swaps the two weapons.
+- At the **armory**, drag to turn any of the five weapons. Preview either modification and press **Equip primary** to carry it into the hunt. Choosing your current secondary swaps the two weapons.
 - Use the **supply counter** to buy gear and the **talents** altar to spend points.
 - Choose **St. Vesper Cathedral**, **Abbessberg Vault** or **Blackthorn Cemetery** at the plan table. Each has its own rites, escapes and records. Clear Nightmare at St. Vesper and Abbessberg to unlock **The Ninth Choir**. Bring your traps into the hall and place them during the fight.
 - Walk around the table to the **gate** to review your orders and deploy. You can also start at the table or use **Plan assault** directly from the title screen.
@@ -32,7 +32,26 @@ Each piece has a permanent roll within its grade. Two blue rifles can play diffe
 
 You start with $300 and free issue gear. The **Shop** offers four White or Green pieces and restocks after a hunt. A $200 supply case can roll up to Blue. Extract for the rarest grades and hunt-exclusive traits. Select a drop on the results screen to inspect or equip that exact piece. Death risks each deployed upgrade separately. Spares stay safe. The [campaign plan](GAME_PLAN.md) lists stat ranges, traits, cash payouts and loss rates. Progress saves in this browser on this device.
 
-**Talents** at the altar: each escape pays 1–3 talent points depending on difficulty, and training survives death. **Quick hands**, **Fortitude** and **Iron will** train to rank 3. Maxing a line commits you permanently to one of two specializations, each trainable to rank 3 of its own. Quick hands picks **Steady hands** (aimed reloads are faster) or **Swift swaps** (weapon swaps settle faster); Fortitude picks **Vital strike** (hand stakes heal and shield more) or **Bulwark** (extra damage reduction); Iron will picks **Breakaway** (a freed attacker reels longer) or **Second wind** (escaping a hold restores health). Escaping hunts in a row adds a chain bonus worth 10% more cash per escape, up to +40%; a death resets it.
+**Gold seals** drop when you kill a guard. Walk over a seal to collect it. The field map shows uncollected seals as gold rings. Either hunter can collect for the team. Escape to earn $20 per seal. Three or more also award one extra weapon with a signature power, in addition to normal drops and any bounty. Each hunter rolls their own weapon and traits. The ground determines the power.
+
+| Ground | Weapon | Power |
+| --- | --- | --- |
+| St. Vesper | First Light | The first shot from a full magazine deals 35% more damage. |
+| Abbessberg | Undertow | A headshot soaks the target for three seconds. |
+| Blackthorn | Nightfall | Downing a vampire restores 12 HP. |
+| The Ninth Choir | Last Word | A hand stake refills the held weapon from reserve. |
+
+**Talents** survive death. Each escape pays 1–3 points depending on difficulty. Train each path to rank 3 at the altar or in **Stash & shop → Talents**. Then choose one permanent specialization per path and train it up to three more times.
+
+| Path | Base effect per rank | First specialization | Second specialization |
+| --- | --- | --- | --- |
+| Quick hands | Reload 8% faster | Steady hands speeds up aimed reloads | Swift swaps shortens weapon changes |
+| Fortitude | Heal 5 more HP on a hand stake | Vital strike adds healing and a shield | Bulwark reduces incoming damage |
+| Iron will | Break holds 12% faster | Breakaway stuns a freed attacker longer | Second wind restores health after a hold |
+| Deadeye | Deal 5% more headshot damage | Sharpshooter tightens aimed shots | Point blank increases damage within five metres |
+| Scavenger | Carry 10% more reserve ammo | Field dressing heals on seal collection | Safeguard starts the hunt with a shield |
+
+Consecutive escapes add a 10% cash bonus per prior escape, up to 40%. Death resets the chain.
 
 **Marks of the long hunt** cost one point per rank. Nightmare escapes at St. Vesper, Abbessberg and Blackthorn unlock Salt routes, Warded steps and Powder discipline. Escapes from the Ninth Choir on any difficulty unlock Requiem drills, Loose grip and Last breath. Each button shows how many more clears the next rank needs.
 
@@ -241,9 +260,18 @@ Press **Q** or tap the gadget beside **Water**. Choose one before deploying.
 | UV lantern | 1 | Protect a 3.5-metre circle for seven seconds. Stun guards, scatter bats and kill thralls. The boss resists. |
 | Adrenaline | 2 | Recover 35 health and move 25% faster through crowds for five seconds. |
 
-Your primary can take a suppressor, a repeating bow mechanism or silver slugs. The suppressor cuts gunshot range from 17 to 7 metres at a 20% damage penalty. The can traps the fireball and vents a dim glow and heavier gas sideways through its baffles. The repeater fires three lighter bolts per load and loses its pin. Slugs replace the pellet spread with one precise shot.
+Choose two different weapons. Fit one mod to your primary at the armory or in the assault plan. The secondary keeps its standard configuration.
 
-- Choose two of the rifle, crossbow and pump shotgun. The shotgun fires ten pellets and loses power beyond five metres. Silver bolts wound and briefly stagger vampires in the open. Line up a wall or ceiling within one metre behind the hit to pin a vampire for 3.6 seconds. Shooting up at a hanging vampire can pin it to its support. Breaking a panel releases a vampire pinned to it. Your selections are saved on this device.
+| Weapon | First mod | Second mod |
+| --- | --- | --- |
+| Rifle | Suppressor cuts hearing range to 7 m and damage by 20% | Drum holds 60 rounds with more recoil and a longer reload |
+| Crossbow | Repeater fires three lighter bolts per load and loses its pin | Steel limbs hit 32% harder and reload more slowly |
+| Shotgun | Silver slug replaces ten pellets with one precise shot | Choke tightens the pattern and limits capacity to four |
+| Revolver | Magnum adds 20% damage at a slower pace | Fanning doubles fire rate with wider spread and 20% less damage |
+| SMG | Silencer cuts hearing range to 6 m and damage by 15% | Brace improves accuracy and recoil at a slower rate of fire |
+
+- The six-shot revolver rewards headshots. The SMG fires rapidly and loses damage beyond eight metres.
+- The shotgun fires ten pellets and loses power beyond five metres. Silver bolts wound and briefly stagger vampires in the open. Line up a wall or ceiling within one metre behind the hit to pin a vampire for 3.6 seconds. Shooting up at a hanging vampire can pin it to its support. Breaking a panel releases a vampire pinned to it. Your selections are saved on this device.
 - Shooting downs a vampire for eight seconds. Approach, face it and stake it to recover up to 15 health. Survivors rise with over half their health. Elders take more punishment and Ravagers strike harder. Wounded vampires look for cover, and pack members may rush you during a reload or finisher.
 - Place three UV mines to knock down groups for five seconds, or take three stake traps to finish individual vampires at half health or less. You can carry any traps you leave off the map.
 - Four flasks of holy water can interrupt bat flight. The splash hurts vampires and leaves a seven-second pool. Soaked guards move slowly, cannot turn into bats and take 60% more weapon damage. An unwarded boss takes 25% more weapon damage for 1.3 seconds after a splash and resists another splash for 3.25 seconds.

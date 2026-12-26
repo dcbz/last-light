@@ -14,7 +14,7 @@ export function handling(){
    return .016*(1-ads)**2+(.016*pace+.024*run+.038*heat)*(1-.96*ads)
   },
   turn(x,y){pan=limit(pan+x*.13,-.055,.055);tilt=limit(tilt+y*.1,-.042,.042)},
-  impulse(bow,ads,pump=false){
+  impulse(bow,ads,pump=false,recoil=1){
    const hip=1-ads
    const pattern=[.18,-.22,-.53,-.26,.12,.39,.41,.31,.14,-.38,-.56,-.34]
    const side=pattern[burst%pattern.length]+rand(-.17,.17)
@@ -27,9 +27,9 @@ export function handling(){
     const sway=pump?.022+.052*hip:.0055+.0225*hip
     // Ease into the recoil limit. Raising the sights mid-burst preserves existing climb.
     const ceiling=.112+.133*hip
-    lift+=Math.min(climb,Math.max(0,ceiling-lift)*.34)
-    drift=limit(drift+side*sway,-.077,.077)
-    kick=(pump?1.6:1)*(1+.31*hip)
+    lift+=Math.min(climb*recoil,Math.max(0,ceiling-lift)*.34)
+    drift=limit(drift+side*sway*recoil,-.077,.077)
+    kick=recoil*(pump?1.6:1)*(1+.31*hip)
    }
    twist=side;heat=Math.min(1,heat+(bow?.1:.176));burst++;wait=.116
   },

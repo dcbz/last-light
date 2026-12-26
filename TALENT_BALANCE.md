@@ -4,6 +4,10 @@ Run `node talent-sim.mjs` (add `--json` for machine-readable tables; exit
 code = number of failed balance checks). Seeded, deterministic; tune
 constants at the top of the file, never the assertions, to test a theory.
 
+## Five-path campaign update
+
+The current 48-hunt run spends 30 points across five paths and their chosen specializations, then 11 more on Marks. Of 101 points earned, 60 remain after those purchases. The 18 possible Mark ranks bring total demand to 48 points. The branch comparisons below cover the three original paths. The progression and combat tests check the newer Deadeye and Scavenger effects. The earlier results below document the original tuning pass.
+
 ## What the simulator measures
 
 * **Branch value** — every specialization at rank 3 + spec 3, converted to

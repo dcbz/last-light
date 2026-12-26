@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {guns,mods} from './gear.js'
+import {guns,mods,alternate,modFor} from './gear.js'
 
 const $=id=>document.getElementById(id)
 export function bench(renderer,rack){
@@ -20,7 +20,7 @@ export function bench(renderer,rack){
   model.scale.setScalar(1);model.position.z=.43;pivot.add(model)
   return model
  })
- let id,modified,kit,equip,drag,zoom,frame,reloadBonus
+ let id,modified,kit,equip,drag,zoom,frame,bonuses
  function draw(){
   if(ui.hidden)return
   const aspect=canvas.clientWidth/canvas.clientHeight
@@ -37,15 +37,18 @@ export function bench(renderer,rack){
  }
  function update(){
   const equipped=id===kit.primary&&modified===kit.modified
-  const gun=guns[id],mod=mods[id],spec=modified?mod:gun
+  const gun=guns[id],mod=mods[id],spec=modFor(id,modified)
   models.forEach((m,i)=>{m.visible=i===id})
-  models[id].getObjectByName('Modification').visible=modified
-  $('benchType').textContent=modified?mod.label:gun.name
-  const seconds=((spec.reload??gun.reload)*(1-reloadBonus/100)).toFixed(2)
-  $('benchNumbers').textContent=(spec.cap??gun.cap)+' loaded   /   '+(spec.stock??gun.stock)+' reserve   /   '+seconds+' s reload'
+  models[id].getObjectByName('Modification').visible=modified===true
+  models[id].getObjectByName('Alternate').visible=modified===2
+  $('benchType').textContent=modified?spec.label:gun.name
+  const seconds=((spec.reload??gun.reload)*(1-bonuses.reload/100)).toFixed(2)
+  $('benchNumbers').textContent=(spec.cap??gun.cap)+' loaded   /   '+Math.ceil((spec.stock??gun.stock)*(1+bonuses.extraAmmo/100))+' reserve   /   '+seconds+' s reload'
   $('benchNote').textContent=spec.desc
   $('benchMod').textContent=mod.name
-  $('benchMod').setAttribute('aria-pressed',String(modified))
+  $('benchMod').setAttribute('aria-pressed',String(modified===true))
+  $('benchAlt').textContent=alternate[id].name
+  $('benchAlt').setAttribute('aria-pressed',String(modified===2))
   $('benchEquip').disabled=equipped
   $('benchEquip').textContent=equipped?'Equipped':'Equip primary'
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(id===i)))
@@ -57,7 +60,8 @@ export function bench(renderer,rack){
   b.textContent=g.name;b.onclick=()=>select(i);$('benchTabs').append(b)
   return b
  })
- $('benchMod').onclick=()=>{modified=!modified;update()}
+ $('benchMod').onclick=()=>{modified=modified!==true;update()}
+ $('benchAlt').onclick=()=>{modified=modified===2?false:2;update()}
  $('benchEquip').onclick=()=>{equip(id,modified);update()}
  $('benchReset').onclick=reset
  $('benchZoom').onclick=()=>{zoom=zoom===1?1.42:1;schedule()}
@@ -74,7 +78,7 @@ export function bench(renderer,rack){
  })
  canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.id)drag=null})
  return {
-  open(load,bonus,apply){reloadBonus=bonus;kit=load;equip=apply;ui.hidden=false;select(kit.primary)},
+  open(load,bonus,apply){bonuses=bonus;kit=load;equip=apply;ui.hidden=false;select(kit.primary)},
   close(){ui.hidden=true;drag=null;cancelAnimationFrame(frame)},
   resize:schedule
  }

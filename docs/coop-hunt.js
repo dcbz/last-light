@@ -184,7 +184,7 @@ export function huntDriver(){
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2])]),
       boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
-      stats:snap.stats,ms:snap.ms,cred:host.cred,result:snap.result},t)
+      stats:snap.stats,drops:snap.drops,ms:snap.ms,cred:host.cred,result:snap.result},t)
     }
    }else{
     if(!guest)guest={seen:new Set(),last:-9}

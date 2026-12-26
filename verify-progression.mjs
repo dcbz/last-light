@@ -203,12 +203,12 @@ console.log('Marks of the long hunt: record gates, ladder costs, live channels, 
 // Older saves load with no specializations; corrupt fields fall back.
 {
  const old=hunter({version:2,gear:{}})
- assert.deepEqual(old.spec,[-1,-1,-1]);assert.deepEqual(old.specRanks,[0,0,0])
+ assert.deepEqual(old.spec,[-1,-1,-1,-1,-1]);assert.deepEqual(old.specRanks,[0,0,0,0,0])
  assert.equal(old.streak,0);assert.equal(bonuses(old,{primary:0,secondary:2,tool:2,trap:1}).steady,0)
  const v2=hunter({version:2,serial:1,gear:{},spec:[1,-1,0],specRanks:[2,0,1]})
- assert.deepEqual(v2.spec,[1,-1,0]);assert.deepEqual(v2.specRanks,[2,0,1])
+ assert.deepEqual(v2.spec,[1,-1,0,-1,-1]);assert.deepEqual(v2.specRanks,[2,0,1,0,0])
  const bad=hunter({version:3,serial:1,gear:{},spec:[5,-1],specRanks:[9,0,0]})
- assert.deepEqual(bad.spec,[-1,-1,-1]);assert.deepEqual(bad.specRanks,[0,0,0])
+ assert.deepEqual(bad.spec,[-1,-1,-1,-1,-1]);assert.deepEqual(bad.specRanks,[0,0,0,0,0])
  const kept=hunter(JSON.parse(JSON.stringify(v2)))
  assert.deepEqual(kept.spec,v2.spec);assert.deepEqual(kept.specRanks,v2.specRanks)
  assert.equal(kept.version,5)
@@ -312,7 +312,7 @@ console.log('Legacy stacks, positions, original bonuses, spares, per-slot loss a
   }
   const {cells:after,equipped}=layout()
   const keys=[...after.filter(k=>k!=null),...equipped]
-  assert.equal(keys.length,130);assert.equal(new Set(keys).size,130)
+  assert.equal(keys.length,120+inventory.length);assert.equal(new Set(keys).size,120+inventory.length)
   assert.notEqual(plan.primary,plan.secondary)
  }
  assert.deepEqual(arrange(copy(owner),plan),layout())
@@ -350,3 +350,59 @@ console.log('Expanding shelves, drag swaps, loadout changes and 400 inventory tr
  assert.equal(vault.size,10)
 }
 console.log('All 650 assignments reached with no consecutive repeat of trio or lord')
+
+// Both compact weapons have stable inventory slots beyond the old tools.
+{
+ const p=hunter(),plan=kit(0)
+ for(const [slot,id] of [[0,10],[1,11]]){
+  const cell=arrange(p,plan).cells.indexOf(code(id,0))
+  assert(transfer(p,plan,{cell},{slot}))
+ }
+ assert.deepEqual(slots(plan),[10,11,3,4,8])
+ assert.equal(plan.primary,3);assert.equal(plan.secondary,4)
+ assert.equal(kit({...plan,modified:2}).modified,2)
+ assert.equal(kit({...plan,modified:true}).modified,true)
+ plan.modified=2
+ assert(transfer(p,plan,{slot:0},{slot:1}))
+ assert.equal(plan.modified,false)
+ assert.deepEqual(slots(plan),[11,10,3,4,8])
+ const escape={...success,level:0,focus:0,building:'vesper',stake:7,sun:7}
+ const base=settle(hunter(),plan,escape,random)
+ const two=settle(hunter(),plan,{...escape,seals:2},random)
+ assert.equal(two.cache,null);assert.equal(two.cash,base.cash+40)
+ const death=settle(hunter(),plan,{...escape,seals:7,escaped:false},random)
+ assert.equal(death.cache,null);assert.equal(death.seals,0)
+ for(const building of ['vesper','abbessberg','graveyard','choir']){
+  const h=hunter()
+  const result=settle(h,plan,{...escape,building,seals:3},()=>.999)
+  const {cache,bounty,loot}=result
+  assert.equal(cache.signature,building)
+  assert.equal(new Set(loot.map(p=>p.id)).size,loot.length)
+  if(building==='vesper'){
+   assert.equal(result.cash,base.cash+60)
+   assert.equal(loot.length,base.loot.length+1)
+   assert.equal(bounty.id,11);assert.equal(cache.id,10)
+  }
+  const cell=arrange(h,plan).cells.indexOf(cache.key)
+  const slot=cache.id===10?1:0
+  assert(transfer(h,plan,{cell},{slot}))
+  const saved=copy(h),b=bonuses(saved,plan),index=slot?plan.secondary:plan.primary
+  assert.equal(b.signatures[index],building)
+  assert(b.damage[index]>0)
+  assert.deepEqual(saved.gear[cache.key].traits,cache.traits)
+ }
+}
+for(const branch of [0,1]){
+ const p=hunter({points:12})
+ for(const i of [3,4]){
+  for(let n=0;n<3;n++)assert(train(p,i))
+  assert(choose(p,i,branch))
+  for(let n=0;n<3;n++)assert(trainSpec(p,i))
+  assert(!choose(p,i,1-branch))
+ }
+ const b=bonuses(copy(p),load)
+ assert.equal(p.points,0)
+ assert.deepEqual([b.headshot,b.extraAmmo,b.accuracy,b.close,b.dressing,b.startShield],
+  branch?[15,30,0,18,0,24]:[15,30,36,0,18,0])
+}
+console.log('Compact weapons, sealed caches, bounty stacking, extraction and new talent paths passed')

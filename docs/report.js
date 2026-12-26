@@ -149,6 +149,15 @@ export function makeSoundBank(ac,mix,noise){
   if(type==='lantern'){tone(270,1230,.52,.17);hiss(2300,450,1.2,.23)}
   if(type==='stim'){hiss(7200,1000,.49,.2);tone(61,107,.47,.24)}
   if(type==='quietShot'){hiss(1780,240,.21,.55);tone(151,49,.23,.36);hiss(5400,620,.12,.1,.047)}
+  if(type==='revolver'){
+   // A sharp crack followed by the low cylinder report and hammer click.
+   hiss(7900,450,.18,.87);tone(182,39,.39,.8);hiss(1410,72,.52,.66)
+   hiss(5100,1450,.055,.35,.135)
+  }
+  if(type==='smg'){
+   // Short tails leave space between rounds at full automatic speed.
+   hiss(6800,380,.1,.68);tone(216,60,.115,.49);hiss(2700,660,.056,.29,.035)
+  }
   if(type==='shot')rifle(master)
   if(type==='shotgun'){rifle(master);tone(126,31,.53,.87);hiss(2600,50,.79,.88);hiss(6100,310,.16,.54,.19);hiss(5000,110,.15,.63,.39)}
   if(type==='glass'){hiss(9100,1400,.67,.47);tone(2300,1310,.28,.12);tone(3440,2770,.31,.08,.08);hiss(1400,340,.76,.5,.11)}

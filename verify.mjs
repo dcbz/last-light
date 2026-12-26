@@ -104,7 +104,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -268,7 +268,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
- .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 // main.js deployed through the same stub renderer: its game.js imports resolve
 // to the test module, optionally through the GPU-failure injector below.
@@ -464,6 +464,31 @@ if(mobile){
 }
 g.start([0,13],0,[[0,5],[7,-10]]);assert.equal(g.params().trapCount,1);g.deploy();assert.equal(g.params().trapCount,0);g.monsters[0].g.position.set(0,0,5);run(.3);assert(g.stats().downs>=1&&g.monsters[0].state==='down');console.log('Trap',g.stats())
 // Isolate one hunter for state transitions, shot registration and dodging.
+{
+ const load={primary:3,secondary:4,modified:2,trap:0,bonuses:{extraAmmo:30,startShield:8,dressing:6}}
+ g.start([0,13],load,[]);run(.1)
+ assert.equal(g.params().shield,8)
+ assert.equal(g.params().reserve[3],71)
+ assert.match(elements['#gun'].textContent,/FAN REVOLVER$/)
+ g.fire();run(.23);g.fire();assert.equal(g.params().ammo[3],4)
+ g.change(4);run(.45);g.fire();assert.equal(g.params().ammo[4],35)
+ g.damage(g.monsters[3],30)
+ const hp=g.params().hp
+ for(const e of g.monsters.slice(0,3)){
+  e.g.position.set(0,0,12)
+  g.kill(e,'trap')
+  assert(g.drops[e.id].root.visible)
+ }
+ run(.12)
+ assert.equal(g.stats().seals,3)
+ assert.equal(g.params().hp,Math.min(100,hp+18))
+ g.kill(g.monsters[4],'sun')
+ g.pause();assert.match(elements['#fieldMap'].innerHTML,/aria-label="Gold seal"/);g.resume()
+ g.start([0,13],{...load,primary:0},[]);run(.05)
+ assert.equal(g.stats().seals,0);assert(g.drops.every(d=>!d.root.visible))
+ assert.equal(g.params().ammo[0],60)
+ console.log('Fan revolver, SMG, drum, reserve ammo, shield and field dressing pickups passed')
+}
 function solo(id=0,weapon=0){
  g.start([0,13],weapon,[])
  for(const f of g.monsters)if(f.id!==id){f.hp=0;f.g.visible=false}
@@ -2094,6 +2119,21 @@ for(const hz of [30,60,120]){
  e.hp=2;run(.14);pointAt(e.head);g.fire()
  assert.equal(g.params().hp,95);assert.equal(e.state,'down')
  assert.equal(g.params().ammo[0],30);assert.equal(g.params().reserve[0],148)
+ for(const ground of ['vesper','abbessberg','graveyard','choir']){
+  const e=solo(2,{...makeKit(0),bonuses:{headshot:15,close:6,signatures:{0:ground}}})
+  e.g.position.set(0,0,10.5);e.stun=4;run(.2)
+  g.damage(e,30)
+  if(ground==='graveyard')e.hp=2
+  pointAt(e.head);g.fire()
+  if(ground==='vesper')assert(Math.abs(e.hp-(100-24*1.21*1.35))<.01)
+  if(ground==='abbessberg')assert.equal(e.wet,3)
+  if(ground==='graveyard')assert.equal(g.params().hp,82)
+  if(ground==='choir'){
+   assert.equal(g.params().ammo[0],29);g.kill(e,'stake')
+   assert.equal(g.params().ammo[0],30);assert.equal(g.params().reserve[0],149)
+  }
+ }
+ console.log('Four signature powers, Deadeye and Point blank passed')
  console.log('Vampire headshot, soaked damage, reserve transfer, fatal hit, bite, stake and trap traits passed')
 }
 {
@@ -2510,12 +2550,19 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
  // ledger entry, not a feature.
  {
   const profile=deployment.locker.profile()
-  profile.points=18;profile.ranks.fill(3);profile.spec=[0,1,0];profile.specRanks=[1,1,1]
-  profile.wins={vesper:[1,3,24],abbessberg:[1,3,10],choir:[0,0,9]}
+  profile.points=1
+  profile.ranks[4]=0
   elements['#locker'].showModal=()=>{}
   deployment.locker.open('training')
+  const train={dataset:{train:'4'},closest:()=>train}
+  elements['#locker'].listeners.click({target:train})
+  assert.equal(profile.ranks[4],1)
+  assert.equal(profile.points,0)
+  profile.points=18;profile.ranks.fill(3);profile.spec=[0,1,0];profile.specRanks=[1,1,1]
+  profile.wins={vesper:[1,3,24],abbessberg:[1,3,10],choir:[0,0,9]}
+  deployment.locker.open('training')
   const drawn=String(elements['#skills'].innerHTML)
-  assert.equal((drawn.match(/data-train=/g)||[]).length,3,'the three familiar lines lost their row')
+  assert.equal((drawn.match(/data-train=/g)||[]).length,5,'missing base talent rows')
   assert.equal((drawn.match(/data-spec=/g)||[]).length,3,'the specialization rows lost their train buttons')
   assert(/Marks of the long hunt/.test(drawn),'the fourth line never rendered')
   assert.equal((drawn.match(/data-mark=/g)||[]).length,6,'the long hunt did not draw six marks')
@@ -2542,7 +2589,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert.equal(JSON.parse(localStorage.getItem('lastLightHunter1:guest')).points,before)
   localStorage.removeItem('lastLightHunter1:guest')
   if(original===null)localStorage.removeItem('lastLightHunter1');else localStorage.setItem('lastLightHunter1',original)
-  console.log('Training panel proven: four lines drawn, the long hunt locked by record and honest about it, one purchase routed')
+  console.log('Training panel proven: five paths and marks drawn, the long hunt locked by record and honest about it, one purchase routed')
  }
  } // Co-op increment 3 (branch-only): the shared hunt. One host authority
  // steps the world; the guest sends inputs only, enters through the host's

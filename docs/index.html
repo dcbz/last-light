@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=15cef36ba22f">
+<link rel="stylesheet" href="style.css?v=1fc05df089a4">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -57,6 +57,7 @@
 <p id="strategy"></p>
 <div class="map-panel"><div class="map-frame"><svg id="map" viewBox="0 0 512 430"></svg></div><div class="legend"><span>Entry</span><span>Trap site</span><span>Weak wall</span></div></div>
 <label class="bounty"><span><small>Optional bounty</small><span id="bountyGoal"></span></span><select aria-label="Bonus drop" id="bountyTarget"></select></label>
+<p id="cacheNote"></p>
 <div class="label">Entry point</div><div id="entry" class="choices"></div>
 </div>
 <div class="orders">
@@ -82,7 +83,7 @@
  <div class="benchLens"><span>Drag to rotate</span><button id="benchZoom">Zoom</button><button id="benchReset">Reset</button></div>
  <div class="benchInfo">
   <div aria-live="polite"><h2 id="benchType"></h2><div id="benchNumbers"></div><p id="benchNote"></p></div>
-  <div class="benchActions"><button id="benchMod"></button><button class="primary" id="benchEquip"></button></div>
+  <div class="benchActions"><button id="benchMod"></button><button id="benchAlt"></button><button class="primary" id="benchEquip"></button></div>
  </div>
 </section>
 <div id="refuge" class="screen" hidden>
@@ -146,7 +147,7 @@
 <details class="xrInfo"><summary>WebXR · Controller guide</summary><p>On a compatible headset, choose Begin in VR on the assault plan or at the gate. Use two tracked controllers. Move with the left stick and click to sprint. Turn with the right stick — smooth by default, with snap turning and turn speed in Settings. Aim and fire with the right controller. Rest your free left hand on the weapon and squeeze to shoot two-handed; the barrel follows the line of your arms. Grip at your right hip to switch weapons.</p><p>Use your left grip at the belt to draw ammo, holy water, your stake or gadget. Bring ammo to the weapon to load it. Use the left trigger to activate an item and release the grip to stow it. With the stake drawn, pull your arm back and thrust at a fallen vampire to stab it in place. Press A to shove or struggle, X to set a trap and B to return to the pause screen.</p></details>
 <p>At the hideout, face a station and use Stake / interact or tap the prompt. Inspect weapons at the armory, plan the hunt at the table and check your kit at the gate. You can also deploy straight from the table.</p>
 <p>Each piece rolls its own stats. Inspect gear to compare it, sell a spare or temper it once. Drag it onto a matching slot to equip it. Death risks only deployed gear. Escape for two to four pieces and one to three talent points. Choose a bounty item before deploying. Complete the bonus task and escape to earn that model with a guaranteed hunt trait. The shop stocks basic gear. Purple and Red items only drop on hunts. Progress saves in this browser.</p>
-<p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Only your primary weapon can take a modification.</p>
+<p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Choose one of two modifications for your primary. The backup stays standard. Walk over gold seals dropped by guards. Each pays $20 on escape and three earn a named weapon.</p>
 <p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
 <p>Crouch to move quietly behind cover. Sprint to stand and run. While sprinting, crouch to slide. You can turn and fire while sliding. Sliding uphill slows you down. Downhill slides last to the bottom of the stairs. You stand automatically and resume sprinting if you keep moving.</p>
 <p>If seized, tap or hold Struggle on screen or use your Shove key to break free before the vampire drains your blood. Shove to interrupt a swipe and push a group back. Let your arms recover between shoves. A white hit marker means a hit, gold means a headshot and red means a knockdown or kill.</p>
@@ -178,7 +179,7 @@
 <label class="toggle">Motion stake thrust<input type="checkbox" id="vrStab"></label>
 <p>Tilt the right stick slightly for a slow turn. Full tilt reaches your selected speed. Snap turns rotate 30° per flick. After tracking resumes, center the stick to turn again. With the stake drawn, pull your hand back and thrust at a fallen vampire to drive it in. The left trigger also works.</p>
 <button data-panel="manual">Field manual</button></div></div>
-<div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, armed traps and sunlight"></svg><p>The red arrow marks your position. Amber walls mark sealed passages. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
+<div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, gold seals, armed traps and sunlight"></svg><p>The red arrow marks your position. Amber walls mark sealed passages. Gold rings mark fallen guards’ seals. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
 <div id="refugeMenu" hidden><h2>Hideout</h2><button class="primary" id="backToHouse">Resume</button><button id="deskShortcut">Plan assault</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="settings">Settings</button><button data-back>Main menu</button></div>
 <div id="departure" hidden><h2>St. Vesper</h2><p id="ordersBrief"></p><div class="keys" id="packList"></div><button data-vr hidden>Begin in VR</button><button class="primary" id="depart">Begin assault</button><button id="editPlan">Edit plan</button><button id="stay">Back to hideout</button></div>
 <div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button id="retreat">Abandon to hideout</button><button data-back>Abandon to menu</button></div>
@@ -217,7 +218,7 @@
     <div id="wares"></div>
     <div id="offer"></div>
     <div class="caseOffer"><div id="caseArt"></div><div><strong>Supply case</strong><p id="odds"></p></div><button id="roll"></button></div>
-    <div class="huntGoods"><small>Found on hunts</small><p>Extract for two or more pieces. Purple and Red gear carry two traits. Only hunts can yield Requiem, Last rites, Reliquary or Holy spring.</p></div>
+    <div class="huntGoods"><small>Found on hunts</small><p>Extract for two or more pieces. Purple and Red gear carry two traits. Recover three gold seals from fallen guards and escape for an extra named weapon. Each ground grants a different power.</p></div>
    </section>
    <section id="training" hidden>
     <div class="baseHeading"><h3>Talents</h3></div>
@@ -247,7 +248,7 @@
     "./abbey.js": "./abbey.js?v=25218f04060e",
     "./ambush.js": "./ambush.js?v=8c52a8316069",
     "./annex.js": "./annex.js?v=8196efb733ea",
-    "./armory-bench.js": "./armory-bench.js?v=73b3c2048380",
+    "./armory-bench.js": "./armory-bench.js?v=67fd6beabdc1",
     "./atmosphere.js": "./atmosphere.js?v=09bde096953f",
     "./bats.js": "./bats.js?v=8a077f631ccc",
     "./blood.js": "./blood.js?v=6077c4b19ce2",
@@ -256,13 +257,13 @@
     "./boss-magic.js": "./boss-magic.js?v=532cba0fe8d6",
     "./cast-shadows.js": "./cast-shadows.js?v=5e6e6395d3a1",
     "./cemetery.js": "./cemetery.js?v=b1b37efa5c4a",
-    "./chapter-house.js": "./chapter-house.js?v=84d405b26187",
+    "./chapter-house.js": "./chapter-house.js?v=3e70f2685179",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
     "./churchyard.js": "./churchyard.js?v=9f3d619fb5ca",
     "./contracts.js": "./contracts.js?v=04d82384d015",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
     "./coop-hideout.js": "./coop-hideout.js?v=7621e458716b",
-    "./coop-hunt.js": "./coop-hunt.js?v=f79ac565cdd5",
+    "./coop-hunt.js": "./coop-hunt.js?v=041028215c07",
     "./coop.js": "./coop.js?v=5461c43a1e02",
     "./coven.js": "./coven.js?v=caa18502ab80",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
@@ -277,35 +278,35 @@
     "./floodwater.js": "./floodwater.js?v=f6cb8126a1a2",
     "./foundry.js": "./foundry.js?v=f7e2e84b882e",
     "./gadgets.js": "./gadgets.js?v=f706ea885d46",
-    "./game.js": "./game.js?v=033d80ef2b24",
-    "./gear.js": "./gear.js?v=813ceda646c3",
+    "./game.js": "./game.js?v=f2693f329a18",
+    "./gear.js": "./gear.js?v=98e63b8be6c3",
     "./gl.js": "./gl.js?v=32367f9f4927",
     "./grapple.js": "./grapple.js?v=be20994848d2",
     "./grave-rites.js": "./grave-rites.js?v=56345e47c0c0",
     "./graveyard.js": "./graveyard.js?v=6efdc9446316",
-    "./handling.js": "./handling.js?v=7577169b0ae3",
+    "./handling.js": "./handling.js?v=e2e71c609862",
     "./hideout.js": "./hideout.js?v=f4c1d9b391df",
     "./holy.js": "./holy.js?v=e39e72a49a6f",
     "./hunt.js": "./hunt.js?v=b98ab07a1b65",
     "./illumination.js": "./illumination.js?v=25b44034857d",
-    "./item-info.js": "./item-info.js?v=6de85d09392d",
+    "./item-info.js": "./item-info.js?v=67fa56f91b9a",
     "./labyrinth.js": "./labyrinth.js?v=e1a8a8dcc82e",
     "./layout.js": "./layout.js?v=76b3e9964eba",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
-    "./models.js": "./models.js?v=78f2171d4bc3",
+    "./models.js": "./models.js?v=18d7ad4b9565",
     "./moonrise.js": "./moonrise.js?v=a2243fc0ee09",
     "./motion.js": "./motion.js?v=363740624cd9",
     "./movement.js": "./movement.js?v=8c71f6525df5",
     "./nest.js": "./nest.js?v=01cda1d60529",
     "./ossuary.js": "./ossuary.js?v=fd0c91328150",
     "./patrol.js": "./patrol.js?v=a5edb583fe51",
-    "./plan.js": "./plan.js?v=649f877e031f",
-    "./progression.js": "./progression.js?v=21a510339cd5",
+    "./plan.js": "./plan.js?v=ff6da53e6ae3",
+    "./progression.js": "./progression.js?v=6ab0c22968c1",
     "./refuge-art.js": "./refuge-art.js?v=981be3d64f78",
     "./refuge-plan.js": "./refuge-plan.js?v=7b043ea378ad",
     "./relics.js": "./relics.js?v=4e83eb673b6e",
-    "./report.js": "./report.js?v=d67d37bc8cbd",
+    "./report.js": "./report.js?v=0ec51772dd8f",
     "./ritual.js": "./ritual.js?v=b2b22e654fd6",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./routes.js": "./routes.js?v=ab253a7127de",
@@ -316,9 +317,9 @@
     "./soundtrack.js": "./soundtrack.js?v=45fe0f1d9ca7",
     "./spatial.js": "./spatial.js?v=fb94d83ae68c",
     "./stagger.js": "./stagger.js?v=317992bfae43",
-    "./stash.js": "./stash.js?v=dd7d29fa4b27",
+    "./stash.js": "./stash.js?v=14c210f85df1",
     "./stonework.js": "./stonework.js?v=a919a624af45",
-    "./storage.js": "./storage.js?v=432f23d32ffa",
+    "./storage.js": "./storage.js?v=aa081feb65c0",
     "./storm.js": "./storm.js?v=03b78f6489e4",
     "./thrall-fall.js": "./thrall-fall.js?v=c5fa0274539a",
     "./thrall-model.js": "./thrall-model.js?v=5297183d253f",
@@ -331,10 +332,10 @@
     "./weather-audio.js": "./weather-audio.js?v=827e8f2f5976",
     "./wings.js": "./wings.js?v=df50ed887144",
     "./xr-input.js": "./xr-input.js?v=213ecbae53f0",
-    "./xr.js": "./xr.js?v=bdd7d0e9bc93",
+    "./xr.js": "./xr.js?v=26270aa34c51",
     "./yew.js": "./yew.js?v=cb9306341de0"
   }
 }
 </script>
-<script type="module" src="main.js?v=4fb987b4263d"></script>
+<script type="module" src="main.js?v=9dfd40ae9a68"></script>
 </body></html>

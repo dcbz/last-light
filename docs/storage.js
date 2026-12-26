@@ -1,8 +1,9 @@
+import {isGun,gunIndex} from './gear.js'
 import {inventory,slots,code,item} from './progression.js'
 export {code,item}
 export const pageSize=12
 export const slotNames=['Primary','Secondary','Armor','Gadget','Trap']
-export const fits=(id,slot)=>id<3?slot===0||slot===1:slot===(id===3?2:id<8?3:4)
+export const fits=(id,slot)=>isGun(id)?slot===0||slot===1:slot===(id===3?2:id<8?3:4)
 
 // Owned pieces have stable individual keys, including two identical rolls.
 // Keep five pages available for manual sorting and expand before filling up.
@@ -45,12 +46,12 @@ export function transfer(h,kit,from,to){
  const slot=to.slot
  if(!fits(id,slot)||equipped[slot]==null||equipped[slot]===key)return false
  const ids=slots(kit),old=ids[slot]
- if(id<3){
+ if(isGun(id)){
   const other=1-slot
   if(ids[other]===id)ids[other]=ids[slot]
   ids[slot]=id
-  if(kit.primary!==ids[0])kit.modified=false
-  ;[kit.primary,kit.secondary]=ids
+  if(kit.primary!==gunIndex(ids[0]))kit.modified=false
+  kit.primary=gunIndex(ids[0]);kit.secondary=gunIndex(ids[1])
  }else if(slot===3)kit.tool=id-4
  else if(slot===4)kit.trap=id-8
  if(!slots(kit).includes(old))h.worn[old]=0

@@ -222,12 +222,14 @@ export function chapterHouse(){
    for(let j=0;j<12;j++)block(walnut,0,1.093+j*.149,-.46,3.21,.14,.1,g)
    for(const s of [-1,1])box(g,iron,s*1.58,1.94,-.399,.08,1.84,.07)
    const display=group(scene,b.x,0,b.z);display.rotation.y=g.rotation.y
-   for(let i=0;i<3;i++){
+   for(let i=0;i<5;i++){
     const mount=group(display,-.97,1.58+.336*i,-.18)
     mount.rotation.y=-PI/2
     if(i===1){mount.position.set(.86,1.41,-.18);mount.rotation.set(PI/2,0,0)}
-    const gun=weapon(mount,i===1,i===2,true)
+    if(i>=3)mount.position.set(.44,2.15+.41*(i-3),-.18)
+    const gun=weapon(mount,i===1,i===2,true,i)
     gun.scale.setScalar(1.08);rack.push(gun)
+    if(i>=3)continue
     for(const x of [-.88,-.085])box(g,brass,i===1?.86+x*.26:x,i===1?1.65:1.52+.336*i,-.26,.055,.062,.41)
    }
    chest(g,-1.12,.97,.18,.84)

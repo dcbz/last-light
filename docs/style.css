@@ -815,3 +815,19 @@ b[data-tier]{color:var(--grade);font-weight:500}
 @media(orientation:portrait){
  .handheld #revelation{top:calc(var(--safe-t) + 135px);left:6%;background:linear-gradient(90deg,#0e1014e6,#100d09aa 75%,transparent)}
 }
+
+#brief :is(#load,#second){display:grid;grid-template-columns:1fr 1.25fr 1.18fr 1.23fr .8fr;gap:3px}
+#brief :is(#load,#second) button{font-size:clamp(12px,1.12vw,17px);padding:0 1px;justify-content:center;letter-spacing:.02em}
+#cacheNote{color:#f0c688;font-size:14px;line-height:1.35;margin:0}
+#benchAlt:before{content:'+'}
+#benchAlt[aria-pressed=true]:before{content:'✓'}
+#benchTabs{flex-wrap:wrap}
+#benchNumbers{white-space:normal}
+#locker .signature{border-left:2px solid #e6b968;padding-left:10px;color:#ffe3ad}
+img.gearArt{object-fit:contain;pointer-events:none}
+@media(max-width:420px){
+ #brief :is(#load,#second){grid-template-columns:repeat(6,1fr)}
+ #brief :is(#load,#second) button{grid-column:span 2}
+ #brief :is(#load,#second) button:nth-child(n+4){grid-column:span 3}
+ #benchEquip{min-width:0}
+}

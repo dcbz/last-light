@@ -81,7 +81,7 @@ const up=new V(0,1,0),local=new V(),delta=new V(),angles=new T.Euler(0,0,0,'YXZ'
 const vel=new V(),fwd=new V(),handLine=new V(),zero=new V()
 const prevGrip=new V()
 const basis=new T.Matrix4(),two=new T.Quaternion(),qi=new T.Quaternion()
-const ammoModel=['mag','bolt','shell']
+const ammoModel=['mag','bolt','shell','mag','mag']
 export function headset(renderer,scene,rig,arsenal,pref){
  const xr=renderer.xr,input=trackedInput()
  const root=group(scene),camera=new T.PerspectiveCamera(75,1,.045,80)

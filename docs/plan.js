@@ -6,7 +6,7 @@ const scale=7.4,X=x=>(currentMap()==='choir'?256:currentMap()==='graveyard'?138:
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
 const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="13" letter-spacing="1.6" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width=".35">'+str+'</text>'
-export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,gear}){
+export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,gear,drops=[]}){
  let m=''
  const vesper=currentMap()==='vesper',graveyard=currentMap()==='graveyard'
  for(const [x,z,r,b] of floors){
@@ -88,6 +88,10 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
    const p=gear?.scan(e)
    if(!p)continue
    m+=circle(p.x,p.z,7,'#ffaf6d')+circle(p.x,p.z,4,'#551708')
+  }
+  for(const {root} of drops)if(root.visible){
+   const {x,z}=root.position
+   m+='<g aria-label="Gold seal">'+circle(x,z,8,'#261204')+circle(x,z,6,'#ffce57')+circle(x,z,3,'#733b0b')+'</g>'
   }
   for(const t of traps)if(t.active)m+=circle(t.g.position.x,t.g.position.z,5,'#82dfff')
   for(const b of breaches)m+=rect((b.start+b.end)/2,b.z,b.end-b.start,.65,'#efaf5a')

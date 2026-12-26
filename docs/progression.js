@@ -1,21 +1,23 @@
-import {guns,snares,tools} from './gear.js'
+import {guns,snares,tools,isGun,weaponIds} from './gear.js'
 import {hunts,huntStage} from './contracts.js'
 
 export const grades=['Issue','White','Green','Blue','Purple','Red']
 export const price=[0,100,250],risk=[0,15,20,25,30,35]
 export const resale=[0,30,75,150,300,600],casePrice=200,odds=[0,52,38,10,0,0]
-export const inventory=[...guns,{name:'Hunter armor'},...tools,...snares].map(item=>item.name)
+export const inventory=[...guns.slice(0,3),{name:'Hunter armor'},...tools,...snares,...guns.slice(3)].map(item=>item.name)
 export const talents=[
  ['Quick hands','Reload 8% faster per rank',
   [['Steady hands','While aimed, reload 5% faster per rank'],['Swift swaps','Weapon swaps settle 15% faster per rank']]],
  ['Fortitude','Recover 5 more health per hand stake per rank',
   [['Vital strike','Hand stakes heal 4 more and shield 6 more per rank'],['Bulwark','Take 6% less damage per rank']]],
  ['Iron will','Break holds 12% faster per rank',
-  [['Breakaway','A freed attacker reels 0.25 s longer per rank'],['Second wind','Escaping a hold restores 8 health per rank']]]
+  [['Breakaway','A freed attacker reels 0.25 s longer per rank'],['Second wind','Escaping a hold restores 8 health per rank']]],
+ ['Deadeye','Headshots deal 5% more damage per rank',
+  [['Sharpshooter','Reduce aimed spread by 12% per rank'],['Point blank','Deal 6% more damage within 5 m per rank']]],
+ ['Scavenger','Start with 10% more reserve ammo per rank',
+  [['Field dressing','Each recovered seal heals 6 HP per rank'],['Safeguard','Start the hunt with 8 shield per rank']]]
 ]
-// The fourth line — not a fifth skill but a sink for the long tail. Six
-// talents of three ranks each (18 PT, the shape the three sibling lines
-// hold in total), and none of them can be bought with points alone: every
+// The record line holds six talents of three ranks each (18 PT). Every
 // rank also demands the record the surplus actually comes from. Nightmarks
 // stand on Nightmare clears anywhere; Choirmarks on capstone repeats, the
 // hall a finished campaign walks back into hunt after hunt. Rank k of a
@@ -47,7 +49,7 @@ export function markOpen(h,i){
  return !!m&&h.marks[i]<3&&markRecord(h,m.line)>=m.need*(h.marks[i]+1)
 }
 
-export const slots=load=>[load.primary,load.secondary,3,4+load.tool,8+load.trap]
+export const slots=load=>[weaponIds[load.primary],weaponIds[load.secondary],3,4+load.tool,8+load.trap]
 export const saveKey='lastLightHunter1'
 // A key's last two digits identify the model and grade. Small keys are
 // reserved for free issue gear and for shop previews, never owned rolls.
@@ -61,12 +63,12 @@ const bands=[
  [[0,0],[7,14],[15,24],[25,36],[37,49],[50,68]],
  [[0,0],[2,4],[5,7],[8,11],[12,15],[16,20]]
 ]
-const family=id=>id<3?0:id===3?1:id===9?3:2
+const family=id=>isGun(id)?0:id===3?1:id===9?3:2
 export const band=(id,t)=>bands[family(id)][t]
 export const unit=id=>family(id)===2?'s':'%'
 export const value=(id,n)=>family(id)===2?n/10:n
 export function effect(id,n){
- if(id<3)return '+'+n+'% damage'
+ if(isGun(id))return '+'+n+'% damage'
  if(id===3)return '−'+n+'% damage taken'
  if(id===9)return 'Kills at ≤'+(50+n)+'% health'
  return '+'+value(id,n)+'s '+(id===8?'knockdown':'duration')
@@ -88,13 +90,22 @@ export const traits={
  font:['Holy spring',n=>'A triggered trap returns '+n+' spent holy water flask'+(n===1?'':'s')+'.']
 }
 const pools=[['draught','douse','harvest'],['shell','reprisal','revive'],['respite','surge','recycle'],['tithe','vigil','font']]
-const pool=id=>pools[id<3?0:id===3?1:id<8?2:3]
+const pool=id=>pools[isGun(id)?0:id===3?1:id<8?2:3]
 export const bountyTrait=id=>traits[pool(id)[2]][0]
 function power(type,t,r){
  const n=t*2+pick(4,r)
  return ({draught:2+Math.floor(n/2),douse:9+n*3,harvest:1+Math.floor(n/4),shell:20+n*4,
   reprisal:5+n*2,revive:9+n*2,respite:4+n*2,surge:6+n*2,recycle:t>=4?1:2,tithe:4+n*2,vigil:6+n*2,font:t>=4?2:1})[type]
 }
+// Only a recovered cache can carry a signature. It is independent of
+// grade, the rolled traits and the primary weapon attachment.
+export const signatures={
+ vesper:['First Light','The first shot of a full magazine deals 35% more damage.'],
+ abbessberg:['Undertow','Headshots soak the target for 3 seconds after the hit.'],
+ graveyard:['Nightfall','Down a vampire to restore 12 health.'],
+ choir:['Last Word','Hand stakes refill this weapon from reserve while held.']
+}
+export const signatureName=p=>signatures[p?.signature]?.[0]
 export const perks=p=>Object.entries(p?.traits||{}).map(([k,n])=>[traits[k][0],traits[k][1](n)])
 function roll(id,t,random,source){
  const [lo,hi]=band(id,t),stat=lo+pick(hi-lo+1,random)
@@ -126,13 +137,13 @@ export function groundWins(h,building){
 export function hunter(data={}){
  const h={gear:{},serial:1,worn:inventory.map(()=>0),positions:[],cash:data?.cash===undefined?300:count(data.cash),
   ranks:talents.map((_,i)=>Math.min(3,count(data?.ranks?.[i]))),points:count(data?.points),
-  spec:[-1,-1,-1],specRanks:[0,0,0],marks:marks.map(()=>0),streak:count(data?.streak),
+  spec:talents.map(()=>-1),specRanks:talents.map(()=>0),marks:marks.map(()=>0),streak:count(data?.streak),
   building:typeof data?.building==='string'&&data.building?data.building:'vesper',
   wins:Object.assign({vesper:hunts.map(()=>0)},foldWins(data?.wins)),level:0,stock:[],version:5}
  if(data?.version>=2){
-  h.spec=[0,1,2].map(i=>data.spec?.[i]===0||data.spec?.[i]===1?data.spec[i]:-1)
-  h.specRanks=[0,1,2].map(i=>Math.min(3,count(data.specRanks?.[i])))
-  for(const i of[0,1,2])if(h.spec[i]<0)h.specRanks[i]=0
+  h.spec=talents.map((_,i)=>data.spec?.[i]===0||data.spec?.[i]===1?data.spec[i]:-1)
+  h.specRanks=talents.map((_,i)=>Math.min(3,count(data.specRanks?.[i])))
+  for(const i of talents.keys())if(h.spec[i]<0)h.specRanks[i]=0
   // Always fill every slot, even if an older save has a shorter array.
   if(Array.isArray(data.marks))h.marks=marks.map((_,i)=>Math.min(3,count(data.marks[i])))
   h.serial=Math.max(1,count(data.serial))
@@ -141,6 +152,7 @@ export function hunter(data={}){
    const [lo,hi]=band(p.id,p.t),effects={}
    for(const k of pool(p.id))if(count(p.traits?.[k]))effects[k]=Math.min(100,p.traits[k])
    h.gear[p.key]={id:p.id,t:p.t,key:p.key,stat:Math.max(lo,Math.min(hi,count(p.stat))),traits:effects,source:p.source,tempered:!!p.tempered}
+   if(isGun(p.id)&&Object.hasOwn(signatures,p.signature))h.gear[p.key].signature=p.signature
    h.serial=Math.max(h.serial,Math.floor(p.key/100)+1)
    if(data.worn?.[p.id]===p.key)h.worn[p.id]=p.key
   }
@@ -175,12 +187,15 @@ export function bonuses(h,load){
  const [steady,swap]=branch(h,0),[vital,wall]=branch(h,1),[hurl,wind]=branch(h,2)
  // Every mark term below starts at zero for a profile that never trained
  // the line: solo play and every legacy save come out byte-identical.
+ const [sights,close]=branch(h,3),[dress,ward]=branch(h,4)
  const mk=i=>markAt(h,i)
- return {damage:{[a]:stat(a),[b]:stat(b)},armor:stat(vest)+6*wall+mk(1),duration:stat(tool),
+ return {headshot:5*h.ranks[3],accuracy:12*sights,close:6*close,extraAmmo:10*h.ranks[4],dressing:6*dress,startShield:8*ward,
+  damage:{[load.primary]:stat(a),[load.secondary]:stat(b)},armor:stat(vest)+6*wall+mk(1),duration:stat(tool),
   mine:trap===8?stat(trap):0,stake:trap===9?stat(trap):0,reload:8*h.ranks[0]+mk(2),
   heal:5*h.ranks[1]+4*vital+mk(0),strike:6*vital,steady:5*steady,swap:15*swap+mk(3),
   hurl:.25*hurl,wind:8*wind+mk(5),struggle:12*h.ranks[2]+mk(4),
-  weapons:{[a]:worn(h,a)?.traits,[b]:worn(h,b)?.traits},...worn(h,vest)?.traits,...worn(h,tool)?.traits,...worn(h,trap)?.traits}
+  weapons:{[load.primary]:worn(h,a)?.traits,[load.secondary]:worn(h,b)?.traits},
+  signatures:{[load.primary]:worn(h,a)?.signature,[load.secondary]:worn(h,b)?.signature},...worn(h,vest)?.traits,...worn(h,tool)?.traits,...worn(h,trap)?.traits}
 }
 export const fee=[0,60,140,300,650,1200]
 export function temper(h,key,random=Math.random){
@@ -199,7 +214,7 @@ function rollOffer(p){
 }
 export function restock(h,random=Math.random){
  const offset=pick(2,random)
- h.stock=[pick(3,random),3,4+pick(4,random),8+pick(2,random)].map((id,i)=>roll(id,1+(i+offset)%2,random,'shop'))
+ h.stock=[weaponIds[pick(weaponIds.length,random)],3,4+pick(4,random),8+pick(2,random)].map((id,i)=>roll(id,1+(i+offset)%2,random,'shop'))
 }
 export function buy(h,index){
  const p=h.stock[index]
@@ -257,9 +272,10 @@ export function settle(h,load,stats,random=Math.random){
  const level=hunts[stats.level]?stats.level:0,hunt=huntStage(stats.building,level)
  // Escaping without dying builds a chain worth 10% per escape, to four.
  const chain=stats.escaped?Math.min(4,h.streak)*.1:0
- const cash=Math.floor(score*(stats.escaped?hunt.pay/4*(1+chain):1/12))
+ const seals=stats.escaped?Math.min(7,count(stats.seals)):0
+ const cash=seals*20+Math.floor(score*(stats.escaped?hunt.pay/4*(1+chain):1/12))
  const lost=[],loot=[]
- let bounty=null
+ let bounty=null,cache=null
  // Wins land on the ground that was played; the profile remembers it so
  // later reads without an explicit ground default to the same key.
  if(typeof stats.building==='string'&&stats.building)h.building=stats.building
@@ -272,6 +288,15 @@ export function settle(h,load,stats,random=Math.random){
    types.splice(types.indexOf(id),1)
    bounty=award(h,random,hunt.odds,'bounty',id)
    loot.push(bounty)
+  }
+  if(seals>=3){
+   // Always roll a weapon, and keep it distinct from a targeted bounty.
+   const candidates=weaponIds.filter(id=>types.includes(id))
+   const id=candidates[pick(candidates.length,random)]
+   types.splice(types.indexOf(id),1)
+   cache=award(h,random,hunt.odds,'cache',id)
+   cache.signature=Object.hasOwn(signatures,stats.building)?stats.building:'vesper'
+   loot.push(cache)
   }
   for(let i=0;i<hunt.drops;i++){
    const [id]=types.splice(pick(types.length,random),1)
@@ -287,5 +312,5 @@ export function settle(h,load,stats,random=Math.random){
   }
  }
  h.cash+=cash;restock(h,random)
- return {score,cash,chain,loot,lost,bounty,points:stats.escaped?hunt.points:0,unlocked:stats.escaped&&level===1&&wins[level]===1}
+ return {score,cash,chain,loot,lost,bounty,cache,seals,points:stats.escaped?hunt.points:0,unlocked:stats.escaped&&level===1&&wins[level]===1}
 }

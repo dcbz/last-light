@@ -4,8 +4,8 @@ import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots,listBuildings,useBuilding} from './layout.js'
 import {greatAisle} from './abbessberg.js'
-import {guns,snares,kit,plans,tools,mods} from './gear.js'
-import {grades,slots,inventory,bountyTrait} from './progression.js'
+import {guns,snares,kit,plans,tools,mods,alternate,modFor} from './gear.js'
+import {grades,slots,inventory,bountyTrait,signatures} from './progression.js'
 import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
 import {retireGL} from './gl.js'
 import {coop} from './coop-hideout.js'
@@ -219,14 +219,14 @@ function houseMenu(){
 function visit(id){
  screen('rest')
  if(id==='plan')return brief()
- if(id==='storage')return house.armory.open(load,stash.bonuses().reload,(i,modified)=>{
+ if(id==='storage')return house.armory.open(load,stash.bonuses(),(i,modified)=>{
   selectWeapon('primary',i);load.modified=modified;save();sound('ui')
  })
  if(id!=='gate')return stash.open(id)
  const hunt=huntStage(building,contract.level)
  $('#ordersBrief').textContent=building==='choir'?hunt.rule:'Sealed orders open on entry. The lord remains unknown until the summoning.'
  $('#departure h2').textContent=hunt.name
- const pack=[['Grounds',groundsName()],['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Escape',hunt.exitName],['Entry',entryNames[entry]],['Primary',load.modified?mods[load.primary].label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
+ const pack=[['Grounds',groundsName()],['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Escape',hunt.exitName],['Entry',entryNames[entry]],['Primary',load.modified?modFor(load.primary,load.modified).label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
  $('#packList').innerHTML=pack.map(([label,value])=>'<span>'+label+'</span><b>'+value+'</b>').join('')
  panel('departure')
 }
@@ -278,8 +278,8 @@ function choices(id,labels,current,select){
 function selectWeapon(slot,i){
  const other=slot==='primary'?'secondary':'primary'
  if(i===load[slot])return
- if(i===load[other])load[other]=load[slot]
  if(slot==='primary'||i===load.primary)load.modified=false
+ if(i===load[other])load[other]=load[slot]
  load[slot]=i
 }
 const groundsName=()=>(listBuildings().find(b=>b.id===building)||listBuildings()[0]).name
@@ -344,11 +344,12 @@ function draw(){
  choices('entry',entryNames,entry,i=>entry=i)
  choices('load',weapons,load.primary,i=>selectWeapon('primary',i))
  choices('second',weapons,load.secondary,i=>selectWeapon('secondary',i))
- const mod=mods[load.primary],tool=tools[load.tool]
- choices('tuning',['Standard',mod.name],Number(load.modified),i=>load.modified=!!i)
+ const mod=modFor(load.primary,load.modified),tool=tools[load.tool]
+ $('#cacheNote').textContent='Collect 3 gold seals from fallen guards and escape for '+signatures[building][0]+'. '+signatures[building][1]
+ choices('tuning',['Standard',mods[load.primary].name,alternate[load.primary].name],Number(load.modified),i=>load.modified=[false,true,2][i])
  choices('tools',tools.map(t=>t.name),load.tool,i=>load.tool=i)
  choices('snare',snares.map(s=>s.name),load.trap,i=>load.trap=i)
- $('#weaponNote').textContent=load.modified?mod.desc:guns[load.primary].desc
+ $('#weaponNote').textContent=mod.desc
  $('#uses').textContent=tool.count+(tool.count===1?' charge':' charges')+'  /  '+(handheld?'Tap '+tool.short:keyName(controls.keys.gadget))
  const bonuses=stash.bonuses()
  $('#toolNote').textContent=tool.desc.replace(tool.time+'s',tool.time+bonuses.duration+'s')
