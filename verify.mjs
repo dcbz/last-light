@@ -258,6 +258,70 @@ function verifySurfaces(scene,expected){
  console.log('Shadowed mist, bloom, camera depth, weapon separation and quality changes passed')
 }
 {
+ const {floodwater,reflectedView}=await import('./docs/floodwater.js')
+ const {Scene,PerspectiveCamera,PointLight,ShaderLib}=await import('./docs/three.js')
+ const {film}=await import('./docs/film.js')
+ const cam=new PerspectiveCamera(71,1.8,.04,65),mirror=new PerspectiveCamera()
+ cam.position.set(10,1.65,1);cam.rotation.set(-.29,-.17,.036,'YXZ')
+ assert(reflectedView(cam,mirror))
+ assert(Math.abs(mirror.position.y+1.632)<1e-6)
+ for(const x of [9,11,13]){
+  const point=new V(x,.009,-4),a=point.clone().project(cam),b=point.clone().project(mirror)
+  assert(Math.abs(a.x-b.x)<1e-6&&Math.abs(a.y+b.y)<1e-6)
+  assert(Math.abs(b.z+1)<1e-6)
+  assert(point.clone().setY(-.1).project(mirror).z< -1)
+  assert(point.clone().setY(1).project(mirror).z> -1)
+ }
+ const world=new Scene(),rig=new Scene(),pref={quality:1}
+ const renderer=makeRenderer(),lamps=[new PointLight()]
+ const tick=floodwater(world,lamps),water=world.children[0].material
+ world.userData.flooded=true
+ let captures=0,target,buffer
+ renderer.extensions={has:()=>true}
+ renderer.shadowMap.autoUpdate=true
+ renderer.setRenderTarget=t=>{target=t}
+ renderer.render=(o,c)=>{
+  if(o===world&&c!==cam){
+   captures++;buffer=target
+   assert(!water.visible&&!renderer.shadowMap.autoUpdate)
+  }
+ }
+ const lens=film(renderer,pref)
+ lens.resize(1200,700)
+ function frame(t){tick(t);lens.render(world,cam,rig,cam,t)}
+ frame(1);frame(1.01)
+ assert.equal(captures,mobile?0:1)
+ assert.equal(water.uniforms.reflecting.value,!mobile)
+ if(!mobile){
+  assert.equal(buffer.width,528)
+  assert(water.visible&&renderer.shadowMap.autoUpdate)
+  pref.quality=1.5;frame(1.02)
+  assert.equal(buffer.width,804)
+  assert.equal(captures,2)
+ }
+ pref.quality=.75;frame(2);assert(!water.uniforms.reflecting.value)
+ pref.quality=1;cam.rotation.x=1.35;frame(3)
+ assert(!water.uniforms.reflecting.value)
+ cam.rotation.x=0;renderer.xr={isPresenting:true};frame(4)
+ assert.equal(captures,mobile?0:2)
+ water.dispose();assert.equal(water.uniforms.reflection.value,null)
+ const {vampire}=await import('./docs/coven.js')
+ const {illumination}=await import('./docs/illumination.js')
+ const mask=vampire(world,0).face.mask
+ const {facial,position}=mask.geometry.attributes
+ assert.equal(facial.count,position.count)
+ for(const sample of facial.array)assert(sample>=0&&sample<=1)
+ for(const channel of ['getX','getY','getZ']){
+  assert(Math.max(...Array.from({length:facial.count},(_,i)=>facial[channel](i)))>.53)
+ }
+ illumination(world,[],[]).prepare()
+ const shader={...ShaderLib.standard,uniforms:{}}
+ mask.material.onBeforeCompile(shader)
+ for(const bit of ['tissue.x','tissue.y','tissue.z','through*through','bodyShadow','ashLine'])
+  assert(shader.fragmentShader.includes(bit),'missing skin shader component '+bit)
+ console.log('Water reflection alignment, clipping, budgets, fallback, disposal and facial shading passed')
+}
+{
  // A previous release of the AI calls fly without the optional path bend.
  // Replaying that call used to throw on the first frame of every swarm.
  const flock=bats({add(){}},mobile)

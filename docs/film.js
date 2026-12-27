@@ -128,6 +128,7 @@ export function film(renderer,pref){
    u.localLight.value=!!lightField
    u.field.value=lightField??u.mist.value
    time.value=t
+   if(full&&flooded)scene.userData.reflectWater?.(renderer,cam,world.width,world.height,pref.quality,t)
    renderer.setRenderTarget(world);renderer.clear();renderer.render(scene,cam)
    u.occlusion.value=!!full&&pref.quality>=1
    u.inverseLens.value=cam.projectionMatrixInverse

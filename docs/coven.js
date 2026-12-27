@@ -68,15 +68,37 @@ const faces=[
  [.201,.266,.68,.126,.766,.52],[.169,.273,.565,.135,.706,.366],
  [.16,.276,.69,.092,.765,.485],[.158,.266,.693,.119,.772,.49]
 ]
+// Approximate short-range skin scattering in the existing shadowed light
+// loop. Thin regions transmit warm light from behind. Broader wrap softens
+// the terminator without tinting the specular lobe or lighting dark rooms.
+function scatterSkin(shader,thickness){
+ const physical=T.ShaderChunk.lights_physical_pars_fragment.replace(
+  'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',`
+  float thin=${thickness};
+  float incident=dot(geometryNormal,directLight.direction);
+  float wrap=max(0.,(incident+.34)/1.34);
+  float through=max(0.,-incident)*max(0.,-dot(geometryViewDir,directLight.direction));
+  vec3 diffuse=mix(vec3(dotNL),vec3(wrap),vec3(.63,.29,.19)*thin);
+  diffuse+=vec3(.49,.095,.039)*thin*through*through;
+  reflectedLight.directDiffuse+=directLight.color*diffuse*BRDF_Lambert(material.diffuseColor);`)
+ shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_pars_fragment>',physical)
+}
+skin.onBeforeCompile=shader=>scatterSkin(shader,'.68')
 // Blend a second, independent skin projection around the temples. A
 // frontal UV has no useful texel density over the skull's crown or back.
 const faceSkin=skin.clone()
 faceSkin.onBeforeCompile=shader=>{
- const data='varying vec3 skinUV;\n'
- shader.vertexShader=data+'attribute vec3 temple;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-  '#include <begin_vertex>\n skinUV=temple;')
+ const data='varying vec3 skinUV, tissue;\n'
+ shader.vertexShader=data+'attribute vec3 temple, facial;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+  '#include <begin_vertex>\n skinUV=temple;tissue=facial;')
  shader.fragmentShader=data+shader.fragmentShader.replace('#include <map_fragment>',
-  'diffuseColor *= mix(texture2D(map,vMapUv),texture2D(map,skinUV.xy),skinUV.z);')
+  `diffuseColor *= mix(texture2D(map,vMapUv),texture2D(map,skinUV.xy),skinUV.z);
+   // Ambient contact at the upper lid and the rim of the socket. Leave
+   // the cornea reflective under the recessed brow.
+   diffuseColor.rgb*=1.-.52*tissue.y;`)
+  .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   roughnessFactor=mix(roughnessFactor,.19,tissue.z);`)
+ scatterSkin(shader,'tissue.x')
 }
 faceSkin.bumpScale=.00064
 function portrait(head,type){
@@ -101,7 +123,7 @@ function portrait(head,type){
     -.012*gauss(u/.162,(v-gap)/.052)
     +.013*gauss(u/.21,(v-.927)/.108)
  }
- const temple=[]
+ const temple=[],facial=[]
  const mask=patch(head,faceSkin,handheld?68:100,handheld?46:70,type,(u,t)=>{
   const a=(u-.5)*tau,v=(t-.32)/.68
   const shape=pow(max(0,1-(2*t-1)**2),.42)
@@ -113,10 +135,19 @@ function portrait(head,type){
   const seam=max(1-smooth(v,-.28,-.02),1-smooth(cos(a),.35,.73))
   const u2=.032+.157*(.5+.487*sin(7*a+1.3*cos(t*16)))
   const v2=.316+.316*(.5+.478*cos(t*17+1.52*sin(a*2)))
+  const side=abs(x)/span,dx=(side-spacing)/.111,dy=(v-eyes)/.054
+  const cornea=gauss(dx,dy)*front
+  const socket=gauss(dx*.69,(dy+.61)*.71)*front
+  const cheek=gauss((side-.32)/.18,(v-.43)/.19)
+  const lip=gauss(side/.2,(v-gum)/.084)
+  const tip=gauss(side/.092,(v-nose)/.11)
+  const thin=.24+front*(.55*cheek+.68*lip+.74*tip)
+  facial.push(min(1,thin)*(1-cornea),max(0,socket-.57*cornea),min(1,cornea*1.54))
   temple.push((type%2+u2)/2,1-(Math.floor(type/2)+v2)/2,seam)
   const su=.5+Math.sign(x)*min(.492,abs(x)/span*(1.035-.29*smooth(abs(x)/span,.35,.69)))
   return [x,yAt(v),z,cos(a)>0?su:.05+.051*(1+sin(a)),v<0?.018-v*.49:(v-.018)/.964]
  })
+ mask.geometry.setAttribute('facial',new T.Float32BufferAttribute(facial,3))
  mask.geometry.setAttribute('temple',new T.Float32BufferAttribute(temple,3))
  // Only the mandible descends. Keep the upper lip and teeth in place.
  morph(mask,(x,y,z)=>{

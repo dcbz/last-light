@@ -287,6 +287,10 @@ Hip fire works best up close. The rifle climbs and pulls sideways as you hold th
 
 In **Settings → Graphics quality**, choose **Balanced** or **High** for bloom around bright sources and volumetric light around lamps. Supported desktops also get HDR lighting and screen-space contact shadows. **Performance** skips those passes. It keeps the shafts of moonlight, stained glass projections and the roughness maps that control reflections on stone, metal and wet earth.
 
+In Abbessberg, the floodwater reflects the vault, stained glass and moving figures on desktops with HDR render targets. All six rooms share a mirrored camera. **Balanced** limits the reflection to 576 pixels on its long side and reuses recent views between frames. **High** raises the limit to 960 pixels and refreshes more often. Phones, VR, **Performance** and desktops without floating-point render targets use rippling lamp reflections.
+
+The vampire skin shader approximates subsurface scattering with softer light at the boundary of shadows and warm transmission through thin areas. Each face has separate masks for skin thickness, eye-socket occlusion and the wet highlight on the cornea.
+
 Phones use lower-resolution textures and cache the building’s sunlight shadows. On phones and desktops, nearby torches cast moving shadows from the vampire’s animated joints. Each foot has its own contact shadow on the stairs. Both shadows disappear when the vampire turns into bats.
 
 ## Customize controls
