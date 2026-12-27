@@ -307,7 +307,7 @@ function verifySurfaces(scene,expected){
  water.dispose();assert.equal(water.uniforms.reflection.value,null)
  const {vampire}=await import('./docs/coven.js')
  const {illumination}=await import('./docs/illumination.js')
- const mask=vampire(world,0).face.mask
+ const face=vampire(world,0).face,other=vampire(world,1).face,{mask}=face
  const {facial,position}=mask.geometry.attributes
  assert.equal(facial.count,position.count)
  for(const sample of facial.array)assert(sample>=0&&sample<=1)
@@ -317,7 +317,13 @@ function verifySurfaces(scene,expected){
  illumination(world,[],[]).prepare()
  const shader={...ShaderLib.standard,uniforms:{}}
  mask.material.onBeforeCompile(shader)
- for(const bit of ['tissue.x','tissue.y','tissue.z','through*through','bodyShadow','ashLine'])
+ const second={...ShaderLib.standard,uniforms:{}}
+ other.mask.material.onBeforeCompile(second)
+ assert.equal(shader.uniforms.sight.value,face.sight)
+ assert.equal(second.uniforms.sight.value,other.sight)
+ assert.notEqual(face.sight,other.sight)
+ assert(!shader.uniforms.irisTint.value.equals(second.uniforms.irisTint.value))
+ for(const bit of ['eyeLight','cavity','sight.z','tissue.x','tissue.y','tissue.z','through*through','bodyShadow','ashLine'])
   assert(shader.fragmentShader.includes(bit),'missing skin shader component '+bit)
  console.log('Water reflection alignment, clipping, budgets, fallback, disposal and facial shading passed')
 }
@@ -734,6 +740,15 @@ function solo(id=0,weapon=0){
   atlas.add(Math.floor(uv.getX(0)*2)+2*Math.floor(uv.getY(0)*2))
   e.state='idle';e.g.rotation.set(0,0,0);e.resetMotion()
   e.pose(1,0,0,0)
+  let narrow=1,wide=0
+  for(let frame=0;frame<310;frame++){
+   e.pose(frame/60,0,0,0,0,0,0,0,1/60)
+   const {sight}=e.face
+   assert(sight.toArray().every(Number.isFinite))
+   narrow=Math.min(narrow,sight.z);wide=Math.max(wide,sight.z)
+  }
+  assert(narrow<.1&&wide>.9)
+  e.resetMotion();e.pose(1,0,0,0)
   const headAtRest=e.head.getWorldPosition(new V()).sub(e.g.position)
   const shoulder=e.arms[0].b.getWorldPosition(new V()).sub(e.g.position)
   assert(headAtRest.y>1.7&&headAtRest.y<1.86&&Math.abs(headAtRest.z)<.18)
@@ -758,6 +773,8 @@ function solo(id=0,weapon=0){
    e.pose(7+i*.05,0,Math.sin(i*Math.PI/36),0,0,0,0,0,1/60)
    if(i===18){
     assert(mask.morphTargetInfluences.every(x=>x>.86))
+    assert(e.face.lower.position.y<-.033&&e.face.lower.position.z<-.011)
+    assert(e.face.sight.z>.8&&e.face.sight.w>1.8)
     assert(e.arms[0].flex[0].morphTargetInfluences[0]<curl-.16)
     assert(wrist.getWorldPosition(new V()).distanceTo(rest)>.16)
    }
@@ -769,12 +786,15 @@ function solo(id=0,weapon=0){
   for(let i=0;i<6;i++)e.pose(10,0,0,0,0,0,0,0,1/60)
   assert(e.head.quaternion.angleTo(head)>.4)
   e.savePose();e.collapse(.5,true);assert(e.ash.value>.5)
+  assert.equal(e.face.sight.z,0);assert.equal(e.face.sight.w,0)
+  assert(e.face.eyesFX.every(eye=>eye.material.opacity===0))
   e.g.updateMatrixWorld(true)
   e.g.traverse(b=>assert(b.matrixWorld.elements.every(Number.isFinite)))
   e.resetMotion();assert.equal(e.ash.value,-100)
+  assert.equal(e.face.sight.z,1);assert.equal(e.face.lower.position.length(),0)
  }
  assert.equal(atlas.size,4)
- console.log('Four faces, jaw, snarl, claws, foot planting, directional flinch and collapse passed')
+ console.log('Four faces, eyelids, animated teeth, snarl, claws, foot planting, directional flinch and collapse passed')
 }
 // A planted foot must stay put while the hip travels. Sample both claw
 // arcs at the damage beat and verify their range in a close encounter.

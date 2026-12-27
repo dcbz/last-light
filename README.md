@@ -113,6 +113,12 @@ Rain falls through the broken roof and into the cloister. When lightning strikes
 
 Start in the **Cloister** and look up past the yew for the moon. Walk around the font and face south to see the sun break through the clouds. Inside, mist settles between the pews and the rose window casts a pattern on the stone. The high window beams are decorative. Shoot the marked boards or cracked masonry to expose vampires to lethal sunlight.
 
+## Faces of the coven
+
+![Four close-ups of the coven showing amber, orange, blue and red irises and curved fangs](vampires.webp)
+
+Watch the eyes as a vampire turns to search for you. The pupils shift with its glance, the lids narrow when it flinches, and the irises brighten as it strikes. These portraits use the game models with staged lighting and camera angles.
+
 [Watch both claw attacks, a ceiling dive, the Cantor’s curse and a close-range stake](https://dcbz.github.io/last-light/finisher.mp4) in this 12-second in-engine preview. Enemy placements and aim are scripted. The preview has no HUD or audio.
 
 ## Sound

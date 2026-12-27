@@ -1,10 +1,11 @@
+import {portraitShader} from './portrait.js'
 import * as T from './three.js'
 import {V,PI,group,mesh,oval,line,glow,pool,std,tex,compact} from './scene.js'
 import {handheld} from './touch.js'
 import {performanceRig} from './motion.js'
 
 const {sin,cos,abs,pow,sqrt,max,min}=Math, smooth=T.MathUtils.smoothstep,fit=T.MathUtils.clamp
-const gold=std(0xae8549,.68,.35),iron=std(0x373333,.52,.41),tooth=std(0xa58a71,.015,.28)
+const gold=std(0xae8549,.68,.35),iron=std(0x373333,.52,.41),tooth=std(0xe0ceaa,.015,.26)
 const garnet=std(0x630810,.4,.19),horn=std(0x1f1315,.11,.46),hair=std(0x251c1a,.025,.73)
 const hide=std(0x463336,.09,.72),steel=std(0x958884,.6,.37)
 const skin=std(0xfff3ee,.01,.57),fabric=std(0xffffff,.09,.82)
@@ -14,15 +15,32 @@ skin.map=skin.bumpMap=tex('coven.webp');skin.bumpScale=.0025
 fabric.map=fabric.bumpMap=tex('regalia.webp');fabric.bumpScale=.0028
 hide.normalMap=horn.normalMap=tex('leather-n.webp',false);hide.normalScale.set(.45,.45)
 hide.map=horn.map=tex('vestment.webp');hide.color.setHex(0x816656)
-hair.normalMap=tex('weave-n.webp',false);hair.normalScale.set(.46,.46)
+hair.normalMap=tex('weave-n.webp',false);hair.normalScale.set(.21,.21)
 hair.onBeforeCompile=shader=>{
  const varying='varying vec2 lockUV;\n'
  shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lockUV=uv;')
  shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  // The scalp occupies the right UV tile. Thin out its front edge
+  // along the grain, keeping the same depth and shadow pass as the locks.
   float g=lockUV.x+.0017*sin(35.*lockUV.y+lockUV.x*61.);
+  if(lockUV.x>.5){
+   float root=.523+.007*sin(g*332.)+.01*sin(g*954.)+.016*sin(g*2411.);
+   if(lockUV.y<root)discard;
+   g*=3.;
+  }
+  float clarity=1.-smoothstep(.001,.005,fwidth(g));
   float strand=sin(1113.*g)*.4+sin(1537.*g)*.23+sin(309.*g)*.36;
-  diffuseColor.rgb*=1.14+.88*strand;
+  strand*=clarity;
+  diffuseColor.rgb*=.89+.88*strand;
   diffuseColor.rgb+=vec3(.018,.012,.009)*smoothstep(.42,.97,strand);`)
+}
+// Teeth darken where they meet the gums. Both arches use the
+// same material and a root-to-tip coordinate for every tooth.
+tooth.onBeforeCompile=shader=>{
+ const varying='varying float enamel;\n'
+ shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n enamel=uv.y;')
+ shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  diffuseColor.rgb*=mix(vec3(.27,.044,.018),vec3(.94,.89,.81),smoothstep(.03,.68,enamel));`)
 }
 for(const m of [skin,fabric,hair,hide,gold,iron,tooth,horn])m.side=T.DoubleSide
 const tau=PI*2
@@ -86,8 +104,7 @@ function scatterSkin(shader,thickness){
 skin.onBeforeCompile=shader=>scatterSkin(shader,'.68')
 // Blend a second, independent skin projection around the temples. A
 // frontal UV has no useful texel density over the skull's crown or back.
-const faceSkin=skin.clone()
-faceSkin.onBeforeCompile=shader=>{
+function faceShader(shader,sight,tint,landmarks){
  const data='varying vec3 skinUV, tissue;\n'
  shader.vertexShader=data+'attribute vec3 temple, facial;\n'+shader.vertexShader.replace('#include <begin_vertex>',
   '#include <begin_vertex>\n skinUV=temple;tissue=facial;')
@@ -98,19 +115,27 @@ faceSkin.onBeforeCompile=shader=>{
    diffuseColor.rgb*=1.-.52*tissue.y;`)
   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    roughnessFactor=mix(roughnessFactor,.19,tissue.z);`)
+ portraitShader(shader,sight,tint,landmarks)
  scatterSkin(shader,'tissue.x')
 }
-faceSkin.bumpScale=.00064
 function portrait(head,type){
  const [eyes,spacing,gum,fang,gap,nose]=faces[type],feral=type===1,widow=type===2
  const width=widow?.094:feral?.109:.101,span=width*1.64
  const gauss=(a,b)=>Math.exp(-a*a-b*b)
  const yAt=v=>.087-.229*v
+ const sight=new T.Vector4(0,0,1,.72)
+ const tint=new T.Color([0xffc56a,0xff5a0c,0x98dcff,0xff2411][type])
+ const travel=feral?.051:.039
+ const bottom=gap+.024,mid=(gum+bottom)/2,half=(bottom-gum)/2
+ const landmarks=new T.Vector4(span*spacing,yAt(eyes),yAt(mid),half*.229)
+ const faceSkin=skin.clone()
+ faceSkin.bumpScale=.00047
+ faceSkin.onBeforeCompile=shader=>faceShader(shader,sight,tint,landmarks)
  function depth(x,v){
   const u=abs(x)/span
   return .112*sqrt(max(0,1-(x/width)**2))-.015*(v-.31)**2
     +.016*gauss((u-.23)/.21,(v-eyes+.081+.038*(u-.21))/.073)
-    +.005*gauss((u-spacing)/.087,(v-eyes)/.035)
+    +.009*gauss((u-spacing)/.092,(v-eyes+.12*(u-spacing))/.04)
     -.012*gauss((u-spacing)/.129,(v-eyes)/.065)
     +.017*gauss((u-.351)/.157,(v-.366)/.104)
     -.015*gauss((u-.338)/.127,(v-.59)/.139)
@@ -120,11 +145,14 @@ function portrait(head,type){
     -.006*gauss((u-.077)/.03,(v-nose-.045)/.022)
     -.006*gauss((u-.132-.36*(v-nose))/.031,(v-nose-.092)/.109)
     +.014*gauss(u/.227,(v-gum+.031)/.075)
-    -.012*gauss(u/.162,(v-gap)/.052)
+    -.022*gauss((u/.183)**2,(v-mid)/half)
     +.013*gauss(u/.21,(v-.927)/.108)
  }
  const temple=[],facial=[]
- const mask=patch(head,faceSkin,handheld?68:100,handheld?46:70,type,(u,t)=>{
+ const mask=patch(head,faceSkin,handheld?72:108,handheld?52:80,type,(u,t)=>{
+  // Spend more of the mesh on the front and the mouth than the cranium.
+  u-=.076*sin((u-.5)*tau)
+  t-=.047*sin((t-.32-.68*mid)*tau)*sin(t*PI)
   const a=(u-.5)*tau,v=(t-.32)/.68
   const shape=pow(max(0,1-(2*t-1)**2),.42)
   const x=width*sin(a)*shape*(1-.13*smooth(v,.42,.97))
@@ -152,8 +180,8 @@ function portrait(head,type){
  // Only the mandible descends. Keep the upper lip and teeth in place.
  morph(mask,(x,y,z)=>{
   const v=(.087-y)/.229
-  const f=smooth(v,gap-.047,gap+.05)*smooth(z,-.065,.08)
-  return [x,y-f*(feral?.051:.039),z-f*.016]
+  const f=smooth(v,mid-.042,mid+.042)*smooth(z,-.065,.061)
+  return [x,y-f*travel,z-f*.014]
  })
  // A snarl lifts the lip over the fixed canines and gathers the inner brow.
  morph(mask,(x,y,z)=>{
@@ -163,18 +191,45 @@ function portrait(head,type){
   const flare=gauss((u-.092)/.041,(v-nose)/.05)*a
   return [x+.0029*Math.sign(x)*flare,y+.009*lip-.007*brow,z+.004*(brow+lip)]
  })
- const details=group(head),eyesFX=[]
+ const details=group(head),lower=group(head),eyesFX=[]
+ // The lower arch travels with the lip, leaving the upper canines fixed.
+ // Lateral teeth recede along the dental arch instead of lining up flat.
+ function enamel({geometry}){
+  const {uv}=geometry.attributes,{heightSegments:steps,widthSegments}=geometry.parameters
+  const row=widthSegments+1
+  for(let i=0;i<uv.count;i++)uv.setY(i,Math.floor(i/row)/steps)
+ }
+ function expression(jaw,snarl){
+  mask.morphTargetInfluences[0]=jaw
+  mask.morphTargetInfluences[1]=snarl
+  lower.position.set(0,-travel*jaw,-.014*jaw)
+ }
  let locks=null
  for(const s of [-1,1]){
   const x=s*span*spacing,y=yAt(eyes),z=depth(x,eyes)
-  const color=[0xffdbaf,0xff740b,0xe0f6ff,0xff2d08][type]
-  // Keep the painted lids and irises on the sculpt, with a wet
-  // catchlight in the socket instead of a luminous sphere over the eye.
-  eyesFX.push(glow(head,x,y,z+.013,color,.041,.023,.33))
-  oval(details,tooth,x-.002,y+.002,z+.003,.00115,.001,.001)
-  const c=s*span*fang,b=yAt(gum)-.003,f=depth(c,gum)-.002
-  sweep(details,tooth,[[c,b+.005,f-.004,.0028],[c,b-.004,f+.0004,.0043],
-   [c-s*.001,b-.013,f+.002,.0035],[c-s*.003,b-(feral?.034:.028),f-.002,.00018]],10,10)
+  eyesFX.push(glow(head,x,y,z+.009,tint,.044,.024,.16))
+  const c=s*span*fang,b=yAt(gum),f=depth(c,gum)+.004
+  enamel(sweep(details,tooth,[[c,b+.008,f-.008,.002],[c,b-.001,f+.001,.005],
+   [c-s*.001,b-.014,f+.004,.0039],[c-s*.003,b-(feral?.039:.032),f-.002,.00023]],12,10))
+  for(const upper of [true,false]){
+   const v=upper?gum:bottom,dir=upper?-1:1
+   const pitch=(abs(c)-.005)/2
+   for(let i=0;i<(upper?3:2);i++){
+    const x=s*(i===2?abs(c)+.007:pitch*(i+.5))
+    const r=i===2?.0036:pitch*.55
+    const y=yAt(v),z=depth(x,v)+.0005
+    const height=(upper?.012:.009)*(feral?1.31:1)*(i===1?.86:1)
+    enamel(patch(upper?details:lower,tooth,8,5,0,(u,t)=>{
+     const angle=u*tau,w=.84+.16*sin(PI*t)-.74*t**8
+     return [x+r*w*cos(angle),y+dir*(height*t-.003),z+.004*w*sin(angle)-.002*t]
+    }))
+   }
+   if(!upper){
+    const x=c*.87,y=yAt(bottom),z=depth(x,bottom)+.001
+    enamel(sweep(lower,tooth,[[x,y-.004,z-.006,.002],[x,y+.003,z,.004],
+     [x+s*.002,y+(feral?.022:.013),z-.001,.0003]],7,7))
+   }
+  }
   // Helix and inner ear share the same tilted, cupped cross section.
   const ear=(angle,r)=>{
    const high=sin(angle),wide=cos(angle),point=feral?.019:0
@@ -191,11 +246,11 @@ function portrait(head,type){
   // Grow the crown from a receding hairline. Overlapping tapered
   // ribbons follow the skull before falling free of the neck.
   const scalp=(a,v,r=0)=>{
-   const arc=v*(1.98-1.00*cos(a)+.041*cos(3*a)+.035*sin(15*a)+.016*cos(37*a))
+   const arc=v*(1.96-1.00*cos(a)+.17*gauss(a/.24,0)+.015*sin(13*a))
    return [(.106+r)*sin(a)*sin(arc),.011+(.189+r)*cos(arc),
     -.02+(.16+r)*cos(a)*sin(arc)]
   }
-  patch(mane,hair,72,18,0,(u,v)=>scalp(tau*(u-.5),v,.002*sin(29*tau*u+v)))
+  patch(mane,hair,96,18,1,(u,v)=>scalp(tau*(u-.5),v,.002*sin(29*tau*u+v)+.007*sin(PI*v)**2))
   function lock(points,w,angle,seed){
    const spline=new T.CatmullRomCurve3(points.map(p=>new V(...p)))
    const path=spline.getPoints(13)
@@ -221,6 +276,13 @@ function portrait(head,type){
     [s*.108,.046,.031-.098*v],[s*(.11+.007*d),-.038-.056*v,.016-.133*v],
     [s*(.104+.009*d),-.1-.108*v-h,-.027-.093*v]],.013+.004*d,s*1.22,j)
   }
+  // Sweep away from the peak at the centre of the forehead.
+  for(const s of [-1,1])for(let j=0;j<9;j++){
+   const u=j/9,d=sin(3.71*j+s)
+   lock([[s*.005,.173,.054],[s*(.01+.038*u),.138+.017*u,.104],
+    [s*(.024+.034*u),.104+.013*d,.124-.014*u],[s*(.051+.021*u),.09+.007*d,.11-.013*u],
+    [s*(.083+.006*d),.049-.03*u,.082]],.005+.002*d,s*.49,j)
+  }
   // Fine, asymmetric flyaways break up the hairline without masking the eyes.
   for(let j=0;j<(widow?16:8);j++){
    const s=j%3?1:-1,d=sin(j*4.76),u=j/16
@@ -230,14 +292,27 @@ function portrait(head,type){
   }
   compact(mane)
   locks=mane.children[0]
+  // Shift the widow’s part over the left temple. The elder wears a
+  // higher, swept-back hairline that reveals the seal beneath the hood.
+  if(widow||type===3){
+   const p=locks.geometry.attributes.position
+   for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    const crown=smooth(z,.032,.098)*smooth(y,.047,.112)*(1-smooth(y,.133,.187))*gauss(x/.074,0)
+    if(widow){
+     p.setXYZ(i,x-.032*crown,y+crown*(.009-.01*sin(x*41)),z+crown*(.006+.024*sin(14*x)))
+    }else p.setXYZ(i,x*(1+.21*crown),y+.031*crown,z-.016*crown)
+   }
+   locks.geometry.computeVertexNormals()
+  }
   // Only the loose ends move. Keep the hairline attached to the skull.
   morph(locks,(x,y,z)=>{
    const tip=smooth(-y,-.006,widow?.36:.188)
    return [x+Math.sign(x)*.024*tip,y+.035*tip,z-.094*tip]
   })
  }
- compact(details)
- return {mask,eyesFX,locks}
+ compact(details);compact(lower)
+ return {mask,eyesFX,locks,sight,lower,expression}
 }
 function hood(head,tile){
  const veil=group(head)
@@ -548,7 +623,7 @@ export function vampire(scene,id,lord=0){
   oval(rig,elder?gold:steel,sin(a)*(middle+.047),.04,.178*cos(a),.006,.006,.006)
  }
  // A high, folded collar closes the join between the coat and neck.
- loft(rig,fabric,3,[[.669,.085,.094,.021],[.655,.089,.096,.019],[.615,.091,.096,.016],[.579,.131,.116,.009]],.002,36)
+ loft(rig,fabric,3,[[.669,.085,.077,.012],[.655,.089,.078,.012],[.615,.091,.086,.014],[.579,.131,.116,.009]],.002,36)
  for(const s of [-1,1]){
   sweep(rig,hide,[[s*.07,.663,.07,.008],[s*.053,.605,.116,.012],
    [s*.042,.52,.156,.011],[s*.031,.404,.199,.009],[s*.024,.21,.157,.005]],16,6)

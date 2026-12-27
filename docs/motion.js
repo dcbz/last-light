@@ -67,12 +67,15 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    a.rotation.x-=drop*(.48+s*.23)
    k.rotation.x+=.83*drop
   }
-  for(const eye of face.eyesFX)eye.material.opacity=.72*(1-ease(f,0,.4))
+  face.sight.z=1-ease(f,0,.38);face.sight.w=face.sight.z
+  for(const eye of face.eyesFX)eye.material.opacity=.42*(1-ease(f,0,.4))
   shadow.material.opacity=.9*(1-drop)
   ash.value=g.position.y-.27+2.29*ease(f,.08,1)
  }
  function resetMotion(){
   ash.value=-100;ash.clear();shadow.material.opacity=.91
+  face.sight.set(0,0,1,.72);face.expression(0,0)
+  for(const eye of face.eyesFX)eye.material.opacity=.11
   old.copy(g.position);heading.set(0,0,1)
   travelSpeed=0;phase=id%2*.5;finishing=0;velocityBlend=landing=impact=slash=weight=climb=clothLag=latency=0
   hand=id%2?1:-1;lastState=''
@@ -231,11 +234,17 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    head.rotation.z+=lead*force*(.16*recoil-.11*brace)
   }
   const jaw=clamp((stagger?.recoil||0)*.58+(e.speech||0)+.192*lift+.23*scent+.171*prayer+.052+.051*breath+roar*.83+chanting*.63+attack*.91+shock*.42,0,1)
-  face.mask.morphTargetInfluences[0]=jaw
-  face.mask.morphTargetInfluences[1]=clamp(.08+.19*lift+.36*scent+.074*breath+.93*attack+.92*roar+.35*shock+.38*chanting,0,1)
+  const snarl=clamp(.08+.19*lift+.36*scent+.074*breath+.93*attack+.92*roar+.35*shock+.38*chanting,0,1)
+  face.expression(jaw,snarl)
+  // Eyes lead the idle head turn. Strikes interrupt blinking; impacts
+  // make the lids pinch shut independently of the jaw animation.
+  const blink=pow01(max(0,cos(breathPhase*.58+id+1.16)),184)*(1-attack)*(1-roar)
+  const open=clamp(1-blink-.39*shield-.61*shock-.16*snarl,.015,1)
+  face.sight.set(clamp(glance*.34-turnLag*.056,-.29,.29),clamp(latency*.18-.09*inspect,-.16,.16),
+   open,.67+.25*alert+1.4*attack+1.5*roar+.86*chanting)
   if(face.locks)face.locks.morphTargetInfluences[0]=clamp(.115+.065*breath+.53*clothLag+.34*abs(slash)+.45*shock+.24*attack,0,1)
   for(const eye of face.eyesFX){
-   eye.material.opacity=clamp(.23+.07*breath+.53*roar+.27*attack+.49*chanting-.35*shield,0,1)
+   eye.material.opacity=open*clamp(.11+.04*breath+.26*roar+.19*attack+.31*chanting-.17*shield,0,1)
    eye.scale.set(.048+.13*roar+.025*attack,.026+.05*roar,1)
   }
   const {cloth,mantle}=train
