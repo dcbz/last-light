@@ -22,6 +22,8 @@ For **local co-op**, enter the hideout in one browser tab, then enter in a secon
 
 ![Rifle on the armory bench with the suppressor option and ammunition details](armory.webp)
 
+[Inspect the six-shot revolver with its walnut grip and brass trigger guard](revolver.webp)
+
 ## Between hunts
 
 ![Hunter’s base with a sample loadout and a stash of graded equipment](base.webp)
@@ -118,6 +120,10 @@ Start in the **Cloister** and look up past the yew for the moon. Walk around the
 ![Four close-ups of the coven showing amber, orange, blue and red irises and curved fangs](vampires.webp)
 
 Watch the eyes as a vampire turns to search for you. The pupils shift with its glance, the lids narrow when it flinches, and the irises brighten as it strikes. These portraits use the game models with staged lighting and camera angles.
+
+[Watch a vampire turn from patrol to stalk to rush](https://dcbz.github.io/last-light/stalking.mp4). This silent clip uses the in-game animation with a staged route, camera and lighting.
+
+When two vampires give chase, the second can cut across your path. Watch the flanks as you strafe. Breaking sight behind a pillar stops them from predicting your next turn.
 
 [Watch both claw attacks, a ceiling dive, the Cantor’s curse and a close-range stake](https://dcbz.github.io/last-light/finisher.mp4) in this 12-second in-engine preview. Enemy placements and aim are scripted. The preview has no HUD or audio.
 

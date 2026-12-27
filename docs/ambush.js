@@ -87,5 +87,45 @@ export function ambushes({enemies,hero,open,sun,visible,colliders,sound}){
   }
   return goal
  }
- return {hide,circle,sheltered,speak,rebuild,update(dt){delay=Math.max(0,delay-dt)},reset(){delay=0}}
+ // Estimate a short lead from consecutive sightings only. A switch
+ // between co-op hunters or a teleport must never look like a sprint.
+ function observe(e,dt,seen){
+  const v=e.trailSpeed
+  if(!seen||!e.observing||dt<=0||range(hero,e.memory)>dt*9)v.set(0,0,0)
+  else{
+   const k=1-Math.exp(-dt*8)
+   v.x+=((hero.x-e.memory.x)/dt-v.x)*k
+   v.z+=((hero.z-e.memory.z)/dt-v.z)*k
+  }
+  e.observing=seen
+ }
+ function approach(e,d){
+  const h=e.memory,v=e.trailSpeed
+  if(d<2||v.lengthSq()<.16||annex(h.x,h.z))return h
+  // Lead lateral motion, but keep closing directly on a retreating player.
+  const p=e.g.position,x=(h.x-p.x)/d,z=(h.z-p.z)/d
+  const lead=Math.max(-1.35,Math.min(1.35,(v.x*z-v.z*x)*Math.min(.4,(d-2)*.14)))
+  candidate.set(h.x+z*lead,h.y,h.z-x*lead)
+  if(!open(candidate.x,candidate.z,.36)||sun.unsafe(candidate.x,candidate.z,.45)||
+     sector(candidate.x,candidate.z)!==sector(h.x,h.z)||!visible(h,candidate))return h
+  return candidate
+ }
+ // A second pursuer can take the exit on the far side of a moving
+ // target. Commit to one clear lane instead of swapping sides every tick.
+ function cutOff(e,ally){
+  const p=e.g.position,h=e.memory,v=e.trailSpeed,a=ally.g.position
+  const d=range(p,h)||1,dx=(p.x-h.x)/d,dz=(p.z-h.z)/d
+  let best=-Infinity,goal
+  for(const sign of [e.side,-e.side])for(const width of [2.45,1.65]){
+   const x=h.x+dx*1.52+sign*dz*width,z=h.z+dz*1.52-sign*dx*width
+   if(annex(x,z)||sector(x,z)!==sector(p.x,p.z)||!open(x,z,.41)||sun.unsafe(x,z,.53))continue
+   candidate.set(x,floorY(x,z)+1.1,z)
+   if(!visible(h,candidate)||range(p,candidate)>6.6||range(p,candidate)<1.3)continue
+   if(enemies.some(f=>f!==e&&f.hp>0&&f.state==='stalk'&&f.goal&&range(f.goal,candidate)<1.9))continue
+   const score=.86*range(a,candidate)-.69*range(p,candidate)+.53*sign*(v.x*dz-v.z*dx)
+   if(score>best){best=score;goal=candidate.clone()}
+  }
+  return goal
+ }
+ return {hide,circle,sheltered,speak,observe,approach,cutOff,rebuild,update(dt){delay=Math.max(0,delay-dt)},reset(){delay=0}}
 }

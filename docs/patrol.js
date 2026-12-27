@@ -26,7 +26,9 @@ export function resetPatrol(e){
 
 export function faceHeading(e,yaw,dt,rate=3.1){
  turn.setFromAxisAngle(up,yaw)
- e.g.quaternion.rotateTowards(turn,dt*rate)
+ // Ease the last few degrees so tiny route changes cannot snap the hips.
+ const q=e.g.quaternion
+ q.rotateTowards(turn,min(dt*rate,q.angleTo(turn)*(1-Math.exp(-dt*12))))
 }
 
 // The first movement is a glance. Hips catch up only if the sound or

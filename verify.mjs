@@ -440,7 +440,7 @@ if(!mobile){
  run(1);assert.equal(g.params().ammo[0],30);assert.equal(g.params().reserve[0],146)
  console.log('Dual mouse buttons, optic alignment through recoil and magazine exchange passed')
 }
-// The shoulder stock must be present on the actual first-person mesh.
+// Long guns have buttpads. The revolver ends at the walnut grip.
 // A shove changes the pose alone, including when launched from the sights.
 {
  const {shove}=await import('./docs/shove.js')
@@ -453,7 +453,11 @@ if(!mobile){
    root.position.set(0,0,0);root.quaternion.identity();root.updateMatrixWorld(true)
    item.fitAttachment(mod)
    const body=new Box3().setFromObject(receiver,true)
-   assert(body.max.z>.225,'First-person gun missing its buttpad')
+   if(item===g.arsenal[3]){
+    assert(body.max.z<0&&body.min.y<-.24,'Revolver needs a pistol grip and no shoulder stock')
+    item.cycle(0,0,true)
+    assert(item.support.position.z>-.29,'Support hand must stay behind the cylinder')
+   }else assert(body.max.z>.225,'First-person gun missing its buttpad')
    if(!bow){
     const bound=mod?new Box3().setFromObject(item.attachment,true):body
     assert(flash.position.z<bound.min.z&&bound.min.z-flash.position.z<.012,'Muzzle flash must meet the crown')
@@ -796,6 +800,54 @@ function solo(id=0,weapon=0){
  assert.equal(atlas.size,4)
  console.log('Four faces, eyelids, animated teeth, snarl, claws, foot planting, directional flinch and collapse passed')
 }
+// The second hunter should split off on the side the player is moving
+// toward. Once the player breaks sight it cannot follow later turns.
+{
+ const seed=simulationSeed
+ for(const sign of [-1,1]){
+  const e=solo(6),ally=g.monsters[1]
+  e.g.position.set(0,0,6.7);e.g.rotation.set(0,0,0);e.resetMotion()
+  Object.assign(e,{active:true,state:'rush',clock:4,dodge:2})
+  for(let i=0;i<=14;i++){
+   g.hero.set(sign*i*.05,1.65,13)
+   g.hunters.step(e,1/60,1+i/60,false,false)
+  }
+  assert(e.trailSpeed.x*sign>2)
+  Object.assign(ally,{hp:100,active:true,state:'rush'})
+  ally.g.position.set(0,0,10)
+  g.hunters.step(e,1/60,1.25,false,false)
+  assert.equal(e.prowl,'cutoff')
+  assert(sign*(e.goal.x-g.hero.x)>1.35&&g.open(e.goal.x,e.goal.z,.4))
+  const last=e.memory.clone()
+  g.hero.set(15,1.65,4)
+  g.hunters.step(e,1/60,1.27,false,false)
+  assert(e.memory.equals(last)&&!e.trailSpeed.lengthSq()&&e.state==='search')
+ }
+ simulationSeed=seed
+ console.log('Pack intercepts on both sides and lost sight behind cover passed')
+}
+// Compare steady stalks across render rates. Test the head and wrist
+// in actor space so a fast-moving root cannot mask a bouncing pose.
+for(const hz of [30,60,120]){
+ const seed=simulationSeed,e=solo(6),dt=1/hz
+ e.g.position.set(0,0,0);e.g.rotation.set(0,0,0);e.resetMotion();e.state='stalk'
+ let lo=Infinity,hi=-Infinity,steps=0,support=0,near=Infinity,far=-Infinity
+ const p=new V()
+ for(let i=0;i<hz*3;i++){
+  e.g.position.z+=dt*1.48
+  e.pose(i*dt,.59,0,0,.32,0,0,0,dt)
+  if(i<hz)continue
+  const y=e.head.getWorldPosition(p).y
+  lo=Math.min(lo,y);hi=Math.max(hi,y)
+  const z=e.arms[0].wrist.getWorldPosition(p).z-e.g.position.z
+  near=Math.min(near,z);far=Math.max(far,z)
+  if(e.footfall)steps++
+  if(e.legs.some(l=>l.planted&&l.foot.getWorldPosition(p).distanceTo(l.plant)<.02))support++
+ }
+ assert(hi-lo<.065&&far-near<.36&&support>hz*1.65&&steps>=4&&steps<=6,
+  JSON.stringify({hz,lo,hi,near,far,support,steps}))
+ simulationSeed=seed
+}
 // A planted foot must stay put while the hip travels. Sample both claw
 // arcs at the damage beat and verify their range in a close encounter.
 for(const hz of [30,60,120]){
@@ -872,7 +924,7 @@ function pointAt(bone){
  trap.active=trap.g.visible=true;run(.06)
  assert(trap.active&&e.hp===100)
  until(e,'jump');run(.22);assert.equal(pointAt(e.torso).target,e)
- until(e,'ceiling');run(.42)
+ until(e,'ceiling',23);run(.42)
  assert(e.normal.y<-.99&&e.g.position.y>11)
  assert.equal(pointAt(e.head).zone,'head')
  assert.equal(pointAt(e.torso).target,e)
@@ -982,7 +1034,7 @@ function pointAt(bone){
  const projected=heart.project(g.blade.camera)
  assert(Math.abs(projected.x)<.42&&Math.abs(projected.y)<.52)
  run(.75);assert(!g.blade.g.visible)
- e=solo();until(e,'ceiling');g.wound(e,120,0);run(1.4)
+ e=solo();until(e,'ceiling',23);g.wound(e,120,0);run(1.4)
  assert(g.open(e.g.position.x,e.g.position.z)&&e.g.position.y===0)
  g.start([0,13],{primary:2,secondary:1,trap:1},[[0,5]])
  e=g.monsters[0];e.g.position.set(0,0,5);run(.1)
@@ -1177,7 +1229,7 @@ function pointAt(bone){
  e=target(-9.19,5,-7,5)
  g.breach(panel);shoot(e);assert.equal(e.pin,0)
  e=solo(0,1)
- until(e,'ceiling');run(.24)
+ until(e,'ceiling',23);run(.24)
  const perch=e.g.position.clone()
  shoot(e);run(1.15)
  assert(e.pin>2&&e.state==='ceiling'&&e.g.position.distanceTo(perch)<.001)

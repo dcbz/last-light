@@ -328,27 +328,27 @@ function handguard(p){
  bevel(p,black,0,.072,-.792,.074,.018,.062,.005)
  for(const s of [-1,1])bevel(p,black,.029*s,.099,-.79,.01,.045,.029,.004).rotation.z=-s*.31
 }
+function contour(p,m,path,thickness,x=0){
+ const outline=new T.Shape(path.map(([z,y])=>new T.Vector2(z,y)))
+ const geo=new T.ExtrudeGeometry(outline,{depth:thickness,bevelThickness:.003,bevelSize:.003,bevelSegments:2})
+ geo.translate(0,0,-thickness/2);geo.rotateY(-PI/2)
+ mesh(p,geo,m,x)
+}
 // The stock swings into view during a shove, so use the same complete
 // receiver, trigger guard, grip and buttpad as on the armory bench.
 function furniture(p,bow,pump){
  const wood=pump||bow
- function contour(m,path,thickness){
-  const outline=new T.Shape(path.map(([z,y])=>new T.Vector2(z,y)))
-  const geo=new T.ExtrudeGeometry(outline,{depth:thickness,bevelThickness:.003,bevelSize:.003,bevelSegments:2})
-  geo.translate(0,0,-thickness/2);geo.rotateY(-PI/2)
-  mesh(p,geo,m)
- }
  if(wood){
-  contour(walnut,[[-.116,.025],[.11,.025],[.21,-.014],[.211,-.136],[.17,-.136],[.105,-.075],[.005,-.066],[-.072,-.097],[-.135,-.069]],.081)
+  contour(p,walnut,[[-.116,.025],[.11,.025],[.21,-.014],[.211,-.136],[.17,-.136],[.105,-.075],[.005,-.066],[-.072,-.097],[-.135,-.069]],.081)
   for(const s of [-1,1])bevel(p,walnut,s*.036,-.015,.043,.017,.047,.148,.008)
  }else{
   // The cheekpiece rides on a round receiver extension. Leave daylight
   // through the lower brace, with a recessed sling socket near the heel.
   tube(p,gunmetal,0,-.007,-.016,.033,.174,32)
   for(const z of [-.054,-.044,-.012,.001])tube(p,black,0,-.007,z,.036,.007,24)
-  contour(parkerized,[[.011,.029],[.157,.029],[.211,.002],[.211,-.137],
+  contour(p,parkerized,[[.011,.029],[.157,.029],[.211,.002],[.211,-.137],
     [.179,-.137],[.161,-.057],[.026,-.052],[.011,-.036]],.077)
-  contour(black,[[.026,-.042],[.071,-.046],[.195,-.118],[.192,-.14],[.169,-.136],[.035,-.064]],.061)
+  contour(p,black,[[.026,-.042],[.071,-.046],[.195,-.118],[.192,-.14],[.169,-.136],[.035,-.064]],.061)
   bevel(p,rubber,0,.026,.091,.089,.035,.163,.012)
   bevel(p,black,0,-.057,.052,.058,.018,.065,.004)
   for(const s of [-1,1]){
@@ -360,7 +360,7 @@ function furniture(p,bow,pump){
  }
  bevel(p,rubber,0,-.074,.217,.093,.146,.026,.008)
  for(let j=0;j<12;j++)box(p,black,0,-.127+j*.01,.231,.077,.004,.004)
- contour(black,[[-.13,-.032],[-.331,-.041],[-.327,-.08],[-.262,-.084],[-.208,-.173],[-.141,-.173],[-.132,-.158],[-.166,-.076]],.067)
+ contour(p,black,[[-.13,-.032],[-.331,-.041],[-.327,-.08],[-.262,-.084],[-.208,-.173],[-.141,-.173],[-.132,-.158],[-.166,-.076]],.067)
  for(let j=0;j<6;j++)bevel(p,rubber,0,-.093-.014*j,-.202+.005*j,.073,.009,.074,.004)
  bevel(p,black,0,-.173,-.172,.076,.012,.084,.005)
  for(const s of [-1,1]){
@@ -426,11 +426,38 @@ function rifleBarrel(p){
  }
  crown(p,.002,tip,.032,.012)
 }
-// The stock and hand grips share the shove pivot with the long guns.
-// The revolver has a swing-out cylinder. The SMG feeds a straight stick magazine.
+// The six-shooter has a curved backstrap that ends in the palm.
+// Keep the cylinder, hammer and muzzle on their animation axes.
+function sixShooter(p){
+ contour(p,gunmetal,[[-.294,.06],[-.161,.06],[-.124,.036],[-.107,-.007],
+  [-.123,-.058],[-.106,-.129],[-.056,-.232],[-.061,-.254],[-.193,-.254],
+  [-.204,-.217],[-.213,-.147],[-.239,-.083],[-.304,-.075]],.065)
+ const grip=[[-.133,-.047],[-.119,-.132],[-.067,-.23],[-.071,-.244],
+  [-.184,-.244],[-.193,-.21],[-.202,-.137],[-.224,-.082],[-.206,-.058]]
+ for(const s of [-1,1]){
+  contour(p,walnut,grip,.014,s*.04)
+  for(const [z,y,r] of [[-.171,-.095,.017],[-.142,-.208,.008],[-.247,.002,.009]]){
+   const x=s*(y<-.05?.049:.037)
+   cyl(p,brass,x,y,z,r,r,.007,24).rotation.z=PI/2
+   cyl(p,black,x+s*.004,y,z,r*.59,r*.59,.002,18).rotation.z=PI/2
+   box(p,brass,x+s*.005,y,z,.002,r*.88,.003)
+  }
+  for(let j=0;j<5;j++)bevel(p,brown,s*.048,-.138-j*.01,-.16+.003*j,.003,.004,.053,.001).rotation.x=.18
+ }
+ const guard=new T.CatmullRomCurve3([new T.Vector3(0,-.066,-.21),new T.Vector3(0,-.139,-.248),
+  new T.Vector3(0,-.134,-.313),new T.Vector3(0,-.092,-.343)])
+ mesh(p,new T.TubeGeometry(guard,20,.008,9),brass)
+ const trigger=new T.CatmullRomCurve3([new T.Vector3(0,-.058,-.275),new T.Vector3(0,-.098,-.267),new T.Vector3(0,-.12,-.284)])
+ mesh(p,new T.TubeGeometry(trigger,10,.006,8),steel)
+ tube(p,gunmetal,0,-.029,-.59,.02,.186,16)
+ tube(p,brass,0,-.029,-.674,.021,.02,16)
+}
 function compactArm(p,mag,slide,revolver,rack){
- furniture(p,false,revolver)
- bevel(p,revolver?walnut:parkerized,0,0,-.173,.105,.12,.23,.016)
+ if(revolver)sixShooter(p)
+ else{
+  furniture(p,false,false)
+  bevel(p,parkerized,0,0,-.173,.105,.12,.23,.016)
+ }
  bevel(p,gunmetal,0,.057,-.354,.096,.035,.424,.006)
  if(revolver){
   bevel(p,brass,0,-.09,-.401,.069,.021,.22,.005)
@@ -445,7 +472,6 @@ function compactArm(p,mag,slide,revolver,rack){
   }
   mag.position.set(0,-.022,-.394)
   tube(p,steel,0,.03,-.64,.041,.31,8)
-  bevel(p,walnut,0,-.043,-.587,.092,.077,.172,.016)
   for(const z of [-.514,-.681,-.774])tube(p,brass,0,.03,z,.044,.018,8)
   bevel(slide,brass,0,.071,-.153,.026,.044,.07,.004).rotation.x=-.55
   for(const x of [-.036,.036])bevel(p,brass,x,.097,-.236,.018,.062,.044)
@@ -714,7 +740,9 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
   if(revolver){
    magazine.position.set(-pull*.161,-.022,-.394)
    magazine.rotation.set(0,0,(6-item.rounds+Math.min(1,kick*.55))*PI/3+pull*PI)
-   support.position.x-=.071*reach
+   // Cup the firing hand, then follow the cylinder out to the left.
+   support.position.set(-.067-.068*reach-.043*pull,-.164-.035*reach-.069*pull,-.221-.151*reach)
+   support.rotation.z=-.56+1.21*reach
    slide.position.z=.021*kick
   }else slide.position.z=.066*kick+.095*rack
   if(id===0)alt.position.set(-pull*.052,-pull*.287,pull*.041)

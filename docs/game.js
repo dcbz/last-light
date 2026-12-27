@@ -179,6 +179,27 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
   return to
  }
+ // Follow the gradient past the next half-metre cell to avoid a
+ // zigzag on diagonals. Shorten the sightline at masonry or sunlight.
+ function lookAhead(p,goal,route,to){
+  for(let n=0;n<3&&route[to]>0;n++){
+   let next=to,best=Infinity
+   for(const dir of dirs){
+    const k=to+dir
+    if(!shade[k]||route[k]>=route[to])continue
+    const cost=route[k]+Math.hypot(cx(k)-goal.x,cz(k)-goal.z)*.09
+    if(cost<best){next=k;best=cost}
+   }
+   if(next===to)break
+   const dx=cx(next)-p.x,dz=cz(next)-p.z,count=Math.ceil(Math.hypot(dx,dz)/.19)
+   for(let i=1;i<count;i++){
+    const x=p.x+dx*i/count,z=p.z+dz*i/count
+    if(!open(x,z,.303)||sun.unsafe(x,z,.39))return to
+   }
+   to=next
+  }
+  return to
+ }
  function navigate(p,goal,distance,e){
   let dx=goal.x-p.x,dz=goal.z-p.z
   const steps=Math.ceil(Math.hypot(dx,dz)/.25)
@@ -203,6 +224,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     if(cost<best){best=cost;to=k}
    }
    if(to===at)return
+   if(!e.thrall)to=lookAhead(p,goal,e.route,to)
    dx=cx(to)-p.x;dz=cz(to)-p.z;break
   }
   const step=Math.min(1,distance/Math.max(.001,Math.hypot(dx,dz)))
