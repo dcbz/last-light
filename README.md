@@ -121,7 +121,7 @@ Start in the **Cloister** and look up past the yew for the moon. Walk around the
 
 Watch the eyes as a vampire turns to search for you. The pupils shift with its glance, the lids narrow when it flinches, and the irises brighten as it strikes. These portraits use the game models with staged lighting and camera angles.
 
-[Watch a vampire turn from patrol to stalk to rush](https://dcbz.github.io/last-light/stalking.mp4). This silent clip uses the in-game animation with a staged route, camera and lighting.
+[Watch a vampire turn from patrol to stalk to rush](https://dcbz.github.io/last-light/stalking.mp4?v=27307e81fc0d). This silent clip uses the in-game animation with a staged route, camera and lighting.
 
 When two vampires give chase, the second can cut across your path. Watch the flanks as you strafe. Breaking sight behind a pillar stops them from predicting your next turn.
 

@@ -826,28 +826,38 @@ function solo(id=0,weapon=0){
  simulationSeed=seed
  console.log('Pack intercepts on both sides and lost sight behind cover passed')
 }
-// Compare steady stalks across render rates. Test the head and wrist
-// in actor space so a fast-moving root cannot mask a bouncing pose.
-for(const hz of [30,60,120]){
- const seed=simulationSeed,e=solo(6),dt=1/hz
+// Sample both legs through contact and swing on every build of the
+// rig. A planted boot alone won't catch a permanent crouch or a nod.
+for(const hz of [30,60,120])for(const id of [6,1,2,3]){
+ const seed=simulationSeed,e=solo(id),dt=1/hz
  e.g.position.set(0,0,0);e.g.rotation.set(0,0,0);e.resetMotion();e.state='stalk'
- let lo=Infinity,hi=-Infinity,steps=0,support=0,near=Infinity,far=-Infinity
- const p=new V()
+ let lo=Infinity,hi=-Infinity,steps=0,support=0
+ const p=new V(),sides=e.legs.map(()=>({extended:0,flexed:0,near:Infinity,far:-Infinity}))
  for(let i=0;i<hz*3;i++){
   e.g.position.z+=dt*1.48
-  e.pose(i*dt,.59,0,0,.32,0,0,0,dt)
+  e.pose(7.4*i*dt,.59,0,0,.32,0,0,0,dt)
   if(i<hz)continue
   const y=e.head.getWorldPosition(p).y
   lo=Math.min(lo,y);hi=Math.max(hi,y)
-  const z=e.arms[0].wrist.getWorldPosition(p).z-e.g.position.z
-  near=Math.min(near,z);far=Math.max(far,z)
+  for(const [j,leg] of e.legs.entries()){
+   const side=sides[j],bend=leg.k.quaternion.angleTo(e.g.quaternion)
+   if(leg.planted&&bend<.26)side.extended++
+   if(!leg.planted&&bend>.7)side.flexed++
+   const z=e.arms[j].wrist.getWorldPosition(p).z-e.g.position.z
+   side.near=Math.min(side.near,z);side.far=Math.max(side.far,z)
+  }
   if(e.footfall)steps++
   if(e.legs.some(l=>l.planted&&l.foot.getWorldPosition(p).distanceTo(l.plant)<.02))support++
  }
- assert(hi-lo<.065&&far-near<.36&&support>hz*1.65&&steps>=4&&steps<=6,
-  JSON.stringify({hz,lo,hi,near,far,support,steps}))
+ const summary=JSON.stringify({hz,id,lo,hi,sides,support,steps})
+ assert(hi-lo<.022&&support>hz*1.65&&steps>=4&&steps<=6,summary)
+ for(const {near,far,extended,flexed} of sides){
+  assert(extended>hz*.28&&flexed>hz*.18,summary)
+  assert(far-near>.11&&far-near<.30,summary)
+ }
  simulationSeed=seed
 }
+console.log('Stalking knee extension, swing clearance, head stability and wrist travel passed')
 // A planted foot must stay put while the hip travels. Sample both claw
 // arcs at the damage beat and verify their range in a close encounter.
 for(const hz of [30,60,120]){
