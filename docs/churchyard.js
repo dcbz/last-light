@@ -1,3 +1,4 @@
+import {barkGeometry} from './bark.js'
 import * as T from './three.js'
 import {PI,V,group,mesh,box,cyl,line,compact,std,lit,glow,tex,soft,prop,hardware,limestone as hewn} from './scene.js'
 import {archivolt} from './masonry.js'
@@ -59,8 +60,8 @@ function earthMap(){
 
 export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cover,walls}){
  const random=seeded(2467),between=(a,b)=>lerp(a,b,random())
- const yard=group(scene),g=group(yard),trees=group(yard),halo=[]
- const bark=std(0xb7b0ac)
+ const yard=group(scene),g=group(yard),halo=[]
+ const bark=std(0xd9d4ce,.015,.9)
  bark.map=tex('yew.webp');bark.normalMap=tex('yew-n.webp',false)
  const iron=hardware(0x504c53),gold=hardware(0xf7c375)
  const wax=prop('wax',0xffdeab,.54),fire=lit(0xffac4b)
@@ -107,32 +108,53 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
    o.scale.set(r,r*.32,r*.68);o.rotation.y=random()*PI
   }
  }
- // Forked dead yews. The thick limbs reach out almost horizontally and
- // hook upwards at the knuckle. Keep the lower forks above the hunter.
+ // Give each yew its own silhouette, independent of the grass density and
+ // twig budget. Keep the first forks above the hunter's head.
+ const {limb,build}=barkGeometry(seeded(3381))
  function tree(x,z,r,h,far=false){
-  const p=group(trees,x,0,z),phase=random()*PI
-  function fork(base,a,len,w,lift,depth){
-   const joint=base.clone().add(new V(cos(a)*len*.52,lift*.38,sin(a)*len*.52))
-   const bend=a+between(-.75,.75)
-   const tip=joint.clone().add(new V(cos(bend)*len*.52,lift*.62,sin(bend)*len*.52))
-   const n=depth>1?6:4
-   line(p,bark,base.toArray(),joint.toArray(),w,w*.72,n)
-   line(p,bark,joint.toArray(),tip.toArray(),w*.75,depth?w*.39:.005,n)
-   if(!depth)return
-   fork(joint,bend+between(.52,1.6),len*.58,w*.48,len*between(.13,.77),depth-1)
-   fork(tip,bend-between(.28,1.15),len*.68,w*.45,len*between(.26,.85),depth-1)
+  const rng=seeded(41383+x*773+z*1907),range=(a,b)=>lerp(a,b,rng())
+  const phase=range(0,PI*2),lean=range(.45,1.12),bend=range(0,PI*2)
+  const add=(p,a,d,y)=>new V(p.x+d*cos(a),p.y+y,p.z+d*sin(a))
+  const foot=new V(x,0,z)
+  const height=h*range(.96,1.19)
+  const spine=[new V(x,-.23,z)]
+  for(const f of [.068,.18,.31,.425,.525,.61,.69,.76,.83,.91,1,1.085]){
+   const p=add(foot,phase,lean*f*f,height*f)
+   const twist=bend+f*8.3
+   spine.push(add(p,twist,r*f*(.77+.39*sin(f*15+phase)),0))
   }
-  if(!far)for(let i=0;i<7;i++){
-   const a=i*.9+phase
-   line(p,bark,[0,.69,0],[cos(a)*r*2.7,-.072,sin(a)*r*2.7],r*.52,.036,6)
+  limb(spine,[1.44,1.16,.94,.85,.83,.71,.6,.49,.4,.31,.21,.095,.004].map(v=>v*r),
+   far?9:handheld?14:24,far||handheld?2:3)
+  if(!far)for(let i=0;i<8;i++){
+   const a=phase+i*PI/4+range(-.16,.16),s=range(-.5,.5),len=r*range(1.9,3.2)
+   const root=(d,y,t)=>add(foot,a+s*t,len*d,y)
+   limb([spine[2],root(.24,.59,0),root(.43,.26,.28),root(.69,.085,.56),root(.9,.025,1),root(1,-.07,.84)],
+    [.16,.29,.232,.144,.079,.009],handheld?6:10,handheld?1:2)
   }
-  let base=new V(0,-.12,0)
   for(let i=0;i<8;i++){
-   const f=(i+1)/8,a=phase+i*2.39
-   const end=new V(r*f*1.42*sin(i*1.55+phase),h*f,r*f*cos(i*1.4))
-   line(p,bark,base.toArray(),end.toArray(),r*(1.09-i*.126),r*(1.01-f),9)
-   if(i>=2)fork(end,a,h*(1.21-f)*between(.26,.43),r*(1-f*.87)*.62,h*between(.058,.225),far?1:handheld?2:3)
-   base=end
+   const a=phase+i*2.4+range(-.37,.37),base=spine[i+4],s=rng()>.5?1:-1
+   const reach=range(.45,.68)*(1-i*.083)*min(height,8)
+   const lift=range(.14,.32)*height,turn=s*range(.25,.74),dip=range(-.38,.13)
+   const radius=r*(.49-.051*i)
+   const bough=[base,add(base,a,reach*.22,lift*.21),add(base,a+turn*.18,reach*.45,lift*.33+dip),
+    add(base,a+turn*.53,reach*.69,lift*.44+dip),add(base,a+turn*.63,reach*.82,lift*.73),
+    add(base,a+turn*.84,reach*.97,lift*.88),add(base,a+turn,reach,lift)]
+   limb(bough,[1,.83,.61,.47,.28,.13,.006].map(v=>v*radius),
+    far?5:handheld?6:10,far||handheld?1:2)
+   // Grow side shoots from the bends, then split into fine, hooked tips.
+   for(let j=0;j<3;j++){
+    const p=bough[j+2],side=j===1?s:-s,dir=a+side*range(.46,1.42)+turn*.5
+    const w=radius*(.38-j*.091),l=reach*range(.21,.55),rise=range(.55,1.54)*(1-i*.053)
+    const elbow=add(p,dir,l*.48,rise*.32)
+    const hook=add(p,dir+side*.24,l*.69,rise*.77)
+    const tip=add(p,dir+side*.53,l,rise)
+    if(!far||j!==1)limb([p,elbow,hook,tip],[w,w*.64,w*.33,.002],far||handheld?4:6,far||handheld?1:2)
+    if(far||handheld&&j!==0)continue
+    for(const [k,v] of [elbow,hook].entries()){
+     const angle=dir-side*(k?.8:1.36),size=rise*(k?.41:.68)
+     limb([v,add(v,angle,size*.51,size*.38),add(v,angle+.37,size*.73,size)],[w*(k?.29:.48),w*.18,.001],3)
+    }
+   }
   }
  }
  for(const [x,z,h] of [[-9,1,11],[-10,12,8],[-3,-9,10],[2,-11,7],[23,-10,12],[28,-9,8],
@@ -372,7 +394,10 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
   halo.push(glow(yard,x,3.44*scale,-7.33,0xff8934,5.82,5.53,.25))
  }
  chapel(16,true);chapel(34,false)
- compact(g);compact(trees)
+ compact(g)
+ const trees=mesh(yard,build(),bark)
+ trees.name='Blackthorn yews'
+ trees.castShadow=trees.receiveShadow=true
  return (t,eye)=>{
   // Underground the only view out is through a 5m wide, 10m long stair.
   // Keep the yard in view while looking up either flight from the crypt.

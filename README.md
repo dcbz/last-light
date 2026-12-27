@@ -73,7 +73,9 @@ Pick a loadout item under **Optional bounty**. Meet the condition and escape for
 
 ## Blackthorn Cemetery
 
-![Bats crossing the full moon above the path from the lychgate to the two mausoleums](docs/blackthorn-gate.webp)
+| Lychgate | Yew walk |
+| --- | --- |
+| ![Moonlit path to the two mausoleums](docs/blackthorn-gate.webp) | ![Twisted yews above the western graves](docs/blackthorn-west.webp) |
 
 Choose **Plan assault → Blackthorn Cemetery → Lychgate** for a view of both mausoleums. Blackthorn is open from the start. Pick up the blue lantern in the west graves to restore health and supplies. Shoot the marked seal in the east graves or the underground ossuary. A pair of hunters must break both seals.
 

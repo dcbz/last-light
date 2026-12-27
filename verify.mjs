@@ -2524,6 +2524,30 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
  let partner
  const yard=createGame({controls,pref:settings,sound(){},finish(){},onPause(){},hunt:{ally:()=>partner,pump(){}}})
  const m=yard.mission,p=yard.hero
+ // A stack of capped logs can touch at every joint and still leave gaps.
+ // Count stems whose triangles connect below ground all the way to the crown.
+ const yews=yard.scene.getObjectByName('Blackthorn yews')
+ assert(yews.material.normalMap.userData.path.endsWith('/yew-n.webp'))
+ const bark=yews.geometry,verts=bark.attributes.position
+ for(const attr of Object.values(bark.attributes))assert(attr.array.every(Number.isFinite))
+ const parent=Int32Array.from({length:verts.count},(_,i)=>i)
+ function root(i){
+  while(i!==parent[i])i=parent[i]=parent[parent[i]]
+  return i
+ }
+ const ix=bark.index.array
+ for(let i=0;i<ix.length;i+=3){
+  const a=root(ix[i])
+  parent[root(ix[i+1])]=a
+  parent[root(ix[i+2])]=a
+ }
+ const bases=new Set(),crowns=new Set()
+ for(let i=0;i<verts.count;i++){
+  if(verts.getY(i)<0)bases.add(root(i))
+  if(verts.getY(i)>5.5)crowns.add(root(i))
+ }
+ assert.equal([...bases].filter(i=>crowns.has(i)).length,20)
+ console.log('All 8 cemetery trunks and 12 perimeter trees have continuous bark')
  let mud
  yard.scene.traverse(o=>{if(o.material?.bumpMap?.isDataTexture) mud=o.material})
  assert(mud&&mud.map!==mud.bumpMap&&mud.roughnessMap===mud.bumpMap)

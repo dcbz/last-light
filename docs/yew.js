@@ -1,3 +1,4 @@
+import {barkGeometry} from './bark.js'
 import * as T from './three.js'
 import {V,PI,mesh,box,oval,cyl,line,glow,lit,std,tex,prop} from './scene.js'
 import {handheld} from './touch.js'
@@ -12,33 +13,7 @@ export function yew({env,fx,rock,stone,brass,iron,colliders,lights}){
  let seed=431
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
  const between=(a,b)=>a+random()*(b-a)
- const positions=[],uv=[],indices=[],seams=[]
- // Parallel transport keeps deep longitudinal flutes from twisting around
- // tight bends. Weld the normals at the texture seam on each ring.
- function limb(points,radii,sides,resolution){
-  const curve=new T.CatmullRomCurve3(points)
-  const count=(points.length-1)*resolution,frames=curve.computeFrenetFrames(count,false)
-  const length=curve.getLength(),phase=random()*tau,start=positions.length/3
-  const repeat=Math.max(1,Math.round(tau*radii[0]/1.23))
-  const w=sides+1
-  for(let i=0;i<=count;i++){
-   const t=i/count,p=curve.getPointAt(t),u=curve.getUtoTmapping(t)*(points.length-1)
-   const j=Math.min(points.length-2,Math.floor(u)),radius=T.MathUtils.lerp(radii[j],radii[j+1],u-j)
-   seams.push([start+i*w,start+i*w+sides])
-   for(let k=0;k<=sides;k++){
-    const a=tau*k/sides,angle=a+.35*Math.sin(t*4+phase)+.35*t
-    const ridge=1+.102*Math.cos(angle*5+phase)+.064*Math.cos(angle*9+2*t)+.061*Math.sin(a*3+t*8)
-    const d=frames.normals[i].clone().multiplyScalar(Math.cos(a)).addScaledVector(frames.binormals[i],Math.sin(a))
-    const q=p.clone().addScaledVector(d,ridge*radius)
-    positions.push(q.x+x,q.y,q.z+z)
-    uv.push(k/sides*repeat+phase,t*length/1.62+phase)
-    if(i&&k){
-     const b=start+i*w+k
-     indices.push(b-w-1,b-w,b,b-w-1,b,b-1)
-    }
-   }
-  }
- }
+ const {limb,build}=barkGeometry(random,x,z)
  const crown=[
   [0,1.18,0,.87],[-.04,1.58,-.02,.67],[.12,2.14,.06,.51],[.04,2.64,.09,.49],
   [-.24,3.18,.09,.46],[-.39,3.75,-.19,.37],[-.27,4.26,-.29,.34],[.05,4.83,-.32,.305],
@@ -86,16 +61,7 @@ export function yew({env,fx,rock,stone,brass,iron,colliders,lights}){
    fork(p,dir,r*(j===2?.54:.38),handheld?2:3)
   }
  }
- const tree=new T.BufferGeometry()
- tree.setAttribute('position',new T.Float32BufferAttribute(positions,3))
- tree.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- tree.setIndex(indices);tree.computeVertexNormals()
- const n=tree.attributes.normal,blend=new V(),other=new V()
- for(const [i,j] of seams){
-  blend.fromBufferAttribute(n,i).add(other.fromBufferAttribute(n,j)).normalize()
-  n.setXYZ(i,blend.x,blend.y,blend.z);n.setXYZ(j,blend.x,blend.y,blend.z)
- }
- mesh(env,tree,bark)
+ mesh(env,build(),bark)
  colliders.push({x,z,w:.53,d:.57,h:3.2,kind:'trunk'})
  for(let i=4;i<14;i+=2){
   const [a,y,b,r]=crown[i]
