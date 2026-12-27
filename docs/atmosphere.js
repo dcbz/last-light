@@ -153,6 +153,15 @@ export const air=`
   float billow=texture2D(mist,uv).r;
   float wisps=texture2D(mist,uv*2.7+vec2(-.011*time,0.)+billow*.14).r;
   float fog=smoothstep(.21,.84,.68*billow+.32*wisps);
+  // Integrate muzzle light through a small volume clipped to the wall.
+  if(flare.w>0.){
+   vec3 offset=flare.xyz-eye;
+   float t=dot(dir,offset);
+   vec3 lateral=offset-dir*t;
+   float chord=sqrt(max(0.,.0784-dot(lateral,lateral)));
+   float path=max(0.,min(len,t+chord)-max(0.,t-chord));
+   c+=vec3(1.,.41,.126)*flare.w*path*path*path*(.45+.67*fog);
+  }
   if(scatter)c+=lampHaze(eye,dir,len)*(.58+.82*fog);
   if(cemetery){
    // Keep the moving ground fog close to each landing and the stair grade.

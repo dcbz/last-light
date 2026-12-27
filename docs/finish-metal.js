@@ -29,9 +29,15 @@ function wearMap(){
  return t
 }
 const wear=wearMap()
-export function finish(m){
- m.map=tex('pitted.webp');m.roughnessMap=tex('pitted-r.webp',false)
- m.color.multiplyScalar(5.35)
+export function finish(m,kind='steel'){
+ const base='arm-'+kind
+ m.map=tex(base+'.webp')
+ m.normalMap=tex(base+'-n.webp',false)
+ m.normalScale.setScalar(kind==='rubber'?.72:1)
+ m.aoMap=m.metalnessMap=m.roughnessMap=tex(base+'-orm.webp',false)
+ m.metalness=m.roughness=1
+ m.color.multiplyScalar(kind==='steel'?2.05:1.55)
+ if(kind==='rubber'||kind==='polymer')return m
  m.onBeforeCompile=shader=>{
   shader.uniforms.worn={value:wear}
   const vary='varying vec3 surfaceP, surfaceN;\n'
@@ -46,15 +52,18 @@ export function finish(m){
     vec3 marks=texture2D(worn,st*4.43).rgb;
     float chamfer=1.-max(axis.x,max(axis.y,axis.z));
     float nick=smoothstep(.05,.29,chamfer)*smoothstep(.35,.81,marks.b);
-    float cut=clamp(marks.g*.44+nick*.15,0.,1.);
-    diffuseColor.rgb*=.68+.58*marks.r;
+    float cut=clamp(marks.g*.22+nick*.15,0.,1.);
+    diffuseColor.rgb*=.83+.32*marks.r;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.2,.21),cut*.24);`)
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-    roughnessFactor=clamp(.21+.49*roughnessFactor+.19*marks.r-.23*cut,.19,.8);`)
+    roughnessFactor=clamp(roughnessFactor+.13*(marks.r-.5)-.22*cut,.17,.86);`)
    .replace('#include <opaque_fragment>',`// Cool skylight on grazing faces. Follow the actual light level in the crypt.
     float grazing=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
     float skylight=smoothstep(.003,.09,dot(outgoingLight,vec3(.27,.62,.11)));
-    outgoingLight+=vec3(.092,.145,.217)*skylight*(grazing+.054*cut);
+    vec3 R=reflect(-normalize(vViewPosition),normal);
+    float strip=smoothstep(.56,.96,abs(dot(R,vec3(.58,.75,.31))));
+    outgoingLight+=skylight*(vec3(.092,.145,.217)*(grazing+.054*cut)
+      +metalnessFactor*mix(vec3(.029,.036,.052),vec3(.17,.21,.26),strip*strip)*(1.-roughnessFactor));
     #include <opaque_fragment>`)
  }
  return m

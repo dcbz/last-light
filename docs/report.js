@@ -130,6 +130,13 @@ export function makeSoundBank(ac,mix,noise){
   }
   // Keep the wave type in the sixth argument, even with no delay.
   const hiss=(f,to,d,v,delay=0)=>tone(f,to,d,v,delay,'noise')
+  if(type==='brass'||type==='hull'){
+   const metal=type==='brass'
+   hiss(metal?7400:4100,900,.061,metal?.065:.106)
+   tone(metal?3460:1380,metal?3290:1090,.115,.044)
+   tone(metal?5240:2170,metal?4970:2020,.08,.026,.003)
+   return
+  }
   if(type==='bite'){
    tone(90,33,.23,.29);tone(77,29,.25,.18,.16)
    hiss(3400,320,.29,.34);hiss(440,158,.38,.48,.08)

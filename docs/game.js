@@ -23,7 +23,8 @@ import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
 import {entryYaw as vaultYaw,greatAisle} from './abbessberg.js'
 import {readMirror} from './coop-hunt.js'
-import {handling,effects} from './handling.js'
+import {effects} from './ballistics.js'
+import {handling} from './handling.js'
 import {film} from './film.js'
 import * as T from './three.js'
 import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight,setPanel} from './scene.js'
@@ -113,7 +114,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  let front=new T.DirectionalLight(0xcbd7f3,2.4);front.position.set(3,1,4);rig.add(front)
  const blast=new T.PointLight(0xffae55,0,6),highlight=new T.PointLight(0xff932a,0,4)
  scene.add(blast);rig.add(highlight);highlight.position.set(.16,-.15,-1)
- const weaponMotion=handling(),fx=effects(scene,rig,touch)
+ const weaponMotion=handling(),fx=effects(scene,touch,colliders,sound)
  const inverseEye=new T.Quaternion(),weaponLight=new T.DirectionalLight(0xffdfb1,2.45)
  weaponLight.position.set(-3,1,1);rig.add(weaponLight)
  const hero=cam.position,ray=new T.Ray(),aimDir=new V(),pt=new V(),hitBox=new T.Box3()
@@ -401,14 +402,40 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  for(let i=-1;i<=1;i++)cyl(spikes,oak,i*.105,.23,0,.003,.05,.35)
  traps.push({g,spikes,active:false})
  }
- const puff=new T.IcosahedronGeometry(1),colors=[0xffaf3a,0x8a1209,0x7deaff,0xff6c14,0x3a2921].map(lit)
+ const puff=new T.IcosahedronGeometry(1),colors=[0xffaf3a,0x8a1209,0x7deaff,0xff6c14,0x643823,0xb6ada3].map(lit)
+ colors[0].color.multiplyScalar(3.7)
  for(let i=0;i<(touch?78:210);i++){let o=mesh(scene,puff,colors[0]);o.visible=false;particles.push({o,v:new V(),life:0})}
- const trails=[]
- for(let i=0;i<5;i++){let m=new T.LineBasicMaterial({color:0xffcf88,transparent:true,opacity:.6,depthWrite:false,blending:T.AdditiveBlending});let geo=new T.BufferGeometry().setFromPoints([new V(),new V()]);let o=new T.Line(geo,m);o.frustumCulled=false;o.visible=false;scene.add(o);trails.push({o,ttl:0})}
+ rig.userData.flare=fx.flare
+ const barrel=rig.userData.barrel=new T.Vector3()
+ const port=new V(),crown=new V(),heat=catalog.map(()=>0)
+ let spent=0
+ // The view model has its own field of view. Transfer its projected point
+ // into the world lens before releasing smoke, tracers or brass.
+ function gunPoint(out,local=out){
+  if(out!==local)out.copy(local)
+  arsenal[weaponId].g.localToWorld(out)
+  if(!vr){
+   const ratio=view.projectionMatrix.elements[5]/cam.projectionMatrix.elements[5]
+   out.x*=ratio;out.y*=ratio
+   out.multiplyScalar(.61).applyQuaternion(cam.quaternion).add(hero)
+  }
+  return out
+ }
+ function ejectDrum(){
+  const mag=arsenal[3].magazine
+  while(spent>0){
+   port.copy(arsenal[3].cases[--spent].position).applyQuaternion(mag.quaternion).add(mag.position)
+   fx.eject(gunPoint(port),vr?.rayRotation||cam.quaternion,3)
+  }
+ }
+ const vertical=new V(0,1,0)
  let pIdx=0
  function burst(p,kind,n=16,strength=1){
  for(let i=0;i<n;i++){let a=particles[pIdx++%particles.length];a.o.visible=true;a.o.position.copy(p);a.o.material=colors[kind===3&&i%2?0:kind];a.life=a.max=rand(.17,.74)
- a.size=kind===1?rand(.004,.017):rand(.007,.032);a.o.scale.setScalar(a.size);a.v.set(rand(-1,1),rand(.1,2.4),rand(-1,1)).multiplyScalar(strength);a.gravity=kind===3?-1.8:7}
+ a.size=kind===1?rand(.004,.017):rand(.007,.032);a.o.scale.setScalar(a.size);a.v.set(rand(-1,1),rand(.1,2.4),rand(-1,1)).multiplyScalar(strength);a.gravity=kind===3?-1.8:7
+ a.kind=kind
+ if(kind===0)a.o.quaternion.setFromUnitVectors(vertical,a.v.clone().normalize())
+ }
  }
  // Each guard can leave one seal. Pickups and the cache reward are
  // shared objectives. Only the host decides which seals have been taken.
@@ -529,7 +556,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(configureRoutes(load.contract?.seed))for(let i=0;i<total;i++)walkable[i]=+open(cx(i),cz(i),.32)
  breaches.length=0;sun.clear();shade.set(walkable);cell=-1;revision++
  for(let a of traps){a.g.visible=a.active=false;a.spikes.visible=!!loadout.trap}
- for(let t of trails)t.o.visible=false;for(let a of particles){a.life=0;a.o.visible=false}
+ spent=0;heat.fill(0);barrel.z=0;for(let a of particles){a.life=0;a.o.visible=false}
  for(let [x,z] of placed)trapAt(x,z)
 
  const contract=load.contract||rollContract(mission.state.required?mission.state:null,Math.random,builtAs,huntlink?1:0)
@@ -564,7 +591,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }catch(e){vr=null;throw e}
  }
  function swap(){change(weaponId===loadout.primary?loadout.secondary:loadout.primary)}
- function change(n){if(n===weaponId||gameOver||stab||n!==loadout.primary&&n!==loadout.secondary)return;weaponId=n;reload=0;swapTime=.36*(1-(bonuses.swap||0)/100);fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
+ function change(n){if(n===weaponId||gameOver||stab||n!==loadout.primary&&n!==loadout.secondary)return;weaponId=n;muzzle=0;reload=0;swapTime=.36*(1-(bonuses.swap||0)/100);fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
  function reloadNow(){
  if(vr)return
  let id=weaponId;if(stab||reload>0||ammo[id]===guns[id].cap||!reserve[id]||gameOver)return
@@ -659,10 +686,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   aimDir.add(new V(r*Math.cos(angle),r*Math.sin(angle),0).applyQuaternion(orientation)).normalize()
  }
  ray.set(origin,aimDir)
- let best=60,target=null,part=null,zone=null,bone=null,wood=false,normal=new V(0,1,0)
- function test(x,y,z,w,h,d,e){
+ let best=60,target=null,part=null,zone=null,bone=null,surface='stone',normal=new V(0,1,0)
+ function test(x,y,z,w,h,d,e,kind){
  hitBox.min.set(x-w,y-h,z-d);hitBox.max.set(x+w,y+h,z+d)
- if(ray.intersectBox(hitBox,pt)){let l=origin.distanceTo(pt);if(l<best){best=l;target=e;part=null;wood=h<.6&&w>1
+ if(ray.intersectBox(hitBox,pt)){let l=origin.distanceTo(pt);if(l<best){best=l;target=e;part=null;surface=kind==='fence'||kind==='niches'?'iron':
+   kind==='bench'||kind==='crate'||kind==='pew'||kind==='confessional'?'wood':'stone'
  const u=Math.abs((pt.x-x)/w),v=Math.abs((pt.y-y)/h),q=Math.abs((pt.z-z)/d)
  normal.set(0,0,0)
  if(u>v&&u>q)normal.x=Math.sign(pt.x-x)
@@ -671,9 +699,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  for(let i=0;i<colliders.length;i++){
   const c=colliders[i],low=c.low??c.base??0
-  if(!c.sections)test(c.x,(c.h+low)*.5,c.z,c.w,(c.h-low)*.5,c.d,null)
+  if(!c.sections)test(c.x,(c.h+low)*.5,c.z,c.w,(c.h-low)*.5,c.d,null,c.kind)
   else if(hitSolid(ray,backing[i].box,pt,columnNormal)&&origin.distanceTo(pt)<best){
-   best=origin.distanceTo(pt);target=part=null;normal.copy(columnNormal);wood=false
+   best=origin.distanceTo(pt);target=part=null;normal.copy(columnNormal);surface='stone'
   }
  }
  const b=mission.bell
@@ -700,7 +728,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  for(const [k,low,high] of [['x',-10,55],['z',-37,15.5],['y',builtAs==='graveyard'?-5:-4.5,14]]){
  let t=((aimDir[k]>0?high:low)-origin[k])/aimDir[k]
- if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);wood=false}
+ if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);surface='stone'}
  }
  // Intersect the stepped floor on each flight and the level landings.
  // Aiming down must not leave a shot or a long trail below the paving.
@@ -711,14 +739,14 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(t<=0||t>=best)continue
    ray.at(t,pt)
    if(floorY(pt.x,pt.z)!==y)continue
-   best=t;target=part=null;normal.set(0,1,0);wood=false
+   best=t;target=part=null;normal.set(0,1,0);surface='stone'
   }
   if(builtAs==='graveyard'){
    const t=(origin.y-(origin.z+7)*.5)/(.5*aimDir.z-aimDir.y)
    if(t>0&&t<best){
     ray.at(t,pt)
     if(inside(pt.x,pt.z)&&annex(pt.x,pt.z)){
-     best=t;target=part=null;normal.set(0,1,-.5).normalize();wood=false
+     best=t;target=part=null;normal.set(0,1,-.5).normalize();surface='stone'
     }
    }
   }else for(const [slope,start,low,minZ,maxZ] of [[.525,19,0,9.3,13.7],[.45,18,-4.5,-34,-30]]){
@@ -726,12 +754,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(!(t>0&&t<best))continue
    ray.at(t,pt)
    if(pt.z<minZ||pt.z>maxZ||Math.abs(pt.y-floorY(pt.x,pt.z))>.001)continue
-   best=t;target=part=null;normal.set(-slope,1,0).normalize();wood=false
+   best=t;target=part=null;normal.set(-slope,1,0).normalize();surface='stone'
   }
  }
  const runner=horde.trace(ray,best)
  if(runner){target=runner.target;best=runner.best;zone=runner.zone;part=null}
- return {target,part,zone,bone,normal,wood,point:ray.at(best,new V())}
+ return {target,part,zone,bone,normal,surface,point:ray.at(best,new V())}
  }
  function wound(e,amount,stun){
   if(e.hp<=0||e.ward||e.state==='down')return
@@ -825,7 +853,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  fireWait=guns[weaponId].delay+(held?Math.max(-.032,fireWait):0)
  // A wide shotgun ignition burns a moment longer than a rifle; a can
  // holds the fireball but glows through the baffles a touch longer.
- muzzle=muzzleMax=bow?0:suppressed?.03:pump?.05:.038
+ muzzle=muzzleMax=bow?0:suppressed?.044:pump?.083:weaponId===4?.048:.066
  muzzleSide=suppressed
  sound(bow?'bow':pump?'shotgun':suppressed?'quietShot':weaponId===3?'revolver':weaponId===4?'smg':'shot')
  if(!bow){
@@ -835,16 +863,16 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(!vr)cam.rotation.set(clamp(pitch+weaponMotion.lift,-1.557,1.557),yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
  const traits=bonuses.weapons?.[weaponId]||{}
  let hit=false,head=false,finishHit=false,impact,reactions=0,drawn=false
+ gunPoint(crown,arsenal[weaponId].flash.position)
  const count=buckshot()?10:1
  for(let pellet=0;pellet<count;pellet++){
- const {target:e,part,point,normal,wood,zone,bone}=aimHit(shotSpread(pellet>0))
- let trace=trails.find(t=>!t.o.visible)
- if(trace){
- let a=vr?.origin||new V(.085*(1-ads),-.16+.039*ads,-1.22).applyQuaternion(cam.quaternion).add(hero)
- let attr=trace.o.geometry.attributes.position;attr.setXYZ(0,a.x,a.y,a.z);attr.setXYZ(1,point.x,point.y,point.z);attr.needsUpdate=true
- trace.o.visible=true;trace.ttl=bow?.114:.058;trace.o.material.color.setHex(bow?0xffebc5:0xffb14a)
+ const {target:e,part,point,normal,surface,zone,bone}=aimHit(shotSpread(pellet>0))
+ if(pellet<5)fx.trail(crown,point,bow)
+ if(e===mission){
+  if(!pellet){fx.mark(point,normal,'iron');burst(point,0,8,2)}
+  if(!huntlink?.replica)mission.ring()
+  continue
  }
- if(e===mission){if(!huntlink?.replica)mission.ring();continue}
  if(e?.seal){if(!huntlink?.replica)mission.shatter(e);hit=true;continue}
  if(e){
   if(e.state==='down')continue
@@ -882,7 +910,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   burst(point,1,pump?3:12,1.6)
  }else if(part)breach(part)
  else if(pellet<4){
-  fx.mark(point,normal,wood);burst(point,wood?4:0,pump?3:wood?11:6,1.65)
+  const wood=surface==='wood',iron=surface==='iron'
+  fx.mark(point,normal,surface)
+  burst(point,wood?4:iron?0:5,pump?3:wood?11:6,iron?2.9:1.4)
   impact=wood?'timber':'impact'
  }
  }
@@ -900,8 +930,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  weaponMotion.impulse(bow,ads,pump,gun.recoil)
  if(pump)arsenal[2].pump=.51
  if(!bow){
-  if(!vr&&weaponId!==3)fx.eject(ads)
-  const crown=vr?.origin||new V(.103*(1-ads),-.125,-1.17).applyQuaternion(cam.quaternion).add(hero)
+  if(weaponId===3)spent=Math.min(6,spent+1)
+  else if(!pump)fx.eject(gunPoint(port.set(.078,.014,-.35)),vr?.rayRotation||cam.quaternion,weaponId)
+  heat[weaponId]=Math.min(1,heat[weaponId]+(pump?.6:.35))
   fx.smoke(crown,suppressed?.44:.31,suppressed?0xcac7c1:0xc4c1b8,suppressed?.38:.26)
   arsenal[weaponId].flashRoll()
   // Unburnt powder leaves the crown alight; a can traps it and vents gas instead.
@@ -1144,6 +1175,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(input.load&&!swapTime&&!push.busy){
    const i=weaponId,n=transferCount(i,ammo[i],reserve[i],guns[i].cap)
    if(n){
+    if(i===3)ejectDrum()
     ammo[i]+=n;reserve[i]-=n
     fireWait=Math.max(fireWait,.14*(1-((bonuses.reload||0)+(gear.left?bonuses.surge||0:0)+(aiming?bonuses.steady||0:0))/100))
     sound(i===1?'nock':'reload');say('Loaded  ·  '+ammo[i]+' / '+reserve[i],.65)
@@ -1239,7 +1271,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(held)fire()
  const worldDt=victim?dt*.24:dt
  focusTime-=worldDt;water.tick(worldDt,monsters,hunters.swarmCenter,horde.crowd)
- arsenal[2].pump=Math.max(0,arsenal[2].pump-dt)
+ const pumping=arsenal[2].pump
+ arsenal[2].pump=Math.max(0,pumping-dt)
+ if(weaponId===2&&pumping>.34&&arsenal[2].pump<=.34)
+  fx.eject(gunPoint(port.set(.084,.012,-.31)),vr?.rayRotation||cam.quaternion,2)
  if(!gameOver){
   gear.tick(worldDt);hunters.update(worldDt);updateSeals();mission.tick(worldDt,stats.time);stats.rites=mission.state.count
   if(!huntlink?.replica&&mission.atExit()&&!victim&&!grip.enemy){
@@ -1257,11 +1292,16 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  danger=null;for(let e of monsters)if(e!==victim)tickEnemy(e,worldDt)
  if(!victim)renderCam=struggleTick(dt)
  if(vr)renderCam=cam
- for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);a.o.scale.setScalar(Math.max(.001,a.size*a.life/a.max));if(a.life<=0||a.o.position.y<floorY(a.o.position.x,a.o.position.z)){a.o.visible=false;a.life=0}}
+ for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);const size=Math.max(.001,a.size*a.life/a.max)
+  if(a.kind===0)a.o.scale.set(size*.25,size*2.5,size*.25)
+  else if(a.kind===4){a.o.scale.set(size*.37,size*2.2,size*.42);a.o.rotation.x+=dt*17}
+  else a.o.scale.setScalar(size)
+  if(a.life<=0||a.o.position.y<floorY(a.o.position.x,a.o.position.z)){a.o.visible=false;a.life=0}}
  const progress=reload>0?1-reload/reloadLength:0
  const narrow=touch?clamp(cam.aspect,.57,1):1
  for(const [i,item] of arsenal.entries()){
   item.feed=Math.max(0,item.feed-dt);item.rounds=ammo[i]
+  heat[i]*=Math.exp(-dt*2.35)
   if(vr){
    item.cycle(0,i===weaponId?weaponMotion.kick:0,ammo[i]>0)
    if(i===weaponId){
@@ -1269,7 +1309,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     item.flash.visible=muzzle>0&&i!==1
     if(muzzle>0)item.flashLife(Math.max(0,muzzle/muzzleMax),muzzleSide)
     item.dot.visible=item.halo.visible=item.glint.visible=i!==2
-    item.magazine.visible=input.held!=='ammo'
+    item.magazine.visible=input.held!=='ammo'&&!(i===0&&item.g.getObjectByName('Alternate').visible)
    }
    continue
   }
@@ -1285,18 +1325,29 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
   item.arms(push.pose(item,view.aspect))
  }
+ if(weaponId===3&&spent&&progress>.385)ejectDrum()
  fx.update(dt);blood.update(dt)
  for(const e of monsters)if(e.g.visible)e.ash.track()
  blast.position.copy(renderCam.position).addScaledVector(renderCam.getWorldDirection(pt),muzzle?.74:.05)
- if(vr&&muzzle)arsenal[weaponId].flash.getWorldPosition(blast.position)
+ const muzzlePoint=arsenal[weaponId].flash.position
+ if(muzzle)gunPoint(blast.position,muzzlePoint)
+ barrel.z=0
+ if(!vr&&arsenal[weaponId].g.visible){
+  highlight.position.copy(muzzlePoint)
+  arsenal[weaponId].g.localToWorld(highlight.position)
+  barrel.copy(highlight.position).project(view)
+  barrel.set(.5+.5*barrel.x,.5+.5*barrel.y,pref.motion?heat[weaponId]:0)
+  highlight.position.z+=.13
+ }
  const hot=muzzle>0?Math.min(1,muzzle/muzzleMax):0
+ fx.flare.set(blast.position.x,blast.position.y,blast.position.z,hot*(muzzleSide?.13:1))
  blast.color.setHex(victim&&victim.hp<=0?0xff9c5b:muzzle?hot>.7?0xffd9a4:0xff8d3e:0xc6d4ed)
  // Ignition is white-hot for the first frames, then cools to orange embers.
  blast.intensity=victim?1.78:muzzle?hot**(muzzleSide?1.1:1.75)*(muzzleSide?7:25):0
- highlight.intensity=muzzle?hot**1.4*(muzzleSide?1:1.5):0
+ highlight.color.copy(blast.color)
+ highlight.intensity=muzzle?hot**1.4*(muzzleSide?.21:1.08):0
  weaponLight.intensity=1.75+Math.max(0,Math.cos(yaw))*.91
  weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
- for(let t of trails)if(t.o.visible){t.ttl-=dt;t.o.visible=t.ttl>0;t.o.material.opacity=clamp(t.ttl*5,0,.63)}
  const dark=animate(stats.time,mission.state.escape&&!stats.level,dt,renderCam.position,monsters)
  const flash=weather(renderer,stats.time,renderCam.position,!vr&&pref.lightning!==false,sound)
  if(firelight.warm>.13&&(crackle-=dt)<=0){

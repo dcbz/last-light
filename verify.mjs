@@ -104,7 +104,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
+for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','brass','hull','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -361,7 +361,7 @@ for(const rate of [30,60,120]){
  assert(motion.lift>.06&&motion.cone(0,0)>base*2)
  assert(motion.cone(1,0)<motion.cone(0,0)*.12)
  for(let frame=0;frame<rate;frame++)motion.tick(1/rate,false,false,0)
- assert(Math.abs(motion.lift)<.0001&&Math.abs(motion.drift)<.0001)
+ assert(Math.abs(motion.lift)<.0001&&Math.abs(motion.drift)<.0001&&motion.kick<.0001)
 }
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
@@ -486,6 +486,58 @@ if(!mobile){
  }
  console.log('Complete stocks, fixed lengths, muzzle alignment and shove recovery passed')
 }
+// These effects use the same world space and clocks as a live hunt.
+{
+ const {Scene,Quaternion}=await import('./docs/three.js')
+ const {effects}=await import('./docs/ballistics.js')
+ const world=new Scene(),contacts=[]
+ const fx=effects(world,mobile,[],(type,p)=>contacts.push([type,p.clone()]))
+ const start=new V(0,1.6,5)
+ for(const id of [0,2])fx.eject(start,new Quaternion(),id)
+ fx.trail(start,new V(0,1.2,-3),false)
+ for(const type of ['wood','stone','iron'])fx.mark(start,new V(0,0,1),type)
+ fx.update(.016)
+ const casings=world.children.filter(o=>o.name==='Spent case'&&o.visible)
+ assert.equal(casings.length,2)
+ assert(casings.every(o=>o.position.x>0&&o.rotation.x>0))
+ assert.equal(new Set(world.children.filter(o=>o.visible&&o.material?.map).map(o=>o.material.map)).size,3)
+ for(let i=0;i<90;i++)fx.update(1/60)
+ assert.deepEqual(contacts.map(([t])=>t).sort(),['brass','hull'])
+ assert(contacts.every(([,p])=>p.y>0&&p.y<.015))
+ assert.equal(world.children.filter(o=>o.visible).length,5)
+ fx.reset()
+ assert(!world.children.some(o=>o.visible))
+ const drum=g.arsenal[3]
+ drum.rounds=4;drum.cycle(0,0,true)
+ const home=drum.magazine.position.clone()
+ assert(home.z>-.29&&home.z<-.22&&home.x===0)
+ drum.cycle(.42,0,true)
+ assert(drum.magazine.position.x<-.125&&drum.cases.filter(o=>o.visible).length===4)
+ drum.cycle(.56,0,true)
+ assert(drum.cases.every(o=>o.visible))
+ drum.cycle(1,0,true)
+ assert(drum.magazine.position.distanceTo(home)<1e-6)
+ const maps=new Set()
+ for(const item of g.arsenal){
+  item.g.traverse(o=>{
+   const m=o.material
+   if(m?.map?.userData.path?.includes('/arm-')){
+    assert(m.normalMap&&m.metalnessMap&&m.metalnessMap===m.roughnessMap)
+    maps.add(m.map)
+   }
+  })
+  if(item.bow)continue
+  item.flashRoll();item.flashLife(1,false)
+  const cards=item.flash.children.filter(o=>o.material?.uniforms?.gas)
+  assert.equal(cards.length,3)
+  item.flashLife(.5,false)
+  assert(cards.every(o=>o.material.uniforms.phase.value===3.5))
+  item.flashLife(.5,true)
+  assert.equal(cards.filter(o=>o.visible).length,1)
+ }
+ assert.equal(maps.size,4)
+ console.log('Baked weapon maps, flash frames, cylinder travel, hull and brass contact, decals and cleanup passed')
+}
 // Mobile uses cached sunlight, but opaque vampire meshes must still
 // participate in the lightning depth pass. Exclude the contact decal.
 for(const e of g.monsters){
@@ -573,7 +625,10 @@ g.start([0,13],0,[[0,5],[7,-10]]);assert.equal(g.params().trapCount,1);g.deploy(
  assert.equal(g.params().reserve[3],71)
  assert.match(elements['#gun'].textContent,/FAN REVOLVER$/)
  g.fire();run(.23);g.fire();assert.equal(g.params().ammo[3],4)
+ const ejected=()=>g.scene.children.filter(o=>o.name==='Spent case'&&o.visible)
+ assert.equal(ejected().length,0)
  g.change(4);run(.45);g.fire();assert.equal(g.params().ammo[4],35)
+ assert.equal(ejected().length,1)
  g.damage(g.monsters[3],30)
  const hp=g.params().hp
  for(const e of g.monsters.slice(0,3)){

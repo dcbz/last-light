@@ -217,7 +217,7 @@ export function cathedral(scene){
   mounts.push(new T.Box3().setFromObject(o))
   return o
  }
- function obstacle(x,z,w,d,h){colliders.push({x,z,w:w/2,d:d/2,h})}
+ function obstacle(x,z,w,d,h,kind){colliders.push({x,z,w:w/2,d:d/2,h,kind})}
  block(floor,0,-.13,0,21,.25,31)
  for(let s of [-1,1]){
  if(s<0){support(stone,-10.4,8.65,0,.8,10.7,30);support(rock,-10.4,.29,0,.8,.58,30)}
@@ -306,7 +306,7 @@ export function cathedral(scene){
  }
  for(let z of [-7.5,-2.5,2.5,7.5]){
  const pewStart=env.children.length
- let x=s*2.18;obstacle(x,z,2.28,.79,1)
+ let x=s*2.18;obstacle(x,z,2.28,.79,1,'pew')
  block(wood,x,.48,z,2.24,.14,.75);block(wood,x,.74,z+.34,2.24,.54,.12).rotation.x=.12
  block(wood,x,1.02,z+.38,2.34,.08,.17)
  block(wood,x,.46,z+.421,2.16,.055,.064)

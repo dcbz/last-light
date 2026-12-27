@@ -1,10 +1,19 @@
+import {ignition} from './powder.js'
 import {finish,stamp} from './finish-metal.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import * as T from './three.js'
-import {group,mesh,box,oval,cyl,line,std,lit,compact,pool,glow,tex,PI,rand} from './scene.js'
+import {group,mesh,box,oval,cyl,line,std,lit,compact,pool,glow,tex,PI} from './scene.js'
 const black=std(0x17181b,.42,.52),gunmetal=std(0x383b3c,.61,.4),steel=std(0x686962,.68,.32),brass=std(0xb0955a,.6,.33),brown=std(0x532d1c,.03,.62),gloves=std(0x282322),sleeve=std(0x292927),red=lit(0xff4315),ink=std(0x09090b)
-function tube(p,m,x,y,z,r,l,n=16){let o=cyl(p,m,x,y,z,r,r,l,n);o.rotation.x=PI/2;return o}
-function screw(p,x,y,z,r=.004){tube(p,steel,x,y,z,r,.004,8);box(p,ink,x,y,z+.0025,r*1.5,r*.32,.001).rotation.z=.55}
+function tube(p,m,x,y,z,r,l,n=24){let o=cyl(p,m,x,y,z,r,r,l,n);o.rotation.x=PI/2;return o}
+// Annular seat, tapered head and recessed six-flat drive.
+function screw(p,x,y,z,r=.004,side=0){
+ const seat=group(p,x,y,z)
+ seat.rotation.y=side*PI/2
+ tube(seat,ink,0,0,0,r*1.2,.0015)
+ cyl(seat,steel,0,0,.001,r*.83,r,.0026,24).rotation.x=PI/2
+ mesh(seat,new T.RingGeometry(r*.52,r*.79,24),alloy,0,0,.00236)
+ tube(seat,ink,0,0,.0024,r*.47,.00035,6).rotation.z=x*42+z*3
+}
 // Recess the bore behind a turned crown so the front of each barrel reads
 // correctly when the weapon is turned around on the bench.
 function crown(p,y,z,outer,bore){
@@ -20,16 +29,17 @@ function crown(p,y,z,outer,bore){
 }
 // Machined reflex sight with a recessed, coated lens and a ribbed turret.
 function bevel(p,m,x,y,z,w,h,d,r=.002){
- return mesh(p,new RoundedBoxGeometry(w,h,d,1,r),m,x,y,z)
+ return mesh(p,new RoundedBoxGeometry(w,h,d,r>=.009?3:r>=.005?2:1,r),m,x,y,z)
 }
 const alloy=std(0x60656a,.5,.36),rubber=std(0x191b1b,.065,.77),trim=std(0xa7997e,.68,.36)
-for(const m of [alloy,steel,gunmetal,black,trim])finish(m)
-const walnut=std(0x714129,.06,.46),parkerized=finish(std(0x313740,.54,.49))
+for(const m of [alloy,steel,gunmetal,trim,brass])finish(m)
+finish(black,'polymer');finish(rubber,'rubber')
+const walnut=std(0x714129,.06,.46),parkerized=finish(std(0x313740),'enamel')
 // Module-level gun metals outlive every hunt: teardown skips flagged materials.
 for(const m of [black,gunmetal,steel,brass,brown,gloves,sleeve,red,ink,alloy,rubber,trim,walnut,parkerized])m.userData.shared=1
 walnut.map=tex('wood_table_001.jpg');walnut.color.multiplyScalar(3.2)
 walnut.normalMap=tex('wood_table_001-n.jpg',false);walnut.normalScale.set(.42,.42)
-rubber.normalMap=tex('weave-n.webp',false);rubber.normalScale.set(.25,.25)
+
 function optic(p){
  const y=.142
  const ring=(r,b,z,m)=>{
@@ -160,17 +170,23 @@ export function jacket(parent,left){
 function forearm(parent,x,y,z,left){
  const arm=jacket(parent,left),side=left?-1:1
  arm.position.set(x,y,z)
- const rest=new T.Vector3(side*.2,-.21,.36).normalize()
- arm.quaternion.setFromUnitVectors(along,rest)
- const aim=new T.Vector3(side*.36,-.56,.74).normalize(),toward=new T.Vector3()
+ // Solve shoulder–elbow–wrist in view space after recoil, reload and
+ // shove. Grip sockets are the fixed endpoints, including on the pump.
+ const shoulder=new T.Vector3(.245*side,-.245,.085)
+ const wrist=new T.Vector3(),axis=new T.Vector3(),pole=new T.Vector3()
+ const fore=.528,upper=.455
  function follow(amount){
-  dir.copy(rest)
-  if(amount>0){
-   counter.copy(parent.quaternion)
-   if(left)counter.premultiply(parent.parent.quaternion)
-   counter.invert()
-   dir.lerp(toward.copy(aim).applyQuaternion(counter),amount).normalize()
-  }
+  parent.updateWorldMatrix(true,false)
+  wrist.copy(arm.position).applyMatrix4(parent.matrixWorld)
+  axis.subVectors(shoulder,wrist)
+  const d=T.MathUtils.clamp(axis.length(),fore-upper+.001,fore+upper-.001)
+  axis.normalize()
+  pole.set(side*(.54+amount*.35),-1,.05)
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+  const reach=(d*d+fore*fore-upper*upper)/(2*d)
+  dir.copy(axis).multiplyScalar(reach).addScaledVector(pole,Math.sqrt(Math.max(0,fore*fore-reach*reach)))
+  parent.getWorldQuaternion(counter)
+  dir.normalize().applyQuaternion(counter.invert())
   arm.quaternion.setFromUnitVectors(along,dir)
   if(left)arm.rotateZ(.26+amount*.33)
  }
@@ -407,7 +423,7 @@ function rifleMagazine(p){
  })
  p.rotation.x=.13
 }
-const shellRed=std(0x701918,.23,.46),caseHead=finish(std(0xb88647,.54,.44))
+const shellRed=finish(std(0x701918),'polymer'),caseHead=finish(std(0xb88647,.54,.44))
 shellRed.userData.shared=caseHead.userData.shared=1
 const rifleExtension=.084
 function rifleBarrel(p){
@@ -426,59 +442,93 @@ function rifleBarrel(p){
  }
  crown(p,.002,tip,.032,.012)
 }
-// The six-shooter has a curved backstrap that ends in the palm.
-// Keep the cylinder, hammer and muzzle on their animation axes.
-function sixShooter(p){
- contour(p,gunmetal,[[-.294,.06],[-.161,.06],[-.124,.036],[-.107,-.007],
-  [-.123,-.058],[-.106,-.129],[-.056,-.232],[-.061,-.254],[-.193,-.254],
-  [-.204,-.217],[-.213,-.147],[-.239,-.083],[-.304,-.075]],.065)
- const grip=[[-.133,-.047],[-.119,-.132],[-.067,-.23],[-.071,-.244],
-  [-.184,-.244],[-.193,-.21],[-.202,-.137],[-.224,-.082],[-.206,-.058]]
- for(const s of [-1,1]){
-  contour(p,walnut,grip,.014,s*.04)
-  for(const [z,y,r] of [[-.171,-.095,.017],[-.142,-.208,.008],[-.247,.002,.009]]){
-   const x=s*(y<-.05?.049:.037)
-   cyl(p,brass,x,y,z,r,r,.007,24).rotation.z=PI/2
-   cyl(p,black,x+s*.004,y,z,r*.59,r*.59,.002,18).rotation.z=PI/2
-   box(p,brass,x+s*.005,y,z,.002,r*.88,.003)
-  }
-  for(let j=0;j<5;j++)bevel(p,brown,s*.048,-.138-j*.01,-.16+.003*j,.003,.004,.053,.001).rotation.x=.18
+// Centre the cylinder above the trigger and just ahead of the recoil shield.
+// The closed position is shared by the bench model and the swinging yoke.
+const drumZ=-.267
+const blued=finish(std(0x29394b)),rosewood=std(0x512b20,.03,.45)
+blued.userData.shared=rosewood.userData.shared=1
+rosewood.map=walnut.map;rosewood.normalMap=walnut.normalMap
+rosewood.color.multiplyScalar(2.5);rosewood.normalScale.setScalar(.23)
+function sixShooter(p,mag,hammer,cases){
+ // Swept walnut grip with a rounded heel and a narrow waist under the hammer.
+ const rings=[[0,.118,.003,.008],[-.014,.119,.029,.033],[-.05,.137,.059,.049],
+  [-.087,.144,.059,.051],[-.121,.13,.046,.048],[-.16,.116,.05,.05],
+  [-.205,.103,.058,.054],[-.249,.094,.064,.057],[-.263,.093,.064,.056],
+  [-.269,.093,.061,.053],[-.269,.093,.001,.001]]
+ const grip=new T.PlaneGeometry(1,1,32,rings.length-1),verts=grip.attributes.position
+ for(const [i,[y,z,depth,width]] of rings.entries())for(let j=0;j<=32;j++){
+  const a=j*PI/16
+  verts.setXYZ(i*33+j,Math.sin(a)*width,y,-z+Math.cos(a)*depth)
  }
- const guard=new T.CatmullRomCurve3([new T.Vector3(0,-.066,-.21),new T.Vector3(0,-.139,-.248),
-  new T.Vector3(0,-.134,-.313),new T.Vector3(0,-.092,-.343)])
- mesh(p,new T.TubeGeometry(guard,20,.008,9),brass)
- const trigger=new T.CatmullRomCurve3([new T.Vector3(0,-.058,-.275),new T.Vector3(0,-.098,-.267),new T.Vector3(0,-.12,-.284)])
- mesh(p,new T.TubeGeometry(trigger,10,.006,8),steel)
- tube(p,gunmetal,0,-.029,-.59,.02,.186,16)
- tube(p,brass,0,-.029,-.674,.021,.02,16)
+ grip.computeVertexNormals()
+ mesh(p,grip,rosewood)
+ // Open top with a rounded recoil shield immediately behind the cylinder.
+ contour(p,blued,[[-.181,.039],[-.127,.043],[-.097,.019],[-.097,-.032],
+  [-.158,-.059],[-.178,-.11],[-.367,-.11],[-.405,-.072],[-.401,-.009],
+  [-.365,.008],[-.365,-.095],[-.17,-.095]],.071)
+ tube(p,blued,0,-.022,-.158,.078,.021,48)
+ tube(p,steel,0,-.022,-.168,.074,.004,48)
+ for(const s of [-1,1]){
+  screw(p,.054*s,-.177,-.112,.006,s)
+  screw(p,.039*s,-.061,-.386,.008,s)
+  screw(p,.04*s,-.013,-.128,.007,s)
+  bevel(p,steel,s*.039,-.095,-.269,.005,.006,.17)
+ }
+ const curve=(mat,pts,r)=>mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(
+  pts.map(([z,y])=>new T.Vector3(0,y,z))),28,r,12),mat)
+ curve(trim,[[-.185,-.102],[-.213,-.153],[-.272,-.161],[-.319,-.143],[-.326,-.103]],.008)
+ curve(steel,[[-.266,-.101],[-.245,-.13],[-.253,-.148]],.006)
+ // Cut six rounded flutes into the cylinder wall, fading out at both rims.
+ const drum=new T.CylinderGeometry(.082,.082,.182,96,18,true).rotateX(PI/2)
+ const v=drum.attributes.position
+ for(let i=0;i<v.count;i++){
+  const a=Math.atan2(v.getX(i),v.getY(i)),z=v.getZ(i)
+  const cut=T.MathUtils.smoothstep(-Math.cos(6*a),-.08,1)*(1-T.MathUtils.smoothstep(Math.abs(z+.009),.044,.074))
+  v.setXYZ(i,v.getX(i)*(1-.153*cut),v.getY(i)*(1-.153*cut),z)
+ }
+ drum.computeVertexNormals()
+ mesh(mag,drum,blued)
+ for(const s of [-1,1]){
+  tube(mag,gunmetal,0,0,.09*s,.082,.006,64)
+  tube(mag,blued,0,0,.084*s,.0825,.004,64)
+ }
+ for(let i=0;i<6;i++){
+  const a=i*PI/3,x=Math.sin(a),y=Math.cos(a)
+  for(const end of [-1,1])tube(mag,ink,x*.052,y*.052,.093*end,.021,.003)
+  const head=group(mag,x*.052,y*.052,.095)
+  tube(head,brass,0,0,0,.018,.003)
+  tube(head,steel,0,0,.002,.007,.002)
+  cases.push(head)
+  bevel(mag,ink,x*.082,y*.082,.057,.015,.002,.022,.001).rotation.z=-a
+ }
+ tube(mag,steel,0,0,.094,.014,.008,6)
+ mag.position.set(0,-.022,drumZ)
+ // Flat octagonal facets, a narrow front blade and a short underlever.
+ const barrel=tube(p,blued,0,.03,-.581,.039,.43,8)
+ barrel.geometry.rotateY(PI/8)
+ barrel.geometry=barrel.geometry.toNonIndexed()
+ barrel.geometry.computeVertexNormals()
+ for(const s of [-1,1]){
+  bevel(p,steel,s*.015,.0655,-.581,.0015,.001,.42,.0005)
+  bevel(p,gunmetal,.037*s,-.008,-.414,.006,.056,.083)
+  screw(p,s*.041,-.017,-.427,.006,s)
+ }
+ tube(p,blued,0,-.023,-.503,.015,.211,24)
+ tube(p,steel,0,-.023,-.595,.009,.059)
+ bevel(p,blued,0,-.017,-.623,.024,.031,.024,.006)
+ hammer.position.set(0,.017,-.144)
+ contour(hammer,alloy,[[-.022,-.036],[-.017,.027],[.01,.042],[.031,.048],
+  [.053,.074],[.067,.072],[.051,.04],[.023,.014],[.012,-.026]],.016)
+ for(let j=0;j<6;j++)box(hammer,gunmetal,0,.074-j*.004,.06-j*.003,.022,.002,.004)
+ contour(p,alloy,[[-.775,.065],[-.765,.081],[-.756,.081],[-.755,.065]],.005)
+ crown(p,.03,-.796,.036,.016)
 }
-function compactArm(p,mag,slide,revolver,rack){
- if(revolver)sixShooter(p)
+function compactArm(p,mag,slide,revolver,rack,cases){
+ if(revolver)sixShooter(p,mag,slide,cases)
  else{
   furniture(p,false,false)
   bevel(p,parkerized,0,0,-.173,.105,.12,.23,.016)
- }
- bevel(p,gunmetal,0,.057,-.354,.096,.035,.424,.006)
- if(revolver){
-  bevel(p,brass,0,-.09,-.401,.069,.021,.22,.005)
-  tube(mag,gunmetal,0,0,0,.083,.201,32)
-  for(const s of [-1,1])tube(mag,brass,0,0,.093*s,.084,.012,32)
-  for(let i=0;i<6;i++){
-   const a=i*PI/3,x=Math.sin(a),y=Math.cos(a)
-   tube(mag,ink,x*.052,y*.052,.102,.021,.006)
-   tube(mag,brass,x*.052,y*.052,.106,.017,.007)
-   tube(mag,steel,x*.052,y*.052,.11,.007,.003)
-   bevel(mag,black,x*.082,y*.082,0,.031,.007,.133,.003).rotation.z=-a
-  }
-  mag.position.set(0,-.022,-.394)
-  tube(p,steel,0,.03,-.64,.041,.31,8)
-  for(const z of [-.514,-.681,-.774])tube(p,brass,0,.03,z,.044,.018,8)
-  bevel(slide,brass,0,.071,-.153,.026,.044,.07,.004).rotation.x=-.55
-  for(const x of [-.036,.036])bevel(p,brass,x,.097,-.236,.018,.062,.044)
-  bevel(p,brass,0,.094,-.75,.016,.066,.02)
-  oval(p,red,0,.126,-.749,.004,.005,.005)
-  crown(p,.03,-.796,.041,.018)
- }else{
+  bevel(p,gunmetal,0,.057,-.354,.096,.035,.424,.006)
   bevel(p,parkerized,0,0,-.416,.101,.128,.319,.017)
   bevel(mag,steel,0,-.058,0,.065,.302,.09,.006)
   bevel(mag,black,0,-.21,0,.078,.02,.104,.005)
@@ -497,6 +547,65 @@ function compactArm(p,mag,slide,revolver,rack){
   crown(p,.002,-.813,.04,.014)
   reflex(p)
   if(!rack)lens(p.parent,true)
+ }
+}
+// Keep fine silhouette details in the static batch. Only the bolt face,
+// extractor, hammer and cylinder move with their respective actions.
+function machining(p,slide,mag,id){
+ if(id===3)return
+ const bow=id===1,pump=id===2,smg=id===4
+ const width=pump?.064:smg?.058:.061
+ for(const s of [-1,1]){
+  for(const z of [-.177,-.466])screw(p,s*width,.005,z,.008,s)
+  // Stacked rear sight base with a witness line and recessed adjuster.
+  const y=smg?.061:.057
+  bevel(p,gunmetal,s*.042,y,-.172,.023,.017,.045,.004)
+  screw(p,s*.042,y,-.149,.005)
+  box(p,trim,s*.042,y+.0088,-.165,.002,.0008,.021)
+ }
+ if(bow){
+  for(const s of [-1,1]){
+   const x=.47*s
+   cyl(p,brass,x,.117,-.54,.021,.026,.01,32)
+   cyl(p,ink,x,.123,-.54,.014,.014,.003,24)
+   cyl(p,steel,x,.126,-.54,.011,.011,.005,6)
+   for(let i=0;i<16;i++){
+    const a=i*PI/8
+    box(p,i%4?alloy:trim,x+.042*Math.sin(a),.116,-.54+.042*Math.cos(a),.002,.002,.009).rotation.y=a
+   }
+   for(let j=0;j<4;j++)bevel(p,brass,s*.043,.052,-.724-j*.029,.012,.017,.007,.003)
+   tube(p,steel,s*.017,.06,-.636,.004,.419)
+   bevel(p,alloy,.038*s,.065,-.352,.012,.024,.099,.004)
+   screw(p,.038*s,.066,-.301,.004)
+  }
+  return
+ }
+ // Right-side breech, steel bolt and extractor lip. Keep the bolt within
+ // the guide rail at full travel. The charging latch is on the left.
+ const x=pump?.066:smg?.059:.072
+ bevel(p,gunmetal,x,.009,-.351,.013,.057,.208,.006)
+ bevel(p,ink,x+.007,.009,-.351,.004,.04,.186)
+ bevel(slide,steel,x+.01,.008,-.397,.008,.034,.088,.003)
+ bevel(slide,trim,x+.015,.012,-.434,.003,.017,.011,.0015)
+ for(let j=0;j<5;j++)box(slide,gunmetal,x+.014,.007,-.382-j*.007,.0015,.028,.002).rotation.x=-.25
+ for(const z of [-.45,-.252])screw(p,x+.005,.007,z,.005,1)
+ if(pump){
+  for(const s of [-1,1]){
+   tube(slide,steel,s*.042,-.042,-.582,.006,.208)
+   for(let j=0;j<9;j++)box(p,trim,s*.047,.067,-.428-j*.012,.008,.002,.002)
+  }
+ }else{
+  const side=smg?-.06:-.071
+  cyl(p,alloy,side,.005,-.214,.016,.019,.013,32).rotation.z=PI/2
+  cyl(p,black,side-.008,.005,-.214,.013,.013,.007,24).rotation.z=PI/2
+  bevel(p,steel,side-.014,-.004,-.21,.005,.035,.01,.002).rotation.x=-.53
+  box(p,red,side-.017,-.012,-.206,.002,.007,.003)
+  for(let j=0;j<6;j++)bevel(slide,gunmetal,smg?-.109:-.094,.026,-.395+j*.004,.004,.023,.002,.001)
+  if(smg){
+   stamp(p,'M–9   /   036',-.052,-.026,-.351,.13,.02,-PI/2)
+   for(let j=0;j<8;j++)tube(p,alloy,0,.002,-.76+j*.021,.053,.003,32)
+   for(const s of [-1,1])bevel(mag,black,.033*s,-.067,-.023,.004,.241,.014)
+  }
  }
 }
 function secondMod(part,id){
@@ -518,8 +627,8 @@ function secondMod(part,id){
   tube(part,brass,0,.029,-1.145,.039,.017)
   crown(part,.029,-1.154,.038,.017)
  }else if(id===3){
-  bevel(part,steel,0,.087,-.117,.106,.016,.042)
-  for(const s of [-1,1])bevel(part,brass,.056*s,.013,-.169,.014,.079,.12,.006)
+  bevel(part,steel,0,.064,-.102,.058,.009,.021)
+  for(const s of [-1,1])bevel(part,alloy,.047*s,-.012,-.137,.011,.054,.046,.005)
  }else{
   for(const s of [-1,1]){
    line(part,steel,[s*.064,-.038,-.22],[s*.064,-.083,.184],.012)
@@ -531,7 +640,7 @@ function secondMod(part,id){
 export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0){
  let g=group(parent),p=group(g),body=bow?walnut:parkerized
  const magazine=group(g,0,-.126,-.41),support=group(g,-.044,-.078,-.59),bolt=group(g),slide=group(g)
- const strings=[],attachment=group(g),spares=[],alt=group(g)
+ const cases=[],strings=[],attachment=group(g),spares=[],alt=group(g)
  const revolver=id===3,short=id>=3
  secondMod(alt,id);alt.name='Alternate';alt.visible=false
  p.name='Receiver'
@@ -539,7 +648,7 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
  // crossbow reserve bolt disappears from its rail as it feeds the string.
  if(short){
   const y=revolver?.03:.002,z=revolver?-.891:-.978
-  tube(attachment,revolver?brass:black,0,y,(z-.79)/2,.048,-z-.79,24)
+  tube(attachment,revolver?blued:black,0,y,(z-.79)/2,.048,-z-.79,24)
   for(let j=0;j<4;j++)tube(attachment,steel,0,y,z+.019+j*.018,.049,.007)
   crown(attachment,y,z,.048,revolver?.019:.012)
  }else if(bow){
@@ -568,7 +677,7 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
   tube(attachment,brass,0,.002,-1.226,.048,.004,24)
  }
  attachment.visible=false
- if(short)compactArm(p,magazine,slide,revolver,rack)
+ if(short)compactArm(p,magazine,slide,revolver,rack,cases)
  else{
  bevel(p,body,0,0,-.32,.094,.103,.46,.012)
  box(p,black,0,-.045,-.348,.1,.045,.41)
@@ -665,61 +774,42 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
   mesh(p,new T.TubeGeometry(wire,16,.004,6),rubber)
  }
  }
+ machining(p,slide,magazine,id)
  if(rack){
   alt.removeFromParent();compact(alt)
   attachment.removeFromParent()
   compact(g);compact(attachment);g.add(attachment,alt);attachment.name='Modification'
   return g
  }
- hand(support,0,0,0,true);hand(p,.028,-.137,-.182,false)
- for(const part of [p,support,magazine,slide,bolt])compact(part)
+ hand(support,0,0,0,true);hand(p,.028,revolver?-.176:-.137,revolver?-.132:-.182,false)
+ for(const head of cases)head.removeFromParent()
+ for(const part of [p,support,magazine,slide,bolt,attachment,alt]){
+  if(part===attachment&&bow)continue
+  compact(part)
+ }
+ const yoke=revolver?group(g,-.045,-.101,drumZ-.101):null
+ if(revolver){
+  magazine.add(...cases)
+  bevel(yoke,blued,.0225,.0395,0,.026,.112,.026,.007).rotation.z=-.518
+  tube(yoke,steel,.045,.079,0,.014,.045)
+  tube(yoke,gunmetal,0,0,0,.015,.041)
+  compact(yoke)
+ }
  const leftArm=forearm(support,0,-.011,.022,true)
- const rightArm=forearm(g,.044,-.147,-.145,false)
+ const rightArm=forearm(g,.044,revolver?-.182:-.147,revolver?-.101:-.145,false)
  function arms(amount){leftArm(amount);rightArm(amount)}
  let dot=oval(g,red,0,.142,-.204,.00125,.00125,.00125)
  red.color.setRGB(4,.095,.008)
  const halo=mesh(g,new T.RingGeometry(.0051,.0056,40),new T.MeshBasicMaterial({color:0xff3c15,transparent:true,opacity:.62}),0,.142,-.204)
  const glint=glow(g,0,.142,-.202,0xff3213,.016,.016,.53)
+ if(revolver)dot.position.y=halo.position.y=glint.position.y=.096
  const flash=group(g,0,revolver?.03:shotgun?.029:.002,0)
- // Gas ball, an overheat core that dies first, and jets along the cone
- // the powder pushes through the crown.
- const ball=glow(flash,0,0,0,0xff952a,.64,.57,.95)
- const core=glow(flash,0,0,0,0xfff3b8,.36,.36,1)
- const flame=lit(0xffcf72);flame.transparent=true
- const jets=[]
- for(let i=0;i<7;i++){
-  const tip=cyl(flash,flame,0,0,-.04,shotgun?.0028:.002,shotgun?.04:.033,rand(.105,shotgun?.25:.33),6)
-  tip.rotation.set(-PI*.5+rand(-.6,.6),rand(-.65,.65),0)
-  jets.push(tip)
- }
- // A suppressor traps the fireball and bleeds light sideways through its baffles.
- const vents=bow||shotgun?[]:[-1,1].map(s=>{
-  const v=glow(flash,s*.026,.012,.12,0xffb066,.16,.3,.7)
-  v.visible=false;return v
- })
  flash.visible=false
- // A fresh powder pattern every shot: the crown mark does not repeat.
- function flashRoll(){
-  flash.rotation.z=rand(0,PI*2)
-  for(const t of jets)t.rotation.set(-PI*.5+rand(-.62,.62),rand(-.72,.72),0)
- }
- // p falls 1→0 across the flash's life; sideways marks a suppressed barrel.
- function flashLife(p,sideways){
-  const s=.55*(1+rand(-.07,.07)),out=(.66+.8*(1-p))*s,wide=shotgun?1.32:1
-  ball.scale.set(.64*wide*(sideways?.5:1)*out,.57*(shotgun?1.18:.92)*out,1)
-  ball.material.opacity=.95*Math.max(0,p)**(sideways?1.1:1.35)
-  core.scale.setScalar(.36*s*(.28+.72*p))
-  core.material.opacity=sideways?0:p*p
-  flame.opacity=Math.max(0,p)**1.1
-  for(const t of jets){t.visible=!sideways;t.scale.z=shotgun?.6:.3+1.15*p}
-  for(const v of vents){
-   v.visible=sideways;v.scale.set(.16*s,(.42+.5*(1-p))*s*1.8,1)
-   v.material.opacity=.7*Math.max(0,p)**1.2
-  }
- }
+ const {flashRoll,flashLife}=bow?{flashRoll(){},flashLife(){}}:ignition(flash,id)
  function fitAttachment(enabled){
   attachment.visible=enabled===true;alt.visible=enabled===2
-  if(short)flash.position.z=revolver?(attachment.visible?-.906:-.811):(attachment.visible?-.993:-.828)
+  if(bow)flash.position.set(0,.076,-.96)
+  else if(short)flash.position.z=revolver?(attachment.visible?-.906:-.811):(attachment.visible?-.993:-.828)
   else if(!bow)flash.position.z=shotgun?(enabled?-1.17:-1.104):(attachment.visible?-1.274:-1.056)-rifleExtension
  }
  fitAttachment(false)
@@ -738,14 +828,24 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
    support.rotation.z=reach*1.56
   }
   if(revolver){
-   magazine.position.set(-pull*.161,-.022,-.394)
-   magazine.rotation.set(0,0,(6-item.rounds+Math.min(1,kick*.55))*PI/3+pull*PI)
+   yoke.rotation.z=pull*1.95
+   magazine.position.set(.045,.079,0).applyQuaternion(yoke.quaternion)
+   magazine.position.add(yoke.position);magazine.position.z=drumZ
+   const insert=smooth(.475,.545,progress)
+   for(const [i,head] of cases.entries()){
+    head.visible=progress<.385||i>=6-item.rounds||insert>0
+    head.position.z=.095+(i<6-item.rounds&&insert>0?.054*(1-insert):0)
+   }
+   magazine.rotation.set(0,0,(6-item.rounds-Math.min(1,kick*.66))*PI/3+pull*PI)
    // Cup the firing hand, then follow the cylinder out to the left.
-   support.position.set(-.067-.068*reach-.043*pull,-.164-.035*reach-.069*pull,-.221-.151*reach)
+   support.position.set(-.067-.021*reach-.069*pull,-.164-.014*reach-.013*pull,-.175+.032*pull)
    support.rotation.z=-.56+1.21*reach
-   slide.position.z=.021*kick
-  }else slide.position.z=.066*kick+.095*rack
-  if(id===0)alt.position.set(-pull*.052,-pull*.287,pull*.041)
+   slide.rotation.x=.58*Math.min(1,kick*.5+.45*pull)
+  }else slide.position.z=.081*Math.min(1,kick*1.32)+.09*rack
+  if(id===0){
+   magazine.visible=!alt.visible
+   alt.position.set(-pull*.052,-pull*.287,pull*.041)
+  }
   if(shotgun){
    const action=Math.sin(Math.PI*Math.min(1,Math.max(0,(item.pump-.08)/.43)))
    slide.position.z=.134*action+.065*rack
@@ -767,7 +867,7 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
   }
  }
  function setTracked(active){support.visible=rightArm.sleeve.visible=!active;magazine.visible=true}
- const item={g,arms,setTracked,fitAttachment,attachment,spares,feed:0,rounds:0,flash,flashLife,flashRoll,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
+ const item={g,arms,revolver,cases,setTracked,fitAttachment,attachment,spares,feed:0,rounds:0,flash,flashLife,flashRoll,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
  return item
 }
 for(const m of [gloves,brown]){

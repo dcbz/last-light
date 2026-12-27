@@ -24,13 +24,15 @@ export function film(renderer,pref){
  const empty=Array.from({length:lampCount},()=>new T.Vector4())
  const unlit=empty.map(()=>new T.Color(0))
  const aerial=pass({
-  roseLight:{value:null},scatter:{value:false},lampTiles:{value:null},lampMask:{value:empty},lampCenter:{value:empty},
+  flare:{value:new T.Vector4(0,0,0,0)},barrel:{value:new T.Vector3()},roseLight:{value:null},scatter:{value:false},lampTiles:{value:null},lampMask:{value:empty},lampCenter:{value:empty},
   lampFlux:{value:unlit},
   frame:{value:world.texture},depthMap:{value:world.depthTexture},mist:{value:weather()},
   inverseLens:{value:null},viewWorld:{value:null},darkness:{value:0},field:{value:null},localLight:{value:false},cemetery:{value:false},flooded:{value:false},occlusion:{value:false}
  },`
   #define LAMP_COUNT ${lampCount}
+  uniform vec4 flare;
   ${air}
+  uniform vec3 barrel;
   uniform bool occlusion;
   uniform sampler2D frame;
   uniform highp sampler2D depthMap;
@@ -40,7 +42,16 @@ export function film(renderer,pref){
    return 1./(inverseLens[2][3]*z+inverseLens[3][3]);
   }
   void main(){
-   vec3 c=clamp(texture2D(frame,uv0).rgb,0.,24.);
+   vec2 uv=uv0;
+   // Refract only the scene behind the hot air. The separate weapon layer
+   // keeps the sights and reticle stable even after a sustained burst.
+   if(barrel.z>.012){
+    vec2 h=(uv0-barrel.xy)*vec2(px.y/px.x,1.);
+    float plume=(1.-smoothstep(.0,.066,abs(h.x)))*smoothstep(-.02,.035,h.y)*(1.-smoothstep(.06,.23,h.y));
+    vec2 waves=sin(vec2(124.,167.)*h.yx-vec2(14.,19.)*time+sin(77.*h.xy-time*9.));
+    uv+=vec2(.0024,.0016)*waves*plume*barrel.z;
+   }
+   vec3 c=clamp(texture2D(frame,uv).rgb,0.,24.);
    float d=depth(uv0);
    float occ=0.;
    if(occlusion){
@@ -117,6 +128,9 @@ export function film(renderer,pref){
    const {lampMist,roseLight,cemetery,flooded,lightField}=scene.userData,u=aerial.uniforms
    // The lens survives ground changes. Rebind every sampler, including
    // unused ones, so a retired ground cannot bleed into the next render.
+   if(rig.userData.flare)u.flare.value.copy(rig.userData.flare)
+   else u.flare.value.w=0
+   u.barrel.value.copy(rig.userData.barrel||empty[0])
    u.roseLight.value=roseLight??u.mist.value
    u.scatter.value=!!lampMist&&pref.quality>=1
    u.lampTiles.value=lampMist?.shadows??u.mist.value

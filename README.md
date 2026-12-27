@@ -22,7 +22,9 @@ For **local co-op**, enter the hideout in one browser tab, then enter in a secon
 
 ![Rifle on the armory bench with the suppressor option and ammunition details](armory.webp)
 
-[Inspect the six-shot revolver with its walnut grip and brass trigger guard](revolver.webp)
+[Inspect the revolver’s rear cylinder, blued barrel and curved grip](revolver.webp) or [watch all five weapon models turn under studio lights](https://dcbz.github.io/last-light/arsenal.mp4).
+
+The shotgun throws its hull when the pump comes back. The revolver holds spent brass until you swing out the cylinder to reload. A suppressor vents gas sideways. Sustained fire heats the air above the barrel when motion effects are on.
 
 ## Between hunts
 
@@ -396,5 +398,7 @@ The vampire growls combine pitch-shifted, layered recordings from [16 Monster Gr
 The cover, dusk sky, stained-glass window, face and costume textures, thrall shrouds and tapestry were generated for Last Light. The architecture, cloister yew, weapons and animated enemies are constructed in code.
 
 The yew uses the colour and normal maps from Poly Haven’s [Bark Willow](https://polyhaven.com/a/bark_willow). The crypt and ossuary use [Human Skull by Grab3D](https://grab3d.com/models/anatomy/human-skull/), simplified to 2,699 triangles up close and 469 at a distance, with surface detail baked into textures. Both sources are [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+Run `uv run --with numpy --with pillow tools/bake-arsenal.py` to rebuild the weapon textures in `docs/assets/arm-*`. The baker projects a dense relief mesh onto each material tile, then outputs colour, tangent-space normals and packed occlusion, roughness and metalness. It also builds the flash atlas, smoke density and impact masks.
 
 Bundled texture sets from Poly Haven are medieval_blocks_03, rough_block_wall, castle_wall_slates, wood_table_001, monastery_stone_floor, metal_plate_02, fabric_leather_02, quatrefoil_jacquard_fabric and belfast_sunset_puresky (CC0). Three.js and its geometry utilities use the MIT license. Anton and Barlow Condensed use the SIL Open Font License. License texts are in docs/assets.
