@@ -2174,6 +2174,7 @@ for(const hz of [30,60,120]){
 {
  const {lines}=await import('./docs/ambush.js')
  const e=solo(0)
+ e.speed=1.38 // Slowest generated guard must also reach the screen.
  calls.length=0
  for(let i=0;i<60*15&&e.prowl!=='listen';i++)run(1/60)
  assert.equal(e.prowl,'listen')

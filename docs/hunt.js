@@ -81,7 +81,10 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   const cover=tactics.hide(e),goal=cover||tactics.circle(e)
   e.rethink=11+e.id%4
   if(!goal)return false
-  change(e,'stalk',cover?4.65:3.05)
+  // Slower walkers need time to round the end of a screen and
+  // brake into cover. A blocked path still trips the stall check.
+  const approachTime=cover?Math.max(4.65,7.25/e.speed):3.05
+  change(e,'stalk',approachTime)
   e.prowl=cover?'hide':'circle';e.goal=goal;e.stalled=e.watch=e.sideStep=0
   return true
  }
