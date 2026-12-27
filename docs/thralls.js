@@ -324,7 +324,9 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    // Flattened by a solid shove. The stagger engine slides them while
    // they are on their back; the last half-second is the struggle up.
    const before=e.down
-   e.down=max(0,before-dt);e.stun=e.down;e.land+=dt
+   e.down=max(0,before-dt)
+   // Another push during the get-up can outlast the original topple.
+   e.stun=max(e.down,e.stun-dt);e.land+=dt
    if(before>.95&&e.down<=.95){sound('thud',e);burst(e.chest,4,4,.5)}
    e.rise=1-min(1,e.down/.45)
    e.pace=0

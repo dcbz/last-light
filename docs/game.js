@@ -325,12 +325,17 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(bonuses.respite)hp=Math.min(100,hp+bonuses.respite)
   }
  }
- const push=shove({hero,cam,enemies:monsters,horde,hunters,moveBy,sound})
+ const makePush=origin=>shove({hero:origin,enemies:monsters,horde,hunters,moveBy,sound})
+ const push=makePush(hero)
+ const guestEye=huntlink&&!huntlink.replica?new V():null
+ const guestPush=guestEye&&makePush(guestEye)
+ let guestPushBuffer=0
  function crouch(){
   if(!gameOver&&!stab)stride.toggle()
  }
  function bash(){
   if(gameOver||stab||!push.start())return
+  if(huntlink?.replica)huntlink.push=true
   aiming=false;syncAim()
  }
  // World-build hook (branch endgame): a mission takes a solid out of the
@@ -573,7 +578,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   item.feed=0
  }
  ammo=guns.map(g=>g.cap);reserve=guns.map(g=>Math.ceil(g.stock*(1+(bonuses.extraAmmo||0)/100)));weaponId=loadout.primary;trapCount=3
- push.reset();blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
+ push.reset();guestPush?.reset();guestPushBuffer=0
+ blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
  stride.reset();ads=fireWait=reload=swapTime=hitTime=damageTime=messageTime=muzzle=0
  if(touch)renderer.shadowMap.needsUpdate=true
  for(let a of shutters)setPanel(a,true)
@@ -1513,6 +1519,21 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // state out. Only built when a hunt driver is present.
  if(huntlink)huntlink.world={
   scene,colliders,horde,stats:()=>stats,
+  // The host checks reach and cover at contact from the second hunter.
+  guestPush(seat,dt,pressed){
+   if(!seat){guestPush.reset();guestPushBuffer=0;return 0}
+   guestEye.set(seat.x,floorY(seat.x,seat.z)+1.65,seat.z)
+   // Network inputs arrive at 15 Hz. Keep an early press for one packet
+   // plus a frame, but never shorten the host's recovery timer.
+   if(pressed)guestPushBuffer=.11
+   if(seat.down)guestPushBuffer=0
+   if(guestPushBuffer>0)guestPushBuffer=guestPush.start()?0:guestPushBuffer-dt
+   const before=stats.thralls
+   guestPush.tick(dt)
+   const kills=stats.thralls-before
+   stats.thralls=before
+   return kills
+  },
   guestShot(seat,rays){
    const eye=new V(seat.x,floorY(seat.x,seat.z)+1.65,seat.z)
    let landed=false,head=false

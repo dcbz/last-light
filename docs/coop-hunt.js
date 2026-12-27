@@ -61,7 +61,7 @@ export function huntDriver(){
    if(i.fire&&Array.isArray(i.shots)){
     for(const rays of i.shots)if(Array.isArray(rays)&&host.shots.length<4)host.shots.push(rays)
    }
-   host.rx={...i,fire:i.fire&&!i.shots?.length||host.rx?.fire,use:i.use||host.rx?.use,stake:i.stake||host.rx?.stake}
+   host.rx={...i,push:i.push||host.rx?.push,fire:i.fire&&!i.shots?.length||host.rx?.fire,use:i.use||host.rx?.use,stake:i.stake||host.rx?.stake}
   },
   // the session start handshake (both tabs see it)
   announce(c,sealed){return this.active()&&link.host()&&link.session().deploy({contract:c,sealed})},
@@ -107,7 +107,7 @@ export function huntDriver(){
     if(link.host()){
      if(!host)return
      const s=host.s2
-     if(!s.lost){host.rx=null;host.shots.length=0;s.rev=0;s.lost=dt||Number.EPSILON;const h=bound.world
+     if(!s.lost){bound.world.guestPush?.(null);host.rx=null;host.shots.length=0;s.rev=0;s.lost=dt||Number.EPSILON;const h=bound.world
       if(h&&h.toast)h.toast('SEAT LOST  ·  holding the chair',2.2)}
      else s.lost+=dt
      s.seatMsg=1
@@ -150,6 +150,10 @@ export function huntDriver(){
     const viewer=w.hero()
     figure.visible=Math.hypot(viewer[0]-s.x,viewer[2]-s.z)>.48
     figure.position.set(s.x,floorY(s.x,s.z),s.z);figure.rotation.y=s.yaw;figure.rotation.x=s.down?-1.45:0
+    if(w.guestPush){
+     host.cred.thralls+=w.guestPush(s,dt,!s.down&&host.rx?.push)
+     if(host.rx)host.rx.push=false
+    }
     host.cd-=dt
     let missed=false
     if(host.shots.length&&host.cd<=0){
@@ -219,8 +223,8 @@ export function huntDriver(){
      const st=w.stats(),fire=(st.shots??0)>(guest.ls??0);guest.ls=st.shots??0
      // Rite acts latch locally (stake near a cord, replica-guarded) and ride
      // the input frame to the authority; nothing about a rite resolves here.
-     link.session().input({mv:w.move(),aim:w.hero()[3],fire,shots:b.shots?.splice(0),stake:b.stake,use:!!(w.useAct&&w.useAct())},t)
-     b.stake=0
+     link.session().input({mv:w.move(),aim:w.hero()[3],fire,shots:b.shots?.splice(0),push:b.push,stake:b.stake,use:!!(w.useAct&&w.useAct())},t)
+     b.push=false;b.stake=0
     }
    }
   },

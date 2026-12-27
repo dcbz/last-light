@@ -1184,7 +1184,7 @@ function pointAt(bone){
  assert.equal(g.stats().shots,0)
  assert.equal(e.state,'strike')
  run(.20)
- assert(e.stagger&&front.stagger&&!rear.stagger)
+ assert(e.stagger&&front.stagger&&rear.stagger&&rear.stagger.dz>0)
  assert(e.torso.rotation.x<-.31,'Vampire did not recoil')
  assert(front.head.z<front.chest.z-.08,'Thrall did not recoil')
  const highHip=e.torso.position.y,highHead=front.head.y
@@ -1192,7 +1192,7 @@ function pointAt(bone){
  run(.11)
  assert(e.stun>0&&e.g.position.z<10.5&&e.state==='rush'&&e.hp===100)
  assert(front.live&&front.stun>0&&front.swing===0&&front.g.position.z<10.5)
- assert(!rear.stun&&rear.live&&g.params().hp===100)
+ assert(rear.stun>0&&rear.live&&rear.g.position.z>14.25&&g.params().hp===100)
  assert.equal(g.params().ammo[0],30)
  run(.16)
  assert(e.torso.rotation.x>.22&&e.torso.position.y<highHip-.035,'Missing vampire catch step')
@@ -1210,7 +1210,35 @@ function pointAt(bone){
  blocked.g.position.set(10.76,0,-1);blocked.stun=1.4
  g.hero.set(9.12,1.65,-1);g.aim(12,1.65,-1)
  shove();run(.41);assert.equal(blocked.g.position.x,10.76)
- console.log('Shove input, attack interruption, front arc, no ammo use, recovery and solid cover passed')
+ // A surrounding ring can be staggered again before their first stun
+ // expires. Pin the pack against a tight boundary so they stay in reach.
+ const {shove:makePush}=await import('./docs/shove.js')
+ for(const hz of [30,60,120]){
+  solo(0).hp=0
+  g.hero.set(0,1.65,10)
+  const ring=Array.from({length:12},(_,i)=>{
+   const a=i*Math.PI/6
+   const f=g.horde.spawn(1.55*Math.sin(a),10+1.55*Math.cos(a))
+   f.age=1;f.swing=.56
+   return f
+  })
+  const far=g.horde.spawn(0,12.6);far.age=1;far.stun=3
+  const pulse=makePush({hero:g.hero,enemies:[],horde:g.horde,hunters:g.hunters,
+   moveBy(){},sound(){}})
+  const frames=Math.ceil(hz*.75)
+  for(let n=1;n<=3;n++){
+   assert(pulse.start())
+   for(let i=1;i<=frames;i++){
+    pulse.tick(1/hz);g.horde.tick(1/hz,{})
+    if(i===frames-1)assert(!pulse.start(),'shove rearmed too soon')
+    if(n>1)assert(ring.every(f=>!f.live||f.stun>0),'gap between staggers')
+   }
+   assert(pulse.ready&&!far.pushes)
+   if(n<3)assert(ring.every(f=>f.pushes===n&&f.stun>0&&!f.swing))
+  }
+  assert(ring.every(f=>!f.live)&&g.stats().thralls===12)
+ }
+ console.log('360-degree shove, uninterrupted chain at 30/60/120 Hz, range and solid cover passed')
 }
 // Shoving thralls: a full follow-through flattens them and they haul back
 // up; the third shove folds them for good. Unnoticed drifters roam the far
@@ -2996,6 +3024,23 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert.equal(gb.horde.crowd[shared.id].hp,1)
   gb.aim(16,.75,5);gb.fire();cycle(14)
   assert(!shared.live&&HA.debug.host.cred.thralls===3,'guest did not finish host wound')
+  // Guest faces north, with a runner behind each shoulder. Only the
+  // second hunter is close enough to reach them.
+  gb.grip.reset() // Space would otherwise struggle against the local guard.
+  const behind=[ga.horde.spawn(15,8),ga.horde.spawn(17,8)]
+  for(const e of behind){e.age=1;e.stun=1}
+  events.keydown({code:'Space',preventDefault(){}});events.keyup({code:'Space'})
+  for(let i=0;i<5;i++)cycle(4)
+  assert(behind.every(e=>e.pushes===1&&e.stun>0),'guest shove did not reach both attackers')
+  // An early packet must wait for host recovery, then connect.
+  for(let i=0;i<4;i++)cycle(4)
+  for(const [i,e] of behind.entries()){
+   e.g.position.set(15+2*i,0,8);e.stun=1
+  }
+  SB.input({mv:[0,0],aim:0,push:true});cf();cycle(4)
+  assert(behind.every(e=>e.pushes===1))
+  cycle(10)
+  assert(behind.every(e=>e.pushes===2),'guest follow-up was lost to network timing')
   const near=ga.horde.spawn(16,5)
   assert(near.g.position.distanceTo(ga.hero)>14)
   const seat2=HA.debug.host.s2

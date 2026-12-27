@@ -3,16 +3,17 @@ import {V} from './scene.js'
 import {MathUtils} from './three.js'
 
 const {smoothstep}=MathUtils
-const windup=.115,duration=.49,recovery=1.32
+// A follow-up can connect before a standing thrall recovers.
+const windup=.115,duration=.49,recovery=.75,thrallStun=.86
 
 // One contact beat for the weapon animation, sound and crowd impulse.
 // Each displacement is swept in small steps through the movement map.
-export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
+export function shove({hero,enemies,horde,hunters,moveBy,sound}){
  const pivot=new V(),offsetGrip=new V()
- const forward=new V(),offset=new V(),center=new V(),impulses=[]
+ const offset=new V(),center=new V(),impulses=[]
  let age=recovery
  function reset(){
-  for(const {e} of impulses)e.stagger=null
+  for(const {e,stagger} of impulses)if(e.stagger===stagger)e.stagger=null
   age=recovery;impulses.length=0
  }
  function start(){
@@ -24,7 +25,10 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
   if(e.thrall?!e.live||e.age<.53:e.hp<=0||e.ward||e.anchor||e.state==='down'||e.state==='swarm'||e.state==='jump'||e.state==='dive'||e.state==='drop'||heightAboveFloor(e.g.position)>.32)return
   offset.subVectors(e.g.position,hero).setY(0)
   const distance=offset.length()
-  if(distance>2.35||offset.normalize().dot(forward)<.48)return
+  if(distance>2.35)return
+  // Push radially, even with the camera pointed straight up or down.
+  if(distance)offset.divideScalar(distance)
+  else offset.set(e.id%2?1:-1,0,0)
   if(e.thrall)center.copy(e.chest)
   else e.torso.getWorldPosition(center)
   if(!hunters.visible(hero,center))return
@@ -42,7 +46,7 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
     return
    }
    if(solid){e.down=1.35;e.stun=1.35;e.land=0;e.rise=0}
-   else e.stun=Math.max(e.stun,.86)
+   else e.stun=Math.max(e.stun,thrallStun)
   }else{
    e.savePose();e.rising=0
    e.active=true;e.memory.copy(hero);e.lost=e.sideStep=e.fear=0
@@ -60,12 +64,13 @@ export function shove({hero,cam,enemies,horde,hunters,moveBy,sound}){
  function tick(dt){
   if(age>=recovery&&!impulses.length)return
   const before=age
-  age=Math.min(recovery,age+dt)
+  age+=dt
+  if(age>=recovery-1e-8)age=recovery
   if(before<windup&&age>=windup){
-   cam.getWorldDirection(forward).setY(0).normalize()
+   const first=impulses.length
    for(const e of enemies)contact(e)
    for(const e of horde.crowd)contact(e)
-   if(impulses.length)sound('thud',impulses[0].e)
+   if(impulses.length>first)sound('thud',impulses[first].e)
   }
   // Each impulse carries its own clock: a long topple slide can outlive
   // the arm recovery, and must never resume from a frozen time on the
