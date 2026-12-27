@@ -26,6 +26,8 @@ For **local co-op**, enter the hideout in one browser tab, then enter in a secon
 
 The shotgun throws its hull when the pump comes back. The revolver holds spent brass until you swing out the cylinder to reload. A suppressor vents gas sideways. Sustained fire heats the air above the barrel when motion effects are on.
 
+[Watch the hunter reload the rifle, revolver and shotgun](https://dcbz.github.io/last-light/gloves.mp4) in a six-second studio preview. The gloves use fine-grained black leather with raised seams, and the heavier coat sleeves have stitched cuffs and brass buckles.
+
 ## Between hunts
 
 ![Hunter’s base with a sample loadout and a stash of graded equipment](base.webp)

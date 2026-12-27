@@ -1,3 +1,4 @@
+import {glove,jacket} from './hunter.js'
 import * as T from './three.js'
 import {V,group,cyl,box,oval,line,compact,std,lit,tex,glow} from './scene.js'
 
@@ -9,9 +10,8 @@ const contact=.44
 // the weapon, so the grip stays wrapped around the shaft during the thrust.
 export function execution(scene){
  const g=group(scene),shaft=group(g),camera=new T.PerspectiveCamera()
- const wood=std(0xba7c4b,.03,.58),brass=std(0xeab569,.62,.38),leather=std(0x4c281e),glove=std(0x222122),cloth=std(0x48423d)
+ const wood=std(0xba7c4b,.03,.58),brass=std(0xeab569,.62,.38),leather=std(0x4c281e)
  wood.map=tex('wood_table_001.jpg');wood.color.multiplyScalar(3.8)
- glove.normalMap=tex('leather-n.webp',false);cloth.normalMap=tex('weave-n.webp',false)
  line(shaft,wood,[0,0,0],[0,0,.18],.001,.033,9)
  line(shaft,wood,[0,0,.18],[0,0,.59],.033,.04,10)
  for(let j=0;j<10;j++)line(shaft,leather,[0,0,.29+j*.022],[0,0,.314+j*.022],.038,.041,12)
@@ -24,26 +24,11 @@ export function execution(scene){
  const hands=[]
  for(const s of [-1,1]){
   const fist=group(g)
-  oval(fist,glove,.034*s,0,.007,.063,.071,.094)
-  for(let j=0;j<4;j++){
-   const z=j*.036-.054,x=(.035-Math.abs(j-1.6)*.006)*s
-   oval(fist,glove,x,-.045,z,.046,.035,.022)
-   oval(fist,glove,-.018*s,-.042,z,.044,.026,.02)
-   oval(fist,glove,-.047*s,-.012,z,.022,.037,.019)
-   box(fist,cloth,.072*s,-.04,z,.022,.028,.025).rotation.z=.5*s
-  }
-  oval(fist,glove,-.01*s,.042,-.04,.066,.027,.032).rotation.y=-s*.58
-  compact(fist)
-  const sleeve=group(g)
-  cyl(sleeve,cloth,0,.55,0,.121,.065,.98,18)
-  for(const y of [.05,.11,.18,.22,.41,.6])cyl(sleeve,y===.18?leather:glove,0,y,0,.073+y*.06,.068+y*.06,.053,18)
-  if(s<0){
-   cyl(sleeve,brass,0,.22,.082,.046,.046,.021,24).rotation.x=1.57
-   cyl(sleeve,glove,0,.22,.097,.04,.04,.013,24).rotation.x=1.57
-   box(sleeve,brass,0,.23,.106,.004,.029,.004).rotation.z=.61
-  }
-  compact(sleeve)
-  hands.push({fist,sleeve,s})
+  const hand=glove(fist,s>0?'support':'brace')
+  if(s>0)hand.scale.set(-.78,.78,1)
+  else hand.scale.x=-1
+  const sleeve=jacket(g,s<0)
+  hands.push({fist,sleeve,s,hand})
  }
  const ember=glow(g,0,0,0,0xff590a,.64,.64,1)
  const wound=oval(g,lit(0xffbf61),0,0,0,.04,.04,.04)
@@ -106,7 +91,8 @@ export function execution(scene){
   ember.position.copy(heart).addScaledVector(axis,.034)
   ember.material.opacity=flare*.93;wound.visible=flare>.1
   wound.position.copy(heart);wound.scale.setScalar(.038*flare)
-  for(const {s,fist,sleeve} of hands){
+  for(const {s,fist,sleeve,hand} of hands){
+   hand.morphTargetInfluences[0]=s>0?release:lift*(1-release)
    if(s>0){
     fist.quaternion.copy(shaft.quaternion)
     fist.position.copy(shaft.position).addScaledVector(axis,.391)
@@ -117,15 +103,17 @@ export function execution(scene){
    }
    fist.position.addScaledVector(right,s*.48*release).addScaledVector(up,-.6*release).addScaledVector(direction,.25*release)
    arm.copy(eye).addScaledVector(right,s*.41).addScaledVector(up,-.43)
-   sleeve.position.copy(fist.position).addScaledVector(right,s*.043)
+   if(s>0)sleeve.position.set(.046,-.032,.049)
+   else sleeve.position.set(0,-.055,.02)
+   sleeve.position.applyQuaternion(fist.quaternion).add(fist.position)
    scratch.subVectors(arm,sleeve.position)
    if(s<0){
     const grip=ease(t,.13,.345)*(1-ease(t,.55,.82))
     target.copy(sleeve.position).addScaledVector(scratch,.32).sub(e.g.position)
     e.resist(target,grip,ease(t,.25,.41)*(1-ease(t,.50,.65)))
    }
-   sleeve.scale.y=scratch.length()
-   sleeve.quaternion.setFromUnitVectors(up,scratch.normalize())
+   sleeve.scale.z=Math.max(.72,scratch.length()/.89)
+   sleeve.quaternion.setFromUnitVectors(Z,scratch.normalize())
   }
   return camera
  }

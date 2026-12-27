@@ -89,3 +89,30 @@ for material in ['wood','stone','iron']:
     c={'wood':[.57,.35,.16],'stone':[.52,.48,.42],'iron':[.83,.77,.63]}[material]
     rgb=np.array(c)*(1-.89*pit+.11*noise(n,27)-.23*y)[...,None]
     save(material+'-hit',np.dstack((rgb,clip(rim)*clip((1-r)*14))))
+
+# Waxed kidskin and heavier, distressed hide. Wrinkle valleys and the
+# boundaries of uneven grain cells go into the same relief bake as the guns.
+n = 1152
+y,x = np.indices((n,n),dtype='f')/n
+for name, cells, wear in [('glove',69,.36),('hide',51,.76)]:
+    u=x*cells+noise(n,16)*.32
+    v=y*cells+noise(n,16)*.32
+    a,b=np.floor(u).astype(int),np.floor(v).astype(int)
+    shifts=rng.uniform(.06,.94,(2,cells,cells)).astype('f')
+    first=second=np.full_like(x,100)
+    for i in range(-1,2):
+        for j in range(-1,2):
+            dx,dy=shifts[:,(b+j)%cells,(a+i)%cells]
+            d=(u-a-i-dx)**2+(v-b-j-dy)**2
+            second=np.minimum(second,np.maximum(first,d))
+            first=np.minimum(first,d)
+    grain=clip((np.sqrt(second)-np.sqrt(first))*5)
+    pores=noise(n,540)
+    fold=clip(1-np.abs(noise(n,7)+.22*noise(n,22)+.05*pores)*11)
+    patina=noise(n,9)+.52*noise(n,31)+.31*noise(n,83)
+    scuff=clip((noise(n,6,219)+patina*.42-1.88)*2)*wear
+    light=.74+.047*patina+.039*pores+.079*grain-.15*fold
+    relief=.31*grain+.068*pores-.37*fold-.26*scuff+.2*patina
+    rough=.46+.062*patina+.038*pores-.1*grain+.15*fold+.11*scuff
+    bake(name,relief,np.stack([light+scuff,light+.64*scuff,light+.35*scuff],axis=2),
+         rough+.065*wear,np.zeros_like(x))

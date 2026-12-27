@@ -1,3 +1,4 @@
+import {glove} from './hunter.js'
 import * as T from './three.js'
 import {V,PI,mesh,group,box,oval,cyl,line,std,lit,compact} from './scene.js'
 import {floorY} from './layout.js'
@@ -37,12 +38,6 @@ function gearModel(parent){
  const leather=std(0x30241c),steel=std(0x56554e,.55,.46),brass=std(0xbd8544,.52,.43)
  const white=lit(0xfed591),blue=lit(0x60ccff),red=std(0xb31f14),oak=std(0x965631)
  const items={}
- const glove=group(parent)
- oval(glove,leather,-.012,0,0,.045,.048,.073)
- for(let i=0;i<4;i++)oval(glove,leather,-.005,.038-i*.023,-.042,.05,.014,.025)
- oval(glove,leather,.031,.025,.002,.016,.026,.048).rotation.x=.64
- cyl(glove,steel,-.014,0,.059,.046,.047,.025,12).rotation.x=PI/2
- compact(glove)
  for(const id of ['mag','bolt','shell','water','stake','gadget']){
   const g=items[id]=group(parent)
   if(id==='mag'){
@@ -89,6 +84,7 @@ export function headset(renderer,scene,rig,arsenal,pref){
  const belt=group(root),left=group(root),right=group(root),head=group(root),offhand=group(root)
  const ghost=group(root),loadMark=mesh(ghost,new T.TorusGeometry(.058,.004,6,24),lit(0x74f3de))
  loadMark.rotation.x=PI/2
+ const hand=glove(left,'support')
  const gear=gearModel(left),hud=display(head,900,146,1.04,.17,true)
  hud.plane.position.set(0,-.59,-1.3)
  hud.plane.rotation.x=-.42
@@ -257,6 +253,7 @@ export function headset(renderer,scene,rig,arsenal,pref){
   for(const item of arsenal)item.g.visible=item===stowed||item===gun&&right.visible
   if(lastWeapon!==id){
    right.add(gun.g);holsters.swap.add(stowed.g)
+   gun.rightHand.visible=true;stowed.rightHand.visible=false
    stowed.g.scale.setScalar(.25);stowed.g.position.set(0,.03,-.055)
    stowed.g.rotation.set(-1.2,0,0)
    stowed.flash.visible=stowed.dot.visible=stowed.halo.visible=stowed.glint.visible=false
@@ -280,6 +277,13 @@ export function headset(renderer,scene,rig,arsenal,pref){
   ghost.position.set(0,id===1?.09:-.15,-.403).multiplyScalar(.77).applyQuaternion(g.quaternion).add(g.position).applyQuaternion(right.quaternion).add(right.position)
   ghost.quaternion.multiplyQuaternions(right.quaternion,g.quaternion)
   ghost.visible=right.visible&&!!(held==='ammo'||gripped)
+  // The stake, loose bolt and fore-end run along the controller's axis.
+  // Wrap the same hand around the upright items from underneath.
+  const axial=gripped||held==='stake'||(held==='ammo'&&id===1)
+  const narrow=held==='stake'||(held==='ammo'&&(id===1||id===2))
+  hand.rotation.x=axial?0:PI/2
+  hand.scale.set(narrow?.5:.77,narrow?.53:.77,.77)
+  hand.morphTargetInfluences[0]=held||gripped?0:.48
   for(const [name,item] of Object.entries(gear)){
    const key=ammoModel.includes(name)?'ammo':name
    const use=key!=='ammo'||name===ammoModel[id]

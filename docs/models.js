@@ -1,9 +1,10 @@
+import {glove,jacket} from './hunter.js'
 import {ignition} from './powder.js'
 import {finish,stamp} from './finish-metal.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import * as T from './three.js'
 import {group,mesh,box,oval,cyl,line,std,lit,compact,pool,glow,tex,PI} from './scene.js'
-const black=std(0x17181b,.42,.52),gunmetal=std(0x383b3c,.61,.4),steel=std(0x686962,.68,.32),brass=std(0xb0955a,.6,.33),brown=std(0x532d1c,.03,.62),gloves=std(0x282322),sleeve=std(0x292927),red=lit(0xff4315),ink=std(0x09090b)
+const black=std(0x17181b,.42,.52),gunmetal=std(0x383b3c,.61,.4),steel=std(0x686962,.68,.32),brass=std(0xb0955a,.6,.33),brown=std(0x532d1c,.03,.62),red=lit(0xff4315),ink=std(0x09090b)
 function tube(p,m,x,y,z,r,l,n=24){let o=cyl(p,m,x,y,z,r,r,l,n);o.rotation.x=PI/2;return o}
 // Annular seat, tapered head and recessed six-flat drive.
 function screw(p,x,y,z,r=.004,side=0){
@@ -36,7 +37,7 @@ for(const m of [alloy,steel,gunmetal,trim,brass])finish(m)
 finish(black,'polymer');finish(rubber,'rubber')
 const walnut=std(0x714129,.06,.46),parkerized=finish(std(0x313740),'enamel')
 // Module-level gun metals outlive every hunt: teardown skips flagged materials.
-for(const m of [black,gunmetal,steel,brass,brown,gloves,sleeve,red,ink,alloy,rubber,trim,walnut,parkerized])m.userData.shared=1
+for(const m of [black,gunmetal,steel,brass,brown,red,ink,alloy,rubber,trim,walnut,parkerized])m.userData.shared=1
 walnut.map=tex('wood_table_001.jpg');walnut.color.multiplyScalar(3.2)
 walnut.normalMap=tex('wood_table_001-n.jpg',false);walnut.normalScale.set(.42,.42)
 
@@ -119,54 +120,6 @@ function lens(g,bow){
 // A sleeve pivots at the wrist independently of the hand on the weapon.
 // The elbow continues off screen even in a tall phone viewport.
 const along=new T.Vector3(0,0,1),dir=new T.Vector3(),counter=new T.Quaternion()
-const sleeves=[]
-export function jacket(parent,left){
- const index=+left
- if(sleeves[index]){
-  const copy=sleeves[index].clone()
-  parent.add(copy)
-  return copy
- }
- const arm=group(parent)
- const shape=[[.025,.051],[.061,.062],[.086,.06],[.13,.066],[.19,.068],
-  [.21,.073],[.23,.078],[.241,.073],[.268,.082],[.3,.085],[.325,.081],
-  [.34,.088],[.373,.086],[.405,.094],[.418,.089],[.45,.092],[.54,.101],[.92,.112]]
- const cloth=new T.LatheGeometry(shape.map(([z,r])=>new T.Vector2(r,z)),24)
- const v=cloth.attributes.position
- for(let i=0;i<v.count;i++){
-  const z=v.getY(i),a=Math.atan2(v.getX(i),v.getZ(i))
-  const f=Math.min(1,Math.max(0,(z-.19)*12))
-  const crease=1+f*(.034*Math.sin(5*a+z*31)+.025*Math.cos(9*a-z*24))
-  v.setXYZ(i,v.getX(i)*crease,z+f*.012*Math.sin(a*2+z*29),v.getZ(i)*crease*.94)
- }
- cloth.computeVertexNormals();cloth.rotateX(PI/2)
- mesh(arm,cloth,sleeve)
- tube(arm,gloves,0,0,.068,.063,.087,24)
- tube(arm,rubber,0,0,.112,.067,.028,24)
- for(const z of [.048,.057,.099,.121,.129])tube(arm,rubber,0,0,z,.066,.004,24)
- tube(arm,left?rubber:gloves,0,0,.176,.073,.056,28)
- for(const z of [.15,.201])tube(arm,black,0,0,z,.074,.004,28)
- bevel(arm,rubber,0,.061,.078,.073,.013,.048,.006)
- for(let i=-2;i<=2;i++)bevel(arm,gloves,i*.012,.068,.077,.008,.005,.032,.002)
- if(left){
-  const watch=group(arm,0,.069,.17)
-  watch.rotation.z=.06
-  cyl(watch,black,0,.009,0,.047,.052,.032,24)
-  cyl(watch,alloy,0,.029,0,.046,.046,.011,28)
-  cyl(watch,ink,0,.036,0,.04,.04,.004,28)
-  for(let i=0;i<12;i++)box(watch,steel,Math.sin(i*PI/6)*.033,.039,Math.cos(i*PI/6)*.033,.002,.002,.006).rotation.y=i*PI/6
-  for(let i=0;i<60;i++){
-   const a=i*PI/30
-   box(watch,trim,.036*Math.sin(a),.039,.036*Math.cos(a),.0008,.001,.002).rotation.y=a
-  }
-  stamp(watch,'VIGIL',0,.039,-.014,.031,.008,0,-PI/2)
-  box(watch,trim,0,.04,.011,.003,.003,.025)
-  box(watch,red,.008,.04,0,.022,.002,.002)
- }
- compact(arm)
- sleeves[index]=arm.clone()
- return arm
-}
 function forearm(parent,x,y,z,left){
  const arm=jacket(parent,left),side=left?-1:1
  arm.position.set(x,y,z)
@@ -188,43 +141,10 @@ function forearm(parent,x,y,z,left){
   parent.getWorldQuaternion(counter)
   dir.normalize().applyQuaternion(counter.invert())
   arm.quaternion.setFromUnitVectors(along,dir)
-  if(left)arm.rotateZ(.26+amount*.33)
+  if(left)arm.rotateZ(.57+amount*.19)
  }
  follow.sleeve=arm
  return follow
-}
-function hand(g,x,y,z,left){
- if(!left){
-  // The trigger finger indexes along the receiver. The remaining fingers
-  // wrap across the front of the grip and curl back along its inner face.
-  oval(g,gloves,x+.02,y+.014,z,.039,.057,.067).rotation.x=-.22
-  oval(g,gloves,x+.015,y-.012,z+.038,.052,.048,.054)
-  for(let i=0;i<3;i++){
-   const h=y+.034-i*.024,d=z-.044+i*.007,r=.0145-i*.0007
-   line(g,gloves,[x+.024,h,d+.024],[x+.008,h,d-.012],r,r,12)
-   line(g,gloves,[x+.009,h,d-.012],[-.032,h,d-.014],r,r,12)
-   oval(g,rubber,-.033,h,d-.011,r,r,.019)
-   line(g,gloves,[-.039,h,d-.012],[-.043,h+.003,d+.027],r,r*.87,12)
-   oval(g,gloves,-.043,h+.003,d+.025,r*.88,r*.93,.014)
-   line(g,rubber,[-.043,h,d+.003],[-.044,h,d+.009],r*1.04,r*1.04,12)
-  }
-  line(g,gloves,[x+.021,y+.046,z-.018],[.044,y+.069,z-.112],.016,.012,12)
-  oval(g,gloves,.044,y+.069,z-.112,.012,.012,.018)
-  line(g,gloves,[x+.012,y+.024,z+.046],[-.035,y+.055,z+.047],.024,.02,12)
-  oval(g,gloves,-.026,y+.027,z+.057,.035,.04,.038).rotation.x=.22
-  oval(g,gloves,-.042,y+.05,z+.031,.02,.019,.041).rotation.x=.29
-  bevel(g,rubber,-.059,y+.05,z+.031,.009,.024,.027,.004).rotation.x=.29
-  return
- }
- oval(g,gloves,x,y,z,.061,.055,.076)
- for(let i=0;i<4;i++){
-  const b=z-.059+i*.027
-  oval(g,gloves,x+.033,y+.022,b,.047,.029,.017).rotation.z=-.35
-  oval(g,black,x+.065,y+.038,b,.022,.027,.014)
-  bevel(g,rubber,x-.039,y+.008,b,.024,.042,.022,.008).rotation.z=-.36
- }
- oval(g,gloves,x-.029,y+.045,z+.016,.022,.024,.065).rotation.x=.36
- for(let i=0;i<3;i++)bevel(g,rubber,x-.046,y+.041,z+.015+i*.011,.012,.023,.007,.003)
 }
 // The bow's hood is open in the centre. Its emitter shares the same
 // optical axis as the rifle, so the sight follows the bolt under recoil.
@@ -723,6 +643,8 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
  box(p,gunmetal,0,.06,-.8,.026,.093,.028)
  }else{
  cams(p)
+ bevel(p,walnut,0,-.021,-.605,.091,.066,.218,.021)
+ for(let i=0;i<8;i++)bevel(p,brown,0,-.028,-.526-i*.022,.094,.06,.007,.003)
  box(p,black,0,.032,-.575,.074,.053,.69)
  for(let s of [-1,1]){
  let pts=[[s*.02,.033,-.86],[s*.16,.04,-.884],[s*.34,.059,-.78],[s*.45,.083,-.60],[s*.47,.096,-.54]]
@@ -781,9 +703,8 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
   compact(g);compact(attachment);g.add(attachment,alt);attachment.name='Modification'
   return g
  }
- hand(support,0,0,0,true);hand(p,.028,revolver?-.176:-.137,revolver?-.132:-.182,false)
  for(const head of cases)head.removeFromParent()
- for(const part of [p,support,magazine,slide,bolt,attachment,alt]){
+ for(const part of [p,magazine,slide,bolt,attachment,alt]){
   if(part===attachment&&bow)continue
   compact(part)
  }
@@ -795,8 +716,10 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
   tube(yoke,gunmetal,0,0,0,.015,.041)
   compact(yoke)
  }
- const leftArm=forearm(support,0,-.011,.022,true)
- const rightArm=forearm(g,.044,revolver?-.182:-.147,revolver?-.101:-.145,false)
+ const leftHand=glove(support,'support'),rightHand=glove(g,revolver?'pistol':'trigger')
+ rightHand.position.set(0,revolver?-.17:-.134,revolver?-.119:-.18)
+ const leftArm=forearm(support,-.063,-.029,.055,true)
+ const rightArm=forearm(g,.039,rightHand.position.y-.004,rightHand.position.z+.064,false)
  function arms(amount){leftArm(amount);rightArm(amount)}
  let dot=oval(g,red,0,.142,-.204,.00125,.00125,.00125)
  red.color.setRGB(4,.095,.008)
@@ -821,11 +744,26 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
   const rack=smooth(.74,.84,progress)*(1-smooth(.84,.92,progress))
   magazine.rotation.x=.13+pull*.17
   magazine.position.set(-pull*.052,-.126-pull*.287,-.41+pull*.041)
-  support.position.set(-.044-.014*reach-.043*pull,-.078-.084*reach-.284*pull,-.59+.198*reach+.049*pull)
-  support.rotation.z=reach*.68
+  // Roll the supporting palm from the horizontal fore-end to the
+  // upright magazine. Open on the way over and close before extraction.
+  const release=Math.sin(PI*reach)
+  const boxMag=(id===0&&!alt.visible)||id===4
+  leftHand.scale.x=1-(boxMag?.125*reach:0)
+  leftHand.morphTargetInfluences[0]=release
+  rightHand.morphTargetInfluences[0]=Math.min(1,kick*.9)
+  support.rotation.set(reach*(PI*.5+magazine.rotation.x),0,-.09*(1-reach),'YXZ')
+  // Follow the magazine frame, including its sideways sweep during a swap.
+  a.set(0,id===4?-.081:-.04,0).applyQuaternion(magazine.quaternion).add(magazine.position)
+  if(id===0&&alt.visible)a.set(-.127,-.224,-.4).add(alt.position)
+  support.position.set(0,-.003,-.61).lerp(a,reach)
+  support.position.x-=.063*release
+  support.position.y-=.062*release
+  support.scale.setScalar((id===4?.86:1)*(1-.08*reach))
   if(bow){
-   support.position.set(-.044-.038*reach,-.078+.17*reach,-.59+.22*reach-.14*pull)
-   support.rotation.z=reach*1.56
+   const nock=loaded?-.32:-.81+.57*smooth(.13,.7,progress)
+   support.position.set(-.105*release-.047*reach,-.003+.085*reach,-.59+(nock+.59)*reach)
+   support.rotation.set(0,0,-.05+reach*PI)
+   support.scale.setScalar(.83-.16*reach)
   }
   if(revolver){
    yoke.rotation.z=pull*1.95
@@ -838,8 +776,10 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
    }
    magazine.rotation.set(0,0,(6-item.rounds-Math.min(1,kick*.66))*PI/3+pull*PI)
    // Cup the firing hand, then follow the cylinder out to the left.
-   support.position.set(-.067-.021*reach-.069*pull,-.164-.014*reach-.013*pull,-.175+.032*pull)
-   support.rotation.z=-.56+1.21*reach
+   support.position.set(-.001-.029*reach-.088*pull,-.198+.034*reach+.049*pull,-.112-.049*reach-.009*pull)
+   support.rotation.set(1.31+.23*reach,0,-.14-.18*pull,'YXZ')
+   support.scale.setScalar(1.06-.24*reach)
+   leftHand.morphTargetInfluences[0]=.23+.48*release+.18*pull
    slide.rotation.x=.58*Math.min(1,kick*.5+.45*pull)
   }else slide.position.z=.081*Math.min(1,kick*1.32)+.09*rack
   if(id===0){
@@ -849,8 +789,9 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
   if(shotgun){
    const action=Math.sin(Math.PI*Math.min(1,Math.max(0,(item.pump-.08)/.43)))
    slide.position.z=.134*action+.065*rack
-   support.position.z+=slide.position.z-.092
-   support.position.y-=.023
+   support.position.set(-.077*release,-.042-.069*reach,-.724+slide.position.z+.329*reach)
+   support.rotation.x=reach*.22
+   support.scale.setScalar(.89-.12*reach)
   }
   if(bow){
    const cycling=attachment.visible&&loaded&&item.feed>0
@@ -866,32 +807,34 @@ export function weapon(parent,bow,shotgun=false,rack=false,id=bow?1:shotgun?2:0)
    }
   }
  }
- function setTracked(active){support.visible=rightArm.sleeve.visible=!active;magazine.visible=true}
- const item={g,arms,revolver,cases,setTracked,fitAttachment,attachment,spares,feed:0,rounds:0,flash,flashLife,flashRoll,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
+ function setTracked(active){
+  support.visible=rightArm.sleeve.visible=!active
+  rightHand.visible=magazine.visible=true
+ }
+ const item={g,arms,leftHand,rightHand,revolver,cases,setTracked,fitAttachment,attachment,spares,feed:0,rounds:0,flash,flashLife,flashRoll,cycle,magazine,slide,support,bolt,dot,halo,bow,glint,shotgun,pump:0}
  return item
 }
-for(const m of [gloves,brown]){
- m.normalMap=tex('leather-n.webp',false);m.normalScale.set(.38,.38)
-}
-sleeve.normalMap=tex('weave-n.webp',false);sleeve.normalScale.set(.46,.46)
+brown.normalMap=tex('leather-n.webp',false);brown.normalScale.setScalar(.38)
 
 // A separate foreground rig lets the hunter swing the stake while the
 // carried firearm is lowered, with the grip anchored to the right wrist.
 export function stakeRig(parent){
  const g=group(parent),oak=std(0xbd7543,.02,.62)
  oak.map=tex('wood_table_001.jpg');oak.color.multiplyScalar(4.2)
- hand(g,.032,-.021,.002,false)
- forearm(g,.043,-.037,.029,false)
  const handle=cyl(g,oak,0,.033,0,.035,.041,.39,10)
  handle.rotation.x=-.32
  line(g,oak,[0,.202,-.056],[0,.413,-.144],.035,.001,10)
  for(const y of [-.136,.075,.092,.139])cyl(g,brass,0,y,-.33*y,.04,.041,.014,12).rotation.x=-.32
  for(let i=0;i<7;i++)cyl(g,brown,0,-.109+i*.026,.036-i*.0085,.039,.041,.023,12).rotation.x=-.32
  compact(g);g.visible=false
+ const fist=glove(g,'stake')
+ fist.rotation.x=-.32;fist.scale.set(.89,1,.84)
+ const sleeve=forearm(g,.035,.009,.053,false)
  return {g,pose(t){
   g.visible=t>0
   const wind=T.MathUtils.smoothstep(t,0,.29),thrust=T.MathUtils.smoothstep(t,.28,.57),exit=T.MathUtils.smoothstep(t,.61,1)
   g.rotation.set(-.95-.58*wind-.4*thrust+.48*exit,-.19+.4*thrust,-.37+.42*wind)
   g.position.set(.30-.23*thrust+.27*exit,-.48+.76*wind+.014*thrust-.68*exit,-.5+.17*wind-.51*thrust+.42*exit)
+  sleeve(thrust)
  }}
 }

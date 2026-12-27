@@ -63,17 +63,19 @@ export function handling(){
    const sway=motion?hip:0
    const t=progress, smooth=T.MathUtils.smoothstep
    const reload=smooth(t,0,.18)*(1-smooth(t,.74,1))*(bow?.42:1)
+   // Keep the hand on the magazine in frame through the extraction.
+   const exchange=(bow||revolver||item.shotgun)?0:smooth(t,.12,.38)*(1-smooth(t,.54,.78))
    const slap=Math.sin(PI*smooth(t,.67,.77))
    const down=swap/.36, running=run*hip
    const dx=sway*(Math.sin(bob*.5)*pace*(.009+.008*running)+Math.cos(time*1.65)*.002-pan*.37)
    const dy=sway*(Math.sin(bob)*pace*(.008+.007*running)+Math.sin(time*2.01)*.002-tilt*.36)
    const pitch=hip*.124+kick*(.012+(bow?.041:.063)*hip)+reload*.15-slap*.04-down*.47-running*.27+tilt*sway
    const yaw=hip*(revolver?.205:.167)+reload*.39+running*.43+kick*twist*.014*hip+pan*sway
-   const roll=hip*(-.042-.048*lean)+sway*(pan*.37+.009*pace*Math.sin(bob*.5+.5))-reload*.97-running*.64+twist*kick*.045*hip
+   const roll=hip*(-.042-.048*lean)+sway*(pan*.37+.009*pace*Math.sin(bob*.5+.5))-reload*.97-exchange*.24-running*.64+twist*kick*.045*hip
    g.rotation.set(pitch,yaw,roll,'YXZ')
    g.position.set((revolver?.281:.233)*narrow*hip+dx+reload*.028,
-     -(revolver?.329:.307)*hip-dot.position.y*ads+dy+reload*.136-down*.27-running*.053,
-     -.228+.096*ads-(revolver?.206:0)+kick*.047-reload*.066)
+     -(revolver?.329:.307)*hip-dot.position.y*ads+dy+reload*.136+exchange*.044-down*.27-running*.053,
+     -.228+.096*ads-(revolver?.206:0)+kick*.047-reload*.066-exchange*.12)
    // Counter the sight motion around its actual optical centre in ADS.
    if(ads>.01){
     center.copy(dot.position).applyQuaternion(g.quaternion)

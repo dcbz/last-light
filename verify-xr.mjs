@@ -78,7 +78,7 @@ Object.assign(globalThis,{
  document:{createElement:()=>new Element,createElementNS:()=>new Element,addEventListener(){},querySelector:s=>ui[s]??=new Element}
 })
 const {createGame}=await import('./docs/game.js')
-const {Vector3,Quaternion,Scene,Group}=await import('./docs/three.js')
+const {Vector3,Quaternion,Scene}=await import('./docs/three.js')
 const pose=(x,y,z)=>({transform:{position:new Vector3(x,y,z),orientation:new Quaternion()}})
 const eye=pose(0,1.4,0),left=pose(-.14,1.17,-.46),right=pose(.19,1.25,-.37)
 const source=(handedness,gamepad,space)=>({handedness,gamepad,targetRayMode:'tracked-pointer',gripSpace:space,targetRaySpace:space})
@@ -229,11 +229,12 @@ r.axes[2]=-1;step(9);checkYaw(0)
 await resumed.end()
 console.log('Smooth turning at 60–144 Hz, head pivot, dead zone and tracking recovery passed')
 
-// The real xr.js geometry path with stub weapons: the secondary grip
+// The real xr.js geometry path with the in-game weapons: the secondary grip
 // joins both hands, steers the barrel along the arm line and releases.
 const {headset}=await import('./docs/xr.js')
 const stage=new Scene(),rig2=new Scene()
-const guns=[0,1,2].map(()=>({g:new Group(),flash:{},dot:{},halo:{},glint:{},setTracked(){}}))
+const {weapon}=await import('./docs/models.js')
+const guns=[0,1,2].map(i=>weapon(rig2,i===1,i===2,false,i))
 const vr2=headset(renderer,stage,rig2,guns,{quality:1,vrTurn:0,vrSpeed:130})
 const hero=new Vector3(0,1.65,13)
 const idle=()=>{for(const p of [l,r]){for(const b of p.buttons)b.pressed=false;p.axes.fill(0)}}
@@ -245,6 +246,8 @@ await vr2.enter(third,0,()=>{})
 assert(!vr2.poll(frame,hero,moveBy,true,1/90).grip)
 vr2.pose(hero,0,2,{lift:0,drift:0,kick:0})
 assert(!vr2.braced)
+assert(guns[0].rightHand.visible&&!guns[2].rightHand.visible)
+assert(!guns[0].support.visible)
 const ray=q=>new Vector3(0,0,-1).applyQuaternion(q.clone())
 const f0=ray(vr2.rayRotation)
 // Rest the free left hand on the modelled forend and squeeze.
@@ -271,5 +274,8 @@ assert(!vr2.poll(frame,hero,moveBy,true,1/90).grip)
 l.buttons[1].pressed=true
 const drawn=vr2.poll(frame,hero,moveBy,true,1/90)
 assert.equal(drawn.held,'stake');assert(!drawn.grip)
+vr2.pose(hero,2,0,{lift:0,drift:0,kick:0})
+assert(guns[2].rightHand.visible&&!guns[0].rightHand.visible)
 vr2.stop()
+assert(guns.every(gun=>gun.rightHand.visible&&gun.support.visible))
 console.log('Secondary grip engagement, two-handed aim line, release and belt priority passed')

@@ -535,7 +535,32 @@ if(!mobile){
   item.flashLife(.5,true)
   assert.equal(cards.filter(o=>o.visible).length,1)
  }
- assert.equal(maps.size,4)
+ assert.equal(maps.size,6)
+ for(const item of g.arsenal){
+  const {leftHand,rightHand,support}=item
+  assert.equal(leftHand.parent,support)
+  assert.equal(rightHand.parent,item.g)
+  assert.equal(leftHand.material.map.userData.path,'assets/arm-glove.webp')
+  const grip=rightHand.position.clone()
+  item.cycle(0,0,true)
+  const closed=leftHand.morphTargetInfluences[0]
+  item.cycle(.105,0,true)
+  assert(leftHand.morphTargetInfluences[0]>closed+.3)
+  item.cycle(0,1,true)
+  assert(rightHand.morphTargetInfluences[0]>.8)
+  for(const hz of [30,60,120])for(let i=0;i<=hz;i++){
+   item.cycle(i/hz,0,true);item.arms(0)
+   assert(rightHand.position.equals(grip))
+   assert(leftHand.morphTargetInfluences[0]>=0&&leftHand.morphTargetInfluences[0]<=1)
+   for(const name of ['Left cuff','Right cuff']){
+    const sleeve=item.g.getObjectByName(name)
+    assert(sleeve&&Math.abs(sleeve.quaternion.length()-1)<1e-5)
+   }
+  }
+  item.cycle(0,0,true)
+  assert.equal(leftHand.morphTargetInfluences[0],closed)
+ }
+ console.log('Glove grip, finger release, trigger flex and cuff tracking passed at 30, 60 and 120 Hz')
  console.log('Baked weapon maps, flash frames, cylinder travel, hull and brass contact, decals and cleanup passed')
 }
 // Mobile uses cached sunlight, but opaque vampire meshes must still
