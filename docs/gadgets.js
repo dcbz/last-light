@@ -33,11 +33,12 @@ function beacon(scene,ward){
 export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,sound,say,heal}){
  const lure=beacon(scene,false),lamp=beacon(scene,true)
  const point=new V(),aim=new V(),origin=new V(),target=new V(),launch=new V()
- const markers=monsters.map(()=>{
+ function marker(){
   const m=document.createElement('span')
   document.querySelector('#readouts').append(m)
   return m
- })
+ }
+ const markers=monsters.map(marker)
  const status=document.querySelector('#gadgetStatus'),key=document.querySelector('#gadget')
  const sides=[null,null]
  let id,duration,charges,left,flight,pulse,ui='',device
@@ -102,7 +103,7 @@ export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,soun
   if(id!==1||!left)return
   sides.fill(null)
   for(const [i,e] of monsters.entries()){
-   const el=markers[i]
+   const el=markers[i]??=marker()
    el.hidden=true
    if(!scan(e))continue
    const distance=Math.round(point.distanceTo(hero))

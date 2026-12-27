@@ -366,7 +366,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
- .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 // main.js deployed through the same stub renderer: its game.js imports resolve
 // to the test module, optionally through the GPU-failure injector below.
@@ -673,6 +673,7 @@ g.start([0,13],0,[[0,5],[7,-10]]);assert.equal(g.params().trapCount,1);g.deploy(
 }
 function solo(id=0,weapon=0){
  g.start([0,13],weapon,[])
+ g.waves.reset(Infinity) // Test a single guard without a reinforcement interrupting it.
  for(const f of g.monsters)if(f.id!==id){f.hp=0;f.g.visible=false}
  return g.monsters[id]
 }
@@ -1649,7 +1650,7 @@ console.log('Traversed nave → cloister → crypt → nave')
  g.hero.set(0,1.65,13.9);run(.12);assert(g.stats().escaped)
  clearRoom();run(3);assert.equal(h.alive,0)
  // Freeze more than a whole wave, recycle the same slots, and verify
- // that the first body is still rendered, with later bodies above it.
+ // that the oldest poses are recycled while the newest remain.
  const bodies=()=>g.scene.children.filter(m=>m.name==='Fallen thralls')
  assert.equal(bodies().length,0)
  for(let wave=0;wave<3;wave++){
@@ -1661,15 +1662,17 @@ console.log('Traversed nave → cloister → crypt → nave')
   assert(!h.crowd.some(e=>e.live||e.fall))
  }
  run(3)
- const pages=bodies(),tunic=pages[0],second=pages[pages.length/3]
- assert.equal(tunic.count,32);assert.equal(pages.at(-1).count,52)
- const heights=m=>Array.from({length:m.count},(_,i)=>m.instanceMatrix.array[16*i+13])
- assert(heights(second).some(y=>y>.225))
+ h.tick(0,g.mission.state)
+ const pages=bodies()
+ assert.equal(h.bodyLimit,mobile?12:24)
+ assert.equal(h.bodies,h.bodyLimit)
+ assert.equal(pages.slice(0,5).reduce((n,m)=>n+m.count,0),h.bodyLimit)
+ assert.equal(pages.at(-1).count,h.bodyLimit*2)
  assert.equal(h.alive,0);assert.equal(g.stats().thralls,90)
  for(let i=0;i<cap;i++)assert(h.spawn(0,5))
- assert.equal(tunic.count,32)
- clearRoom();assert.equal(bodies().length,0)
- console.log('90 persistent corpses, stacked poses, full live pool reuse and mission cleanup passed')
+ assert.equal(h.bodies,h.bodyLimit)
+ clearRoom();assert.equal(bodies().length,0);assert.equal(h.bodies,0)
+ console.log('90 deaths, bounded corpse pool, full live pool reuse and mission cleanup passed')
  console.log('Thrall one-hit weapons, cover, jab, traps, water, sunlight, both rites, bell stun, '+cap+' runners, reinforcement, extraction and reset passed')
 }
 // Exercise every draw and all five signature attacks without relying on
@@ -2929,6 +2932,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert(lb.every(id=>held.has(id)||la.includes(id))&&la.filter(id=>!held.has(id)).length<=3,
    'the guest crowd diverged from the authority: host '+la.length+' guest '+lb.length+' snap '+held.size)
   for(const [id,x,z] of lastSnap.rows){const e=gb.horde.crowd[id]
+   assert.equal(e.spawnId,ga.horde.crowd[id].spawnId)
    assert(e&&e.live,'snapshot thrall '+id+' never stood in the guest world')
    assert(Math.abs(e.g.position.x-x)<.005&&Math.abs(e.g.position.z-z)<.005,
     'guest thrall '+id+' ignored the authority bytes')}
@@ -2977,7 +2981,13 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert(Math.abs(gb.params().hp-60)<1,'the guest hero did not inherit seat-two hp: '+gb.params().hp+' snap '+JSON.stringify(HB.debug.guest?.snap?.s2))
   // The host can summon in another room and finish without the replica
   // reaching the local trigger. The guest still sees a live, unsealed lord.
+  // A fresh reinforcement uses its own slot and does not replace a seal carrier.
+  for(let i=0;i<140;i++)ga.waves.tick(.1,ga.mission.state,100,false,false)
   const snapshot=HA.debug.bound.world.snapshot()
+  assert(snapshot.scouts.some(Boolean))
+  HB.debug.bound.world.replica(snapshot)
+  assert(gb.monsters[8]?.hp>0&&gb.monsters[8].hp===ga.monsters[8].hp)
+  assert(gb.monsters[8].g.position.distanceTo(ga.monsters[8].g.position)<.001)
   const wire=HB.debug.bound.world
   const ms=[0,0,1,...contract.required.map(()=>1)]
   wire.replica({...snapshot,ms,boss:[100,200]})
@@ -2993,4 +3003,71 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   ga.stop();ga.destroy();gb.stop();gb.destroy()
   globalThis.requestAnimationFrame=raf
  }
+{
+ const L=await import('./docs/layout.js')
+ for(const ground of ['vesper','graveyard','abbessberg','choir']){
+  L.useBuilding(ground)
+  const hunt=createGame({controls,pref:settings,sound(){},finish(){},onPause(){}})
+  const {waves,cases,horde,monsters,hero,mission}=hunt
+  const start=()=>hunt.start(L.entries[1],{...makeKit(0),tool:2,contract:rollContract(null,()=>.4,ground)},[])
+  start()
+  assert.equal(cases.sites.length,L.names.length)
+  assert(cases.sites.every(c=>c.root.visible&&hunt.open(c.x,c.z,.5)))
+  const cache=cases.sites[0]
+  hero.copy(cache.eye);hero.y+=1.13
+  cases.tick(.1)
+  assert.equal(cache.cool,0)
+  const {reserve}=hunt.params()
+  reserve[0]=0;reserve[1]=50
+  hunt.useGear()
+  cases.tick(.1)
+  assert.equal(reserve[0],53);assert.equal(reserve[1],50)
+  assert.equal(hunt.gear.charges,1)
+  assert(!cache.mark.visible&&cache.cool===55)
+  cases.tick(30);assert.equal(reserve[0],53)
+  cases.tick(26);assert.equal(reserve[0],106)
+  start()
+  assert(cases.sites.every(c=>!c.cool))
+  if(ground!=='choir'){
+   let warned=false
+   for(let i=0;i<410;i++){
+    waves.tick(.1,mission.state,100,false,false)
+    warned||=waves.warning
+   }
+   assert(warned&&waves.waves===1,ground+' missing horde')
+   const scout=monsters[8]
+   assert(scout?.hp>0&&scout.state==='search',ground+' missing scout')
+   assert(horde.alive>=5,ground+' undersized wave '+horde.alive)
+   for(const e of horde.crowd)if(e.live){
+    assert(e.surge&&hero.distanceTo(e.g.position)>8)
+    assert(hunt.open(e.g.position.x,e.g.position.z,.31))
+   }
+   const pack=horde.crowd.filter(e=>e.live)
+   const origin=pack[0].g.position.clone()
+   for(let i=0;i<50;i++)horde.tick(1/30,mission.state,null,hunt.cam)
+   assert(pack.some(e=>e.pace>.05))
+   assert(origin.distanceTo(pack[0].g.position)>.1||pack[0].stun>0)
+   hunt.kill(scout,'sun')
+   assert(hunt.drops.every(d=>!d.root.visible))
+   for(const e of horde.crowd)if(e.live)horde.drop(e,'hit')
+   for(let i=0;i<450;i++)waves.tick(.1,mission.state,100,false,false)
+   assert(waves.waves>=2)
+   start()
+   assert.equal(monsters.length,8);assert.equal(horde.alive,0);assert.equal(waves.waves,0)
+   const runner=horde.spawn(hero.x,hero.z-6)
+   runner.age=1
+   const visible=()=>hunt.scene.children.some(m=>m.name==='Running thralls'&&m.visible&&m.count)
+   hunt.cam.lookAt(hero.x,hero.y,hero.z-6)
+   horde.tick(0,mission.state,null,hunt.cam)
+   assert(visible())
+   hunt.cam.lookAt(hero.x,hero.y,hero.z+6)
+   horde.tick(0,mission.state,null,hunt.cam)
+   assert(!visible()&&runner.live&&runner.head.y>runner.chest.y)
+   horde.tick(0,mission.state,null,null)
+   assert(visible())
+  }
+  hunt.stop();hunt.destroy()
+ }
+ console.log('Resupply, reserve limits, cooldown, scout isolation, repeated waves and clean restart passed')
+}
 }finally{unlinkSync('docs/test-module.mjs');unlinkSync('docs/test-main.mjs')}

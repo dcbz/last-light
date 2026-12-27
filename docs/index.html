@@ -160,7 +160,8 @@
 <p>At Blackthorn Cemetery, take the blue lantern from the west graves and shoot the marked red seals. Descend the central stairs and hold the blue circle for five seconds. The nest is east of the crypt. Its stairs lead back to the surface.</p>
 <p>Your rites appear on entry. Reopen them on the field map. Complete them to find the summoning chamber. Clear Veteran to unlock Nightmare, where all seven guards must die before the lord awakens. When the boss bar turns gold, save your shots. Track the bats at each phase change. When the bar turns red, a fresh holy water hit can interrupt the spell. Dodge the Cantor’s thorns, flee the Widow’s swarm and step across the Warden’s storm path. Hide behind stone to break the Leech’s siphon. Crouch or slide under the Headsman’s blades. Watch for repeat strikes. Stake your target or use sunlight, then follow the marker to your exit.</p>
 <p>Follow the marker through the changing passages. Steal the golden cross in the labyrinth and return it to the nave altar. Approach the blood chalice in the cloister and kill six thralls. Look for a crown above the marked guard. The two sun sigils are on shutters in the west aisle. Shoot their gold centers.</p>
-<p>The bell and font wake thralls in two groups. Gunfire brings the second group sooner. Lone pairs drift through the wings between alarms; unseen for a while they fade back into the dark. One hit kills a thrall. Jab to clear up to three at arm’s length. A shove from melee range flattens one until it hauls back up, and the third shove of a runner folds it. Holy water and UV mines clear groups. When the boss dies, the horde keeps coming until you reach the marked exit.</p>
+<p>Vampire scouts and waves of thralls hunt you between rites. Loud shots bring the next horde sooner. Scouts carry no gold seals and do not count toward the seven guards on Nightmare. One hit kills a thrall. Jab to clear up to three at arm’s length. A shove from melee range flattens one until it hauls back up, and the third shove of a runner folds it. Holy water and UV mines clear groups. When the boss dies, the horde keeps coming until you reach the marked exit.</p>
+<p>Look for turquoise cartridges on the field map. Walk up to a lit case when low on ammo or water, out of gadget charges, or after a trap fires. Cases restock both weapons, water, a gadget charge and one spent trap. Each hunter can use the same case again after 55 seconds.</p>
 <p>Track the bats to see where a vampire reforms. Watch the rafters for flaring eyes. When you hear a shriek, sidestep the dive or draw it onto a UV trap. Headshots bring them down faster. Face a fallen vampire within two metres and stake it before it rises. Each hand stake restores up to 15 health. Use the stake against a standing enemy to jab it back if you run out of ammo.</p>
 <p>Throw holy water at a pack or a cloud of bats. The splash forces vampires back into flesh. Its glowing pool lasts seven seconds. Soaked guards move slowly, cannot vanish and take 60% more damage. Bosses resist pools and dry quickly.</p>
 <p>Vampires avoid open beams. Wait until one runs alongside the west wall, then shoot the shutters or cracked stone beside it. Sunlight stops at tombs, pillars and screens. Use the blue-lit doors to flank through the cloister, or slip behind the altar to reach the crypt. Pause to check your position.</p>
@@ -179,7 +180,7 @@
 <label class="toggle">Motion stake thrust<input type="checkbox" id="vrStab"></label>
 <p>Tilt the right stick slightly for a slow turn. Full tilt reaches your selected speed. Snap turns rotate 30° per flick. After tracking resumes, center the stick to turn again. With the stake drawn, pull your hand back and thrust at a fallen vampire to drive it in. The left trigger also works.</p>
 <button data-panel="manual">Field manual</button></div></div>
-<div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, gold seals, armed traps and sunlight"></svg><p>The red arrow marks your position. Amber walls mark sealed passages. Gold rings mark fallen guards’ seals. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
+<div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, gold seals, supply cases, armed traps and sunlight"></svg><p>The red arrow marks your position. Amber walls mark sealed passages. Gold rings mark fallen guards’ seals. Turquoise cartridges mark stocked supply cases. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p><button data-panel="paused">Back to pause</button></div>
 <div id="refugeMenu" hidden><h2>Hideout</h2><button class="primary" id="backToHouse">Resume</button><button id="deskShortcut">Plan assault</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="settings">Settings</button><button data-back>Main menu</button></div>
 <div id="departure" hidden><h2>St. Vesper</h2><p id="ordersBrief"></p><div class="keys" id="packList"></div><button data-vr hidden>Begin in VR</button><button class="primary" id="depart">Begin assault</button><button id="editPlan">Edit plan</button><button id="stay">Back to hideout</button></div>
 <div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button id="retreat">Abandon to hideout</button><button data-back>Abandon to menu</button></div>
@@ -265,7 +266,7 @@
     "./contracts.js": "./contracts.js?v=04d82384d015",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
     "./coop-hideout.js": "./coop-hideout.js?v=7621e458716b",
-    "./coop-hunt.js": "./coop-hunt.js?v=041028215c07",
+    "./coop-hunt.js": "./coop-hunt.js?v=45e305cf5877",
     "./coop.js": "./coop.js?v=5461c43a1e02",
     "./coven.js": "./coven.js?v=605a5fe34a46",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
@@ -279,19 +280,20 @@
     "./finish.js": "./finish.js?v=8e6484a1971c",
     "./floodwater.js": "./floodwater.js?v=59fbd4406cca",
     "./foundry.js": "./foundry.js?v=d887d5311a8e",
-    "./gadgets.js": "./gadgets.js?v=f706ea885d46",
-    "./game.js": "./game.js?v=ab6cb7b81f81",
+    "./gadgets.js": "./gadgets.js?v=f6a76505ec57",
+    "./game.js": "./game.js?v=6225ab431d98",
     "./gear.js": "./gear.js?v=98e63b8be6c3",
-    "./gl.js": "./gl.js?v=32367f9f4927",
+    "./gl.js": "./gl.js?v=393e2e7da2bc",
     "./grapple.js": "./grapple.js?v=0c4447f44a44",
-    "./grave-rites.js": "./grave-rites.js?v=f4873b2d6b86",
+    "./grave-rites.js": "./grave-rites.js?v=f878e9a7ddc5",
     "./graveyard.js": "./graveyard.js?v=6efdc9446316",
     "./handling.js": "./handling.js?v=81e41493f211",
     "./hideout.js": "./hideout.js?v=f4c1d9b391df",
     "./holy.js": "./holy.js?v=e39e72a49a6f",
-    "./hunt.js": "./hunt.js?v=54908e47facd",
+    "./hunt.js": "./hunt.js?v=4fd7a87df2d9",
     "./hunter.js": "./hunter.js?v=cf2a74ec4797",
     "./illumination.js": "./illumination.js?v=25b44034857d",
+    "./incursions.js": "./incursions.js?v=f42180e24dea",
     "./item-info.js": "./item-info.js?v=67fa56f91b9a",
     "./labyrinth.js": "./labyrinth.js?v=e1a8a8dcc82e",
     "./layout.js": "./layout.js?v=76b3e9964eba",
@@ -303,8 +305,8 @@
     "./movement.js": "./movement.js?v=8c71f6525df5",
     "./nest.js": "./nest.js?v=a6fd143af45d",
     "./ossuary.js": "./ossuary.js?v=fd0c91328150",
-    "./patrol.js": "./patrol.js?v=3f5cd96a36ed",
-    "./plan.js": "./plan.js?v=ff6da53e6ae3",
+    "./patrol.js": "./patrol.js?v=233aff669134",
+    "./plan.js": "./plan.js?v=79f287b790c8",
     "./portrait.js": "./portrait.js?v=c6a100d41f46",
     "./powder.js": "./powder.js?v=a7cfa1bd0d5f",
     "./progression.js": "./progression.js?v=6ab0c22968c1",
@@ -312,7 +314,7 @@
     "./refuge-plan.js": "./refuge-plan.js?v=7b043ea378ad",
     "./relics.js": "./relics.js?v=77bce7174fc2",
     "./report.js": "./report.js?v=95e0a46fdbfc",
-    "./ritual.js": "./ritual.js?v=c7c669435e20",
+    "./ritual.js": "./ritual.js?v=86cc1ac1fc8f",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./routes.js": "./routes.js?v=ab253a7127de",
     "./scene.js": "./scene.js?v=d442e8362bfc",
@@ -326,12 +328,14 @@
     "./stonework.js": "./stonework.js?v=728c66549aee",
     "./storage.js": "./storage.js?v=aa081feb65c0",
     "./storm.js": "./storm.js?v=03b78f6489e4",
-    "./thrall-fall.js": "./thrall-fall.js?v=c5fa0274539a",
-    "./thrall-model.js": "./thrall-model.js?v=5297183d253f",
-    "./thralls.js": "./thralls.js?v=544d34d309a0",
+    "./supplies.js": "./supplies.js?v=a51a72ec8316",
+    "./thrall-batches.js": "./thrall-batches.js?v=bec42c7e98ac",
+    "./thrall-fall.js": "./thrall-fall.js?v=0a0b7aeedf4d",
+    "./thrall-model.js": "./thrall-model.js?v=8783489fb002",
+    "./thralls.js": "./thralls.js?v=44c8f02f63aa",
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=87213147ea9a",
-    "./vault-rites.js": "./vault-rites.js?v=4cdffdbb1a98",
+    "./vault-rites.js": "./vault-rites.js?v=95b3dba72645",
     "./vault.js": "./vault.js?v=a0d8ade95eb7",
     "./vesper.js": "./vesper.js?v=24b16feab1e0",
     "./weather-audio.js": "./weather-audio.js?v=827e8f2f5976",
@@ -342,5 +346,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=9dfd40ae9a68"></script>
+<script type="module" src="main.js?v=fb654dac16b4"></script>
 </body></html>

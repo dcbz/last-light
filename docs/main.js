@@ -389,7 +389,7 @@ function finish(stats){
    best=stats.time;localStorage.setItem(keys[0],String(best))
   }
  }catch{}
- const results=[['Bounty',bountyText(stage,stats)],...(riteCount?[['Rites complete',(stats.rites||0)+' / '+riteCount]]:[]),[stats.boss,stats.bossSlain?'Slain':'Alive'],['Vampires slain',stats.kills+' / 8'],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Gadget uses',stats.gadgets],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
+ const results=[['Bounty',bountyText(stage,stats)],...(riteCount?[['Rites complete',(stats.rites||0)+' / '+riteCount]]:[]),[stats.boss,stats.bossSlain?'Slain':'Alive'],['Vampires slain',stats.kills],['Thralls slain',stats.thralls],['Best thrall streak',stats.bestStreak],['Headshots',stats.heads],['Accuracy',stats.shots?Math.round(stats.hits/stats.shots*100)+'%':'—'],['Sunlight kills',stats.sun],['Hand stakes',stats.stake],['Stake trap kills',stats.trap],['Knockdowns',stats.downs],['Gadget uses',stats.gadgets],['Open breaches',stats.holes],['Time',elapsed(stats.time)]]
  // Records live per ground; show every ground's fastest escape for this
  // hunt, so the vault and the basilica never borrow each other's times.
  for(const g of groundRecords())if(g.times[stats.level||0])

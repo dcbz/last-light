@@ -7,13 +7,13 @@ const {sin,cos,atan2,hypot,min,max}=Math
 const V=T.Vector3
 const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 
-// The eight vampires keep their individual tactics. The much larger
+// Vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
 export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,ally,hurtAlly,pressure,
  sound,burst,blood,say,breaches,water,traps,trigger,onKill}){
  // Co-op pressure (owner ruling): with a second seat the table passes a
  // horde multiplier; solo passes nothing and the cap is exact.
- const capacity=Math.round((mobile?56:80)*(pressure||1)),pile=bodyPile(),{draw,drop:collapse,settle,clear}=thrallModel(scene,capacity)
+ const capacity=Math.round((mobile?56:80)*(pressure||1)),pile=bodyPile(mobile),{draw,drop:collapse,settle,clear}=thrallModel(scene,capacity,pile.limit)
  const crowd=Array.from({length:capacity},(_,id)=>({
   id,thrall:true,live:false,rag:fallRig(pile),fall:0,kind:'Thrall',side:id%2?1:-1,lean:.074*sin(id*13),
   down:0,rise:1,land:0,pushes:0,roaming:false,fade:0,
@@ -78,12 +78,11 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   const crossing=annex(p.x,p.z)||annex(point.x,point.z)
   e.track=crossing?max(seconds,min(9,(distance(p,point)+4)/(e.speed*.81))):seconds
  }
- function spawn(x,z){
-  const e=crowd.find(f=>!f.live&&!f.fall)
+ function spawn(x,z,e=crowd.find(f=>!f.live&&!f.fall)){
   if(!e)return
   const p=e.g.position
   p.set(x,floorY(x,z),z)
-  Object.assign(e,{live:true,spawnId:serial,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,
+  Object.assign(e,{live:true,fall:0,surge:0,spawnId:serial,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,
    down:0,rise:1,land:0,pushes:0,roaming:false,fade:0,
    angle:atan2(hero.x-x,hero.z-z),
    phase:serial*2.41,speed:3.13+.94*((serial*7%17)/16),bias:sin(serial*52.7)})
@@ -307,7 +306,16 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
     visible(e.chest,origin.copy(lure).setY(lure.y+.45))){
    e.trail.copy(lure);e.track=.45;sniff(e,dt);return
   }
-  if(!tide){
+  // A fresh wave follows the flow field through doorways until it
+  // reaches the hunters. Losing sight works normally after the rush.
+  if(e.surge>0){
+   e.surge=max(0,e.surge-dt)
+   // A lost pack must not permanently fill the director's population cap.
+   if(!e.surge&&!tide&&!visible(e.chest,tg)){
+    e.roaming=true;e.fade=8;drifters++
+   }
+  }
+  if(!tide&&!e.surge){
    e.track=max(0,e.track-dt)
    const room=sector(tg.x,tg.z)
    const reach=room!==sector(p.x,p.z)?4:room===3&&!inTorchlight(tg.x,tg.z)?5.5:11
@@ -352,7 +360,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   }
   if(x||z)moveBy(p,x,z,.245)
  }
- function tick(dt,ms,lure){
+ function tick(dt,ms,lure,camera){
   const start=idx(hero.x,hero.z)
   if((alive||ms.bell||ms.font||ms.escape)&&cell!==start){
    flood(start,walkable,field);cell=start
@@ -377,7 +385,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    }
   }
   for(const e of crowd)if(e.live){separate(e);const p=e.g.position;p.y=floorY(p.x,p.z)}
-  draw(crowd)
+  draw(crowd,camera)
  }
  function trace(ray,best){
   let target,zone
@@ -430,8 +438,25 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   }
   return count
  }
+ // A recycled host slot may carry a different costume and pose. Initialize
+ // every new arrival even when the replica never spawned that slot locally.
+ function mirror(rows){
+  const live=new Set(rows.map(r=>r[0]))
+  for(const e of crowd)if(e.live&&!live.has(e.id))e.live=e.roaming=false
+  for(const [id,x,z,generation] of rows){
+   const e=crowd[id]
+   if(!e)continue
+   if(!e.live||generation!=null&&e.spawnId!==generation){
+    spawn(x,z,e);e.spawnId=generation??id
+   }
+   e.g.position.set(x,floorY(x,z),z)
+  }
+  alive=drifters=0
+  for(const e of crowd)if(e.live){alive++;if(e.roaming)drifters++}
+ }
  reset()
- return {crowd,reset,tick,brood,hear,drop,purge,toll,trace,jab,stride,spawn,
+ return {crowd,reset,mirror,tick,brood,hear,drop,purge,toll,trace,jab,stride,spawn,
+  get bodies(){return pile.count},get bodyLimit(){return pile.limit},
   get near(){return near},get alive(){return alive},
   get ambient(){return ambient},set ambient(v){ambient=!!v},
   // Probes for the harness: the second field exists only in a two-head hunt.

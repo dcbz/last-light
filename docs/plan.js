@@ -6,7 +6,7 @@ const scale=7.4,X=x=>(currentMap()==='choir'?256:currentMap()==='graveyard'?138:
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
 const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="13" letter-spacing="1.6" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width=".35">'+str+'</text>'
-export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,gear,drops=[]}){
+export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,gear,drops=[],supplies=[]}){
  let m=''
  const vesper=currentMap()==='vesper',graveyard=currentMap()==='graveyard'
  for(const [x,z,r,b] of floors){
@@ -76,10 +76,20 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  }
  for(const [x,z,name,show] of markers){
   if(!show)continue
-  const u=X(x),v=Z(z),left=x>44||name==='Cache'
+  const u=X(x),v=Z(z)
+  const blocked=direction=>supplies.some(c=>{
+   const dx=(X(c.x)-u)*direction
+   return c.root.visible&&!c.cool&&dx>0&&dx<21+name.length*9&&Math.abs(Z(c.z)-v)<19
+  })
+  const left=x>44||name==='Cache'||blocked(1)&&!blocked(-1)
   m+='<g transform="translate('+u+' '+v+')"><path fill="#ffd78a" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="'+(left?-10:10)+'" text-anchor="'+(left?'end':'start')+'" y="'+(name==='Seals'?-7:4)+'" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="#ffd78a" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
  }
  if(hero){
+  for(const {x,z,cool,root} of supplies)if(root.visible&&!cool){
+   m+='<g aria-label="Supplies" transform="translate('+X(x)+' '+Z(z)+')"><rect x="-9" y="-9" width="18" height="18" rx="4" fill="#09211c" stroke="#65ffdb"/>'
+   for(const offset of [-4,0,4])m+='<path d="M'+offset+' -6l1.4 3v7h-2.8v-7z" fill="#65ffdb"/>'
+   m+='</g>'
+  }
   if(gear?.location){
    const {x,z}=gear.location
    m+=circle(x,z,9,gear.lure?'#ff6545':'#9feaff')

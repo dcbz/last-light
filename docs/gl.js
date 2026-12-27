@@ -33,6 +33,7 @@ export function disposeWorld(...roots){
   if(!root)continue
   root.traverse(o=>{
    if(o.isSprite){if(o.material)o.material.dispose();return}
+   if(o.isInstancedMesh)o.dispose()
    const geo=o.geometry
    if(geo&&!gone.has(geo)&&!geo.userData.shared){gone.add(geo);geo.dispose()}
    for(const m of[].concat(o.material||[]))if(m&&!gone.has(m)&&!m.userData.shared){gone.add(m);m.dispose()}

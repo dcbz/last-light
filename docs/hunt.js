@@ -806,5 +806,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.position.copy(point);e.g.position.y=Math.max(floorY(point.x,point.z),point.y-.82)
   drop(e)
  }
- return {reset,step,relocate,visible,down,swarmCenter,reform,hear,update,alertLevel,rebuild,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
+ function track(e,where){
+  e.active=true;e.memory.copy(where);search(e)
+  e.clock=e.duration=12
+ }
+ return {reset,track,step,relocate,visible,down,swarmCenter,reform,hear,update,alertLevel,rebuild,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
 }

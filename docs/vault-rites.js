@@ -212,7 +212,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
   const done=id=>id==='casket'?state.casketDone:state[id]
   const count=state.required.reduce((n,key)=>n+Number(done(key)),0)
   const previous=state.guards,completePack=count===state.required.length
-  state.guards=state.level===2?enemies.filter(e=>e.id!==7&&e.hp>0).length:0
+  state.guards=state.level===2?enemies.filter(e=>e.id<7&&e.hp>0).length:0
   if(count>state.count&&state.level)horde.brood(room,3+state.level*2)
   if(completePack&&(state.count<count||previous&&!state.guards))
    say(state.guards?'Break the ward  ·  Hunt the remaining wardens':'Rites complete  ·  Enter the '+hunt.arena.toLowerCase(),2.4)
@@ -233,7 +233,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
   const pending=state.required.filter(id=>!done(id))
   if(!pending.length&&state.guards){
    let t=null
-   for(const e of enemies)if(e.id!==7&&e.hp>0&&(!t||Math.hypot(hero.x-e.g.position.x,hero.z-e.g.position.z)<Math.hypot(hero.x-t.x,hero.z-t.z)))t=e.g.position
+   for(const e of enemies)if(e.id<7&&e.hp>0&&(!t||Math.hypot(hero.x-e.g.position.x,hero.z-e.g.position.z)<Math.hypot(hero.x-t.x,hero.z-t.z)))t=e.g.position
    if(t)return ['Break the ward  ·  '+state.guards+' left',t]
   }
   const progress=state.count+'/'+state.required.length+'  ·  '

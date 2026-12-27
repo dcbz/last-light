@@ -13,7 +13,7 @@ const speeds=[1.18,1.56,1.32,1.03,1.45,1.61,1.23]
 const holds={listen:2.05,scent:2.38,claws:2.71,vigil:3.05}
 const flat=(p,q)=>hypot(p.x-q.x,p.z-q.z)
 export function resetPatrol(e){
- const path=patrols[e.id],p=e.g.position
+ const path=patrols[e.patrolId??e.id],p=e.g.position
  e.patrol=0;e.rest=0;e.travel=0;e.blocked=0;e.lap=0
  e.activity='';e.gesture=0;e.inspect=0;e.prayer=0;e.listen=0;e.scent=0
  e.scanPitch=0;e.scanYaw=0;e.patrolSpeed=0
@@ -34,7 +34,7 @@ export function faceHeading(e,yaw,dt,rate=3.1){
 // The first movement is a glance. Hips catch up only if the sound or
 // object of interest is outside an easy head turn.
 export function patrol(e,dt,navigate,sun){
- const path=patrols[e.id],p=e.g.position
+ const path=patrols[e.patrolId??e.id],p=e.g.position
  e.patrolSpeed=e.scanPitch=e.scanYaw=e.gesture=0
  if(!path.length||e.stun>0)return
  let goal=path[e.patrol],yaw=2*atan2(e.g.quaternion.y,e.g.quaternion.w)
@@ -81,7 +81,7 @@ export function patrol(e,dt,navigate,sun){
  e.activity=''
  const dx=goal.x-p.x,dz=goal.z-p.z,range=hypot(dx,dz)
  e.travel=min(1,e.travel+dt*2.5)
- const pace=speeds[e.id]*(.94+.088*sin(e.anim*.43+e.id))*(.23+.77*e.travel)
+ const pace=speeds[e.patrolId??e.id]*(.94+.088*sin(e.anim*.43+e.id))*(.23+.77*e.travel)
  const speed=pace*(goal.action?.35+.65*ease(range,.38,1.31):1)
  const x=p.x,z=p.z
  navigate(p,goal,dt*speed,e)

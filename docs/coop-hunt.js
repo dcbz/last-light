@@ -58,7 +58,7 @@ export function huntDriver(){
   input(seat,i){
    if(!host||seat!==2||host.s2.down||host.s2.lost)return
    // Multiple messages can arrive between frames. Keep unconsumed edges.
-   host.rx={...i,fire:i.fire||host.rx?.fire,use:i.use||host.rx?.use}
+   host.rx={...i,fire:i.fire||host.rx?.fire,use:i.use||host.rx?.use,stake:i.stake||host.rx?.stake}
   },
   // the session start handshake (both tabs see it)
   announce(c,sealed){return this.active()&&link.host()&&link.session().deploy({contract:c,sealed})},
@@ -83,7 +83,7 @@ export function huntDriver(){
   // seat that dropped off the wire reads as present but inert (hp 0, down)
   // so rites and aggro ignore the frozen body during the hold window.
   wire(){if(!bound||!host)return
-   bound.ally=()=>({x:host.s2.x,z:host.s2.z,y:floorY(host.s2.x,host.s2.z)+1.4,
+   bound.ally=()=>({yaw:host.s2.yaw,x:host.s2.x,z:host.s2.z,y:floorY(host.s2.x,host.s2.z)+1.4,
     hp:(host.s2.down||host.s2.lost)?0:host.s2.hp,down:host.s2.down||!!host.s2.lost})
    bound.hit=n=>{const s=host.s2;if(s.down||s.lost)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){host.rx=null;s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
    // The pressure valve in words, per the coordinator's ruling: a downed
@@ -155,11 +155,13 @@ export function huntDriver(){
      const marks=[]
      for(const t of(w.riteTargets?.()??[]))if(t.g.visible)marks.push({x:t.g.position.x,z:t.g.position.z,rite:t})
      for(const e of w.horde.crowd)if(e.live)marks.push({x:e.g.position.x,z:e.g.position.z,e})
+     for(const e of w.scouts||[])if(e.hp>0&&e.state!=='down'&&e.state!=='swarm')
+      marks.push({x:e.g.position.x,z:e.g.position.z,scout:e})
      let best=null,bd=REACH
      for(const m of marks){
       const dx=m.x-s.x,dz=m.z-s.z,d=Math.hypot(dx,dz)
       if(d<bd&&d>1&&(dx*ax+dz*az)>CONE*d&&
-       (!w.visible||w.visible(s,m.e?.chest??m.rite.g.position))){best=m;bd=d}
+       (!w.visible||w.visible(s,m.e?.chest??m.rite?.g.position??{x:m.x,y:floorY(m.x,m.z)+1.2,z:m.z}))){best=m;bd=d}
      }
      if(best?.e){
       // Per-seat credit (owner rule): this drop is the guest's kill, so its
@@ -173,8 +175,17 @@ export function huntDriver(){
       c.thralls+=s0.thralls-b[0];c.kills+=s0.kills-b[1];c.heads+=s0.heads-b[2];c.sun+=s0.sun-b[3]
       s0.thralls=b[0];s0.kills=b[1];s0.heads=b[2];s0.sun=b[3]
      }
+     if(best?.scout)w.hitScout(best.scout)
      if(best?.rite)w.shatterRite(best.rite)
      host.rx.fire=false
+    }
+    if(host.rx?.stake){
+     const e=w.scouts?.find(e=>e.id===host.rx.stake)
+     host.rx.stake=0
+     if(e&&w.finishScout(e,s)){
+      host.cred.kills++
+      s.hp=Math.min(100,s.hp+15)
+     }
     }
     if(host.rx?.use){host.rx.use=false;if(w.riteAct)w.riteAct()}
     if(t-(host.sent??-9)>=RATE){
@@ -182,7 +193,7 @@ export function huntDriver(){
      const snap=w.snapshot()
      link.session().broadcast({h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
-      rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2])]),
+      rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3]]),scouts:snap.scouts,alarm:snap.alarm,
       boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
       stats:snap.stats,drops:snap.drops,ms:snap.ms,cred:host.cred,result:snap.result},t)
     }
@@ -204,7 +215,8 @@ export function huntDriver(){
      const st=w.stats(),fire=(st.shots??0)>(guest.ls??0);guest.ls=st.shots??0
      // Rite acts latch locally (stake near a cord, replica-guarded) and ride
      // the input frame to the authority; nothing about a rite resolves here.
-     link.session().input({mv:w.move(),aim:w.hero()[3],fire,use:!!(w.useAct&&w.useAct())},t)
+     link.session().input({mv:w.move(),aim:w.hero()[3],fire,stake:b.stake,use:!!(w.useAct&&w.useAct())},t)
+     b.stake=0
     }
    }
   },

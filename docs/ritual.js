@@ -239,7 +239,7 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
   extra.tick(dt,time)
   const count=state.required.reduce((n,key)=>n+Number(state[key]),0)
   const previous=state.guards,completePack=count===state.required.length
-  state.guards=state.level===2?enemies.filter(e=>e.id!==7&&e.hp>0).length:0
+  state.guards=state.level===2?enemies.filter(e=>e.id<7&&e.hp>0).length:0
   if(count>state.count&&state.level)horde.brood(room,3+state.level*2)
   if(completePack&&(state.count<count||previous&&!state.guards))say(state.guards?'Break the ward  ·  Hunt the remaining guards':'Rites complete  ·  Enter the '+hunt.arena.toLowerCase(),2.4)
   state.count=count
@@ -258,7 +258,7 @@ export function ritual({scene,hero,enemies,stats,shutters,sound,say,burst,fx,dam
   const pending=state.required.filter(id=>!state[id])
   if(!pending.length&&state.guards){
    let target=null
-   for(const e of enemies)if(e.id!==7&&e.hp>0&&(!target||flat(e.g.position,hero)<flat(target,hero)))target=e.g.position
+   for(const e of enemies)if(e.id<7&&e.hp>0&&(!target||flat(e.g.position,hero)<flat(target,hero)))target=e.g.position
    if(target)return ['Break the ward  ·  '+state.guards+' left',target]
   }
   const progress=state.count+'/'+state.required.length+'  ·  '

@@ -132,7 +132,7 @@ export function graveRites(context){
   place(time)
   const prev=state.count,guards=state.guards
   state.count=state.required.filter(id=>state[id]).length
-  state.guards=state.level===2?enemies.filter(e=>e.id!==7&&e.hp>0).length:0
+  state.guards=state.level===2?enemies.filter(e=>e.id<7&&e.hp>0).length:0
   if(state.count===state.required.length&&!state.awakened){
    if(prev<state.count||guards&&!state.guards)say(state.guards?'Eliminate the remaining wardens':'Enter the vampire nest',2)
    if(!state.guards&&(inNest(hero)||inNest(ally?.())))wake()
@@ -153,7 +153,7 @@ export function graveRites(context){
    return [state.count+'/'+state.required.length+'  ·  '+rites[id].label,waypoints[id]]
   }
   if(state.guards){
-   const live=enemies.filter(e=>e.id!==7&&e.hp>0).sort((a,b)=>distance(hero,a.g.position)-distance(hero,b.g.position))
+   const live=enemies.filter(e=>e.id<7&&e.hp>0).sort((a,b)=>distance(hero,a.g.position)-distance(hero,b.g.position))
    if(live.length)return ['Break the ward  ·  '+live.length+' left',live[0].g.position]
   }
   return ['Enter the vampire nest',arena]
