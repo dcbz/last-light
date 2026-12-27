@@ -30,10 +30,12 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  let allyCell=-1
  const push=new V(),origin=new V(),hit=new V(),sphere=new T.Sphere(),box=new T.Box3()
  let landDelay,cell,alive,serial,damageDelay,callDelay,escapeDelay,tide,events,near
+ let audioDelay,footDelay
  let drifters=0,roamDelay=1.8,ambient=true
  const pending=[]
  function reset(){
   clear();pile.clear()
+  audioDelay=footDelay=0
   cell=-1;landDelay=alive=serial=damageDelay=callDelay=escapeDelay=tide=events=0
   near=false;pending.length=0
   drifters=0;roamDelay=1.8
@@ -298,7 +300,11 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   const facing=d<2.4?atan2(e.tg.x-p.x,e.tg.z-p.z):atan2(x,z)+e.bank*.58
   e.angle+=atan2(sin(facing-e.angle),cos(facing-e.angle))*min(1,dt*12)
   e.pace+=(min(1,moved/max(.0001,dt*speed))-e.pace)*min(1,dt*10)
+  const last=e.phase
   e.phase+=moved*3.13/e.stride+dt*.71
+  if(footDelay<=0&&e.pace>.51&&distance(p,hero)<8&&Math.floor(last/Math.PI)!==Math.floor(e.phase/Math.PI)){
+   sound('runnerStep',p);footDelay=.079
+  }
  }
  function step(e,dt,lure){
   const p=e.g.position
@@ -407,6 +413,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    if(ac>=0&&ac!==allyCell){allyCell=ac;flood(ac,walkable,allyField)}
   }
   director(dt,ms)
+  footDelay-=dt;audioDelay-=dt
   damageDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
   for(const e of crowd){
    if(e.live)step(e,dt,lure)
@@ -420,6 +427,18 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    }
   }
   for(const e of crowd)if(e.live){separate(e);const p=e.g.position;p.y=floorY(p.x,p.z)}
+  if(audioDelay<=0){
+   audioDelay=.12
+   // Build pressure from actual moving feet. A shove clears a pocket of
+   // quiet, and a crowd behind cover sounds smaller until it breaks through.
+   let lead,closest=25,mass=0
+   for(const e of crowd)if(e.live&&!e.stun&&e.pace>.18){
+    const d=distance(e.g.position,hero)
+    if(d<closest){lead=e;closest=d}
+    mass+=e.pace*max(0,1-d/25)**2
+   }
+   sound('stampede',{lead,weight:min(1,mass/13)})
+  }
   draw(crowd,camera)
  }
  function trace(ray,best){

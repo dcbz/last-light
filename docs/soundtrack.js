@@ -2,7 +2,7 @@ import {emitter,levelAt} from './spatial.js'
 // Each pair in coven.mp3 occupies two consecutive two-second slots.
 // [first take, level, minimum seconds between calls, attack warning]
 const voices={
- horde:[18,.86,1.15],thrall:[2,.29,.51],thrallClaw:[4,.26,.37],thrallHit:[6,.25,.19],
+ horde:[18,1,1.15],thrall:[2,.51,.47],thrallClaw:[4,.38,.37],thrallHit:[6,.25,.19],
  stalk:[0,.28,2.7],growl:[2,.49,.52],snarl:[4,.46,.22,true],
  flinch:[6,.31,.35],downed:[8,.49,.29],shriek:[10,.66,.15,true],
  sear:[12,.58,.28],death:[14,.5,.3],recoil:[16,.39,.62],cantor:[18,.74,2,true]
@@ -14,6 +14,7 @@ export function createSoundtrack(ac,master,initialScreen,level){
  beat.connect(duck);duck.connect(mix);mix.connect(master)
  mix.gain.value=beat.gain.value=0
  let screen=initialScreen,drive=intensity.choir,bank,playing=false
+ let pressure=0
  const last=new Map(),take=new Map(),active=new Set()
  function fade(param,value,time){
   const now=ac.currentTime
@@ -23,7 +24,7 @@ export function createSoundtrack(ac,master,initialScreen,level){
  function balance(){
   const live=screen==='play',quiet=screen==='paused'||screen==='end'
   fade(mix.gain,level*.005*(live?1:quiet?.29:.82),.12)
-  fade(beat.gain,live?drive:quiet?.07:.31,.43)
+  fade(beat.gain,live?Math.max(drive,pressure*1.72):quiet?.07:.31,.43)
  }
  async function load(name){
   try{
@@ -47,6 +48,42 @@ export function createSoundtrack(ac,master,initialScreen,level){
   balance()
  }).catch(error=>console.warn('Score unavailable',error))
  const calls=load('coven').then(buffer=>{bank=buffer})
+ // One crowd bed per listener, independent of the number of runners.
+ // The sting follows Music. The answering cry and footfalls follow FX.
+ let alarm,howl,boots,running
+ const herd=Promise.all([
+  load('alarm').then(b=>{alarm=b}),load('howl').then(b=>{howl=b}),load('stampede').then(b=>{boots=b})
+ ])
+ const alerts=new Set()
+ function alertClip(buffer,bus,gain,delay){
+  if(!buffer)return
+  const source=ac.createBufferSource(),level=ac.createGain()
+  source.buffer=buffer;level.gain.value=gain;source.connect(level).connect(bus)
+  source.onended=()=>alerts.delete(source)
+  alerts.add(source);source.start(ac.currentTime+delay,0,buffer.duration)
+ }
+ function rush({weight=0,pan=0,blocked=false}){
+  const amount=Math.min(1,weight)
+  if(!amount&&running){
+   fade(running.volume.gain,0,.074)
+   running.source.stop(ac.currentTime+.36);running=null
+  }
+  if(amount&&boots){
+   if(!running){
+    const source=ac.createBufferSource(),volume=ac.createGain(),stereo=ac.createStereoPanner?.()
+    source.buffer=boots;source.loop=true;source.loopStart=0;source.loopEnd=boots.duration
+    volume.gain.value=0;source.connect(volume)
+    if(stereo)volume.connect(stereo).connect(master)
+    else volume.connect(master)
+    source.start(ac.currentTime,0)
+    running={source,volume,stereo}
+   }
+   fade(running.volume.gain,amount*(blocked?.64:1.25),.12)
+   if(running.stereo)fade(running.stereo.pan,.74*pan,.15)
+   running.source.playbackRate.value=.94+.19*amount
+  }
+  if(Math.abs(pressure-amount)>.055||!amount&&pressure){pressure=amount;balance()}
+ }
  // Spoken lines go to the effects bus, independent of music volume.
  // Reserve one source. Moving the listener never retriggers the sample.
  let dialogue,voice
@@ -86,6 +123,18 @@ export function createSoundtrack(ac,master,initialScreen,level){
  }
  function cue(type,location={}){
   const {distance=0,pan=0,kind}=location
+  if(type==='hordeAlarm'){
+   if(screen!=='play')return true
+   silence()
+   alertClip(alarm,mix,1.68,0)
+   alertClip(howl,master,.86,.38)
+   fade(duck.gain,.32,.035);duck.gain.setTargetAtTime(1,ac.currentTime+1.48,.35)
+   return !!howl
+  }
+  if(type==='stampede'){
+   if(screen==='play')rush(location)
+   return true
+  }
   if(type==='whisper'||type==='whisperMove'||type==='silence')return speech(type,{...location,distance,pan})
   if(Object.hasOwn(intensity,type)){
    if(drive!==intensity[type]){drive=intensity[type];balance()}
@@ -115,10 +164,14 @@ export function createSoundtrack(ac,master,initialScreen,level){
   return true
  }
  return {
-  ready:Promise.all([music,calls,whispers]),cue,
+  ready:Promise.all([music,calls,whispers,herd]),cue,
   volume(value){level=value;balance()},
   screen(value){
-   if(value!=='play')silence()
+   if(value!=='play'){
+    silence();rush({})
+    for(const source of alerts)source.stop(ac.currentTime)
+    alerts.clear()
+   }
    screen=value
    if(value==='home'||value==='brief')drive=intensity.choir
    balance()

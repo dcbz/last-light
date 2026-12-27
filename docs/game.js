@@ -7,6 +7,7 @@ import {profile,inputCode,keyName} from './controls.js'
 import {solidBox,hitSolid} from './solids.js'
 import {rollContract,lords,rites,hunts,huntStage,bountyText} from './contracts.js'
 import {movement} from './movement.js'
+import {skillEffects} from './skill-fx.js'
 import {shove} from './shove.js'
 import {incursions} from './incursions.js'
 import {supplies} from './supplies.js'
@@ -64,8 +65,12 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    if(victim||grip.enemy||gameOver)return
    speaker=e;spoken=panTime=0
    if(pref.subtitles!==false)$('#whisper').textContent='“'+lines[e.line%lines.length]+'”'
-  }else if(type==='shriek'||type==='snarl'||type==='cantor')stopSpeech()
+  }else if(type==='hordeAlarm'||type==='shriek'||type==='snarl'||type==='cantor')stopSpeech()
   try{
+   if(type==='stampede'){
+    const loc=e.lead?hearing.locate(type,e.lead):{}
+    return playSound(type,{pan:loc.pan,blocked:loc.blocked,weight:e.weight})
+   }
    if(type==='weather')return playSound(type,{area:e})
    if(!e)return playSound(type)
    playSound(type,hearing.locate(type,e))
@@ -325,7 +330,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(bonuses.respite)hp=Math.min(100,hp+bonuses.respite)
   }
  }
- const makePush=origin=>shove({hero:origin,enemies:monsters,horde,hunters,moveBy,sound})
+ const arts=skillEffects(scene)
+ const makePush=origin=>shove({hero:origin,enemies:monsters,horde,hunters,moveBy,sound,show:arts.show})
  const push=makePush(hero)
  const guestEye=huntlink&&!huntlink.replica?new V():null
  const guestPush=guestEye&&makePush(guestEye)
@@ -422,7 +428,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   idx,cx,cz,flood,sun,reinforce,sound,say,pressure:huntlink?.pressure})
  const cases=supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible:hunters.visible,sound,say})
 
- const gear=gadgets({scene,hero,cam,keyHint:()=>key('gadget'),monsters,horde,hunters,open,sound,say,heal(n){hp=Math.min(100,hp+n)}})
+ const gear=gadgets({show:arts.show,scene,hero,cam,keyHint:()=>key('gadget'),monsters,horde,hunters,open,sound,say,heal(n){hp=Math.min(100,hp+n)}})
  const stride=movement({hero,moveBy,gear,horde,hunters,sound,controls})
  for(let i=0;i<3;i++){
  let g=group(scene);cyl(g,barrelMat,0,.044,0,.195,.234,.082);cyl(g,uvMat,0,.091,0,.16,.16,.02);cyl(g,barrelMat,0,.106,0,.12,.12,.02)
@@ -563,7 +569,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(contextLost){onPause();return}
  stop()
  grip.reset();nextGrab=0;struggle.hidden=true;$('#hud').classList.toggle('grappled',false)
- fx.reset();blood.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
+ arts.reset();fx.reset();blood.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
  streak=streakUntil=0;markerCell=-1
  for(const d of drops)d.root.visible=false
  stats={escaped:false,seals:0,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};useAct=0;hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
@@ -858,6 +864,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   flasks--;water.cast(vr?.leftPosition||hero,cam.getWorldDirection(pt));sound('nock')
  }
  function splash(p){
+  arts.show('water',p,2.3,7)
   sound('glass');burst(p,2,36,2.05);fx.smoke(p,2.55,0x83d5f3,.5)
   const swept=horde.purge(p,3.2)
   let caught=0
@@ -997,10 +1004,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(e.id===7&&!e.thrall&&mission.state.phase<3)return false
    if(!e.thrall&&e.hp>e.maxHp*(50+(bonuses.stake||0))/100)return false
    t.active=t.g.visible=false
+   arts.show('spike',t.g.position,1.25,.44)
    if(e.thrall){horde.drop(e,'stake');sound('stake',e)}
    else kill(e,'trap')
   }else{
    if(e.state==='down')return false
+   arts.show('mine',t.g.position,3.25,.64)
    t.active=t.g.visible=false;burst(t.g.position,2,42,2.5);sound('burn',t.g.position)
    const origin=vTarget.copy(t.g.position).setY(t.g.position.y+.28)
    const swept=horde.purge(origin,3.25)
@@ -1320,6 +1329,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(!gameOver)push.tick(dt)
  if(held)fire()
  const worldDt=victim?dt*.24:dt
+ arts.tick(worldDt)
  focusTime-=worldDt;water.tick(worldDt,monsters,hunters.swarmCenter,horde.crowd)
  const pumping=arsenal[2].pump
  arsenal[2].pump=Math.max(0,pumping-dt)
@@ -1582,7 +1592,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   },
   replica:s=>{
    horde.mirror(s.rows)
-   if(s.alarm&&!huntlink.alarm)say('Horde incoming  ·  Ready your defenses',2.5)
+   if(s.alarm&&!huntlink.alarm){sound('hordeAlarm');say('Horde incoming  ·  Ready your defenses',2.5)}
    huntlink.alarm=s.alarm
    if(s.scouts)for(const [i,e] of scouts.entries()){
     if(e===victim)continue

@@ -89,7 +89,7 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
   if(wave<=noise&&age-lastWave>19&&horde.alive<target*.72){
    alarm=2.6
    say('Horde incoming  ·  Ready your defenses',2.5)
-   sound('growl')
+   sound('hordeAlarm')
   }else if(scout<=0&&wave-noise>3){
    const scouts=monsters.filter(e=>e.id>7&&e.hp>0).length
    if(scouts<2&&hp>35&&arrivals(1,true,vr)){

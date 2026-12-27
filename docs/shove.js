@@ -8,7 +8,7 @@ const windup=.115,duration=.49,recovery=.75,thrallStun=.86
 
 // One contact beat for the weapon animation, sound and crowd impulse.
 // Each displacement is swept in small steps through the movement map.
-export function shove({hero,enemies,horde,hunters,moveBy,sound}){
+export function shove({hero,enemies,horde,hunters,moveBy,sound,show}){
  const pivot=new V(),offsetGrip=new V()
  const offset=new V(),center=new V(),impulses=[]
  let age=recovery
@@ -67,6 +67,7 @@ export function shove({hero,enemies,horde,hunters,moveBy,sound}){
   age+=dt
   if(age>=recovery-1e-8)age=recovery
   if(before<windup&&age>=windup){
+   show?.('shove',hero,2.35,.39)
    const first=impulses.length
    for(const e of enemies)contact(e)
    for(const e of horde.crowd)contact(e)

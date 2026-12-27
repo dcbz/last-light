@@ -62,19 +62,23 @@ function wrap(){
 }
 // All five costumes share the shroud atlas. Bake the trim colours into each
 // variant so a lens, beak or antler never costs an extra draw per runner.
-function dyed(g,color,strength=1){
+function dyed(g,color,strength=1,metal=0){
  const c=new T.Color(color).multiplyScalar(strength),n=g.attributes.position.count
  const colors=new T.BufferAttribute(new Float32Array(n*3),3)
  for(let i=0;i<n;i++)colors.setXYZ(i,c.r,c.g,c.b)
+ g.setAttribute('trim',new T.BufferAttribute(new Float32Array(n).fill(metal),1))
  return g.setAttribute('color',colors)
 }
 function headdress(type){
  const parts=[]
- const add=(g,tint=0xffffff,power=1)=>parts.push(dyed(g,tint,power))
+ const add=(g,tint=0xffffff,power=1,metal=type===2?1:0)=>parts.push(dyed(g,tint,power,metal))
  const oval=(x,y,z,w,h,d)=>new T.SphereGeometry(1,8,5).scale(w,h,d).translate(x,y,z)
  if(type===0){
   // Linen scavenger. A bloodstained gag over the old stitched sack.
-  add(shroud(0));add(wrap(),0xa4362b)
+  add(shroud(0));add(wrap(),0x862021)
+  for(let j=-2;j<=2;j++){
+   add(new T.BoxGeometry(.007,.065,.01).rotateZ(.38).translate(0,-.055,.157).rotateY(.19*j),0xd4be95)
+  }
  }else if(type===1){
   // Penitent. A drooping red hood leaves the face in deep shade.
   add(shroud(1).scale(.92,1,.94),0x999593)
@@ -88,20 +92,26 @@ function headdress(type){
    p.setZ(i,p.getZ(i)-.19*v*f**3)
   }
   hood.computeVertexNormals()
-  add(hood,0xc53640);add(wrap().scale(.94,.92,.99),0x592c35)
+  add(hood,0xb61e2f);add(wrap().scale(.94,.92,.99),0x592c35)
+  for(let i=-3;i<=3;i++){
+   add(new T.ConeGeometry(.021,.087+.039*cos(i),6).translate(0,.169,.157).rotateX(.09).rotateY(i*.29),0xda9144,1,1)
+   add(oval(0,.12,.16,.011,.011,.009).rotateY(i*.29),0xf9d091,1,1)
+  }
+  add(form([[.141,.144,.162,-.017],[.104,.157,.179,-.012]],1,20),0xcf914a,1,1)
  }else if(type===2){
   // A weathered iron cage with cheek guards and a barred face.
   add(form([[.174,.012,.01],[.142,.103,.109],[.084,.132,.146],[.07,.132,.152],
    [.061,.117,.115],[-.022,.116,.123],[-.132,.11,.103],[-.187,.083,.086]],1,16),0x343743)
   add(form([[.18,.01,.01],[.155,.089,.083],[.1,.13,.139],[.08,.142,.161],[.055,.145,.16],
-   [.047,.138,.153]],2,16),0x8894a5)
-  add(form([[-.009,.13,.16],[-.022,.137,.163],[-.031,.133,.157],[-.138,.107,.121],[-.158,.094,.109]],2,16),0x717c92)
+   [.047,.138,.153]],2,16),0x586375)
+  add(form([[-.009,.13,.16],[-.022,.137,.163],[-.031,.133,.157],[-.138,.107,.121],[-.158,.094,.109]],2,16),0x485165)
   for(let i=-3;i<=3;i++){
    const a=i*.34
    add(new T.BoxGeometry(.013,.112,.017).rotateX(-.29).translate(0,-.078,.145).rotateY(a),0x262023)
    add(oval(0,.077,.158,.007,.007,.011).rotateY(a),0xd69b68)
   }
-  add(new T.BoxGeometry(.02,.11,.025).translate(0,.033,.157),0xa78c74)
+  add(new T.BoxGeometry(.02,.11,.025).translate(0,.033,.157),0x90663a)
+  for(const s of [-1,1])add(new T.TorusGeometry(.047,.008,5,12).rotateY(PI/2).translate(s*.129,-.067,0),0xb2844c)
  }else if(type===3){
   // Apothecary. A long curved bill below the rolled brim.
   add(shroud(0),0x625a55)
@@ -110,21 +120,28 @@ function headdress(type){
   add(form([[.222,.006,.006,-.027],[.21,.108,.119,-.024],[.151,.102,.12,-.023],
    [.113,.123,.139,-.013],[.101,.197,.215],[.085,.207,.226],[.078,.193,.203],[.091,.103,.127]],1,18),0x534d52)
   add(form([[.153,.108,.126,-.023],[.117,.127,.146,-.016]],1,18),0xab4938)
+  for(const s of [-1,1]){
+   add(new T.TorusGeometry(.047,.008,6,14).translate(.054*s,.039,.15),0xe7b478,1,1)
+   for(let j=0;j<3;j++)add(oval(.048*s,-.033-.018*j,.202+.025*j,.006,.006,.006),0x60391a,1,1)
+  }
  }else{
   // A split antler crown over a bleached burial mask.
   add(shroud(1).scale(.98,1.07,1),0xfff1d1,1.28)
   for(const s of [-1,1]){
+   add(form([[.384,.001,.001,-.102,.335*s],[.29,.015,.02,-.062,.31*s],[.241,.021,.024,-.042,.252*s]],1,8),0xc8a173)
+   add(form([[.311,.001,.001,.021,.375*s],[.237,.011,.015,-.019,.307*s],[.204,.021,.019,-.002,.241*s]],1,8),0xffe6bd)
+   for(let j=0;j<3;j++)add(new T.ConeGeometry(.013,.081-.012*j,6).rotateX(PI).translate((.019+j*.022)*s,-.107,.119-j*.008),0xfce8c4)
    add(form([[.345,.001,.001,-.08,.225*s],[.245,.019,.018,-.046,.261*s],
     [.178,.027,.029,.01,.22*s],[.17,.031,.028,.03,.153*s],[.116,.036,.04,.05,.085*s]],1,7),0xe6d6aa)
    add(form([[.282,.001,.001,.06,.167*s],[.213,.011,.013,.05,.179*s],[.168,.019,.021,.026,.17*s]],1,6),0xead7b2)
   }
  }
- if(type!==0)for(const s of [-1,1]){
+ for(const s of [-1,1]){
   const x=s*.053,y=type===2?.023:.038,z=type===2?.131:type===4?.097:.107
-  if(type===3)add(oval(x,y,.125,.052,.052,.023),0xe1a36c)
+  if(type===3)add(oval(x,y,.125,.052,.052,.023),0xe1a36c,1,1)
   const d=type===3?.041:.024
-  add(oval(x,y,z+(type===3?.033:0),d,d*(type===3?.93:.61),.015),0x160e16)
-  add(oval(x,y,z+(type===3?.047:.013),.008,.004,.005),0xff5621,7)
+  add(oval(x,y,z+(type===3?.033:0),d,d*(type===3?.93:.61),.015),0x100912,1,0)
+
  }
  return mergeGeometries(parts)
 }
@@ -134,13 +151,13 @@ function costume(type){
  const width=[1,.9,1.21,1,.93][type],hem=[.12,.27,.17,.21,.14][type]
  const coat=form([[.593,.083,.081],[.565,.159,.103],[.511,.221,.132],[.413,.205,.146],
   [.328,.17,.126],[.272,.158,.119],[.216,.151,.117],[.122,.157,.118],
-  [.05,.187,.136],[-.072,.211,.15],[-hem,.215,.167,-.018]],1,16,.122)
+  [.05,.187,.136],[-.072,.211,.15],[-hem,.22,.167,-.018]],1,24,.164)
  parts.push(dyed(coat.scale(width,1,1),[0xffffff,0x914844,0x777581,0x595563,0xdbb485][type]))
  if(type!==0){
   const broad=type===2
   const cape=form([[.617,.101,.116],[.58,.18,.13],[.54,.252,.147],[.478,.294,.171],
    [.406,broad?.335:.296,.179],[broad?.357:.326,broad?.341:.274,.174]],1,20,broad?.033:.125)
-  parts.push(dyed(cape,[0,0xba2f34,0x939fb4,0x43404d,0xf7e7cd][type]))
+  parts.push(dyed(cape,[0,0xba2f34,0x667386,0x43404d,0xf7e7cd][type],1,broad?.76:0))
  }
  if(type===2||type===4)for(let i=0;i<3;i++){
   const g=form([[.273,.164,.126],[.253,.171,.129],[.207,.166,.124]],1,12)
@@ -153,6 +170,31 @@ function costume(type){
   parts.push(dyed(new T.CylinderGeometry(.042,.042,.016,12).rotateX(PI/2).translate(0,.352,.181),0xdfb573))
   parts.push(dyed(new T.BoxGeometry(.013,.054,.011).translate(0,.352,.191),0x352427))
   parts.push(dyed(new T.BoxGeometry(.036,.012,.011).translate(0,.36,.191),0x352427))
+ }
+ // Layered waistbands, asymmetric torn panels and a different order's
+ // insignia on each chest. Trim and cloth share one instanced draw.
+ const brass=[0xbc8352,0xf0bd6d,0x808494,0xb38a57,0xc5a071][type]
+ const trim=g=>parts.push(dyed(g,brass,1,1))
+ const belt=form([[.193,.173,.133],[.174,.177,.137],[.111,.18,.143],[.1,.171,.135]],3,16)
+ parts.push(dyed(belt.scale(width,1,1),0x604335))
+ for(const side of [-1,1]){
+  const l=[.29,.4,.26,.48,.34][type]+side*.04
+  const flap=form([[.119,.078,.024,.128,side*.066],[-.08,.092,.023,.161,side*.077],
+   [-l+.052,.071,.016,.171,side*.092],[-l,.043,.012,.187,side*.12]],1,12,.075)
+  parts.push(dyed(flap,[0x876450,0x85202b,0x4e4350,0x453949,0xc8a16b][type]))
+  for(let j=0;j<3;j++)trim(new T.SphereGeometry(.008,5,4).translate(0,.157,.143).rotateY(side*(.38+j*.24)).scale(width,1,1))
+  if(type===2){
+   for(let j=0;j<3;j++)trim(new T.ConeGeometry(.045,.125+j*.017,6).rotateZ(-side*(.45+.36*j)).translate(side*(.202+.06*j),.558-.039*j,0))
+   for(let j=0;j<3;j++)trim(form([[.51,.078,.121],[.46,.093,.14],[.438,.093,.14]],1,10).translate(side*(.212+.015*j),-.047*j,.005))
+  }
+  if(type===4)for(let j=0;j<4;j++){
+   const x=side*(.039+j*.049)
+   parts.push(dyed(new T.ConeGeometry(.023,.147-.014*j,6).rotateZ(PI+side*.23).translate(x,.385,.18-.011*j),0xffe1ac))
+  }
+ }
+ trim(new T.TorusGeometry(.041,.009,5,10).translate(0,.151,.161))
+ if(type===0||type===2)for(const s of [-1,1]){
+  trim(new T.BoxGeometry(.023,.155,.015).rotateZ(.66*s).translate(0,.401,.18))
  }
  return mergeGeometries(parts)
 }
@@ -177,6 +219,31 @@ function harness(){
  for(let i=0;i<3;i++)straps.push(new T.TorusGeometry(.161,.012,4,15).rotateX(PI/2).scale(1,1,.755).rotateZ((i-1)*.095).translate(0,.098+i*.016,0))
  return mergeGeometries(straps)
 }
+// Relief follows the creases in the shroud. Weathered metal replaces
+// cloth on the surfaces tagged by the modeller, without material groups.
+function vestments(){
+ const m=new T.MeshStandardMaterial({map:tex('shroud.webp'),side:T.DoubleSide,roughness:.91,
+  bumpMap:tex('shroud.webp'),bumpScale:.0026,vertexColors:true})
+ const alloy=tex('arm-steel.webp'),wear=tex('arm-steel-orm.webp',false)
+ m.onBeforeCompile=shader=>{
+  shader.uniforms.alloy={value:alloy};shader.uniforms.wear={value:wear}
+  shader.vertexShader='attribute float trim; varying float finish; varying vec3 localP;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   finish=trim;localP=position;`)
+  shader.fragmentShader='uniform sampler2D alloy,wear; varying float finish; varying vec3 localP;\n'+shader.fragmentShader
+   .replace('#include <map_fragment>',`#include <map_fragment>
+    vec2 grain=localP.xy*3.+localP.z*vec2(1.7,-1.45);
+    vec3 patina=texture2D(wear,grain).rgb;
+    diffuseColor.rgb=mix(diffuseColor.rgb*1.24,texture2D(alloy,grain).rgb*2.6*patina.r,finish);`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=mix(.93,clamp(patina.g,.29,.72),finish);`)
+   .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+    metalnessFactor=.54*finish;`)
+   .replace('#include <opaque_fragment>',`float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+    outgoingLight+=vec3(.13,.17,.24)*rim*(.44+finish);
+    #include <opaque_fragment>`)
+ }
+ return m
+}
 function hands(){
  const parts=[form([[.036,.045,.044],[0,.062,.063],[-.1,.049,.05],[-.24,.029,.03],[-.3,.047,.027,.012],[-.35,.038,.02,.022]],2,9)]
  for(let i=-2;i<=2;i++){
@@ -189,16 +256,28 @@ function hands(){
 // One reusable pose hierarchy drives the whole crowd. Each body part is
 // submitted once per frame, including both legs or arms of every runner.
 export function thrallModel(scene,capacity,limit=24){
- const cloth=new T.MeshLambertMaterial({map:tex('shroud.webp'),side:T.DoubleSide})
+ const cloth=new T.MeshStandardMaterial({map:tex('shroud.webp'),side:T.DoubleSide,
+  normalMap:tex('leather-n.webp',false),roughness:.66,normalScale:new T.Vector2(.55,.55)})
+ const bootLeather=new T.MeshStandardMaterial({map:tex('arm-rubber.webp'),roughness:.76,
+  normalMap:tex('leather-n.webp',false),color:0x49352c,side:T.DoubleSide})
  const rope=new T.MeshLambertMaterial({map:tex('vestment.webp'),color:0x5e432d})
  const bone=()=>new T.Object3D(),root=bone(),body=bone(),head=bone(),shadow=bone()
  root.add(body);body.add(head)
  const {batch,put,draw,settle,clear}=thrallBatches(scene,capacity,limit,cloth,pose)
- const dyedCloth=cloth.clone()
- dyedCloth.vertexColors=true
+ const dyedCloth=vestments()
  const types=[0,1,2,3,4]
  const masks=types.map(i=>batch(headdress(i),dyedCloth))
  const costumes=types.map(i=>batch(costume(i),dyedCloth))
+ // Small luminous irises sit just inside the mask openings. No point
+ // light per head, and the glow goes out on the frame the runner falls.
+ const iris=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`varying vec2 st;void main(){st=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 st;void main(){
+   float r=length(st),hot=length(st*vec2(4.3,6.9));
+   vec3 c=vec3(1.23,.048,.004)*pow(max(0.,1.-r),3.)+vec3(3.,.94,.21)*(1.-smoothstep(.52,1.,hot));
+   gl_FragColor=vec4(c,1.);}`})
+ const eyeDepth=[.123,.121,.148,.159,.121]
+ const eyes=batch(new T.PlaneGeometry(.119,.102),iris,2,22),socket=bone()
  const neck=batch(bindings(),rope,1,15)
  const cord=batch(harness(),rope,1,15)
  const sleeves=batch(form([[.056,.031,.035],[.026,.074,.073],[-.07,.077,.076],[-.16,.061,.064],[-.239,.062,.062]],1,12,.066),cloth,2)
@@ -206,7 +285,7 @@ export function thrallModel(scene,capacity,limit=24){
  const arms=batch(hands(),cloth,2)
  const pants=batch(form([[.04,.08,.085],[-.077,.109,.11],[-.21,.092,.097],[-.405,.065,.074],[-.448,.06,.065]],3),cloth,2)
  const shins=batch(form([[.056,.058,.061],[0,.062,.076],[-.137,.074,.072,-.012],[-.326,.047,.052],[-.404,.054,.06]],3),cloth,2)
- const boots=batch(form([[.075,.059,.058],[.012,.058,.065],[-.015,.056,.083,.024],[-.064,.068,.143,.077],[-.094,.067,.15,.074]],3),cloth,2)
+ const boots=batch(form([[.075,.059,.058],[.012,.058,.065],[-.015,.056,.083,.024],[-.064,.068,.143,.077],[-.094,.067,.15,.074]],3),bootLeather,2)
  const smear=pool(bone(),0,0,1,1,0,.86)
  const shadows=batch(smear.geometry,smear.material,2)
  const limbs=[-1,1].map(s=>{
@@ -217,7 +296,7 @@ export function thrallModel(scene,capacity,limit=24){
   return {s,arm,wrist,hip,knee,boot}
  })
  const tints=[0xfff3d9,0xffc4b7,0xadb7cd,0xb7bbb5,0xdcdfc4].map(c=>new T.Color(c))
- const linen=new T.Color(0xfff6dd),skin=new T.Color(0xc3cacc)
+ const linen=new T.Color(0x9a897b),skin=new T.Color(0xc3cacc)
  // Allocate instance colours before the first draw, even for an empty pack.
  for(const b of [sleeves,pants,shins,boots,arms,biceps,...costumes])b.setColorAt(0,tints[0])
  const footTarget=new T.Vector3(),kneePole=new T.Vector3()
@@ -323,6 +402,13 @@ export function thrallModel(scene,capacity,limit=24){
   if(e.live)running(e)
   else e.rag.apply(body,head,limbs)
   put(costumes[variant],body,tint);put(masks[variant],head)
+  if(e.live)for(let side=-1;side<=1;side+=2){
+   socket.position.set(.053*side,variant===2?.023:.038,eyeDepth[variant])
+   socket.rotation.set(0,.21*side,-.17*side)
+   socket.scale.setScalar(1+.1*sin(e.age*5+e.id)+.26*(e.swing>0?1:0))
+   socket.updateMatrix();socket.matrixWorld.multiplyMatrices(head.matrixWorld,socket.matrix)
+   put(eyes,socket)
+  }
   put(neck,head)
   if(variant===0)put(cord,body)
   for(const {s,arm,wrist,hip,knee,boot} of limbs){

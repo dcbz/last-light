@@ -53,10 +53,10 @@ const ac={
 }
 const original=globalThis.fetch
 try{
- const durations={'totentanz.mp3':81,'werk.mp3':27+2/3,'coven.mp3':40,'whispers.mp3':84}
+ const durations={'totentanz.mp3':81,'werk.mp3':27+2/3,'coven.mp3':40,'whispers.mp3':84,'alarm.mp3':3.8,'howl.mp3':4.4,'stampede.mp3':8}
  globalThis.fetch=async url=>{
   const file=url.pathname.split('/').pop()
-  assert((await readFile(url)).length>100000)
+  assert((await readFile(url)).length>durations[file]*10000)
   return {ok:true,arrayBuffer:async()=>({duration:durations[file]})}
  }
  const master=node(),score=createSoundtrack(ac,master,'brief',65)
@@ -126,6 +126,19 @@ try{
   voice.onended();score.screen('play')
  }
  console.log('28 spoken takes, live pan, distance falloff and pause passed')
+ score.cue('hordeAlarm')
+ const [sting,cry]=sources.slice(-2)
+ assert(sting.bus.bus===mix&&mix.gain.value===0&&cry.bus.bus===master&&cry.at>sting.at)
+ score.cue('stampede',{weight:.2,pan:-.9,blocked:true})
+ const feet=sources.at(-1),gain=feet.bus.gain.value,rate=feet.playbackRate.value
+ assert(feet.loop&&feet.bus.bus.pan.value<0)
+ score.cue('stampede',{weight:1,pan:.8})
+ assert.equal(feet,sources.at(-1))
+ assert(feet.bus.gain.value>gain*5&&feet.bus.bus.pan.value>0&&feet.playbackRate.value>rate)
+ assert(beat.bus.gain.value>combat)
+ score.screen('paused')
+ assert(feet.stopped&&sting.stopped&&cry.stopped)
+ console.log('Horde sting, independent howl, moving footfalls, pressure and pause passed')
  const warn=console.warn
  try{
   console.warn=()=>{}

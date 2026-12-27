@@ -30,7 +30,7 @@ function beacon(scene,ward){
  return {g,halo,spill,ring}
 }
 
-export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,sound,say,heal}){
+export function gadgets({show,scene,hero,cam,keyHint,monsters,horde,hunters,open,sound,say,heal}){
  const lure=beacon(scene,false),lamp=beacon(scene,true)
  const point=new V(),aim=new V(),origin=new V(),target=new V(),launch=new V()
  function marker(){
@@ -88,7 +88,9 @@ export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,soun
     device.g.position.copy(launch);target.copy(point).setY(point.y-.22)
    }else device.g.position.copy(hero).setY(floorY(hero.x,hero.z))
   }
-  if(id===3)heal(35)
+  if(id===1)show('scan',hero,7,.94)
+  if(id===2)show('ward',hero,3.5,duration)
+  if(id===3){heal(35);show('stim',hero,1.65,.76)}
   sound(['lure','scan','lantern','stim'][id])
   say(tool.name+'  ·  '+duration+'s',.96);hud()
   return true
@@ -137,7 +139,7 @@ export function gadgets({scene,hero,cam,keyHint,monsters,horde,hunters,open,soun
    lure.g.position.lerpVectors(launch,target,u)
    lure.g.position.y+=1.8*u*(1-u)
    lure.spill.visible=lure.ring.visible=!flight
-   if(!flight)sound('lure')
+   if(!flight){sound('lure');show('lure',target,2.2,duration)}
    return
   }
   left=Math.max(0,left-dt);hud()

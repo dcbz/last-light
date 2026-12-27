@@ -144,6 +144,14 @@ export function makeSoundBank(ac,mix,noise){
   }
   // A heel and a soft scrape mark the actual planted foot. Keep these
   // quieter than a charge and audible from behind nearby cover.
+  if(type==='hordeAlarm'){
+   for(const d of [0,.28,.91]){tone(165,47,.63,.29,d);hiss(2400,130,.45,.34,d)}
+   return
+  }
+  if(type==='runnerStep'){
+   tone(128,43,.16,.225);hiss(830,140,.14,.37);hiss(4100,670,.112,.17,.017)
+   return
+  }
   if(type==='paceL'||type==='paceR'){
    tone(type==='paceL'?111:98,54,.12,.078)
    tone(1750,290,.19,.086,.019,'noise')

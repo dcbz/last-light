@@ -1112,6 +1112,7 @@ function pointAt(bone){
  run(.2)
  assert(e.wet>4&&e.hp===76);assert.equal(g.params().flasks,3)
  assert(g.water.pools.some(a=>a.life>0))
+ assert(g.scene.children.some(m=>m.visible&&m.userData.skill==='water'))
  g.wound(e,100,.1);run(.4)
  assert(g.closeTarget()===e)
  if(mobile)elements['#stake'].pointer('down',62,0,0)
@@ -1185,6 +1186,7 @@ function pointAt(bone){
  assert.equal(e.state,'strike')
  run(.20)
  assert(e.stagger&&front.stagger&&rear.stagger&&rear.stagger.dz>0)
+ assert(g.scene.children.some(m=>m.visible&&m.userData.skill==='shove'))
  assert(e.torso.rotation.x<-.31,'Vampire did not recoil')
  assert(front.head.z<front.chest.z-.08,'Thrall did not recoil')
  const highHip=e.torso.position.y,highHead=front.head.y
@@ -1612,9 +1614,11 @@ console.log('Traversed nave → cloister → crypt → nave')
   assert.equal(g.stats().kills,0);assert.equal(g.stats().downs,0)
   const impact=e.head.clone()
   run(.13);assert(e.head.distanceTo(impact)>.04&&e.fall>0)
-  run(.86);assert(e.fall>0&&e.head.y<.36)
+  // A low shot can roll the head up on a bounce. Check at the end
+  // of the 1.3-second physics window, before the pose is pooled.
+  run(1.16);assert(e.fall>0&&e.head.y<.36)
   assert(e.rag.joints.every(p=>Number.isFinite(p.length())&&p.y>=.035))
-  run(1.18);assert.equal(e.fall,0)
+  run(.88);assert.equal(e.fall,0)
  }
  const fresh=stand(0,7);run(.05)
  assert.equal(fresh.hp,2)
@@ -3087,7 +3091,12 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
  const L=await import('./docs/layout.js')
  for(const ground of ['vesper','graveyard','abbessberg','choir']){
   L.useBuilding(ground)
-  const hunt=createGame({controls,pref:settings,sound(){},finish(){},onPause(){}})
+  let alarms=0,steps=0,pressure=0
+  const hunt=createGame({controls,pref:settings,sound(type,loc){
+   if(type==='hordeAlarm')alarms++
+   if(type==='runnerStep')steps++
+   if(type==='stampede')pressure=Math.max(pressure,loc.weight)
+  },finish(){},onPause(){}})
   const {waves,cases,horde,monsters,hero,mission}=hunt
   const start=()=>hunt.start(L.entries[1],{...makeKit(0),tool:2,contract:rollContract(null,()=>.4,ground)},[])
   start()
@@ -3103,11 +3112,14 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   cases.tick(.1)
   assert.equal(reserve[0],98);assert.equal(reserve[1],50)
   assert.equal(hunt.gear.charges,1)
+  const active=()=>hunt.scene.children.filter(o=>o.visible&&o.name==='Hunter ability')
+  assert(active().some(m=>m.userData.skill==='ward'))
   assert(!cache.mark.visible&&cache.cool===28)
   cases.tick(26);assert.equal(reserve[0],98)
   cases.tick(3);assert.equal(reserve[0],150)
   start()
   assert(cases.sites.every(c=>!c.cool))
+  assert.equal(active().length,0)
   if(ground!=='choir'){
    hunt.invulnerable=true
    let warned=false,peak=0,near=0
@@ -3130,6 +3142,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    console.log(ground,{peak,near})
    assert(peak>=50&&near>=50,ground+' flood did not converge')
    assert(warned&&waves.waves===1,ground+' missing horde')
+   assert.equal(alarms,1)
+   assert(pressure>.55&&steps>10&&steps<390,ground+' moving horde audio')
+   const gear=hunt.scene.children.filter(o=>o.visible&&o.name==='Running thralls')
+   assert(gear.some(o=>o.material.bumpMap&&o.material.vertexColors))
+   assert(gear.some(o=>o.material.normalMap))
    const scout=monsters[8]
    assert(scout?.hp>0&&scout.state==='search',ground+' missing scout')
    const pack=horde.crowd.filter(e=>e.live)
@@ -3139,7 +3156,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert(hunt.drops.every(d=>!d.root.visible))
    for(const e of horde.crowd)if(e.live)horde.drop(e,'hit')
    peak=0;advance(34)
-   assert(waves.waves>=2&&peak>=50,ground+' second flood '+peak)
+   assert(waves.waves>=2&&alarms>=2&&peak>=50,ground+' second flood '+peak)
    start()
    assert.equal(monsters.length,8);assert.equal(horde.alive,0);assert.equal(waves.waves,0)
    const runner=horde.spawn(hero.x,hero.z-6)
