@@ -38,10 +38,10 @@ export function ambushes({enemies,hero,open,sun,visible,colliders,sound}){
   return true
  }
  // Evaluate hiding places only at a decision point. A guard needs
- // actual masonry between its crouched torso and the last sighting.
+ // cover that hides its shoulders and head while standing.
  function sheltered(h,p){
   const d=range(h,p)||1,x=(p.z-h.z)*.16/d,z=(h.x-p.x)*.16/d
-  const y=floorY(p.x,p.z)+.99
+  const y=floorY(p.x,p.z)+1.78
   return !visible(h,edge.set(p.x+x,y,p.z+z))&&!visible(h,edge.set(p.x-x,y,p.z-z))
  }
  function hide(e){

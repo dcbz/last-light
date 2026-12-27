@@ -143,7 +143,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    surge=mix(surge,clamp(step/(dt*3.8)-velocityBlend,-1,1),blend)
    shield=mix(shield,ease(e.fear||0,0,.31),1-Math.exp(-dt*22))
    carve=mix(carve,heading.x*velocityBlend,1-Math.exp(-dt*10))
-   strideLength=onWall?1.06:mix(.76+.65*ease(travelSpeed,.08,1.62)-.068*stalk,cadence,gait)*(1-.26*abs(heading.x))
+   strideLength=onWall?1.06:mix(.76+.65*ease(travelSpeed,.08,1.62),cadence,gait)*(1-.26*abs(heading.x))
    const before=phase
    phase=(phase+step/strideLength)%1
    if(!onWall&&step>dt*.58&&Math.floor(before*2)!==Math.floor(phase*2))e.footfall=phase<.5?-1:1
@@ -173,8 +173,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   const run=gait*walk*(1-climb)*(1-air)*(1-shield)*(1-.77*abs(carve))
   // Ground travel drives the walk, including slow patrols between stops.
   const walking=ease(travelSpeed,.035,.61)*(1-gait)*(1-climb)*(1-air)*(1-ease(weight,.59,.94))*(1-shield)
-  // Settle over the loaded leg, keeping the gaze quiet. Deep crouches
-  // are reserved for cover and landings, not every approaching step.
+  // Alertness can change the lean and arm swing, never the step cycle.
   const prowl=stalk*walking
   const drive=run*(1-ease(weight,.53,.89))
   const evade=-(e.glareSide||-1)*shield
@@ -188,7 +187,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   const vault=state==='jump'?sin(PI*flight):0
   const spring=state==='warn'?ease(1-e.clock/e.duration,.34,.98):state==='dive'?1-ease(flight,0,.16):0
   const brace=ease(landing,0,.31)*(1-ease(landing,.36,.46))
-  const depth=clamp(weight+brace*.44,0,1)
+  const crouch=clamp(weight+brace*.44,0,1)
   const groundMotion=stagger||falling||onWall||airborne?0:(1-brace)*(1-warn)*(1-stun)
   const moving=groundMotion*min(1,walking+drive)
   const breathPhase=dt?breathing:.79*t+id*1.22
@@ -196,7 +195,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   // A deliberate glance leads the body. Let an occupied hand or an
   // interesting sound take priority over incidental eye-line changes.
   const idle=quiet*(1-walking)*(1-walk)*(1-warn)*(1-air)
-  const inspect=(e.inspect||0)*quiet,prayer=(e.kneel||0)*quiet
+  const inspect=(e.inspect||0)*quiet,prayer=(e.prayer||0)*quiet
   const listen=(e.listen||0)*quiet,scent=(e.scent||0)*quiet
   const busy=max(inspect,prayer,listen,scent)
   const free=idle*(1-busy)
@@ -219,8 +218,6 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   slash=track[4]
   const roar=state==='dive'?1:warn*(.52+.47*spring)
   const stridePose=elder?.38:feral?.93:widow?.64:.71
-  // Commit to a deep fold only when perching, landing or kneeling.
-  const crouch=clamp(depth*(1-.67*prowl)*(onWall||airborne||falling||!dt||state==='idle'||state==='recover'?1:stridePose),0,1)
   const rest=(1-walk)*(1-climb)*(1-air)*(1-coil)*(1-crouch)
   const lateral=heading.x*walk
   // Shift over the planted leg. Compress after contact and rise in
@@ -274,26 +271,28 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   }
   // Both legs share one pelvis. Find each ankle first, then raise
   // the hips over the loaded foot before solving either knee.
-  const upright=groundMotion*walking*(1-coil)
+  // Keep the support leg engaged at rest and throughout speed changes.
+  // Weighting this by walk speed used to drop both knees at every stop.
+  const upright=groundMotion*(1-coil)*(1-climb)*(1-air)*(1-shield)*(1-ease(crouch,.04,.6))
   let supportHeight=Infinity
   const bodyYaw=2*Math.atan2(g.quaternion.y,g.quaternion.w)
   for(const leg of legs){
    const {a,s,thigh,shin}=leg
    const u=(phase+(s>0?.5:0))%1
    const keys=runLimb[s>0?1:0]
-   const stance=onWall?.5:mix(.59+.012*prowl,.35,gait)
+   const stance=onWall?.5:mix(.59,.35,gait)
    const lift=clamp((u-stance)/(1-stance),0,1)
    const swing=sin(PI*lift),roll=sin(2*PI*lift)
-   const swingTime=lift-.029*drive*sin(2*PI*lift)+.046*prowl*swing
+   const swingTime=lift-.029*drive*sin(2*PI*lift)
    const step=(stance*.5-u+ease(swingTime,0,1))*strideLength
    const amount=max(walking,ease(walk,0,.46))
    // A walking foot rolls from heel to toe, then clears the floor
    // early in swing and extends ankle-first for the next heel strike.
-   const strideRoll=walking*(1-.19*stalk)*max(0,heading.z)
+   const strideRoll=walking*max(0,heading.z)
    const rollAngle=-.18*(1-ease(u,0,.105))+.39*ease(u,.38,.61)*(1-ease(u,.61,.82))-.18*ease(u,.84,.98)
    const angle=mix(mix(.33*swing+.38*roll,keys[2],drive)*amount,rollAngle,strideRoll)
    const clearance=mix(swing*(.101+.16*gait+.047*roll),max(0,keys[1]),drive)
-   const liftHeight=mix(clearance,(.068-.019*stalk)*swing*(1+.24*roll),walking)
+   const liftHeight=mix(clearance,.068*swing*(1+.24*roll),walking)
    a.position.set(.099*s+torso.position.x,hip+s*(.018*drive-.014*walking)*support,torso.position.z-cos(stride)*s*(walk*.048+.018*walking))
    target.set(s*(.111-.029*walking+.079*crouch+.193*climb+.063*abs(lateral)),.094+amount*liftHeight,
     s*(.088+.13*crouch)*(1-amount)-.17*climb)
@@ -364,12 +363,12 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
     // Leave a little flex at heel strike, yield under load and
     // extend at midstance. The swinging ankle can bend freely.
     const load=ease(u,0,.12)*(1-ease(u,.12,.32))
-    const length=thigh+shin-.002-.009*load
+    const length=thigh+shin-.002-.009*load-.022*drive
     const dx=target.x-a.position.x,dz=target.z-a.position.z
     const height=target.y+Math.sqrt(max(0,length*length-dx*dx-dz*dz))-(a.position.y-hip)
     // Round off the handover between feet to avoid a sudden knee
     // snap as the other heel descends. Stay inside both legs’ reach.
-    const softness=.049
+    const softness=.012+.037*min(1,walking+drive)
     const overlap=max(0,1-abs(height-supportHeight)/softness)
     supportHeight=min(supportHeight,height)-.25*softness*overlap*overlap
    }
@@ -380,7 +379,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   // Work in actor space so a leaning chest does not tip the correction.
   const steady=moving*(1-coil)*(1-chanting)
   if(steady>0){
-   const level=standingHip-.01-.115*drive
+   const level=standingHip-.01-.027*drive
    const adjust=clamp(level-torso.position.y,-.043,.043)*.79*steady
    delta.copy(head.position).applyQuaternion(torso.quaternion)
    const offset=clamp(torso.position.x+delta.x,-.052,.052)
@@ -404,9 +403,9 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    const reachOut=lead?-.18*coil+.21*contact:.46*coil-.87*contact
    b.position.y=.486+.019*idle*breath+.035*lift*(s===curlSide?1:0)+.026*listen*s*curlSide+.016*s*sin(stride)*walk+.035*warn+.044*coil*(lead?1:-.3)
    b.position.z=-.012+.035*s*cos(stride)*walk+.08*(lead?contact:0)
-   b.rotation.set(.087+.122*s*rest-pitch*.81+.83*cycle*walk-.09*feral-.2*depth-reachOut-.71*air+.28*s*shock-.85*chanting-.088*widow-.2*alert,
+   b.rotation.set(.087+.122*s*rest-pitch*.81+.83*cycle*walk-.09*feral-.2*crouch-reachOut-.71*air+.28*s*shock-.85*chanting-.088*widow-.2*alert,
     s*(-.25+.21*walk*cycle),
-    s*(.205+.026*breath+.26*depth+.68*air+.42*warn+shock*.23+1.16*chanting+.06*elder+.28*coil+.12*alert))
+    s*(.205+.026*breath+.26*crouch+.68*air+.42*warn+shock*.23+1.16*chanting+.06*elder+.28*coil+.12*alert))
    el.rotation.set(-.31-.11*rest*(1-s)-.64*walk-.086*sin(breathing*.55+s)+.29*cycle*walk-.55*warn-.128*widow-.65*chanting-.19*alert,s*.07,-s*(.127+.22*attack))
    wrist.rotation.set(.14+.22*cycle*walk-.49*attack+.41*climb,-s*(.94-.74*attack-.62*chanting-.81*climb+.09*sin(breathing*.66+s)),s*.057)
    // Loose wrists, changing shoulder tension and a hand drawn up to
@@ -465,7 +464,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
     pole.set(s,0,-.21)
     palm.set(-.46,-s*.31,s*.19,'YXZ');pin=climb
    }else if(prayer>.005){
-    // Gather the hands at the sternum, then lower them as the guard rises.
+    // Gather the hands at the sternum, then lower them as the vigil ends.
     pin=prayer
     target.set(.086*s,.325+.035*breath,.334)
     target.applyQuaternion(torso.quaternion).add(torso.position)

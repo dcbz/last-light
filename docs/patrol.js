@@ -15,11 +15,11 @@ const flat=(p,q)=>hypot(p.x-q.x,p.z-q.z)
 export function resetPatrol(e){
  const path=patrols[e.id],p=e.g.position
  e.patrol=0;e.rest=0;e.travel=0;e.blocked=0;e.lap=0
- e.activity='';e.gesture=0;e.inspect=0;e.kneel=0;e.listen=0;e.scent=0
- e.scanPitch=0;e.scanYaw=0;e.patrolSpeed=0;e.patrolLow=0
+ e.activity='';e.gesture=0;e.inspect=0;e.prayer=0;e.listen=0;e.scent=0
+ e.scanPitch=0;e.scanYaw=0;e.patrolSpeed=0
  if(!path.length)return
  if(e.id===0){
-  e.rest=e.hold=1.94;e.activity='vigil';e.stop=path[path.length-1];e.kneel=1
+  e.rest=e.hold=1.94;e.activity='vigil';e.stop=path[path.length-1];e.prayer=1
   e.g.rotation.y=Math.PI
  }else e.g.rotation.y=atan2(path[0].x-p.x,path[0].z-p.z)
 }
@@ -35,7 +35,7 @@ export function faceHeading(e,yaw,dt,rate=3.1){
 // object of interest is outside an easy head turn.
 export function patrol(e,dt,navigate,sun){
  const path=patrols[e.id],p=e.g.position
- e.patrolSpeed=e.scanPitch=e.scanYaw=e.patrolLow=e.gesture=0
+ e.patrolSpeed=e.scanPitch=e.scanYaw=e.gesture=0
  if(!path.length||e.stun>0)return
  let goal=path[e.patrol],yaw=2*atan2(e.g.quaternion.y,e.g.quaternion.w)
  const investigating=e.heard>0||e.awaken>.12
@@ -43,7 +43,7 @@ export function patrol(e,dt,navigate,sun){
   const where=atan2(e.memory.x-p.x,e.memory.z-p.z)
   e.scanYaw=clamp(angle(where-yaw),-1.1,1.1)
   const intent=ease(e.awaken,.12,.67)
-  e.scanPitch=.1*intent;e.patrolLow=.11+.23*intent;e.travel=0
+  e.scanPitch=.1*intent;e.travel=0
   faceHeading(e,where,dt,4.3)
   // Close a few steps while identifying movement. A sound alone gives
   // a direction to check, never the player's subsequent position.
@@ -72,10 +72,9 @@ export function patrol(e,dt,navigate,sun){
   const aim=look+angle(next-look)*ease(t,.69,.96)+sweep*(e.activity==='listen'?1:.28)
   const offset=angle(aim-yaw)
   e.scanYaw=clamp(offset,-1.04,1.04)
-  const alreadyKneeling=e.id===0&&e.lap===0&&e.activity==='vigil'
-  e.gesture=(alreadyKneeling?1:ease(t,.01,.28))*(1-ease(t,.66,.94))
+  const openingVigil=e.id===0&&e.lap===0&&e.activity==='vigil'
+  e.gesture=(openingVigil?1:ease(t,.01,.28))*(1-ease(t,.66,.94))
   e.scanPitch=e.gesture*(e.activity==='vigil'?.39:e.activity==='claws'?-.39:e.activity==='scent'?.24:-.06)
-  e.patrolLow=e.activity==='vigil'?(.9*(1-ease(t,.25,.74))*(alreadyKneeling?1:ease(t,0,.23))):e.activity==='scent'?.42*e.gesture:.065
   if(abs(offset)>.32||t>.76)faceHeading(e,aim,dt,t>.71?3.7:1.88)
   return
  }
@@ -93,7 +92,6 @@ export function patrol(e,dt,navigate,sun){
   e.patrolSpeed=clamp(moved/(dt*2.24),0,1)
   e.scanYaw=.68*clamp(angle(direction-yaw),-.95,.95)
  }
- e.patrolLow=.042
  // A newly opened shutter can invalidate the stop itself. Skip it
  // instead of repeatedly walking into the edge of a pool of light.
  e.blocked=moved<dt*.1?e.blocked+dt:0
@@ -106,7 +104,7 @@ export function gestureWeights(e,dt){
  const active=e.state==='idle'&&!e.active&&!e.fear&&!e.stun&&!e.heard&&e.awaken<.13
  const amount=active?e.gesture:0,blend=1-Math.exp(-dt*9)
  e.inspect+=((e.activity==='claws'?amount:0)-e.inspect)*blend
- e.kneel+=((e.activity==='vigil'?amount:0)-e.kneel)*blend
+ e.prayer+=((e.activity==='vigil'?amount:0)-e.prayer)*blend
  const alert=e.state==='idle'&&!e.active&&!e.stun?(e.heard?.84:.62*ease(e.awaken,.08,.41)):0
  e.listen+=(max(e.activity==='listen'?amount:0,alert)-e.listen)*blend
  e.scent+=((e.activity==='scent'?amount:0)-e.scent)*blend

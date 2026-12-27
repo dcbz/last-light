@@ -765,7 +765,7 @@ function solo(id=0,weapon=0){
   e.state='rush'
   let lo=Infinity,hi=-Infinity
   for(let i=0;i<48;i++){
-   e.g.position.z+=.041;e.pose(i*.14,1,0,0,.22,0,0,0,1/60)
+   e.g.position.z+=.041;e.pose(i*.14,1,0,0,0,0,0,0,1/60)
    const y=e.legs[0].foot.getWorldPosition(new V()).y
    lo=Math.min(lo,y);hi=Math.max(hi,y)
   }
@@ -835,7 +835,7 @@ for(const hz of [30,60,120])for(const id of [6,1,2,3]){
  const p=new V(),sides=e.legs.map(()=>({extended:0,flexed:0,near:Infinity,far:-Infinity}))
  for(let i=0;i<hz*3;i++){
   e.g.position.z+=dt*1.48
-  e.pose(7.4*i*dt,.59,0,0,.32,0,0,0,dt)
+  e.pose(7.4*i*dt,.59,0,0,0,0,0,0,dt)
   if(i<hz)continue
   const y=e.head.getWorldPosition(p).y
   lo=Math.min(lo,y);hi=Math.max(hi,y)
@@ -866,7 +866,7 @@ for(const hz of [30,60,120]){
  let contacts=0,previousStep=0,steps=0
  for(let i=0;i<hz*2;i++){
   e.g.position.z+=dt*3.1
-  e.pose(i*dt,1,0,0,.19,0,0,0,dt)
+  e.pose(i*dt,1,0,0,0,0,0,0,dt)
   if(e.footfall){
    assert.notEqual(e.footfall,previousStep)
    previousStep=e.footfall;steps++
@@ -1403,6 +1403,8 @@ console.log('Traversed nave → cloister → crypt → nave')
    assert(!e.active&&sector(p.x,p.z)===e.home&&g.open(p.x,p.z,.276))
    assert(step<.08)
    distance+=step;last.copy(p)
+   assert.equal(e.crouch,0)
+   assert(e.torso.position.y>.93,'Guard '+e.id+' sank during '+(e.activity||'patrol'))
    if(e.gesture>.65)actions.add(e.activity)
    if(e.listen>.6&&Math.abs(e.glance)>.28)scanned=true
    if(Math.max(e.inspect,e.scent)>.84){
@@ -1414,7 +1416,7 @@ console.log('Traversed nave → cloister → crypt → nave')
  }
  const guard=solo(0)
  run(.8)
- assert(!guard.active&&guard.awaken===0,'The kneeling guard saw behind its back')
+ assert(!guard.active&&guard.awaken===0,'The guard at vigil saw behind its back')
  run(4)
  assert(!guard.active,'Distant guard attacked before approaching')
  run(5)
@@ -2131,7 +2133,7 @@ for(const hz of [30,60,120]){
  const p=new V(),q=new V()
  for(let i=0;i<3*hz;i++){
   e.g.position.z+=1.22*dt
-  e.pose(i*dt,1.22/2.24,0,0,.042,0,0,0,dt)
+  e.pose(i*dt,1.22/2.24,0,0,0,0,0,0,dt)
   if(i<hz/2)continue
   if(e.footfall)steps++
   for(let j=0;j<2;j++){
@@ -2188,7 +2190,14 @@ for(const hz of [30,60,120]){
  assert(e.g.position.distanceTo(source)<.05&&e.speech>0)
  run(1.05)
  assert.equal(e.prowl,'listen')
+ // Waiting behind cover used to bend both knees by about 80 degrees.
+ assert.equal(e.crouch,0)
+ assert(e.torso.position.y>.96)
+ assert(e.legs.every(l=>2*Math.acos(Math.abs(l.k.quaternion.w))<.6))
+ assert(!g.hunters.visible(g.hero,e.head.getWorldPosition(new V())))
  run(1.55)
+ assert.equal(e.crouch,0)
+ assert(e.torso.position.y>.93)
  assert(e.g.position.distanceTo(source)>.45)
  assert.equal(calls.filter(c=>c.type==='whisper').length,1)
  assert.equal(elements['#whisper'].textContent,'')

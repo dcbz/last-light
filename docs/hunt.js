@@ -57,7 +57,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   Object.assign(e,{memory:e.g.position.clone(),trailSpeed:new V(),observing:false,heard:0,lost:0,sideStep:0,dodge:0,ambush:0,normal:ground,wet:0,pin:0,anchor:null,down:0,escaped:false,guard:0,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
    home:sector(e.g.position.x,e.g.position.z),awaken:0,breath:1.1+e.id*.23,to:null,goal:null,cooldown:0,watch:0,stalled:0,chain:0,crouch:0,air:0,pace:0,flinch:false,round:0,
    wait:0})
-  change(e,'idle');resetPatrol(e);e.crouch=e.id===0?1:0;e.pose(e.anim,0,0,0,e.crouch)
+  change(e,'idle');resetPatrol(e);e.pose(e.anim,0,0,0)
  }
  function release(e){
   e.active=e.investigate=e.hidden=e.flinch=false
@@ -539,6 +539,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   }
   if(e.active&&!tracking&&!relentless&&!e.prowl&&e.lost>(same?.93:.42)&&
     (e.state==='rush'||e.state==='stalk'||e.state==='idle'&&!e.stun))search(e)
+  // A change of target or alertness changes the gaze and route.
+  // Reserve the low pose for physical actions such as a dive landing.
   let moving=0,low=0,attack=0,warned=0,glance=0
   e.fearDelay=Math.max(0,e.fearDelay-dt);e.fear=Math.max(0,e.fear-dt)
   const grounded=e.state==='rush'||e.state==='stalk'||e.state==='search'||e.state==='withdraw'||e.state==='idle'
@@ -577,7 +579,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    moving=recoil*.67;low=.17
   }else if(e.state==='idle'&&!e.active){
    patrol(e,dt,navigate,sun)
-   low=e.patrolLow;moving=e.patrolSpeed;glance=e.scanYaw
+   moving=e.patrolSpeed;glance=e.scanYaw
   }else if(e.state==='findLanding'){
    low=1;findLanding(e)
   }else if(airborne(e.state)){
@@ -587,7 +589,6 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    const pursuing=e.state==='rush'||e.state==='stalk'||e.state==='withdraw'
    if(e.state!=='search'&&(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden))turn(e,e.normal,dt,tracking?hero:e.memory)
    if(e.state==='withdraw'){
-    low=.44
     const leave=e.clock<=0||relentless||bound||e.stun||e.guard>0||noise>=3.1||
      d<2.15&&tracking&&e.duration-e.clock>1.1
     if(leave){
@@ -603,7 +604,6 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      glance=.48*Math.sin(e.anim*.71)
     }
    }else if(e.state==='search'){
-    low=.32
     if(tracking&&!e.stun){
      if(!canCircle||!prowl(e)){change(e,'rush',3);sound('growl',e)}
     }
@@ -672,7 +672,6 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     if(e.clock<=0){e.landed=false;e.wait=e.kind==='Ravager'?.94:1.16;change(e,'recover',.69)}
    }else if(e.prowl){
     const cutting=e.prowl==='cutoff'
-    low=e.hidden?.56:cutting?.18:.32
     const remaining=flat(p,e.goal)
     if(e.prowl==='hide'&&remaining<.86){
      if(!sight&&tactics.sheltered(hero,p)){
@@ -729,7 +728,6 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     if(tracking&&!e.prowl&&!bound&&!press&&!e.stun&&focused&&d>2.5&&d<10&&e.watch>.24&&!e.sideStep&&e.dodge<=0)evade(e,p)
     if(press&&e.state==='stalk'&&!bound)change(e,'rush',2.5)
     const stalk=e.state==='stalk'
-    low=stalk?.52:.19
     if(e.sideStep>0&&!bound&&!press&&!e.stun){
      // Integrate the eased displacement so the lunge always covers
      // the same ground, including the last fraction of a frame.
@@ -737,7 +735,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      e.sideStep=Math.max(0,before-dt)
      const step=1.56*(T.MathUtils.smoothstep(before,0,.38)-T.MathUtils.smoothstep(e.sideStep,0,.38))
      moveBy(p,e.sidex*step,e.sidez*step,.3)
-     moving=clamp(step/(dt*3+.0001),0,1);low=.43
+     moving=clamp(step/(dt*3+.0001),0,1)
     }else if(d<2.3&&pressure(e)>=2&&!stalk&&e.ambush<t){
      e.ambush=t+1;e.side*=-1;flank(e)
     }else if(d<1.49&&e.wait<=0&&!e.stun&&pressure(e)<2&&visible(hero,center)&&!sun.unsafe(p.x,p.z,.49)){

@@ -121,7 +121,7 @@ Start in the **Cloister** and look up past the yew for the moon. Walk around the
 
 Watch the eyes as a vampire turns to search for you. The pupils shift with its glance, the lids narrow when it flinches, and the irises brighten as it strikes. These portraits use the game models with staged lighting and camera angles.
 
-[Watch a vampire turn from patrol to stalk to rush](https://dcbz.github.io/last-light/stalking.mp4?v=27307e81fc0d). This silent clip uses the in-game animation with a staged route, camera and lighting.
+[Watch a vampire pause, look around and resume the chase](https://dcbz.github.io/last-light/stalking.mp4?v=2651ae8a4a11). This silent clip uses the in-game animation with a staged route, camera and lighting.
 
 When two vampires give chase, the second can cut across your path. Watch the flanks as you strafe. Breaking sight behind a pillar stops them from predicting your next turn.
 
@@ -239,9 +239,9 @@ Voices track the vampire’s head as you turn. Footsteps come from the foot that
 
 Watch the shoulders. A raised claw signals a downward rake. If the vampire dips one shoulder and draws its other hand back low, expect a rising hook. Back out of reach during the wind-up. The crowned Cantor lifts both arms when he calls down a curse.
 
-[Watch the guards on patrol](https://dcbz.github.io/last-light/patrol.mp4). This ten-second preview uses the game’s patrols with a staged camera and the HUD hidden.
+[Watch an earlier version of the guards on patrol](https://dcbz.github.io/last-light/patrol.mp4). This ten-second preview uses the game’s patrols with a staged camera and the HUD hidden.
 
-Seven guards walk separate routes through the nave, cloister, crypt and ossuary. They pause to kneel, listen, examine their claws or scent the air. Listen for their footsteps behind cover and watch which way their heads turn. You can slip past a guard facing away, but within 2.65 metres it can spot you from any direction if it has a clear line of sight.
+Seven guards walk separate routes through the nave, cloister, crypt and ossuary. They pause to pray, listen, examine their claws or scent the air. Listen for their footsteps behind cover and watch which way their heads turn. You can slip past a guard facing away, but within 2.65 metres it can spot you from any direction if it has a clear line of sight.
 
 [Watch the rifle, shotgun and crossbow shoves](https://dcbz.github.io/last-light/shove.mp4). This silent eight-second clip uses staged encounters and slows each impact to one-third speed. The player braces the weapon across the vampire’s chest, with the support hand on the left and the stock on the right.
 
