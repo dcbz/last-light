@@ -246,6 +246,8 @@ export function thrallModel(scene,capacity,limit=24){
   const attack=load+strike,pace=e.pace*(1-.88*attack)
   const phase=e.phase+.062*variant*sin(e.phase+.17*e.id)
   const sway=sin(phase)*pace
+  const bank=(e.bank||0)*pace,burst=(e.burst||0)*pace
+  const recoil=sin(PI*(e.hurt||0)/.24)
   const toppled=e.down>0?1-clamp(e.rise,0,1):0
   const idle=(1-pace)*(1-attack)*(1-rise)
   const breath=e.age*(3.41+variant*.27)+e.id*1.77
@@ -256,13 +258,13 @@ export function thrallModel(scene,capacity,limit=24){
   const shift=.035*lurch+.017*sway,lunging=.145*strike-.047*load
   root.position.set(p.x+shift*cos(e.angle)+lunging*sin(e.angle),p.y+e.size*(height-.95*rise),
    p.z-shift*sin(e.angle)+lunging*cos(e.angle))
-  root.rotation.set(0,e.angle,.033*sway,'YXZ')
+  root.rotation.set(0,e.angle,.033*sway-.22*bank,'YXZ')
   root.scale.setScalar(e.size)
-  body.rotation.set(.19+.034*heave+.076*idle+(pitch-.19)*pace+.038*cos(phase*2)*pace+.37*strike-.17*load+.52*rise+.21*e.stun,
-   .12*lurch-.18*sway+e.side*(.38*load-.43*strike),roll*pace*cos(phase+.48)+e.lean+.11*e.side*load)
+  body.rotation.set(.19+.034*heave+.076*idle+(pitch-.19+(e.tilt||0))*pace+.41*burst-.32*recoil+.038*cos(phase*2)*pace+.37*strike-.17*load+.52*rise+.21*e.stun,
+   .12*lurch-.18*sway+.26*bank+.19*recoil*e.side+e.side*(.38*load-.43*strike),roll*pace*cos(phase+.48)+e.lean+.11*e.side*load)
   head.position.set(0,.692,.086)
   head.rotation.set(.14*twitch+.035*heave-body.rotation.x*.83+.055*pace*sin(phase+.23),
-   -.81*body.rotation.y+.23*lurch+.21*twitch,.11*twitch+.073*sin(e.age*3+variant)-.58*body.rotation.z)
+   -.81*body.rotation.y-.33*bank+.23*lurch+.21*twitch,.11*twitch+.073*sin(e.age*3+variant)-.58*body.rotation.z)
   if(toppled){
    root.position.y+=.3*toppled;root.rotation.x=1.25*toppled
    body.rotation.x-=.45*toppled;body.rotation.z+=.24*toppled*e.side
@@ -285,14 +287,14 @@ export function thrallModel(scene,capacity,limit=24){
    const lift=toe*toe*clearance*(1.3-.77*flight)
    const lead=s===e.side
    footTarget.set(s*(.117+.028*idle+.037*load),.093+lift*pace-height,
-    mix((lead?.085:-.085)+.04*strike,step,pace)-lunging)
+    mix((lead?.085:-.085)+.04*strike,step*(e.stride||1),pace)-lunging)
    solveLeg(hip,knee,footTarget,kneePole.set(.08*s,0,1),.407,.375)
    const grab=strike*(lead?1:variant===4?.94:.52)
    const reach=.12*sin(e.id*4+s*1.2)+.079*cos(e.age*4+s)
    const pump=cos(2*PI*(cycle-.16))*pace
-   const raise=lead?guard:0
+   const raise=lead?guard+(e.reach||0)*.66*pace:0
    const wind=lead?load*(variant===2?-1.3:1.03):-.54*load
-   const shoulder=-.45+.18*s*lurch+.11*heave+reach+pump*drive-raise+wind
+   const shoulder=-.45+.18*s*lurch+.11*heave+reach+pump*drive*(e.drive||1)-raise+wind-.41*burst+.23*recoil
    arm.rotation.set(mix(shoulder,-1.98-.15*guard,grab),s*(.14-.21*grab),s*(.24+.18*toe*pace+.41*load-.095*grab))
    wrist.rotation.set(-.38-.14*idle*sin(breath+s)-.49*pace+.31*grab-.37*load+.16*pump,0,s*(-.21+.34*load))
    if(stagger){

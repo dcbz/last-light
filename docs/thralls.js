@@ -48,13 +48,27 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    dir=push
   }
   collapse(e,dir,point,how,force,groundCover)
-  e.live=false;e.fall=.001;alive--;onKill()
+  e.hp=0;e.live=false;e.fall=.001;alive--;onKill()
   if(e.roaming){e.roaming=false;drifters--}
   burst(point,how==='sun'?3:how==='holy'?2:1,7,1.38)
   if(how==='hit'||how==='stake'){
    blood.hit(point,dir,force>4?1.65:1.28)
    sound('thrallHit',e)
   }
+ }
+ // A pellet, bullet or bolt is one hit. Keep environmental kills,
+ // melee finishers and holy damage on the direct drop path.
+ function shoot(e,zone,point=e.chest,dir=null,force=2.85){
+  if(!e.live)return false
+  if(zone==='head'||e.hp===1){
+   drop(e,'hit',point,dir,force)
+   return true
+  }
+  e.hp=1;e.hurt=.24;e.swing=0;e.wait=max(e.wait,.32)
+  e.stun=max(e.stun,.105)
+  blood.hit(point,dir||push.subVectors(e.chest,hero).normalize(),.8)
+  sound('thrallHit',e)
+  return false
  }
  function purge(point,radius,how='holy'){
   let count=0
@@ -78,14 +92,25 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   const crossing=annex(p.x,p.z)||annex(point.x,point.z)
   e.track=crossing?max(seconds,min(9,(distance(p,point)+4)/(e.speed*.81))):seconds
  }
- function spawn(x,z,e=crowd.find(f=>!f.live&&!f.fall)){
+ function spawn(x,z,e=crowd.find(f=>!f.live&&!f.fall),generation=serial){
+  // The generation travels with the slot in co-op. Give each arrival
+  // its own gait, including when a vacated slot is reused.
+  let seed=Math.imul(generation+1,0x9e3779b1)
+  function sample(){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0
+   return seed/4294967296
+  }
   if(!e)return
   const p=e.g.position
   p.set(x,floorY(x,z),z)
-  Object.assign(e,{live:true,fall:0,surge:0,spawnId:serial,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,
+  Object.assign(e,{live:true,fall:0,surge:0,hp:2,hurt:0,spawnId:generation,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,
    down:0,rise:1,land:0,pushes:0,roaming:false,fade:0,
    angle:atan2(hero.x-x,hero.z-z),
-   phase:serial*2.41,speed:3.13+.94*((serial*7%17)/16),bias:sin(serial*52.7)})
+   phase:sample()*6.28,speed:2.92+sample()*1.37,bias:sample()*2-1,
+   side:sample()<.5?-1:1,lean:(sample()-.5)*.19,stride:.88+.25*sample(),
+   drive:.66+.69*sample(),reach:sample()-.5,tilt:(sample()-.5)*.22,
+   rhythm:1.4+sample()*1.85,offset:sample()*6.28,veer:.12+sample()*.42,
+   burst:0,bank:0})
   remember(e,hero,3.1)
   e.head.set(x,p.y+1.53,z);e.chest.set(x,p.y+1.18,z)
   alive++;serial++
@@ -180,7 +205,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   if(next&&(next.wait-=dt)<=0){
    pending.shift()
    pack(next.room,next.count)
-   if(!next.second)say(next.count===4?'Thralls rising  ·  One hit kills':'Thralls rising  ·  Use holy water',2)
+   if(!next.second)say(next.count===4?'Thralls rising  ·  Two hits or one headshot':'Thralls rising  ·  Use holy water',2)
   }
   // Between alarms the wings stay busy. The first pair arrives within two
   // seconds of entry, then every 6.4 s, with more running deeper hunts.
@@ -220,7 +245,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   if(!routing)moveBy(p,dt*speed*sin(e.angle),dt*speed*cos(e.angle),.245)
   const moved=hypot(p.x-x,p.z-z)
   e.pace+=(min(1,moved/max(.0001,dt*e.speed))-e.pace)*min(1,dt*10)
-  e.phase+=moved*3.13+dt*.51
+  e.phase+=moved*3.13/e.stride+dt*.51
  }
  function pursue(e,dt,d){
   const p=e.g.position,at=idx(p.x,p.z)
@@ -259,13 +284,21 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    const slip=(blocked*.59+(e.wait>0?.46:0))*e.side/max(.01,d)
    vx+=(e.tg.z-p.z)*slip;vz-=(e.tg.x-p.x)*slip
   }
-  const speed=e.speed*(tide?1.18:1),step=dt*speed/max(1,hypot(vx,vz)),px=p.x,pz=p.z
+  // Vary the line and speed continuously. Ease out of the weave near
+  // contact and in a crush so the field can pull runners through doors.
+  const beat=e.age*e.rhythm+e.offset
+  const sway=sin(beat)+.48*sin(beat*1.71+e.bias)
+  const weave=e.veer*sway*min(1,max(0,(d-1.45)*.55))*(1-blocked)
+  vx+=weave*z/length;vz-=weave*x/length
+  e.bank+=(weave-e.bank)*min(1,dt*6)
+  e.burst=.16*sin(beat*.71)+.09*sin(beat*1.68+e.offset)
+  const speed=e.speed*(1+e.burst)*(tide?1.18:1),step=dt*speed/max(1,hypot(vx,vz)),px=p.x,pz=p.z
   moveBy(p,vx*step,vz*step,.245)
   const moved=hypot(p.x-px,p.z-pz)
-  const facing=d<2.4?atan2(e.tg.x-p.x,e.tg.z-p.z):atan2(x,z)
+  const facing=d<2.4?atan2(e.tg.x-p.x,e.tg.z-p.z):atan2(x,z)+e.bank*.58
   e.angle+=atan2(sin(facing-e.angle),cos(facing-e.angle))*min(1,dt*12)
   e.pace+=(min(1,moved/max(.0001,dt*speed))-e.pace)*min(1,dt*10)
-  e.phase+=moved*3.13+dt*.94
+  e.phase+=moved*3.13/e.stride+dt*.71
  }
  function step(e,dt,lure){
   const p=e.g.position
@@ -277,7 +310,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   const tg=a&&a.hp>0&&ad<12&&ad<hd?a:hero
   e.tg=tg;e.allyRun=tg===a
   const d=distance(tg,p)
-  e.age+=dt
+  e.age+=dt;e.hurt=max(0,e.hurt-dt)
   if(e.age<.54)return
   if(p.x< -3&&breaches.some(a=>inLight(a,e.chest)))return drop(e,'sun')
   for(const pool of water.pools)if(pool.life>0&&distance(p,pool.g.position)<2.3&&
@@ -338,7 +371,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
     damageDelay=.46
    }
   }else if(d<1.34&&e.wait<=0&&visible(e.chest,tg)){
-   e.angle=atan2(tg.x-p.x,tg.z-p.z);e.swing=.62;e.wait=1.28
+   e.angle=atan2(tg.x-p.x,tg.z-p.z);e.swing=.62;e.wait=1.26+.21*sin(e.offset+e.age*1.76)
    sound('thrallClaw',e)
   }else pursue(e,dt,d)
  }
@@ -443,19 +476,21 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  function mirror(rows){
   const live=new Set(rows.map(r=>r[0]))
   for(const e of crowd)if(e.live&&!live.has(e.id))e.live=e.roaming=false
-  for(const [id,x,z,generation] of rows){
+  for(const [id,x,z,generation,hp=2,rush] of rows){
    const e=crowd[id]
    if(!e)continue
    if(!e.live||generation!=null&&e.spawnId!==generation){
-    spawn(x,z,e);e.spawnId=generation??id
+    spawn(x,z,e,generation??id)
    }
+   if(e.hp>hp)e.hurt=.24
+   e.hp=hp;e.surge=rush||0
    e.g.position.set(x,floorY(x,z),z)
   }
   alive=drifters=0
   for(const e of crowd)if(e.live){alive++;if(e.roaming)drifters++}
  }
  reset()
- return {crowd,reset,mirror,tick,brood,hear,drop,purge,toll,trace,jab,stride,spawn,
+ return {crowd,reset,mirror,tick,brood,hear,drop,shoot,purge,toll,trace,jab,stride,spawn,
   get bodies(){return pile.count},get bodyLimit(){return pile.limit},
   get near(){return near},get alive(){return alive},
   get ambient(){return ambient},set ambient(v){ambient=!!v},

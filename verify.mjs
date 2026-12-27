@@ -996,6 +996,7 @@ function pointAt(bone){
  return g.aimHit()
 }
 {
+ g.horde.ambient=false // Isolate dive damage from roaming thralls.
  let e=solo()
  until(e,'swarm');run(.43)
  assert(e.flock.cloud.visible&&!e.g.visible)
@@ -1048,6 +1049,7 @@ function pointAt(bone){
   assert.equal(g.params().hp,78)
   const elapsed=g.stats().time;run(.2);assert(g.stats().time>elapsed)
  }finally{e.flock.fly=fly}
+ g.horde.ambient=true
  console.log('Cached swarm through pounce, continued input, and interrupted dive passed')
  // iOS may interrupt audio separately from WebGL. An effect failure
  // should not stop the simulation, and a lost context must pause time.
@@ -1250,7 +1252,7 @@ function pointAt(bone){
  g.horde.ambient=true
  console.log('Thrall shoves, topple with recovery, three-shove finish and roaming drifters passed')
 }
-// Impacts use this shot's result, including ADS fire and one-hit thralls.
+// Impacts use this shot's result, including ADS fire and wounded thralls.
 // A miss or a round fired into an already downed vampire gives no credit.
 {
  const marker=elements['#marker']
@@ -1272,9 +1274,12 @@ function pointAt(bone){
  solo(0);g.monsters[0].hp=0
  assert.equal(g.blood.stains.count+g.blood.spray.count+g.blood.drops.count,0)
  const runner=g.horde.spawn(0,10);runner.age=1;runner.stun=2
- run(.04);g.aim(...runner.chest.toArray());g.fire();run(.04)
+ run(.04);g.aim(0,.78,10);g.fire();run(.04)
+ assert.equal(marker['data-hit'],'body');assert.equal(runner.hp,1);assert(runner.live)
+ assert.equal(g.stats().thralls,0)
+ run(.09);g.aim(0,.78,10);g.fire();run(.04)
  assert.equal(marker['data-hit'],'down');assert.equal(marker.style.opacity,'1');assert(!runner.live)
- assert.equal(g.blood.spray.count,1)
+ assert(g.blood.spray.count>=1)
  assert(g.blood.drops.count>=14)
  console.log('Body, head, knockdown, thrall, miss and repeated hit markers passed')
 }
@@ -1409,7 +1414,7 @@ for(let ent of entries){
  g.start(ent,0,[]);result=null;run(75)
  console.log('Enemy pursuit from',ent,'ended at',result?.time,'health',g.params().hp)
  assert(result);assert.equal(g.params().hp,0)
- assert(g.monsters.filter(e=>e.home!==sector(...ent)).every(e=>!e.active))
+ assert(g.monsters.slice(0,8).filter(e=>e.home!==sector(...ent)).every(e=>!e.active))
 }
 // Walk the loop with the actual collision map, including the north link.
 const path=[{x:15,z:4.4},{x:16,z:-17.6},{x:4.5,z:-13.9},{x:7,z:5},{x:0,z:13}]
@@ -1563,13 +1568,19 @@ console.log('Traversed nave → cloister → crypt → nave')
   e.age=1;e.stun=1.2
   return e
  }
- for(const weapon of [0,1,2]){
+ for(const weapon of [0,1,2,3,4]){
   clearRoom(weapon)
   const e=stand(0,7);run(.05)
-  g.aim(...e.chest.toArray());assert.equal(g.aimHit().target,e)
+  g.aim(0,.78,7);assert.equal(g.aimHit().target,e)
   g.fire()
+  if(weapon!==2){
+   assert(e.live&&e.hp===1&&e.hurt>0)
+   assert.equal(g.stats().thralls,0)
+   e.stun=3
+   run(weapon===1?1.35:.51);g.aim(0,.69,7);g.fire()
+  }
   assert(!e.live&&e.fall>0)
-  assert.equal(g.stats().thralls,1);assert.equal(g.stats().hits,1)
+  assert.equal(g.stats().thralls,1);assert.equal(g.stats().hits,weapon===2?1:2)
   assert.equal(g.stats().kills,0);assert.equal(g.stats().downs,0)
   const impact=e.head.clone()
   run(.13);assert(e.head.distanceTo(impact)>.04&&e.fall>0)
@@ -1577,6 +1588,10 @@ console.log('Traversed nave → cloister → crypt → nave')
   assert(e.rag.joints.every(p=>Number.isFinite(p.length())&&p.y>=.035))
   run(1.18);assert.equal(e.fall,0)
  }
+ const fresh=stand(0,7);run(.05)
+ assert.equal(fresh.hp,2)
+ g.aim(...fresh.head.toArray());assert.equal(g.aimHit().zone,'head')
+ g.fire();assert(!fresh.live&&g.stats().heads===1)
  // Start the same stride at different frame rates. Direction must
  // follow the shot, and feet and mask must stay on the paving.
  function collapse(rate,x,part){
@@ -1673,7 +1688,7 @@ console.log('Traversed nave → cloister → crypt → nave')
  assert.equal(h.bodies,h.bodyLimit)
  clearRoom();assert.equal(bodies().length,0);assert.equal(h.bodies,0)
  console.log('90 deaths, bounded corpse pool, full live pool reuse and mission cleanup passed')
- console.log('Thrall one-hit weapons, cover, jab, traps, water, sunlight, both rites, bell stun, '+cap+' runners, reinforcement, extraction and reset passed')
+ console.log('Thrall body hits, buckshot, headshots, cover, jab, traps, water, sunlight, both rites, bell stun, '+cap+' runners, reinforcement, extraction and reset passed')
 }
 // Exercise every draw and all five signature attacks without relying on
 // the random source or on the combat director's choice of approach.
@@ -2944,8 +2959,15 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert(victim,'no thrall to shoot')
   const s2=HA.debug.host.s2,p=victim.g.position
   s2.x=p.x;s2.z=p.z+2 // two metres behind the thrall, facing north along the camera's -Z axis
-  SB.input({mv:[0,0],aim:0,fire:true});cf()
-  cycle(8)
+  const shootAt=target=>{
+   const eye=new V(s2.x,floorY(s2.x,s2.z)+1.65,s2.z)
+   const aim=target.clone().sub(eye).normalize().toArray()
+   SB.input({mv:[0,0],aim:0,fire:true,shots:[[aim]]});cf();cycle(8)
+  }
+  shootAt(p.clone().setY(p.y+.7))
+  assert(victim.live&&victim.hp===1)
+  assert.equal(gb.horde.crowd[victim.id].hp,1)
+  shootAt(p.clone().setY(p.y+.7))
   assert(!victim.live,'seat two never dropped the thrall')
   cycle(24)
   assert(!gb.horde.crowd[victim.id].live,'the kill never reached the guest')
@@ -2961,8 +2983,21 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert(so.required.length===3&&co.required.length===4&&new Set(co.required).size===4,
     'the rite pack did not scale with the second head: '+so.required+' vs '+co.required)
    assert(so.required.every(r=>co.required.includes(r)),'the scaled pack lost the solo draw')}
-  const near=ga.horde.crowd.find(e=>e.live&&e.down<=0&&Math.hypot(e.g.position.x-ga.hero.x,e.g.position.z-ga.hero.z)>14)
-  assert(near,'no thrall far from the hero to test ally aggro')
+  const lone=ga.horde.spawn(16,5)
+  lone.age=1;lone.stun=1
+  s2.x=16;s2.z=7
+  cycle(5)
+  shootAt(lone.head)
+  assert(!lone.live&&HA.debug.host.cred.heads===1,'guest headshot missed')
+  const shared=ga.horde.spawn(16,5)
+  shared.age=1;shared.stun=1;shared.swing=.38
+  assert(!ga.horde.shoot(shared,'limb')&&shared.swing===0)
+  cycle(10)
+  assert.equal(gb.horde.crowd[shared.id].hp,1)
+  gb.aim(16,.75,5);gb.fire();cycle(14)
+  assert(!shared.live&&HA.debug.host.cred.thralls===3,'guest did not finish host wound')
+  const near=ga.horde.spawn(16,5)
+  assert(near.g.position.distanceTo(ga.hero)>14)
   const seat2=HA.debug.host.s2
   seat2.x=near.g.position.x+.8;seat2.z=near.g.position.z
   cycle(120)
@@ -2982,7 +3017,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   // The host can summon in another room and finish without the replica
   // reaching the local trigger. The guest still sees a live, unsealed lord.
   // A fresh reinforcement uses its own slot and does not replace a seal carrier.
-  for(let i=0;i<140;i++)ga.waves.tick(.1,ga.mission.state,100,false,false)
+  for(let i=0;i<360&&!ga.monsters[8]?.hp;i++)ga.waves.tick(.1,ga.mission.state,100,false,false)
   const snapshot=HA.debug.bound.world.snapshot()
   assert(snapshot.scouts.some(Boolean))
   HB.debug.bound.world.replica(snapshot)
@@ -3021,37 +3056,45 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   reserve[0]=0;reserve[1]=50
   hunt.useGear()
   cases.tick(.1)
-  assert.equal(reserve[0],53);assert.equal(reserve[1],50)
+  assert.equal(reserve[0],98);assert.equal(reserve[1],50)
   assert.equal(hunt.gear.charges,1)
-  assert(!cache.mark.visible&&cache.cool===55)
-  cases.tick(30);assert.equal(reserve[0],53)
-  cases.tick(26);assert.equal(reserve[0],106)
+  assert(!cache.mark.visible&&cache.cool===28)
+  cases.tick(26);assert.equal(reserve[0],98)
+  cases.tick(3);assert.equal(reserve[0],150)
   start()
   assert(cases.sites.every(c=>!c.cool))
   if(ground!=='choir'){
-   let warned=false
-   for(let i=0;i<410;i++){
-    waves.tick(.1,mission.state,100,false,false)
-    warned||=waves.warning
+   hunt.invulnerable=true
+   let warned=false,peak=0,near=0
+   const advance=seconds=>{
+    for(let i=0;i<seconds*20;i++){
+     waves.tick(.05,mission.state,100,false,false)
+     warned||=waves.warning
+     for(const e of horde.crowd)if(e.live&&e.surge&&!e.age){
+      assert(hero.distanceTo(e.g.position)>8)
+      assert(hunt.open(e.g.position.x,e.g.position.z,.31))
+     }
+     horde.tick(.05,mission.state,null,hunt.cam)
+     peak=Math.max(peak,horde.alive)
+     near=Math.max(near,horde.crowd.filter(e=>e.live&&hero.distanceTo(e.g.position)<7).length)
+    }
    }
+   advance(8)
+   assert(horde.crowd.some(e=>e.live&&e.surge)&&!warned)
+   advance(22)
+   console.log(ground,{peak,near})
+   assert(peak>=50&&near>=50,ground+' flood did not converge')
    assert(warned&&waves.waves===1,ground+' missing horde')
    const scout=monsters[8]
    assert(scout?.hp>0&&scout.state==='search',ground+' missing scout')
-   assert(horde.alive>=5,ground+' undersized wave '+horde.alive)
-   for(const e of horde.crowd)if(e.live){
-    assert(e.surge&&hero.distanceTo(e.g.position)>8)
-    assert(hunt.open(e.g.position.x,e.g.position.z,.31))
-   }
    const pack=horde.crowd.filter(e=>e.live)
-   const origin=pack[0].g.position.clone()
-   for(let i=0;i<50;i++)horde.tick(1/30,mission.state,null,hunt.cam)
-   assert(pack.some(e=>e.pace>.05))
-   assert(origin.distanceTo(pack[0].g.position)>.1||pack[0].stun>0)
+   assert(new Set(pack.map(e=>e.stride)).size>=40)
+   assert(new Set(pack.map(e=>e.rhythm)).size>=40)
    hunt.kill(scout,'sun')
    assert(hunt.drops.every(d=>!d.root.visible))
    for(const e of horde.crowd)if(e.live)horde.drop(e,'hit')
-   for(let i=0;i<450;i++)waves.tick(.1,mission.state,100,false,false)
-   assert(waves.waves>=2)
+   peak=0;advance(34)
+   assert(waves.waves>=2&&peak>=50,ground+' second flood '+peak)
    start()
    assert.equal(monsters.length,8);assert.equal(horde.alive,0);assert.equal(waves.waves,0)
    const runner=horde.spawn(hero.x,hero.z-6)

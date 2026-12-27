@@ -413,12 +413,12 @@ function flush(){ // drain reply waves too: an admit is a second hop
  const worldStats={kills:2,thralls:40,time:5,heads:3,sun:1}
  hb.world={scene:new Scene(),colliders:[],hero:()=>[0,0,0,0],move:()=>[0,0],
   stats:()=>worldStats,
-  horde:{crowd:[{id:0,live:true,g:{position:{x:50.5,y:1.4,z:-15.4}}}],
-   drop:e=>{e.live=false;worldStats.thralls++}},
+  horde:{crowd:[]},
+  guestShot(){worldStats.thralls++;return {landed:true,head:false}},
   snapshot:()=>({h:[0,1,0],yaw:0,rows:[],t:0,hp:100,stats:worldStats}),
   setHero(){},setHp(){},replica(){},riteTargets:()=>[]}
  const seat=H.debug.host.s2;seat.x=49;seat.z=-14;seat.yaw=Math.atan2(-1.5,1.4)
- H.input(2,{fire:true,aim:seat.yaw,mv:[0,0]});H.frame(1/15)
+ H.input(2,{fire:true,shots:[[[0,0,-1]]],aim:seat.yaw,mv:[0,0]});H.frame(1/15)
  assert.equal(H.debug.host.cred.thralls,1,'the guest kill never landed on its seat account')
  assert.equal(worldStats.thralls,40,'the partner play inflated the host tally')
  // Direction one: a host with an idle partner scores exactly as solo —

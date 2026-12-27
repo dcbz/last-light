@@ -1,39 +1,40 @@
 import {Vector3 as V} from './three.js'
 import {floorY,sector} from './layout.js'
 
-// Between scripted fights, send a scout and then a pack. Only the host
-// chooses entrances. The distance field accounts for walls and both stairs.
+// Only the host chooses entrances. Small hunting parties keep moving
+// between alarms. A flood feeds several routes over a few seconds.
 export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,idx,cx,cz,flood,sun,
  reinforce,sound,say,pressure=1}){
- const field=new Int16Array(walkable.length),look=new V(),eye=new V(),guestEye=new V()
- let scout,wave,number,rest,previous,alarm,pending,follow,room,noise,lastWave,age
+ const field=new Int16Array(walkable.length),cells=new Int32Array(field.length)
+ const look=new V(),eye=new V(),guestEye=new V()
+ let scout,wave,number,rest,previous,alarm,pending,follow,room,noise,lastWave,age,cell,count
  const distance=(p,x,z)=>Math.hypot(p.x-x,p.z-z)
  function reset(grace=0){
-  scout=13;wave=28;rest=grace;number=previous=alarm=pending=follow=noise=age=0
+  scout=10;wave=14;rest=grace;follow=4;cell=-1
+  number=previous=alarm=pending=noise=age=0
   lastWave=-99;room=sector(hero.x,hero.z)
  }
  function heard(radius){
   if(radius>8)noise=Math.min(8,noise+(radius>18?1:.45))
  }
- // Prefer a corner or doorway within running distance. With no cover,
- // use the space behind a hunter. Test both seats and avoid the sun.
- function arrivals(n,vampire,vr){
+ // Cache the reachable ring until the hunter changes cells. Partially
+ // shuffle it for each pack so the same doorway doesn't always win.
+ function arrivals(n,vampire,vr,loud=false){
   const partner=ally(),start=idx(hero.x,hero.z)
-  flood(start,walkable,field)
+  if(start!==cell){
+   cell=start;count=0;flood(start,walkable,field)
+   for(let i=0;i<field.length;i++)if(field[i]>=19&&field[i]<=54)cells[count++]=i
+  }
   cam.getWorldDirection(look).setY(0).normalize()
   if(partner)guestEye.copy(partner)
-  const cells=[]
-  for(let i=0;i<field.length;i++){
-   if(field[i]<19||field[i]>52||!walkable[i])continue
-   const x=cx(i),z=cz(i),d=distance(hero,x,z)
-   if(d<8.5||d>20||partner&&distance(partner,x,z)<8.5)continue
-   cells.push({x,z,cost:Math.abs(field[i]-27)+Math.random()*16})
-  }
-  cells.sort((a,b)=>a.cost-b.cost)
   let leader=null,spawned=0
-  for(const {x,z} of cells.slice(0,320)){
-   if(leader&&distance(leader.g.position,x,z)>4.5)continue
-   if(sun.unsafe(x,z,.45)||!open(x,z,vampire?.44:.32))continue
+  for(let j=0;j<Math.min(count,640);j++){
+   const k=j+Math.floor(Math.random()*(count-j)),i=cells[k]
+   cells[k]=cells[j];cells[j]=i
+   const x=cx(i),z=cz(i),d=distance(hero,x,z)
+   if(d<8.5||d>22||partner&&distance(partner,x,z)<8.5)continue
+   if(leader&&distance(leader.g.position,x,z)>5.5)continue
+   if(sun.unsafe(x,z,.45)||vampire&&!open(x,z,.44))continue
    if(monsters.some(e=>e.hp>0&&distance(e.g.position,x,z)<1.2)||
     horde.crowd.some(e=>e.live&&distance(e.g.position,x,z)<.78))continue
    const y=floorY(x,z)
@@ -46,11 +47,11 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
    if(vampire)return reinforce(x,z)
    const e=horde.spawn(x,z)
    if(!e)break
-   e.surge=11
+   e.surge=14
    leader??=e
    if(++spawned>=n)break
   }
-  if(leader)sound('horde',leader)
+  if(leader&&loud)sound('horde',leader)
   return spawned
  }
  function tick(dt,ms,hp,blocked,vr){
@@ -59,44 +60,45 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
   age+=dt
   const level=ms.level||0,here=sector(hero.x,hero.z)
   if(here!==room){room=here;wave-=1.5}
-  if(ms.count>previous){previous=ms.count;rest=Math.max(rest,9);wave-=3}
+  if(ms.count>previous){
+   previous=ms.count;rest=Math.max(rest,6);wave-=3
+   pending=alarm=0
+  }
   if(rest>0){rest-=dt;return}
-  let engaged=0,scouts=0
-  for(const e of monsters)if(e.hp>0){
-   if(e.id>7)scouts++
-   if(e.active&&e.state!=='down'&&distance(e.g.position,hero.x,hero.z)<7)engaged++
-  }
-  const crowded=horde.alive>=16+level*4||engaged>=3
-  if(pending){
-   follow-=dt
-   if(follow<=0){
-    if(!crowded&&hp>25)arrivals(pending,false,vr)
-    pending=0;rest=9
-   }
-   return
-  }
+  const target=Math.min(horde.crowd.length,Math.round((60+4*level)*pressure))
+  const pace=(1+.08*level)*(hp<=35?.64:1)
+  scout-=dt*pace;wave-=dt*pace;follow-=dt
   if(alarm>0){
    alarm-=dt
    if(alarm>0)return
-   const size=Math.round((8+3*level+Math.min(number,4))*pressure*(hp<=35?.6:1))
-   const first=arrivals(Math.ceil(size*.65),false,vr)
-   if(!first){wave=noise+6;return}
-   number++;lastWave=age;wave=24+Math.random()*10;noise=0
-   pending=size-first;follow=2.8
+   // Budget a little more than the live target to replace early losses.
+   pending=Math.round(target*(hp<=35?.45:1.24))
+   number++;lastWave=age;wave=29+Math.random()*6;noise=follow=0
+  }
+  if(pending){
+   const space=target-horde.alive
+   if(space<=0||age-lastWave>10||hp<=25){pending=0;follow=3;return}
+   if(follow<=0){
+    const n=arrivals(Math.min(space,pending,8+Math.floor(Math.random()*4)),false,vr,age-lastWave<.5)
+    pending-=n
+    follow=.58+Math.random()*.36
+   }
    return
   }
-  if(crowded||hp<=25&&age-lastWave<45)return
-  const pace=(1+.08*level)*(hp<=35?.64:1)
-  scout-=dt*pace;wave-=dt*pace
-  if(wave<=noise&&age-lastWave>19){
+  if(hp<=25)return
+  if(wave<=noise&&age-lastWave>19&&horde.alive<target*.72){
    alarm=2.6
    say('Horde incoming  ·  Ready your defenses',2.5)
    sound('growl')
-  }else if(scout<=0&&wave-noise>5){
-   if(scouts<2&&hp>30&&arrivals(1,true,vr)){
+  }else if(scout<=0&&wave-noise>3){
+   const scouts=monsters.filter(e=>e.id>7&&e.hp>0).length
+   if(scouts<2&&hp>35&&arrivals(1,true,vr)){
     scout=21+Math.random()*9
     say('A vampire is tracking you',1.7)
    }else scout=6
+  }else if(follow<=0&&horde.alive<Math.round(14*pressure)){
+   arrivals(hp<=35?2:3+Math.floor(Math.random()*3),false,vr)
+   follow=3+Math.random()*2
   }
  }
  return {reset,tick,heard,get waves(){return number},get warning(){return alarm>0}}

@@ -197,13 +197,15 @@ When the boss falls, follow the escape marker. Run through the south doors on St
 
 ## The thrall horde
 
-[Watch the five thrall designs move and strike](https://dcbz.github.io/last-light/thrall-show.mp4) in a staged, six-second preview. Look for the linen mask, red hood, iron cage, plague beak and antlers. Each has a different stride and attack windup. Any bullet, pellet or bolt kills a thrall. Fanged vampires can recover from gunfire, so keep a stake ready.
+[Watch the five thrall designs move and strike](https://dcbz.github.io/last-light/thrall-show.mp4) in a staged, six-second preview. Look for the linen mask, red hood, iron cage, plague beak and antlers. Each runner has its own stride, arm swing, bursts of speed, turns and swipe timing. [Watch 60 thralls charge](https://dcbz.github.io/last-light/thrall-rush.mp4) in a staged preview using the game's movement and attack code.
+
+**Two body hits or one headshot** kill a thrall. A limb hit counts as a body hit. The first wound interrupts a swipe. A pellet counts as a hit, so two pellets from one shell can kill. Fanged vampires can recover from gunfire, so keep a stake ready.
 
 **Between rites**, up to two extra vampires can track you through St. Vesper, Abbessberg and Blackthorn. These scouts don't carry gold seals. Only the seven original guards count toward the Nightmare ward. The vampire counter shows how many are alive.
 
-**When you hear the horde warning**, find a clear firing lane and watch for a second group a few seconds behind the first. Loud shots and moving into new areas can bring the next wave forward. Low health slows the attacks, and finishing a rite gives you a breather from roaming packs. The lord's own summons take over when the boss awakens. The Ninth Choir uses its own encounter from the start.
+**When you hear the horde warning**, find a clear firing lane. Small packs arrive every few seconds when the halls are quiet. About every half minute, groups pour in from hidden entrances until there are around 60 active thralls on desktop or 56 on mobile. A second hunter raises the target by 25%. Loud shots and moving into new areas can bring the next wave forward. Low health slows the attacks, and finishing a rite gives you a breather from roaming packs. The lord's own summons take over when the boss awakens. The Ninth Choir uses its own encounter from the start.
 
-**Turquoise cartridges** mark stocked supply cases in the world and on the field map. Walk up when either reserve is at 75% or less, you have two or fewer flasks, your gadget is empty, or a trap has gone off. A case gives each weapon up to 35% of its base reserve, two holy water flasks, a gadget charge and a replacement for one spent trap. Each hunter gets a separate 55-second cooldown per case.
+**Turquoise cartridges** mark stocked supply cases in the world and on the field map. Walk up when either reserve is at 75% or less, you have two or fewer flasks, your gadget is empty, or a trap has gone off. A case gives each weapon up to 65% of its base reserve, two holy water flasks, a gadget charge and a replacement for one spent trap. Each hunter gets a separate 28-second cooldown per case.
 
 A thrall’s stride and the hit location affect how it falls. The newest 24 settled bodies stay on desktop and 12 on mobile. Older bodies leave the scene along with their collision shapes. You can move and shoot through a pile. [Watch an earlier combat demo](https://dcbz.github.io/last-light/horde.mp4) with scripted shots and the original thrall models.
 

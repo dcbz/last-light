@@ -58,7 +58,10 @@ export function huntDriver(){
   input(seat,i){
    if(!host||seat!==2||host.s2.down||host.s2.lost)return
    // Multiple messages can arrive between frames. Keep unconsumed edges.
-   host.rx={...i,fire:i.fire||host.rx?.fire,use:i.use||host.rx?.use,stake:i.stake||host.rx?.stake}
+   if(i.fire&&Array.isArray(i.shots)){
+    for(const rays of i.shots)if(Array.isArray(rays)&&host.shots.length<4)host.shots.push(rays)
+   }
+   host.rx={...i,fire:i.fire&&!i.shots?.length||host.rx?.fire,use:i.use||host.rx?.use,stake:i.stake||host.rx?.stake}
   },
   // the session start handshake (both tabs see it)
   announce(c,sealed){return this.active()&&link.host()&&link.session().deploy({contract:c,sealed})},
@@ -69,7 +72,7 @@ export function huntDriver(){
     // The host has just spawned at a valid entry on the selected ground.
     const [x,,z,yaw]=bound?.world?.hero()??[0,0,0,0]
     host={rx:null,s2:{x,z,yaw,hp:100,down:false,rev:0,lost:0,seatMsg:0,expelled:0},
-    cd:0,cred:{kills:0,thralls:0,heads:0,sun:0}};this.wire()}
+    cd:0,shots:[],cred:{kills:0,thralls:0,heads:0,sun:0}};this.wire()}
    else if(deployHook){contract=c;deployHook(false)}
   },
   end(retreat=false){
@@ -85,7 +88,7 @@ export function huntDriver(){
   wire(){if(!bound||!host)return
    bound.ally=()=>({yaw:host.s2.yaw,x:host.s2.x,z:host.s2.z,y:floorY(host.s2.x,host.s2.z)+1.4,
     hp:(host.s2.down||host.s2.lost)?0:host.s2.hp,down:host.s2.down||!!host.s2.lost})
-   bound.hit=n=>{const s=host.s2;if(s.down||s.lost)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){host.rx=null;s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
+   bound.hit=n=>{const s=host.s2;if(s.down||s.lost)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){host.rx=null;host.shots.length=0;s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
    // The pressure valve in words, per the coordinator's ruling: a downed
    // partner reads as a clock. Both states count — the wait to reach them
    // and the second and a half of hands on the stake — so the line is
@@ -104,7 +107,7 @@ export function huntDriver(){
     if(link.host()){
      if(!host)return
      const s=host.s2
-     if(!s.lost){host.rx=null;s.rev=0;s.lost=dt||Number.EPSILON;const h=bound.world
+     if(!s.lost){host.rx=null;host.shots.length=0;s.rev=0;s.lost=dt||Number.EPSILON;const h=bound.world
       if(h&&h.toast)h.toast('SEAT LOST  ·  holding the chair',2.2)}
      else s.lost+=dt
      s.seatMsg=1
@@ -148,37 +151,38 @@ export function huntDriver(){
     figure.visible=Math.hypot(viewer[0]-s.x,viewer[2]-s.z)>.48
     figure.position.set(s.x,floorY(s.x,s.z),s.z);figure.rotation.y=s.yaw;figure.rotation.x=s.down?-1.45:0
     host.cd-=dt
-    if(host.rx?.fire&&host.cd<=0){
-     host.cd=FIRE_CD
-     // Seat-two shots answer horde AND rite hardware: seals and sigils
+    let missed=false
+    if(host.shots.length&&host.cd<=0){
+     const before=w.stats().thralls
+     const {landed,head}=w.guestShot(s,host.shots.shift())
+     host.cred.thralls+=w.stats().thralls-before
+     w.stats().thralls=before
+     if(head)host.cred.heads++
+     // Keep the existing rite/scout aim assist for shots that missed
+     // the horde, with its own slower damage cooldown.
+     missed=!landed
+     host.cd=.05
+    }
+    host.assist=(host.assist||0)-dt
+    if((missed||host.rx?.fire)&&host.assist<=0){
+     host.assist=FIRE_CD
+
+     // Seat-two shots answer rite hardware: seals and sigils
      // shatter through the authority exactly like a hero's pellet would.
      const marks=[]
      for(const t of(w.riteTargets?.()??[]))if(t.g.visible)marks.push({x:t.g.position.x,z:t.g.position.z,rite:t})
-     for(const e of w.horde.crowd)if(e.live)marks.push({x:e.g.position.x,z:e.g.position.z,e})
      for(const e of w.scouts||[])if(e.hp>0&&e.state!=='down'&&e.state!=='swarm')
       marks.push({x:e.g.position.x,z:e.g.position.z,scout:e})
      let best=null,bd=REACH
      for(const m of marks){
       const dx=m.x-s.x,dz=m.z-s.z,d=Math.hypot(dx,dz)
       if(d<bd&&d>1&&(dx*ax+dz*az)>CONE*d&&
-       (!w.visible||w.visible(s,m.e?.chest??m.rite?.g.position??{x:m.x,y:floorY(m.x,m.z)+1.2,z:m.z}))){best=m;bd=d}
-     }
-     if(best?.e){
-      // Per-seat credit (owner rule): this drop is the guest's kill, so its
-      // score events move from the host's counters to the seat-two bucket.
-      // The drop path increments synchronously (thralls.js onKill), so the
-      // delta around the call is exactly this shot; the host's own totals
-      // never move with the partner's play, and an idle seat banks nothing.
-      const s0=w.stats(),b=[s0.thralls,s0.kills,s0.heads,s0.sun]
-      w.horde.drop(best.e,'hit')
-      const c=host.cred
-      c.thralls+=s0.thralls-b[0];c.kills+=s0.kills-b[1];c.heads+=s0.heads-b[2];c.sun+=s0.sun-b[3]
-      s0.thralls=b[0];s0.kills=b[1];s0.heads=b[2];s0.sun=b[3]
+       (!w.visible||w.visible(s,m.rite?.g.position??{x:m.x,y:floorY(m.x,m.z)+1.2,z:m.z}))){best=m;bd=d}
      }
      if(best?.scout)w.hitScout(best.scout)
      if(best?.rite)w.shatterRite(best.rite)
-     host.rx.fire=false
     }
+    if(host.rx)host.rx.fire=false
     if(host.rx?.stake){
      const e=w.scouts?.find(e=>e.id===host.rx.stake)
      host.rx.stake=0
@@ -193,7 +197,7 @@ export function huntDriver(){
      const snap=w.snapshot()
      link.session().broadcast({h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
-      rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3]]),scouts:snap.scouts,alarm:snap.alarm,
+      rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5]]),scouts:snap.scouts,alarm:snap.alarm,
       boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
       stats:snap.stats,drops:snap.drops,ms:snap.ms,cred:host.cred,result:snap.result},t)
     }
@@ -215,7 +219,7 @@ export function huntDriver(){
      const st=w.stats(),fire=(st.shots??0)>(guest.ls??0);guest.ls=st.shots??0
      // Rite acts latch locally (stake near a cord, replica-guarded) and ride
      // the input frame to the authority; nothing about a rite resolves here.
-     link.session().input({mv:w.move(),aim:w.hero()[3],fire,stake:b.stake,use:!!(w.useAct&&w.useAct())},t)
+     link.session().input({mv:w.move(),aim:w.hero()[3],fire,shots:b.shots?.splice(0),stake:b.stake,use:!!(w.useAct&&w.useAct())},t)
      b.stake=0
     }
    }

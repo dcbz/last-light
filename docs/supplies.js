@@ -13,7 +13,7 @@ const landmarks={
  graveyard:[[-2,4],[13.5,1.5],[32.5,4],[5,-24],[20,-22],[31,-24]],
  choir:[[-6,4],[6,-19],[-20,-7],[20,-7],[7,17]]
 }
-const recharge=55
+const recharge=28
 
 // Brass-bound field case, shell rack and stoppered flasks. All the copies
 // share their static geometry. Only the marker needs to face the camera.
@@ -74,7 +74,7 @@ export function supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible,sound
   time=0
   const {guns,loadout,bonus=0}=held
   ammo=[loadout.primary,loadout.secondary].map(i=>({
-   i,max:Math.ceil(guns[i].stock*(1+bonus/100)),amount:Math.ceil(guns[i].stock*.35)
+   i,max:Math.ceil(guns[i].stock*(1+bonus/100)),amount:Math.ceil(guns[i].stock*.65)
   }))
   flood(idx(hero.x,hero.z),walkable,field)
   for(const [room,c] of sites.entries()){

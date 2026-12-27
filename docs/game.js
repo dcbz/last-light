@@ -710,9 +710,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  const columnNormal=new V()
  const sphere=new T.Sphere()
- function aimHit(dispersion=0){
- const origin=vr?.origin||hero,orientation=vr?.rayRotation||cam.quaternion
- if(vr)aimDir.set(0,0,-1).applyQuaternion(orientation)
+ function aimHit(dispersion=0,origin=vr?.origin||hero,direction=null){
+ const orientation=vr?.rayRotation||cam.quaternion
+ if(direction)aimDir.fromArray(direction).normalize()
+ else if(vr)aimDir.set(0,0,-1).applyQuaternion(orientation)
  else cam.getWorldDirection(aimDir)
  if(dispersion>0){
   const angle=Math.random()*PI*2,r=Math.sqrt(Math.random())*dispersion
@@ -899,8 +900,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  let hit=false,head=false,finishHit=false,impact,reactions=0,drawn=false
  gunPoint(crown,arsenal[weaponId].flash.position)
  const count=buckshot()?10:1
+ // A guest sends directions, never target IDs or damage. Preserve recoil
+ // and pellet scatter at the instant of firing between network updates.
+ const rays=huntlink?.replica?[]:null
+ if(rays)(huntlink.shots??=[]).push(rays)
  for(let pellet=0;pellet<count;pellet++){
  const {target:e,part,point,normal,surface,zone,bone}=aimHit(shotSpread(pellet>0))
+ rays?.push(aimDir.toArray())
  if(pellet<5)fx.trail(crown,point,bow)
  if(e===mission){
   if(!pellet){fx.mark(point,normal,'iron');burst(point,0,8,2)}
@@ -912,7 +918,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(e.state==='down')continue
   if(e.ward){if(!pellet){burst(point,2,7,1.7);sound('impact')}continue}
   hit=true;head||=zone==='head'
-  if(e.thrall){finishHit=true;horde.drop(e,'hit',point,aimDir,pump?4.3:bow?2.8:3.45);continue}
+  if(e.thrall){
+   if(horde.shoot(e,zone,point,aimDir,pump?4.3:bow?2.8:3.45))finishHit=true
+   continue
+  }
   if(bow&&modified!==true&&e.state!=='down'){
    const anchor=boltAnchor(e,point)
    if(anchor){e.anchor=anchor;e.pin=e.id===7?.65:3.6}
@@ -1504,6 +1513,18 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // state out. Only built when a hunt driver is present.
  if(huntlink)huntlink.world={
   scene,colliders,horde,stats:()=>stats,
+  guestShot(seat,rays){
+   const eye=new V(seat.x,floorY(seat.x,seat.z)+1.65,seat.z)
+   let landed=false,head=false
+   for(const dir of rays.slice(0,10)){
+    if(!Array.isArray(dir)||dir.length!==3||!dir.every(Number.isFinite))continue
+    const {target,zone,point}=aimHit(0,eye,dir)
+    if(!target?.thrall)continue
+    landed=true
+    if(horde.shoot(target,zone,point,aimDir,rays.length>1?4.3:3.45)&&zone==='head')head=true
+   }
+   return {landed,head}
+  },
   scouts,hitScout:e=>wound(e,36,.18),
   finishScout(e,seat){
    if(e===victim||e.hp<=0||e.state!=='down'||e.clock>0||dist(seat,e.g.position)>2.5)return false
@@ -1520,7 +1541,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   hp:()=>hp,setHp:v=>{hp=v},
   snapshot(){
    const rows=[]
-   for(const e of horde.crowd)if(e.live)rows.push([e.id,e.g.position.x,e.g.position.z,e.spawnId])
+   for(const e of horde.crowd)if(e.live)rows.push([e.id,e.g.position.x,e.g.position.z,e.spawnId,e.hp,Math.ceil(e.surge)])
    // The lord rides the wire by the numbers: the capstone machine reads
    // its phase off this ratio, so the guest drops its own choir screen and
    // brings its own piers down without being told to.
