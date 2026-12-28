@@ -39,7 +39,7 @@ const textures=new Map(),pending=new WeakMap()
 export const textureReady=t=>pending.get(t)
 export function tex(file,col=true){
  if(textures.has(file))return textures.get(file)
- const path=handheld&&(!file.endsWith('.webp')||/^(prop-|flagstone|bone(?:-n)?\.|yew)/.test(file))?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
+ const path=handheld&&(!file.endsWith('.webp')||/^(hunter-|prop-|flagstone|bone(?:-n)?\.|yew)/.test(file))?'assets/mobile/'+file.split('.')[0]+'.webp':'assets/'+file
  let done
  const ready=new Promise(resolve=>{done=resolve})
  const t=loader.load(path,()=>done(),undefined,()=>done())

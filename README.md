@@ -23,6 +23,8 @@ Choose **Enter hideout** to walk around the chapter house. Approach a station an
 
 ### Two-player co-op
 
+[View the hunter from three angles](docs/hunter-profile.webp) · [Inspect the face and armor](docs/hunter-detail.webp) · [Model and texture notes](HUNTER_ART.md)
+
 Choose **Co-op → Host online** and share the one-use room code privately. The other hunter opens **Co-op**, enters the code and selects **Join**. Each device uses its own hunter. Once both hunters are ready, the host chooses **Plan assault** and deploys. The host waits for both games to load.
 
 Online play uses PeerJS Cloud for introductions and Google and Cloudflare STUN for direct WebRTC connections. Some networks block direct connections. There is no dedicated TURN relay. Create a fresh room if either hunter disconnects.

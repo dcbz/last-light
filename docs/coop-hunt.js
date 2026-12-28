@@ -1,5 +1,5 @@
 import {floorY} from './layout.js'
-import {group,cyl,std,glow} from './scene.js'
+import {hunterModel} from './hunter-model.js'
 // Co-op increment 3: the shared hunt. The host tab alone steps the world;
 // the guest tab enters the host's hunt through onStart with the host's
 // contract, sends only inputs, and renders from the host's snapshots. On
@@ -27,20 +27,6 @@ export function readMirror(s){
   flags:s.ms?s.ms.slice(3):null}
 }
 const q2=v=>Math.round(v*100)/100
-function heroFigure(scene,x,z,yaw){
- // Same prototype hunter the hideout figure uses: dark coat, wide hat,
- // lantern at the hip.
- const H=1.62,g=group(scene,x,0,z)
- const cloth=std(0x23262d,.05,.7),skin=std(0xfff0e4,.01,.5),iron=std(0x30252a,.6,.4)
- cyl(g,cloth,0,H*.58,0,.16,.33,H*.84,10)
- cyl(g,skin,0,H+.06,0,.085,.095,.17,10)
- cyl(g,iron,0,H+.16,0,.2,.2,.03,12)
- cyl(g,iron,0,H+.21,0,.1,.1,.08,10)
- const lamp=glow(g,.26,H*.62,.05,0xffce7a,.5,.5,.2)
- lamp.material.opacity=.5
- g.rotation.y=yaw
- return g
-}
 export function huntDriver(){
  let link=null,contract=null,deployHook=null,figure=null,ally=null
  let host=null,guest=null,bound=null,abortHook=null
@@ -55,7 +41,7 @@ export function huntDriver(){
   // main.js: a guest consumes the host's contract instead of rolling one
   takeContract(){const c=contract;contract=null;return c},
   // main.js: the hunt option for createGame; undefined keeps solo exact
-  hook(){bound={pump:dt=>this.frame(dt),world:null,pressure:1.25,replica:this.active()&&!link.host()};if(host)this.wire();return this.active()?bound:undefined},
+  hook(){bound={prepare:scene=>{hunterModel(scene).visible=false},pump:dt=>this.frame(dt),world:null,pressure:1.25,replica:this.active()&&!link.host()};if(host)this.wire();return this.active()?bound:undefined},
   input(seat,i){
    if(!host||seat!==2||host.s2.down||host.s2.lost)return
    // Multiple messages can arrive between frames. Keep unconsumed edges.
@@ -80,8 +66,8 @@ export function huntDriver(){
    if(retreat&&host&&this.active())link.session().broadcast({aborted:true},bound.t??0)
    if(bound){bound.ally=bound.hit=bound.partner=bound.cred=undefined}
    host=null;guest=null
-   if(figure)figure.removeFromParent(),figure=null
-   if(ally)ally.removeFromParent(),ally=null},
+   if(figure)figure.visible=false,figure=null
+   if(ally)ally.visible=false,ally=null},
   // Seat two takes damage through the horde's ally hook: it can go down
   // and the host's hero revives it by standing close, per the design. A
   // seat that dropped off the wire reads as present but inert (hp 0, down)
@@ -114,7 +100,7 @@ export function huntDriver(){
      s.seatMsg=1
      if(s.lost>HOLD&&!s.expelled){
       s.expelled=1
-      if(figure)figure.removeFromParent(),figure=null
+      if(figure)figure.visible=false,figure=null
       const h=bound.world
       if(h&&h.toast)h.toast('Seat expelled  ·  the hunt is yours alone',2.4)
      }
@@ -131,7 +117,7 @@ export function huntDriver(){
      if(s.seatMsg&&w.toast)w.toast(s.expelled?'SEAT RETURNS  ·  the chair is filled':'The seat rides back in',2)
      s.lost=0;s.seatMsg=0;s.expelled=0
     }
-    if(!figure)figure=heroFigure(w.scene,s.x,s.z,0)
+    if(!figure)figure=hunterModel(w.scene)
     // Let the rescued hunter clear the pack before another swipe lands.
     s.grace=Math.max(0,(s.grace||0)-dt)
     const mv=s.down?[0,0]:(host.rx?.mv||[0,0])
@@ -148,11 +134,12 @@ export function huntDriver(){
      s.downFor=(s.downFor||0)+dt
      if(Math.hypot(h[0]-s.x,h[2]-s.z)<2.5){s.rev+=dt;if(s.rev>1.2){s.hp=60;s.grace=1;s.down=false;s.rev=0;s.downFor=0}}else s.rev=0
     }
-    // Both seats start on the same tile. Keep the partner's hat and coat
+    // Both seats start on the same tile. Keep the partner's hood and coat
     // out of the first-person view until the two hunters separate.
     const viewer=w.hero()
-    figure.visible=Math.hypot(viewer[0]-s.x,viewer[2]-s.z)>.48
-    figure.position.set(s.x,floorY(s.x,s.z),s.z);figure.rotation.y=s.yaw;figure.rotation.x=s.down?-1.45:0
+    const distance=Math.hypot(viewer[0]-s.x,viewer[2]-s.z)
+    figure.visible=distance>.48
+    figure.position.set(s.x,floorY(s.x,s.z),s.z);figure.userData.pose(dt,s.yaw+Math.PI,s.down,distance)
     if(w.guestPush){
      host.cred.thralls+=w.guestPush(s,dt,!s.down&&host.rx?.push)
      if(host.rx)host.rx.push=false
@@ -216,9 +203,10 @@ export function huntDriver(){
     // last host yaw here would erase every mouse turn before input is sent.
     w.setHero(guest.snap.s2[0],guest.snap.s2[1])
     w.setHp(guest.snap.s2[3]??100)
-    if(!ally)ally=heroFigure(w.scene,guest.snap.h[0],guest.snap.h[2],0)
-    ally.visible=Math.hypot(guest.snap.h[0]-guest.snap.s2[0],guest.snap.h[2]-guest.snap.s2[1])>.48
-    ally.position.set(guest.snap.h[0],floorY(guest.snap.h[0],guest.snap.h[2]),guest.snap.h[2]);ally.rotation.y=guest.snap.h[3]
+    if(!ally)ally=hunterModel(w.scene)
+    const distance=Math.hypot(guest.snap.h[0]-guest.snap.s2[0],guest.snap.h[2]-guest.snap.s2[1])
+    ally.visible=distance>.48
+    ally.position.set(guest.snap.h[0],floorY(guest.snap.h[0],guest.snap.h[2]),guest.snap.h[2]);ally.userData.pose(dt,guest.snap.h[3]+Math.PI,false,distance)
     // Thin client: the guest's own fire/move leave the tab as inputs and
     // nothing else; the authoritative positions snap back on each tick.
     if(t-guest.last>=RATE){

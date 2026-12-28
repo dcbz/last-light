@@ -3114,10 +3114,14 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   seat2.x=near.g.position.x+.8;seat2.z=near.g.position.z
   cycle(120)
   assert(seat2.hp<100,'the horde never touched seat two')
+  const hunterFigure=HA.debug.figure,hood=hunterFigure.getObjectByName('head')
+  const knee=hunterFigure.getObjectByName('boot.L')
+  const headHeight=()=>hood.getWorldPosition(hunterFigure.position.clone()).y-hunterFigure.position.y
+  const standing=headHeight()
   HA.debug.bound.hit(1e4)
   assert(seat2.down,'seat two did not go down at zero hp')
   cycle(20)
-  assert(HA.debug.figure.rotation.x<-1,'the fallen seat-two hunter never tipped over')
+  assert(standing-headHeight()>.32&&knee.rotation.x>1,'the downed hunter did not sink to his knees')
   const sx2=seat2.x
   SB.input({mv:[1,0],aim:0,fire:false});cf();cycle(12)
   assert(Math.abs(seat2.x-sx2)<.01,'a downed hunter kept walking')
@@ -3125,6 +3129,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   cycle(90)
   assert(!seat2.down&&seat2.hp===60,'the host never revived seat two from beside it')
   cycle(20)
+  assert(Math.abs(standing-headHeight())<.06&&knee.rotation.x<.25,'the revived hunter stayed down')
   assert(Math.abs(gb.params().hp-60)<1,'the guest hero did not inherit seat-two hp: '+gb.params().hp+' snap '+JSON.stringify(HB.debug.guest?.snap?.s2))
   // The host can summon in another room and finish without the replica
   // reaching the local trigger. The guest still sees a live, unsealed lord.

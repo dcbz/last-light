@@ -1,9 +1,8 @@
 import {hunt} from './coop-hunt.js'
 import {session} from './coop.js'
-import {group,cyl,std,glow} from './scene.js'
+import {hunterModel} from './hunter-model.js'
 // Online rooms already know their roles. Only local windows elect a host.
 const escapeText=value=>typeof value==='string'?value.slice(0,90).replaceAll('&','&amp;').replaceAll('<','&lt;'):''
-const ROOM_H=1.62
 export function boundary(){
  let online=false,chan=null,me=null,driver=null,election=null,seat=0,host=false,claim=false
  let cfg={scene:null,hud:null,kit:()=>''}
@@ -28,20 +27,11 @@ export function boundary(){
  function hero(on){
   if(!cfg.scene)return
   if(on&&!figure){
-   // A second hunter waiting by the plan table: dark coat, wide hat,
-   // lantern at the hip. Prototype dressing — no behaviour lives here.
-   figure=group(cfg.scene,2.15,0,1.35)
-   const cloth=std(0x23262d,.05,.7),skin=std(0xfff0e4,.01,.5),iron=std(0x30252a,.6,.4)
-   cyl(figure,cloth,0,ROOM_H*.58,0,.16,.33,ROOM_H*.84,10)
-   cyl(figure,skin,0,ROOM_H+0.06,0,.085,.095,.17,10)
-   cyl(figure,iron,0,ROOM_H+0.16,0,.2,.2,.03,12)
-   cyl(figure,iron,0,ROOM_H+0.21,0,.1,.1,.08,10)
-   const lamp=glow(figure,.26,ROOM_H*.62,.05,0xffce7a,.5,.5,.2)
-   lamp.material.opacity=.5
-   figure.rotation.y=-0.7
+   figure=hunterModel(cfg.scene,true)
+   figure.position.set(1.96,0,1.03)
+   figure.userData.pose(0,-.7)
   }else if(!on&&figure){
    figure.removeFromParent()
-   figure.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()})
    figure=null
   }
  }
@@ -79,7 +69,8 @@ export function boundary(){
    // Preserve the role while the live hunt handles losing its partner.
    if(online&&me){clearInterval(driver);me.disconnect(peerSeat());sync()}
   },
-  attach(o){Object.assign(cfg,o)},
+  attach(o){Object.assign(cfg,o);hero(active())},
+  animate(dt,viewer){figure?.userData.pose(dt,-.7,false,viewer.distanceTo(figure.position))},
   configure(o){Object.assign(cfg,o)},
   start(){
    if(chan)return

@@ -87,7 +87,7 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
     (s.id==='gate'&&p.z>1.5&&Math.abs(p.x)<2.2)
    if(!node.hidden)node.style.transform='translate(-50%,-100%) translate('+((pos.x+1)*innerWidth/2)+'px,'+((1-pos.y)*innerHeight/2)+'px)'
   }
-  room.animate(t);lens.render(room.scene,cam,empty,cam,t,.25)
+  coop.animate(dt,p);room.animate(t);lens.render(room.scene,cam,empty,cam,t,.25)
   frame=requestAnimationFrame(tick)
  }
  function look(dx,dy){

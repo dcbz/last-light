@@ -491,3 +491,42 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(!a.online&&!b.online)
  console.log('Online code parsing, packet roles, roster, loading grace and disconnect passed')
 }
+
+{
+ const {hunterModel}=await import('./docs/hunter-model.js')
+ const scene=new Scene(),actor=hunterModel(scene)
+ const pose=actor.userData.pose
+ const maps=new Set()
+ let joints=0
+ actor.traverse(o=>{
+  if(o.isBone)joints++
+  if(!o.geometry)return
+  const {attributes,index}=o.geometry
+  for(const key of ['position','normal','uv'])assert(attributes[key].array.every(Number.isFinite),key)
+  assert(index.array.every(i=>i<attributes.position.count))
+  for(const map of Object.values(o.material))if(map?.userData?.path)maps.add(map.userData.path.split('/').pop())
+ })
+ assert(joints>=12)
+ for(const channel of ['hide','wool','metal','skin']){
+  for(const suffix of ['-orm','-n'])assert(maps.has('hunter-'+channel+suffix+'.webp'))
+ }
+ assert(maps.has('hunter-face.webp'))
+ function triangles(distance){
+  pose(1/60,0,false,distance)
+  let count=0
+  actor.traverse(({geometry:g})=>{
+   if(!g)return
+   const {start,count:n}=g.drawRange
+   const size=Math.min(n,g.index.count)
+   assert(start+size<=g.index.count)
+   count+=size/3
+  })
+  return count
+ }
+ const near=triangles(1),far=triangles(15)
+ assert(far<near*.4&&far>0)
+ assert.equal(triangles(1),near)
+ assert.equal(hunterModel(scene),actor)
+ assert.equal(scene.children.length,1)
+ console.log('Hunter geometry, texture sets, rig and distance detail passed',{joints,near,far})
+}

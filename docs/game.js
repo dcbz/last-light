@@ -633,6 +633,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  Object.assign(e,{hp:maxHp,maxHp,kind:i===7?lord.name:elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
+ huntlink?.prepare?.(scene)
  lighting.prepare()
  mission.reset({...contract,level:stats.level,seats:huntlink?2:1});stats.boss='Unknown lord';horde.reset();hunters.quiet()
  waves.reset()
