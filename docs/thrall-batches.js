@@ -8,7 +8,7 @@ export function thrallBatches(scene,capacity,limit,cloth,pose){
  const live=[],fallen=[],slots=[]
  const frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere()
  const eye=new T.Vector3()
- let recording=null,range2=0,writing=true,head=0,dirty=false
+ let recording=null,range2=0,writing=true,dirty=false
 
  function instances(geometry,material,n,name){
   const m=new T.InstancedMesh(geometry,material,n)
@@ -47,20 +47,19 @@ export function thrallBatches(scene,capacity,limit,cloth,pose){
    if(c){c.clearUpdateRanges();c.addUpdateRange(0,3*m.count);c.needsUpdate=true}
   }
  }
- function settle(e){
+ function settle(e,slot){
   if(!fallen.length)for(const b of live){
    const m=instances(b.geometry,b.material,limit*b.instanceMatrix.count/capacity,'Fallen thralls')
    if(b.instanceColor)m.setColorAt(0,new T.Color())
    fallen.push(m)
   }
   // Record the final pose once, independent of the camera and distance.
-  // The collision height field retires the same oldest body in rag.rest().
-  recording=slots[head]??={parts:[],center:new T.Vector3()}
+  // Follow the physics slot so local recycling removes the matching pose.
+  recording=slots[slot]??={parts:[],center:new T.Vector3()}
   recording.count=0
   recording.center.copy(e.rag.joints[0])
   pose(e)
   recording=null
-  head=(head+1)%limit
   dirty=true
  }
  function draw(crowd,camera){
@@ -111,7 +110,7 @@ export function thrallBatches(scene,capacity,limit,cloth,pose){
  }
  function clear(){
   for(const m of fallen){scene.remove(m);m.dispose()}
-  fallen.length=slots.length=head=0
+  fallen.length=slots.length=0
   dirty=false
  }
  return {batch,put,draw,settle,clear}

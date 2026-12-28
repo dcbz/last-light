@@ -423,7 +423,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
      sound('thud',e);landDelay=.16
      burst(e.rag.joints[0],4,4,.45)
     }
-    if(e.fall>=1.36){e.rag.rest();settle(e);e.fall=0}
+    if(e.fall>=1.36){settle(e,e.rag.rest());e.fall=0}
    }
   }
   for(const e of crowd)if(e.live){separate(e);const p=e.g.position;p.y=floorY(p.x,p.z)}

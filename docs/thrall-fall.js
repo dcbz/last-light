@@ -2,6 +2,7 @@ import {floorY} from './layout.js'
 import * as T from './three.js'
 
 const V=T.Vector3,step=1/60
+const supportHeight=.18
 const v=new V(),axis=new V(),up=new V(),right=new V(),front=new V(),scale=new V()
 const center=new V(),shoulders=new V(),frame=new T.Matrix4(),rotation=new T.Quaternion()
 const radius=[.113,.113,.126,.126,.143,.061,.061,.047,.047,.079,.079,.082,.082]
@@ -81,8 +82,9 @@ export function fallRig(pile){
    }
    for(let i=0;i<p.length;i++){
     const pt=p[i],prev=last[i],r=radius[i]*size
-    let floor=r+floorY(pt.x,pt.z)
-    if(pile.size&&pass===4)floor=Math.max(floor,pile.top(pt.x,pt.z)+r)
+    const ground=floorY(pt.x,pt.z)
+    let floor=r+ground
+    if(pile.size&&pass===4)floor=Math.max(floor,pile.top(pt.x,pt.z,ground)+r)
     if(pass===4)for(const c of barriers){
      if(pt.y>c.h+r)continue
      const dx=pt.x-c.x,dz=pt.z-c.z,x=c.w+r-Math.abs(dx),z=c.d+r-Math.abs(dz)
@@ -137,18 +139,20 @@ export function fallRig(pile){
   }
  }
  function rest(){
-  pile.begin()
   // Several bodies from a single blast can settle on the same tick.
   // Relax the later ones over their neighbours before baking the pose.
   if(p.some((q,i)=>q.y<pile.top(q.x,q.z)+radius[i]*size-.01)){
    for(let i=0;i<p.length;i++)last[i].copy(p[i])
    for(let i=0;i<8;i++)simulate()
   }
+  center.addVectors(p[0],p[1]).multiplyScalar(.5)
+  const slot=pile.begin(center)
   for(let i=0;i<p.length;i++)pile.stamp(p[i],radius[i]*size)
   for(const [a,b] of supports){
    v.lerpVectors(p[a],p[b],.5)
    pile.stamp(v,(radius[a]+radius[b])*.5*size)
   }
+  return slot
  }
  return {start,advance,apply,rest,joints:p}
 }
@@ -159,31 +163,63 @@ export function bodyPile(mobile=false){
  const cells=new Map(),key=(x,z)=>x*2048+z
  // Keep each body's footprint so recycling a frozen pose also removes
  // its support. Neighbouring bodies may still support the same cells.
- const limit=mobile?12:24,prints=[]
- let head=0,stamp
+ const limit=mobile?12:24,prints=[],near2=.85**2
+ let serial=0,stamp
  return {
   limit,
   get count(){return prints.length},
   get size(){return cells.size},
-  clear(){cells.clear();prints.length=head=0;stamp=null},
-  begin(){
-   stamp=prints[head]??=new Map()
+  clear(){cells.clear();prints.length=serial=0;stamp=null},
+  begin(center){
+   // In a choke point replace a nearby pose before consuming the whole
+   // budget. Elsewhere retire in age order, even after local replacements.
+   let nearby=0,local,oldest
+   for(const body of prints){
+    if(!oldest||body.age<oldest.age)oldest=body
+    if(body.center.distanceToSquared(center)<near2){
+     nearby++
+     if(!local||body.age<local.age)local=body
+    }
+   }
+   let body=nearby>=3?local:prints.length===limit?oldest:null
+   if(!body){
+    body={slot:prints.length,center:new V(),cells:new Map()}
+    prints.push(body)
+   }else if(!body.raised){
+    // Remove the upper layer first so we don't pull a grounded pose
+    // out from beneath a frozen one, even at the global body limit.
+    const origin=nearby>=3?center:body.center
+    for(const other of prints)if(other.raised&&other.center.distanceToSquared(origin)<near2){
+     if(!body.raised||other.age<body.age)body=other
+    }
+   }
+   body.center.copy(center);body.age=serial++
+   body.raised=center.y-floorY(center.x,center.z)>.2
+   stamp=body.cells
    for(const [k,y] of stamp)if(cells.get(k)===y){
     let top=-Infinity
-    for(const other of prints)if(other!==stamp)top=Math.max(top,other.get(k)??-Infinity)
+    for(const other of prints)if(other!==body)top=Math.max(top,other.cells.get(k)??-Infinity)
     if(top===-Infinity)cells.delete(k)
     else cells.set(k,top)
    }
    stamp.clear()
-   head=(head+1)%limit
+   return body.slot
   },
-  top(x,z){return cells.get(key(Math.round(x*8),Math.round(z*8)))??-Infinity},
+  top(x,z,ground=floorY(x,z)){
+   // Clamp at the query point, even when a cell straddles a stair.
+   return Math.min(ground+supportHeight,cells.get(key(Math.round(x*8),Math.round(z*8)))??-Infinity)
+  },
   stamp(p,r){
    const x=p.x*8,z=p.z*8
+   // Compress the pile to one layer of support. A raised hand or a body
+   // on a pew must never turn the space beneath it into a solid column.
+   const ground=floorY(p.x,p.z)
+   if(p.y-r>ground+.05)return
+   const crown=Math.min(p.y+r*.88,ground+supportHeight)
    for(let i=Math.round(x)-2;i<=Math.round(x)+2;i++)for(let j=Math.round(z)-2;j<=Math.round(z)+2;j++){
     const d=Math.hypot(x-i,z-j)/8
     if(d>r+.085)continue
-    const k=key(i,j),y=p.y+r*.88-Math.max(0,d-r*.5)*.84
+    const k=key(i,j),y=crown-Math.max(0,d-r*.5)*.84
     if(y>(stamp.get(k)??-Infinity))stamp.set(k,y)
     if(y>(cells.get(k)??-Infinity))cells.set(k,y)
    }

@@ -1720,6 +1720,31 @@ console.log('Traversed nave → cloister → crypt → nave')
  assert.equal(h.bodies,h.bodyLimit)
  clearRoom();assert.equal(bodies().length,0);assert.equal(h.bodies,0)
  console.log('90 deaths, bounded corpse pool, full live pool reuse and mission cleanup passed')
+ // A doorway can receive repeated kills or a whole blast in one tick.
+ // Check the actual frozen instance transforms as well as the solver.
+ for(const batch of [1,30]){
+  clearRoom()
+  const dir=g.hero.clone().set(0,0,-1)
+  for(let i=0;i<90;i+=batch){
+   const fallen=[]
+   for(let j=0;j<batch;j++){
+    const e=stand(0,7)
+    e.angle=0;e.phase=1.1;e.side=1
+    h.drop(e,'hit',e.chest,dir,1)
+    fallen.push(e)
+   }
+   for(let frame=0;frame<85;frame++)h.tick(1/60,g.mission.state)
+   for(const e of fallen){
+    assert.equal(e.fall,0)
+    for(const p of e.rag.joints)assert(p.y-floorY(p.x,p.z)<.6,'corpse tower')
+   }
+   const hips=bodies().slice(5,10).flatMap(m=>Array.from({length:m.count},(_,i)=>m.instanceMatrix.array[16*i+13]))
+   assert.equal(hips.length,h.bodies)
+   assert(hips.length<=3&&Math.min(...hips)<.17&&Math.max(...hips)<.4,'floating or stacked bodies')
+  }
+ }
+ clearRoom()
+ console.log('Doorway kills and simultaneous blasts keep a grounded, shallow pile')
  console.log('Thrall body hits, buckshot, headshots, cover, jab, traps, water, sunlight, both rites, bell stun, '+cap+' runners, reinforcement, extraction and reset passed')
 }
 // Exercise every draw and all five signature attacks without relying on
