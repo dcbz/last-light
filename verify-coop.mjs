@@ -526,6 +526,40 @@ function flush(){ // drain reply waves too: an admit is a second hop
  const near=triangles(1),far=triangles(15)
  assert(far<near*.4&&far>0)
  assert.equal(triangles(1),near)
+ // The hem, facing and piping must stay together across pose and LOD changes.
+ const cloth=[]
+ actor.getObjectByName('tails').traverse(mesh=>{
+  if(!mesh.isMesh)return
+  cloth.push(mesh)
+  const {attributes:{position},morphAttributes,morphTargetsRelative}=mesh.geometry
+  assert(morphTargetsRelative)
+  for(const key of ['position','normal']){
+   assert.equal(morphAttributes[key].length,4)
+   for(const delta of morphAttributes[key]){
+    assert.equal(delta.count,position.count)
+    assert(delta.array.every(Number.isFinite))
+    if(key==='position')for(let i=0;i<position.count;i++){
+     if(position.getY(i)>-600)assert.equal(Math.abs(delta.getX(i))+Math.abs(delta.getY(i))+Math.abs(delta.getZ(i)),0)
+    }
+   }
+  }
+ })
+ assert(cloth.length>=2)
+ const weights=cloth[0].morphTargetInfluences
+ let left=false,right=false
+ for(let i=0;i<120;i++){
+  actor.position.z+=.04
+  pose(1/60,i*.015,false,i>60?15:1)
+  left||=weights[0]>.4
+  right||=weights[0]<-.4
+  assert(weights.every(Number.isFinite))
+  for(const mesh of cloth)assert.deepEqual(mesh.morphTargetInfluences,weights)
+ }
+ assert(left&&right&&weights[1]>.8)
+ for(let i=0;i<60;i++)pose(1/60,1.8,true)
+ assert(weights[3]>.99&&Math.abs(weights[0])<.01)
+ for(let i=0;i<60;i++)pose(1/60,1.8,false)
+ assert(weights[3]<.01)
  assert.equal(hunterModel(scene),actor)
  assert.equal(scene.children.length,1)
  console.log('Hunter geometry, texture sets, rig and distance detail passed',{joints,near,far})

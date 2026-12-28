@@ -29,6 +29,13 @@ function pbr(name,color,relief){
     roughnessFactor=clamp(roughnessFactor+.055-.07*rubbed,.37,.91);
    `:''}
   `)
+  // Brushed fibres catch grazing light. Deep folds stay dark and the
+  // broad lobe is limited to the scarf, lining and welt.
+  if(name==='wool')shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float fuzz=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);
+   outgoingLight+=diffuseColor.rgb*reflectedLight.indirectDiffuse*fuzz*9.*texelRoughness.a;
+   #include <opaque_fragment>
+  `)
   if(hide&&!handheld)shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',
    T.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;',`
     mapN.xy+=.29*(texture2D(normalMap,grainUV).yx*2.-1.);
@@ -75,6 +82,10 @@ export function materials(){
  const strap=pbr('hide',0x584131,.79),edge=pbr('hide',0x87634a,.49)
  const brass=pbr('metal',0xc49563,.53),silver=pbr('metal',0xeee8de,.45)
  const lining=pbr('wool',0x26222a,.71)
+ // Oiled straps, burnished edges and matte trouser leather.
+ strap.roughness=.88
+ edge.roughness=.79
+ black.roughness=1.19
  coat.side=lining.side=strap.side=T.DoubleSide
  const scale=pbr('metal',0x524639,.69),pupil=std(0x060508,0,.39)
  scale.roughness=1.26

@@ -16,7 +16,7 @@ function sphere(p,m,x,y,z,w,h,d,n=14){
  return o
 }
 function pad(p,m,x,y,z,w,h,d,r=3){
- return mesh(p,new RoundedBoxGeometry(w,h,d,1,r),m,x,-y,z)
+ return mesh(p,new RoundedBoxGeometry(w,h,d,r>=4&&!handheld?2:1,r),m,x,-y,z)
 }
 function cord(p,m,path,r,steps=path.length*2,sides=6){
  const curve=new T.CatmullRomCurve3(path.map(point))
@@ -25,10 +25,11 @@ function cord(p,m,path,r,steps=path.length*2,sides=6){
 // UV grids for tailored panels, sculpted sections and the face.
 function surface(p,m,w,h,sample){
  w=Math.max(3,w*scale|0);h=Math.max(2,h*scale|0)
- const g=new T.BufferGeometry(),pos=[],uv=[],ix=[]
+ const g=new T.BufferGeometry(),pos=[],uv=[],ix=[],shade=[]
  for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
-  const u=i/w,v=j/h,[x,y,z,s=u,t=1-v]=sample(u,v)
+  const u=i/w,v=j/h,[x,y,z,s=u,t=1-v,visibility=1]=sample(u,v)
   pos.push(x,-y,z);uv.push(s,t)
+  if(m.vertexColors)shade.push(visibility)
   const a=j*(w+1)+i,b=a+w+1
   if(i<w&&j<h)ix.push(a,b,a+1,b,b+1,a+1)
  }
@@ -36,6 +37,36 @@ function surface(p,m,w,h,sample){
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.userData.grid=[w,h]
  g.setIndex(ix);g.computeVertexNormals()
+ // Weld shading only at coincident UV splits. Keep open hems separate.
+ const n=g.attributes.normal,tmp=new V(),other=new V()
+ for(let i=0;i<=h;i++){
+  const a=i*(w+1),b=a+w
+  if(tmp.fromArray(pos,a*3).distanceToSquared(other.fromArray(pos,b*3))>1e-8)continue
+  tmp.fromBufferAttribute(n,a).add(other.fromBufferAttribute(n,b)).normalize()
+  n.setXYZ(a,tmp.x,tmp.y,tmp.z);n.setXYZ(b,tmp.x,tmp.y,tmp.z)
+ }
+ if(m.vertexColors){
+  // Combine contact under overlapping layers with a short-range cavity
+  // estimate. Opposite edge slopes cancel on a flat or sloping panel.
+  const rgb=new Uint8Array(shade.length*3)
+  for(let i=0;i<shade.length;i++){
+   tmp.fromBufferAttribute(n,i)
+   let hollow=0
+   for(const step of [1,w+1]){
+    if(step===1?(i%(w+1)===0||i%(w+1)===w):(i<step||i+step>=shade.length))continue
+    let bend=0
+    for(const k of [i-step,i+step]){
+     other.fromArray(pos,k*3)
+     other.x-=pos[i*3];other.y-=pos[i*3+1];other.z-=pos[i*3+2]
+     bend+=other.normalize().dot(tmp)
+    }
+    hollow+=Math.max(0,bend)
+   }
+   const light=Math.round(255*shade[i]*(1-Math.min(.32,.31*hollow)))
+   rgb.fill(light,i*3,i*3+3)
+  }
+  g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
+ }
  return mesh(p,g,m)
 }
 // Interpolate section controls [height, lateral centre, depth, radii,
@@ -52,40 +83,110 @@ function sampleRows(rows,t,smooth=false){
   return n+f*f*(3-2*f)*d+f*(1-f)*((1-f)*left-f*right)
  })
 }
-function form(p,m,rows,fold=0,n=32,alter=null){
+// The crease crosses a section at y=centre+slope*sin(a). A narrow valley
+// and a softer roll on one side give compression folds a directional lip.
+function tuck(offset,r){
+ const d=offset/r
+ return .82*bell(d+1.23,1.24)-bell(d,.69)+.26*bell(d-1.13,.95)
+}
+function gather(a,y,side,creases){
+ let f=0
+ for(const [height,angle,span,slope,bow,depth,r] of creases){
+  const d=a*side-angle,c=1-cos(d)
+  if(c>span*span*2)continue
+  f+=depth*exp(-2*c/(span*span))*tuck(y-height-slope*sin(d)-bow*c,r)
+ }
+ return f
+}
+const sleeve=[
+ [378,.6,1.35,-19,-8,4,8],[389,2.7,1.1,21,-7,5,8],
+ [421,-.12,1.22,22,8,7,9],[441,.38,1.06,-23,4,9,9],
+ [457,1.1,1.16,11,11,5,7],[433,2.4,1.35,29,12,7,10],
+ [453,-2.36,1.1,-14,1,6,8]
+]
+const breeches=[
+ [713,.1,1.16,32,9,4.5,9],[742,.7,1.18,-20,15,4,8],
+ [803,2.5,.98,23,-12,5,10],[840,.42,1.24,-32,8,4.8,8],
+ [892,-.3,1.22,35,10,6,11],[916,.4,1.08,-24,5,8,9],
+ [931,-.68,1.2,19,-6,5,8],[898,2.9,1.38,-23,8,6,10],
+ [925,2.56,1.26,20,-9,8,9],[947,3.66,1.32,12,-7,6,8]
+]
+const shin=[
+ [977,2.8,1.64,-17,4,8,8],[998,3.55,1.25,16,1,7,9],
+ [989,.38,1.3,17,12,6,9],[1019,.3,1.5,-29,-7,6,9],
+ [1073,1.75,1.36,-23,-6,5,10],[1086,-.42,1.23,21,9,6,9]
+]
+const leather=[
+ [1123,1,1.4,-12,1,3,7],[1175,-.3,1.6,15,6,3,8],
+ [1237,1.3,1.12,24,-8,3,10],[1268,.1,1.54,-22,4,5,10],
+ [1296,-.11,1.55,14,6,6,9],[1314,1.29,1.22,-14,4,4,10],
+ [1285,3.1,1.4,21,-2,5,10],[1326,-.15,1,-11,-6,4,9]
+]
+const cuff=[
+ [478,.05,1.66,20,5,5,8],[490,2.65,1.51,-18,4,4,7],
+ [542,.2,1.13,-17,8,4,8],[573,1.54,1.56,19,1,4,9],
+ [630,.5,1.47,13,5,3.5,7]
+]
+function displace(pt,a,f){
+ pt[0]+=sin(a)*f
+ pt[2]+=cos(a)*f
+}
+function compression(side,creases){
+ return (pt,a)=>{
+  const y=pt[1]+side*3.4*sin(pt[1]*.046+a*2)
+  displace(pt,a,gather(a,y,side,creases))
+ }
+}
+function form(p,m,rows,fold=0,n=32,alter=null,height=0){
  function profile(u,v){
   const [y,c,z,w,d,gap=0]=sampleRows(rows,v,!!fold)
   const a=PI+(u-.5)*(PI-gap)*2
-  const pinch=bell(y-459,46)+bell(y-962,52)+bell(y-1285,37)
-  const wrinkle=sin(y*.164+2.1*sin(3*a)+a*2+.52*sin(y*.084))
-  const f=fold*(.59*sin(a*9+v*3)+.31*cos(a*15-v*4)+.38*wrinkle+
-    pinch*(.93*wrinkle+.36*sin(2.1*wrinkle+y*.171)))
+  const f=fold*(.49*sin(a*5+y*.018)+.26*cos(a*8-y*.021)+.13*sin(a*12+2*sin(a*3)+y*.041))
   const pt=[c+(w+f)*sin(a),y,z+(d+f)*cos(a),u*Math.max(1,rows[1][3]*.032),(rows[0][0]-y)/205]
   alter?.(pt,a,v,u)
   return pt
  }
- surface(p,m,n,Math.max(rows.length-1,(rows.length-1)*(fold?4:1)),profile)
+ surface(p,m,n,height||(rows.length-1)*(fold?4:1),profile)
  return (u,v)=>profile(u,v).slice(0,3)
 }
 function path(fn,n=16){return Array.from({length:n+1},(_,i)=>fn(i/n))}
-function trim(p,m,profile,r=2){
- for(const u of [0,1])cord(p,m,path(t=>profile(u,t),28),r)
-}
+// Rounded cut edges and recessed stitch channels share the centreline.
+// Parallel normals keep the band from inverting as it crosses a shoulder.
 function strapLine(p,m,points,width){
  const curve=new T.CatmullRomCurve3(points.map(point)),length=curve.getLength()
+ const steps=Math.ceil(length/8)
  function locate(u,v){
-  const a=curve.getPoint(v),t=curve.getTangent(v)
-  const k=(u-.5)*width/Math.max(.001,Math.hypot(t.x,t.y))
-  return [a.x-t.y*k,-a.y-t.x*k,a.z+Math.sign(a.z)*2*sin(PI*u),u*.28,-v*length/180]
+  const a=curve.getPointAt(v),t=curve.getTangentAt(v)
+  // Rotate from the back to the chest over the shoulder, preserving
+  // the direction of the cut edges even when the tangent points up.
+  const front=a.z>0?1:-1
+  const across=new V(-t.y*front,t.x*front,0)
+  across.lerp(new V(1,0,0),T.MathUtils.smoothstep(t.z,.5,.88))
+  across.addScaledVector(t,-t.dot(across)).normalize()
+  const outer=t.clone().cross(across)
+  const k=2*u-1,edge=abs(k)
+  const arch=2.8-1.55*k*k-1.2*pow(edge,12)-.56*bell(edge-.78,.083)
+  a.addScaledVector(across,k*width*.5).addScaledVector(outer,arch)
+  return [a.x,-a.y,a.z,u*width/163,-v*length/180]
  }
- surface(p,m.strap,5,32,locate)
+ surface(p,m.strap,18,steps,locate)
  for(const u of [0,1]){
-  cord(p,m.edge,path(t=>locate(u,t),12),1.25)
-  for(let i=4;i<length-4;i+=9){
-   const a=locate(u?.89:.11,i/length),b=locate(u?.89:.11,(i+4)/length)
-   cord(p,m.edge,[a,b],.69,3,4)
+  cord(p,m.edge,path(t=>locate(u,t),steps),1.47,steps,8)
+  for(let i=3;i<length-5;i+=8){
+   const seam=u?.89:.11
+   cord(p,m.edge,[locate(seam,i/length),locate(seam,(i+4.6)/length)],.6,3,4)
   }
  }
+}
+// Leather bands squeeze into their backing, then roll over to the flesh side.
+function band(p,m,x,y,z,w,d,h,slope=0,lean=0){
+ const section=[[0,-6],[.06,-2],[.16,0],[.26,-.75],[.51,.48],[.76,-.75],[.87,0],[.96,-2],[1,-7]]
+ const at=(u,v)=>{
+  const a=u*2*PI,[t,lip]=sampleRows(section,v,true),r=lip+.54*sin(5*a+y)
+  return [x+lean*t+sin(a)*(w+r),y+t*h+slope*sin(a)+1.5*cos(a*2),z+cos(a)*(d+r),u*2,-t*h/160]
+ }
+ surface(p,m.strap,40,12,at)
+ for(const t of [.25,.75])cord(p,m.edge,path(u=>at(u,t),40),.75,40,5)
 }
 function buckle(p,m,x,y,z,w,h,tilt=0){
  const g=group(p,x,-y,z);g.rotation.z=tilt
@@ -174,74 +275,130 @@ function head(p,m){
   for(let j=0;j<5;j++)cord(p,m.black,[[s*(42+j*4),86,43],[s*(51+j*3),125,42-j*6],[s*(49+j*3),162,28-j*6]],2.9)
  }
  // Full shell with swept cheeks, peaked crown, padded binding and a dark return.
- const hoodRows=[[14,0,-13,1,2,0],[26,0,-10,25,41,0],[45,0,-8,51,82,0],[69,0,-6,66,128,0],
-  [85,0,-4,72,135,.39],[112,0,-6,84,135,.73],[143,0,-10,98,127,.97],[169,0,-9,107,114,1.23],
-  [192,0,-16,97,100,1.04],[213,0,-20,91,92,.91],[254,0,-32,103,90,.72],[283,0,-36,116,83,.55]]
+ const hoodRows=[[15,0,-10,.1,.12,0],[18,0,-8,22,34,0],[29,0,-4,45,73,0],[50,0,-1,62,108,0],
+  [65,0,-2,71,128,0],[86,0,-4,79,133,.42],[116,0,-5,89,131,.78],[146,0,-7,97,123,1.02],
+  [174,0,-11,101,113,1.13],[193,0,-17,98,105,1.03],[216,0,-20,90,103,.82],[246,0,-22,100,102,.71],[275,0,-26,111,96,.57]]
+ const folds=[
+  [137,1.8,.92,-42,-13,5,12],[176,1.93,1.14,-30,8,8,13],
+  [198,1.42,.71,26,5,7,10],[219,2.36,1.35,-24,4,7,11],
+  [129,-1.39,.88,-34,-4,5,12],[173,-1.57,1.13,36,7,8,12],
+  [199,-1.38,.79,-10,5,6,9],[201,-2.61,1.2,34,9,7,12]
+ ]
  const shape=(pt,a,v,u)=>{
-  const side=sin(a)
-  pt[1]+=14*side*bell(v-.66,.22)+4*sin(5*a)*sin(v*PI)
-  pt[2]+=5*sin(9*a+v*4)*sin(v*PI)-7*bell(u-.5,.14)
+  const side=sin(a),y=pt[1],rise=T.MathUtils.smoothstep(v,0,.35)
+  pt[1]+=11*side*bell(v-.68,.21)+3*sin(4*a)*sin(v*PI)
+  pt[1]+=4*bell(y-68,30)*bell(Math.min(u,1-u),.044)
+  pt[2]-=6*bell(u-.5,.14)*rise
+  const seam=bell(u-.5,.009)+bell(Math.min(u,1-u)-.017,.005)
+  displace(pt,a,rise*(gather(a,y,1,folds)+2.3*sin(7*a+v*4)-1.4*seam))
  }
- const hood=form(p,m.coat,hoodRows,2.2,80,shape)
- const inset=form(p,m.lining,hoodRows.map(([y,x,z,w,d,g])=>[y+5,x,z+1,w*.91,d*.91,g]),1.2,48,shape)
- for(const side of [0,1])surface(p,m.coat,4,54,(u,v)=>{
+ const hood=form(p,m.coat,hoodRows,1.7,112,shape,76)
+ const inset=form(p,m.lining,hoodRows.map(([y,x,z,w,d,g])=>[y+4,x,z,w*.923,d*.924,g]),1.4,56,shape,52)
+ for(const side of [0,1])surface(p,m.coat,6,76,(u,v)=>{
   const outside=hood(side,v),inside=inset(side,v)
-  return [...outside.map((x,i)=>T.MathUtils.lerp(x,inside[i],u)),u*.08,-v*1.5]
+  const edge=outside.map((x,i)=>T.MathUtils.lerp(x,inside[i],u))
+  edge[2]+=1.9*sin(PI*u)
+  return [...edge,u*.08,-v*1.5]
  })
- // The heavy lining wraps all the way back to the neck behind the jaw.
- form(p,m.lining,[[76,0,-6,48,64,.47],[108,0,0,72,74,.87],[168,0,-3,94,80,1.17],[207,0,-4,85,82,1.01],[246,0,-6,78,80,.55]],1.6,48)
+ // Inner cowl follows the jaw, returning under the collar.
+ form(p,m.lining,[[74,0,-4,48,64,.4],[110,0,-3,71,81,.86],[149,0,-3,83,87,1.06],[181,0,-4,86,90,.87],[212,0,-4,82,92,.77],[247,0,-6,85,86,.53]],2.1,56,shape,40)
  sphere(p,m.lining,0,136,-5,77,92,78,34)
- for(const s of [-1,1])sphere(p,m.lining,s*66,159,-3,18,57,59,24)
- trim(p,m.edge,hood,2)
- cord(p,m.strap,[...path(t=>hood(0,.27*(1-t)),9),...path(t=>hood(.5,t),22).slice(1)],1.7)
- for(const u of [.018,.982])cord(p,m.strap,path(t=>hood(u,.28+.69*t)),1.2)
+ for(const s of [-1,1])sphere(p,m.lining,s*65,156,-3,18,57,59,24)
+ const split=4/12
+ for(const u of [0,1]){
+  const welt=t=>hood(u,split+(1-split)*t)
+  const seam=t=>hood(u+(1-2*u)*.019*Math.min(1,t*15),split+.64*t)
+  cord(p,m.edge,path(welt,52),1.86,52,9)
+  cord(p,m.strap,path(seam,44),1.12,44)
+  for(let j=1;j<29;j++){
+   const stitch=t=>hood(u+(1-2*u)*.011,split+.58*t/29)
+   cord(p,m.edge,[stitch(j),stitch(j+.54)],.48,3,5)
+  }
+ }
+ cord(p,m.strap,[...path(t=>hood(0,split*(1-t)),16),...path(t=>hood(.5,t),48).slice(1)],1.42,64)
 }
 function coat(p,m){
  sphere(p,m.lining,0,209,22,61,54,49,24)
+ // Curved collar stand joins the lapels behind the hood.
+ const collar=form(p,m.coat,[[196,0,-9,109,110,1.04],[203,0,-8,114,112,.99],[226,0,-4,116,108,.89],[259,0,-8,126,96,.68],[284,0,-6,146,90,.66]],2.1,64,
+  (pt,a)=>{pt[1]+=3*sin(2*a)+7*cos(a)+18*bell(abs(a-PI)-2.1,.38)})
+ const rim=[...path(v=>collar(0,.49*(1-v)),10),...path(u=>collar(u,0),64).slice(1),...path(v=>collar(1,.49*v),10).slice(1)]
+ cord(p,m.strap,rim,2.32,84,9)
+ surface(p,m.coat,64,6,(u,v)=>{
+  const [x,y,z]=collar(u,0)
+  return [x*(1-.08*v),y-1.9*sin(PI*v)+3*v,z*(1-.08*v),u*2.7,v*.05]
+ })
  form(p,m.black,[[185,0,0,45,48],[220,0,0,75,68],[252,0,0,127,78],[305,0,0,165,91],[371,0,2,146,100],
  [433,0,0,121,88],[529,0,0,115,84],[590,0,-6,133,91],[681,0,-5,139,86]],3.2,52)
- for(let i=0;i<5;i++){
-  const y=190+12*i
-  form(p,m.lining,[[y,0,3,61+i*2,65],[y+10,0,4,73+i*2,78],[y+23,0,0,70+i*2,74]],1.7,52,(pt,a)=>{pt[1]+=sin(a+i*.6)*8})
+ // Overlapping scarf turns with offset tension at the sides of the neck.
+ for(let i=0;i<4;i++){
+  const y=179+16*i
+  form(p,m.lining,[[y,0,0,58+i*4,55],[y+6,0,5,72+i*3,70],[y+19,0,7,79+i*3,76],[y+32,0,5,73+i*3,72],[y+36,0,3,62,69]],1.4,56,(pt,a,t)=>{
+   pt[1]+=sin(a+i*1.18)*10+14*cos(a)+sin(3*a+i*.7)*3
+   pt[5]=.53+.47*bell(t-.53,.29)
+   displace(pt,a,1.9*tuck((t-.54)*40+5*sin(a*2+i),4))
+  })
  }
+ const darts=[
+  [351,1.78,1,44,-12,6,13],[411,1.52,.85,-38,15,7,12],
+  [470,1.22,.84,36,3,5,10],[501,1.3,1.22,-24,8,6,10],
+  [344,-1.8,1.1,-39,-11,5,10],[416,-1.45,.96,41,8,6,13],
+  [476,-1.03,.92,-36,8,6,10],[514,-1.32,1.16,30,9,7,9],
+  [458,3.33,1.4,-29,-19,5,14],[508,2.9,1.37,23,-8,6,11]
+ ]
  const over=form(p,m.coat,[[209,0,-12,83,72,.56],[230,0,-11,112,89,.65],[262,0,-9,171,103,.57],
- [309,0,-6,194,115,.51],[367,0,-5,175,116,.5],[454,0,-4,150,106,.61],[530,0,-5,144,105,.68],[592,0,-8,159,113,.7]],4.3,64)
+ [309,0,-6,194,115,.51],[367,0,-5,175,116,.5],[454,0,-4,150,106,.61],[530,0,-5,144,105,.68],[592,0,-8,159,113,.7]],3.4,80,(pt,a)=>{
+  const [x,y,z]=pt
+  const strap=z<0?abs(abs(x)-abs(y-409)*.91):abs(abs(x)-abs(y-335)*.85)
+  const press=3.6*bell(strap,20)+5*bell(y-543+17*sin(a),25)
+  displace(pt,a,gather(a,y,1,darts)-press)
+  pt[5]=1-.31*bell(strap,22)-.25*bell(y-546+17*sin(a),36)
+ },68)
  for(const u of [0,1])cord(p,m.edge,path(t=>over(u,.55+.45*t)),2)
  for(const s of [-1,1]){
   // Flared lapels with raised piping and press studs.
-  const edges=[[66,219,63,104,194,26],[62,249,97,134,218,47],[59,275,112,121,279,101],[58,342,115,103,310,117],[75,419,93,79,418,96]]
+  const edges=[[66,219,63,94,210,11],[62,249,97,134,218,47],[59,275,112,121,279,101],[58,342,115,103,310,117],[75,419,93,79,418,96]]
   const lapel=(u,v)=>{
    const [x,y,z,a,b,c]=sampleRows(edges,v,true)
    return [s*(x+(a-x)*u),y+(b-y)*u,z+(c-z)*u+10*sin(u*PI),u*.52,-v*1.4]
   }
-  surface(p,m.coat,14,25,lapel)
+  surface(p,m.coat,23,38,lapel)
+  surface(p,m.strap,7,38,(u,v)=>{
+   const [x,y,z]=lapel(1-u*.12,v)
+   return [x+s*1.7*sin(PI*u),y+3*u,z-6*u,u*.05,-v*1.4]
+  })
   cord(p,m.edge,path(t=>lapel(1,t),32),2.1)
   cord(p,m.strap,path(v=>lapel(.934,v)),1.27)
   sphere(p,m.brass,s*114,284,105,5,5,3)
-  cord(p,m.silver,[[s*54,193,18],[s*51,205,68],[s*31,234,91],[8,255,102]],1.15)
-  strapLine(p,m,[[s*93,232,-61],[s*106,217,-3],[s*109,238,50],[s*108,259,64]],32)
-  strapLine(p,m,[[s*98,216,-29],[s*105,244,-92],[s*78,333,-125],[-s*14,419,-126-s*3],[-s*69,482,-123],[-s*118,552,-89]],35)
+  cord(p,m.silver,[[s*58,192,18],[s*58,202,68],[s*45,225,87],[s*30,241,93],[8,265,106]],1.22,27,9)
+  const back=[[-s*117,576,-66],[-s*69,482,-104],[-s*14,419,-121-s*3],[s*78,333,-116],
+   [s*109,252,-86],[s*103,232,-53],[s*97,216,-6],[s*92,212,44],[s*79,225,84]]
+  const chest=s<0?[[-68,249,120],[-58,273,129],[-44,293,133],[0,331,134],[83,368,112],[112,384,40]]:
+   [[69,253,121],[62,280,133],[50,301,141],[2,352,148],[-56,417,116],[-102,485,85],[-129,561,45]]
+  strapLine(p,m,[...back,...chest],s<0?32:34)
  }
  pad(p,m.strap,0,408,-125,60,63,9,6).rotation.z=PI/4
  pad(p,m.brass,0,408,-131,6,55,5)
  pad(p,m.brass,0,398,-131,32,6,5)
  for(const s of [-1,1])sphere(p,m.brass,s*29,408,-131,3,3,2)
- pad(p,m.silver,8,260,106,4.7,39,5)
- pad(p,m.silver,8,252,107,25,4.5,5)
+ pad(p,m.silver,8,270,109,4.7,39,5)
+ pad(p,m.silver,8,262,110,25,4.5,5)
  for(let i=0;i<4;i++){
   const y=375+i*42,z=108-i*3
-  pad(p,m.strap,8,y,z,144,23,10,4)
-  for(const d of [-1,1])cord(p,m.edge,[[-59,y+8*d,z+5],[19,y+8*d,z+5],[73,y+8*d,z+5]],.87,6,5)
+  const latch=(u,v)=>{
+   const q=2*u-1,t=2*v-1
+   return [8+74*q,y+12*t-2.4*q*q,z+5-6*q*q-4*t**6-.64*bell(abs(t)-.69,.094),u*.87,-v*.14]
+  }
+  surface(p,m.strap,24,12,latch)
+  for(const d of [-1,1])cord(p,m.edge,path(u=>latch(u,.5+.34*d)),.81,16,5)
   buckle(p,m,21,y,z+8,24,24)
-  for(const x of [-53,65])sphere(p,m.brass,x,y,z+5,3,3,2)
+  for(const x of [-53,65])sphere(p,m.brass,x,y-1,z+2,3,3,2)
  }
- strapLine(p,m,[[-81,205,13],[-76,226,73],[-68,249,117],[-58,273,129],[-44,293,133],[0,331,134],[83,368,112]],31)
- strapLine(p,m,[[81,207,17],[76,228,78],[69,253,116],[62,280,133],[50,301,141],[2,352,148],[-56,417,125],[-108,485,98],[-140,541,63]],34)
- for(const [x,y,z] of [[29,323,151],[-93,464,115]])buckle(p,m,x,y,z,35,23,-.68)
+ for(const [x,y,z] of [[29,323,151],[-88,464,103]])buckle(p,m,x,y,z,35,23,-.68)
  for(let i=0;i<4;i++){
   const g=group(p,54+14*i,-355-i*4,129-i*3)
   g.rotation.z=-.21
-  form(g,m.silver,[[-31,0,0,1,1],[-28,0,0,4,4],[-20,0,0,5,5],[19,0,0,5,5],[21,0,0,6,6]],0,16)
+  form(g,m.silver,[[-31,0,0,1,1],[-28,0,0,4,4],[-20,0,0,5,5],[19,0,0,5,5],[21,0,0,6,6]],.07,24,null,15)
   form(g,m.strap,[[-9,0,0,7,7],[12,0,0,7,7]],0,16)
  }
 }
@@ -253,19 +410,20 @@ function waist(p,m){
   cord(p,m.edge,path(t=>flap(t,1)),2)
   for(let j=0;j<2;j++)sphere(p,m.brass,side*(25+j*9),595+j*43,111-j*4,4,4,3)
  }
- form(p,m.strap,[[527,0,-6,150,116],[533,0,-6,157,122],[569,0,-6,160,125],[575,0,-6,156,120]],0,56,
-  (pt,a)=>{pt[1]-=19*sin(a+.17)})
+ band(p,m,0,525,-6,160,125,48,-19)
  buckle(p,m,55,537,116,47,41,.13)
  for(const s of [-1,1]){
-  const g=group(p,116*s,-579,83)
+  const g=group(p,116*s,-579,88)
   g.rotation.y=s*.72;g.rotation.z=s*.11
-  pad(g,m.strap,0,0,0,69,92,37,8)
-  pad(g,m.coat,0,-22,17,73,48,15,6)
-  pad(g,m.strap,0,6,25,16,65,9)
+  form(g,m.strap,[[-45,0,0,26,9],[-38,0,0,33,16],[-12,0,0,35,19],[29,0,0,35,22],[42,0,0,32,17],[46,0,0,17,7],[46,0,0,1,1]],1.3,32)
+  const lid=form(g,m.coat,[[-48,0,1,25,7],[-43,0,8,35,16],[-30,0,14,36,14],[-9,0,17,36,9],[0,0,19,33,5]],.85,32,
+   (pt,a,t)=>{pt[1]+=6*t*t*cos(a*2)})
+  cord(g,m.edge,path(u=>lid(u,.89),32),1.15,32)
+  pad(g,m.strap,0,6,26,16,65,9)
   buckle(g,m,0,6,32,17,18)
   sphere(g,m.brass,0,21,31,3,3,2)
   for(let i=0;i<2;i++){
-   const pocket=group(p,(37+i*59)*s,-562,-122+i*24)
+   const pocket=group(p,(37+i*62)*s,-562,-135+i*24)
    pocket.rotation.y=-s*(.32+i*.44)
    pad(pocket,m.strap,0,0,0,55,72,32,6)
    pad(pocket,m.coat,0,-17,-18,55,37,10)
@@ -273,38 +431,84 @@ function waist(p,m){
   }
  }
 }
+// A few deep, diverging folds at the belt, shallow tension lines between
+// them and turned-back front panels. Depth and direction vary separately.
 function tails(p,m){
- const profile=form(p,m.coat,[[558,0,-7,154,111,.68],[627,0,-12,172,124,.63],[716,0,-21,184,148,.65],
- [837,0,-38,213,176,.69],[976,0,-61,239,217,.69],[1114,0,-83,269,241,.72],[1229,0,-91,283,256,.78]],2,116,(pt,a,v,u)=>{
-  const wav=(7+15*v)*sin(13*a+1.4*v)+6*sin(23*a+v*2)+3*sin(33*a-v)
-  pt[0]+=sin(a)*wav;pt[2]+=cos(a)*wav-24*v*v
-  const hem=16*sin(19*a)+12*sin(33*a)+8*cos(61*a)+66*pow(abs(cos(11*a)),25)+34*cos(4*a)
-  pt[1]-=(hem+65*sin(a)*cos(a))*pow(v,5)+103*bell(u-.5,.012)*v*v
+ const pleats=[
+  [.044,-.006,16,.022],[.106,.025,-11,.033],[.166,-.014,18,.042],
+  [.227,.033,11,.021],[.316,-.038,27,.043],[.39,.016,15,.026],
+  [.47,-.014,21,.034],[.563,-.025,26,.041],[.601,.022,15,.024],
+  [.705,-.033,19,.046],[.78,.036,22,.041],[.844,-.01,13,.028],
+  [.901,.039,18,.034],[.965,-.014,11,.018]
+ ]
+ const tears=[[.045,53,.009],[.125,27,.01],[.212,97,.009],[.237,30,.008],
+  [.349,38,.012],[.489,148,.013],[.552,49,.009],[.68,78,.012],
+  [.749,31,.006],[.867,103,.01],[.946,27,.009]]
+ const rows=[[554,151,107,-6],[617,171,120,-9],[708,184,146,-22],[819,197,158,-33],
+  [955,222,185,-53],[1097,253,223,-75],[1227,273,242,-94]]
+ function panel(u,v){
+  const [y,w,d,z]=sampleRows(rows,v,true),edge=Math.min(u,1-u)
+  const a=PI+(u-.5)*(4.96-.21*v+.08*sin(v*5+u*7))
+  let f=0,hem=17*sin(21*u)+24*sin(34*u+1)+8*cos(101*u)+3*sin(237*u)
+  for(const [start,lean,depth,width] of pleats){
+   const l=(u-start-lean*v-.008*sin(v*4+start*26))/width
+   f+=depth*(.28+v*.81+.2*sin(v*5+start*33))*(bell(l,1)-.68*bell(l+.89,.44))
+  }
+  for(const [centre,cut,width] of tears)hem+=cut*Math.max(0,1-abs(u-centre)/width)
+  f+=4*sin(49*u+11*v+sin(19*u))*bell(v-.16,.2)+2.6*sin(86*u+3*v)*v
+  f+=18*bell(edge,.024)*v-3*bell(edge-.014,.004)
+  const drop=(hem+118*bell(edge,.096)+33*sin(a)*cos(a))*pow(v,4)
+  return [sin(a)*(w+f)+v*v*12, y-drop, z+cos(a)*(d+f)-29*v*v,u*5.5,-v*3.5,1-.39*bell(v-.05,.105)]
+ }
+ const n=192,h=38
+ surface(p,m.coat,n,h,panel)
+ // Match the actual tessellation along tears, even on the mobile mesh.
+ const N=n*scale|0,H=h*scale|0
+ for(const side of [0,1]){
+  surface(p,m.strap,8,h,(u,v)=>{
+   const [x,y,z]=panel(side+.018*u*(1-side*2),v)
+   const inset=4.8*Math.min(1,u*4)
+   return [x-Math.sign(x)*inset,y,z-inset,u*.12,-v*3.5]
+  })
+  cord(p,m.edge,path(v=>panel(side,v),H),2.2,h,8)
+ }
+ surface(p,m.strap,n,5,(u,v)=>{
+  const [x,y,z]=panel(u,1)
+  return [x*.982**v,y+1.65*sin(PI*v),z-(z+116)*.018*v,u*5.5,v*.045]
  })
- trim(p,m.edge,profile,2.5)
- for(const u of [.013,.24,.5,.76,.987])cord(p,m.strap,path(t=>profile(u,t),36),1.8)
- cord(p,m.edge,path(u=>profile(u,1),116),1.25,116)
+ for(const u of [.014,.24,.5,.76,.986])cord(p,m.strap,path(t=>panel(u,t),H),1.53,h)
+ cord(p,m.edge,path(u=>panel(u,1),N),1.55,n)
 }
 function leg(p,m,s){
  const x=84*s
  form(p,m.black,[[631,x,0,56,56],[694,x,0,75,87],[756,x,0,72,79],[852,x,1,61,65],
- [913,x,2,57,62],[953,x,4,60,66],[969,x,4,60,65],[975,x,4,51,57]],4.3,40)
+ [913,x,2,57,62],[953,x,4,60,66],[969,x,4,60,65],[975,x,4,51,57]],2.5,48,compression(s,breeches),70)
  if(s>0)for(const y of [759,816]){
-  form(p,m.strap,[[y-2,x,1,66,71],[y,x,1,76,82],[y+21,x,1,76,82],[y+23,x,1,64,70]],0,32,(pt,a)=>{pt[1]-=10*s*sin(a)})
-  buckle(p,m,x+s*18,y+6,84,25,22,s*.12)
+  band(p,m,x,y,1,y<800?76:72,y<800?83:78,23,-10*s)
+  buckle(p,m,x+s*18,y+9,y<800?84:79,25,22,s*.12)
  }
 }
 function boot(p,m,s){
  const x=84*s
- form(p,m.black,[[922,x,0,39,39],[950,x,4,54,60],[973,x,3,54,58],[987,x,2,58,61],[1031,x,0,51,57],[1081,x,0,48,54],[1138,x,0,49,47]],5,38)
- form(p,m.coat,[[1098,x,0,55,59],[1114,x,0,57,63],[1181,x,-3,56,59],[1258,x,-4,48,50],
- [1294,x,0,52,56],[1322,x,0,45,52],[1374,x,17,50,75],[1413,x,46,56,125]],3.6,40)
+ // Close the articulated knee through the full kneeling range.
+ sphere(p,m.black,x,959,3,56,61,60,32)
+ form(p,m.black,[[922,x,0,39,39],[950,x,4,54,60],[973,x,3,54,58],[987,x,2,58,61],[1031,x,0,51,57],[1081,x,0,48,54],[1138,x,0,49,47]],2.2,44,compression(s,shin),44)
+ // Carry the boot shaft over the instep as a continuous vamp.
+ const shaft=form(p,m.coat,[[1098,x,0,55,59],[1114,x,0,57,63],[1181,x,-3,56,59],[1258,x,-4,48,50],
+ [1294,x,0,52,56],[1322,x,0,45,52],[1347,x,11,48,66],[1366,x,37,51,94],
+ [1379,x,53,54,113],[1394,x,58,59,122],[1411,x,59,61,124],[1427,x,59,59,122]],1.4,52,(pt,a)=>{
+  const y=pt[1],toe=T.MathUtils.smoothstep(y,1340,1402)
+  displace(pt,a,gather(a,y,s,leather)+3.6*toe*sin(a)**2*cos(a))
+  pt[0]+=s*toe*cos(a)*4
+  pt[1]+=toe*(3*cos(a*2)-4*bell(cos(a)-.6,.24))
+ },72)
  for(const y of [1136,1190]){
-  form(p,m.strap,[[y-1,x,0,51,57],[y,x,-1,60,66],[y+19,x,-1,60,66],[y+21,x,0,51,55]],0,32)
-  buckle(p,m,x,9+y,68,23,20)
+  band(p,m,x,y,-1,60,66,21,s*2)
+  buckle(p,m,x,10+y,68,23,20)
  }
- form(p,m.black,[[1344,x,36,41,57],[1374,x,55,55,108],[1388,x,59,61,123],[1416,x,59,61,124],[1434,x,59,57,121]],2,40)
- form(p,m.lining,[[1414,x,57,64,129],[1420,x,57,67,131],[1441,x,57,66,129],[1449,x,57,57,118],[1450,x,57,1,1]],0,36)
+ for(const u of [.24,.76])cord(p,m.strap,path(t=>shaft(u,t*.81),40),1.65,40)
+ cord(p,m.strap,path(t=>shaft(t,.81),52),1.65,52)
+ form(p,m.lining,[[1413,x,57,60,124],[1418,x,57,65,130],[1424,x,57,66,131],[1440,x,57,65,129],[1447,x,57,61,125],[1449,x,57,57,118],[1449,x,57,1,1]],.1,52,null,18)
  cord(p,m.edge,path(t=>[x+65*sin(t*2*PI),1420,57+131*cos(t*2*PI)],36),1.8)
  for(let i=0;i<6;i++){
   const y=1250+i*18,z=52+Math.max(i-2,0)*6
@@ -316,26 +520,39 @@ function boot(p,m,s){
 }
 function arm(p,m,s){
  form(p,m.black,[[252,s*155,0,43,50],[301,s*165,0,69,74],[352,s*174,2,64,63],
- [415,s*192,0,56,54],[467,s*205,0,50,52],[501,s*207,1,43,44]],4.4,42)
+ [415,s*192,0,56,54],[467,s*205,0,50,52],[501,s*207,1,43,44]],2.85,48,compression(s,sleeve),52)
+ // The three overlapping leaves sit higher at the neck than at the
+ // deltoid. Roll the skirt inward to give each plate a substantial lip.
  for(let i=2;i>=0;i--){
-  const y=222+i*34,x=s*(149+i*15)
-  const panel=form(p,i===1?m.scale:m.coat,[[y,x,0,11,18],[y+12,x,0,52,64],[y+42,x,0,73,83],[y+70,x,0,83,94],[y+74,x,0,78,85]],1.2,60,
-   (pt,a,v)=>{pt[1]+=s*19*sin(a)*v+7*cos(a*3)*v})
-  cord(p,m.edge,path(t=>panel(t,.76),60),2.5)
-  cord(p,m.strap,path(t=>panel(t,.66),60),1.65)
-  for(const a of [.026,.12,.21,.32,.44,.55,.68,.79,.88,.973]){
-   const [x,y,z]=panel(a,.58)
-   sphere(p,m.brass,x,y,z,3.6,3.6,3.6,10)
+  const y=222+i*33,x=s*(147+i*11)
+  const rows=[[-2,.1,.1],[3,30,34],[14,54,61],[33,71,82],[58,81,94],
+   [70,85,97],[74,86,98],[77,85,97],[79,81,93],[75,76,88],[66,73,85]]
+  const panel=(u,v)=>{
+   const a=2*PI*u,[h,w,d]=sampleRows(rows,v,true)
+   const lat=s*sin(a),f=cos(a),rim=h/79
+   const swell=1+.055*f-.038*lat*f+.025*sin(3*a+i*.73)
+   const drop=lat*(23+3*i)*rim+rim*(5*f+6*sin(3*a+s*.43)*s)
+   const groove=1.25*bell(h-64,2.5)+.77*bell(h-70,1.7)
+   return [x+sin(a)*(swell*w*(1.12-i*.054)-groove)+s*rim*4,y+h+drop,
+    f*(d*(1.08-i*.05+.035*lat)-groove)-4*rim,u*2.6,-v*.79,
+    i===0?1:.5+.5*T.MathUtils.smoothstep(h,40,61)]
+  }
+  surface(p,i===1?m.scale:m.coat,64,26,panel)
+  for(const [t,r,mat] of [[.695,1.66,m.edge],[.445,1.27,m.strap]])
+   cord(p,mat,path(u=>panel(u,t),64),r,64,8)
+  for(let j=0;j<12;j++){
+   const u=(j+.33)/12,pt=panel(u,i?.405:.369)
+   sphere(p,m.brass,...pt.slice(0,3),3.55,3.55,3.55,12)
   }
  }
- form(p,m.strap,[[391,s*187,0,59,56],[394,s*187,0,65,64],[407,s*191,0,65,63],[410,s*191,0,58,55]],0,32,(pt,a)=>{pt[1]+=10*s*sin(a)})
+ band(p,m,s*187,390,0,64,62,21,10*s,4*s)
 }
 function gauntlet(p,m,s){
  const x=s*248
  form(p,m.coat,[[445,s*198,0,34,35],[464,s*204,4,53,52],[480,s*207,5,56,55],[518,s*217,9,54,53],[553,s*225,17,47,49],
- [607,s*238,28,41,42],[637,s*242,32,43,44],[668,x,37,36,35]],4.3,38)
+ [607,s*238,28,41,42],[637,s*242,32,43,44],[668,x,37,36,35]],1.9,44,compression(s,cuff),48)
  for(const [y,w,c,z] of [[501,61,214,7],[594,49,236,26],[638,48,244,34]]){
-  form(p,m.strap,[[y-2,c*s,z,w-7,w-8],[y,c*s,z,w+2,w],[y+22,(c+5)*s,z+3,w,w],[y+24,(c+5)*s,z+3,w-8,w-8]],0,32,(pt,a)=>{pt[1]+=10*s*sin(a)})
+  band(p,m,c*s,y-2,z+1,w+2,w,26,10*s,5*s)
   for(const dx of [-21,0,21])sphere(p,m.brass,c*s+dx,y+11+dx*s*.15,z+w,3,3,3,9)
  }
  form(p,m.black,[[640,x,34,38,41],[672,x,40,34,39],[700,x,50,38,47],[727,x,50,32,42],[742,x,50,21,32]],2,32)
@@ -373,18 +590,23 @@ function batch(pieces,levels){
  const batches=new Map()
  pieces.traverse(o=>{
   if(!o.isMesh)return
+  if(o.material.vertexColors&&!o.geometry.attributes.color){
+   const color=new Uint8Array(o.geometry.attributes.position.count*3).fill(255)
+   o.geometry.setAttribute('color',new T.BufferAttribute(color,3,true))
+  }
   if(!batches.has(o.material))batches.set(o.material,{base:0,indices:[]})
   const b=batches.get(o.material),g=o.geometry,{base,indices}=b
   b.base+=g.attributes.position.count
   const params=g.parameters
-  if(g.userData.fine||params?.radius<1.2)return
+  // Spheres use a unit radius and carry their actual size on the mesh.
+  if(g.userData.fine||(params?.radius!=null&&params.radius*Math.max(o.scale.x,o.scale.y,o.scale.z)<1.5))return
   const [w,h]=g.userData.grid||[params?.radialSegments??params?.widthSegments,params?.tubularSegments??params?.heightSegments]
   if(!w||!h||!g.index){
    const count=g.index?.count??g.attributes.position.count
    for(let i=0;i<count;i++)indices.push(base+(g.index?g.index.getX(i):i))
    return
   }
-  const dx=w>=24?3:w>=6?2:1,dy=h>=21?3:h>=8?2:1
+  const dx=w>=36?4:w>=16?3:w>=6?2:1,dy=h>=36?4:h>=18?3:h>=7?2:1
   for(let j=0;j<h;j+=dy)for(let i=0;i<w;i+=dx){
    const a=base+j*(w+1)+i,b=base+Math.min(h,j+dy)*(w+1)+i,k=Math.min(w-i,dx)
    indices.push(a,b,a+k,b,b+k,a+k)
@@ -400,9 +622,66 @@ function batch(pieces,levels){
   levels.push({g,near:high.length,far:low.length})
  }
 }
+// Bake relative shapes after batching so trim, lining and cast shadows all
+// follow the same motion. Only four scalar weights change during a frame.
+function drape(skirt){
+ const panels=skirt.children[0].children
+ for(const mesh of panels){
+  const g=mesh.geometry,{position,normal}=g.attributes
+  const shape=new T.BufferGeometry()
+  shape.setIndex(new T.BufferAttribute(g.index.array.subarray(0,g.drawRange.count),1))
+  const offsets=[],normals=[]
+  for(const mode of ['stride','trail','sway','kneel']){
+   const pos=position.clone()
+   for(let i=0;i<pos.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+    const h=Math.max(0,(-y-604)/630),side=Math.tanh(x/108)
+    const front=T.MathUtils.smoothstep(z,-203,102)
+    const ripple=sin(x*.028+z*.013+h*4)
+    // The advancing knee pushes out the front facing, while the other
+    // tail drags behind. Keep all vertices within the waistband fixed.
+    if(mode==='kneel'){
+     const bend=.76*T.MathUtils.smoothstep(-y,613,1078)
+     pos.setXYZ(i,x,-613+(y+613)*cos(bend)-z*sin(bend),(y+613)*sin(bend)+z*cos(bend))
+    }
+    if(mode==='stride')pos.setXYZ(i,x+23*h*front,y+side*22*h*front,z+side*h*(53+105*front))
+    if(mode==='trail')pos.setXYZ(i,x+side*h*36,y+h*h*(64-29*front),z-h*(124-83*front+16*ripple))
+    if(mode==='sway')pos.setXYZ(i,x+59*h*h,y+side*h*12,z+h*h*(29*side+12*ripple))
+   }
+   shape.setAttribute('position',pos)
+   shape.computeVertexNormals()
+   const norm=shape.attributes.normal.clone()
+   for(let i=0;i<pos.array.length;i++){
+    pos.array[i]-=position.array[i]
+    norm.array[i]-=normal.array[i]
+   }
+   offsets.push(pos);normals.push(norm)
+  }
+  g.morphTargetsRelative=true
+  g.morphAttributes={position:offsets,normal:normals}
+  mesh.updateMorphTargets()
+ }
+ let swing=0,drag=0,bank=0,lastYaw
+ return (dt,yaw,step,stride,t,fall)=>{
+  const delta=yaw-(lastYaw??yaw)
+  lastYaw=yaw
+  const turn=T.MathUtils.clamp(Math.atan2(sin(delta),cos(delta))/Math.max(.001,dt)*.2,-1,1)
+  swing+=(step-swing)*(1-exp(-dt*18))
+  drag+=(stride-drag)*(1-exp(-dt*6))
+  bank+=(turn+.23*sin(t*1.67)-.42*swing-bank)*(1-exp(-dt*7))
+  for(const panel of panels){
+   const weights=panel.morphTargetInfluences
+   weights[0]=swing*(1-fall)
+   weights[1]=drag*(1-fall)+.065*sin(t*2.07)
+   weights[2]=bank*(1-fall)
+   weights[3]=fall
+  }
+ }
+}
 const models=new WeakMap()
 function build(scene,refuge){
  const root=new T.Group(),body=group(root),m=materials(),levels=[]
+ for(const mat of [m.coat,m.black,m.scale,m.lining])mat.vertexColors=true
  root.name='Hunter'
  body.scale.setScalar(unit)
  // Batch rigid panels per articulated joint. All pattern pieces are made
@@ -423,6 +702,7 @@ function build(scene,refuge){
  const trunk=joint(hip,0,536,0,coat)
  const hood=joint(trunk,0,222,0,head)
  const skirt=joint(hip,0,557,-18,tails)
+ const animateCloth=drape(skirt)
  pool(root,0,0,1.46,1.17,0,.69,.011)
  const sides=[-1,1].map(s=>{
   const shoulder=joint(trunk,s*153,283,0,arm,s)
@@ -467,7 +747,7 @@ function build(scene,refuge){
   hip.rotation.y=step*.072+.036*(1-stride)
   trunk.rotation.set(.018+stride*.077+.36*fall+breath*.007,-step*.16,step*.023-.019*(1-stride))
   hood.rotation.set(.01-breath*.014+.26*fall,.054*sin(t*.77)+step*.065,0)
-  skirt.rotation.set(.04+stride*.23+fall*.83+.019*sin(t*1.9),-.09*step,-.025*step)
+  animateCloth(dt,yaw,step,stride,t,fall)
   for(const {s,shoulder,elbow,thigh,knee,shade} of sides){
    shoulder.rotation.set(s*.32*step-.16*fall,.045*s,s*(.032+breath*.009))
    elbow.rotation.x=-.092-.21*stride-.48*fall+s*.054

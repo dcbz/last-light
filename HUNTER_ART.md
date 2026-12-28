@@ -2,7 +2,13 @@
 
 The [turnaround](docs/hunter-profile.webp) and [portrait](docs/hunter-detail.webp) show the playable co-op model rendered in Three.js under studio lights. The hideout and each hunting ground use their own lighting and the game's film pass.
 
-The pattern and 12-joint rig live in `docs/hunter-model.js`. Each rigid garment panel attaches to a joint. The rig uses movement distance for gait, damped motion for idling and cloth, and a separate downed pose. It doesn't simulate cloth collisions. Two index ranges share one vertex buffer per batch. Run `node verify-coop.mjs` to check the model, map bindings and both detail levels.
+## Garments and motion
+
+The pattern and 12-joint rig live in `docs/hunter-model.js`. The sleeve, trouser, shin, cuff and boot patterns each specify their own tension lines. Each line pairs a roll with a narrower valley. Closed panel seams share shading normals while retaining separate UVs. Vertex colors add local cavity shading and contact beneath the harness, shoulder plates and scarf.
+
+The coat tails use four relative morph targets for alternating strides, trailing motion, turning and kneeling. Each target displaces the outer coat, facing and trim together below the belt and carries its own normal corrections. The rig drives the weights from distance travelled, yaw and the downed state. It doesn't simulate cloth collisions. Other garments follow their respective joints.
+
+Two index ranges share one vertex buffer per batch. The desktop model draws about 339,000 triangles close up and 45,000 at distance. On mobile the respective counts are 173,000 and 34,000. Run `node verify-coop.mjs` to check the model, map bindings, detail levels, fixed waistband and pose transitions.
 
 ## Materials
 
