@@ -1,5 +1,5 @@
-import {isGun,gunIndex} from './gear.js'
-import {signatureName,grades,price,risk,inventory,casePrice,odds,talents,marks,slots,hunter,saveKey,bonuses,buy,buyCase,train,choose,trainSpec,trainMark,markOpen,markRecord,settle,effect,restock,worn,perks,value,unit,band,fee,temper,sell,resale,unlocked,groundWins} from './progression.js'
+import {isGun,gunIndex,kit,plans,weaponIds,mods,alternate,modFor} from './gear.js'
+import {signatureName,grades,price,risk,inventory,casePrice,odds,talents,marks,hunter,saveKey,bonuses,buy,buyCase,train,choose,trainSpec,trainMark,markOpen,markRecord,settle,effect,restock,perks,value,unit,band,fee,temper,sell,resale,unlocked,groundWins} from './progression.js'
 import {arrange,transfer,slotNames,fits,item,code,pageSize} from './storage.js'
 import {name,icon,grade,details} from './item-info.js'
 import {listBuildings} from './layout.js'
@@ -49,13 +49,9 @@ export function locker(load,save,planning,brief){
   catch{$('#volatile').hidden=false}
  }
  function summary(){
-  const current=slots(load()).map(id=>worn(profile,id)).filter(Boolean)
-  $('#carried').innerHTML=current.length?current.map(piece).join(' · '):'Standard issue · No gear at risk'
-  // Each ground keeps its own records; the base shows the fastest escape
-  // ever set on either, never a time borrowed across grounds.
   const board=$('#vaultRecords')
   if(board){
-   const text=groundRecords().map(r=>{
+   const text=groundRecords().filter(r=>r.times.some(Boolean)).map(r=>{
     const best=r.times.some(Boolean)?Math.min(...r.times.filter(Boolean)):0
     return '<span><b>'+r.name+'</b> '+(best?elapsed(best):'—')+'</span>'
    }).join(' · ')
@@ -65,7 +61,7 @@ export function locker(load,save,planning,brief){
  }
  function message(html=''){
   clearTimeout(messageTimer)
-  notice.innerHTML=html||'Only equipped upgrades can be lost on death.'
+  notice.innerHTML=html
   if(html)messageTimer=setTimeout(()=>message(),4200)
  }
  function tile(key,attributes,label='',p=profile.gear[key]){
@@ -96,11 +92,35 @@ export function locker(load,save,planning,brief){
    '<button class="primary" data-buy="'+offer+'" '+(price[p.t]>profile.cash?'disabled':'')+'>Buy $'+price[p.t]+'</button>':'<p>Sold out. Return from a hunt for new stock.</p>'
   $('#roll').disabled=profile.cash<casePrice
  }
+ // Only the equipment fields go into a kit. Entry and trap sites
+ // belong to the route and survive every loadout edit.
+ const preset=$('#kitPreset'),mod=$('#kitMod')
+ preset.innerHTML='<option value="-1" disabled>Custom</option>'+plans.map((p,i)=>'<option value="'+i+'">'+p.name+'</option>').join('')
+ preset.onchange=()=>{
+  const plan=plans[+preset.value]
+  if(!plan)return
+  Object.assign(load(),kit(plan))
+  save();update(plan.name+' equipped')
+ }
+ mod.onchange=()=>{
+  const l=load()
+  l.modified=[false,true,2][+mod.value]
+  save();update(modFor(l.primary,l.modified).desc)
+ }
+ function refreshKit(){
+  const l=load(),id=l.primary
+  preset.value=plans.findIndex(p=>Object.keys(kit(p)).every(k=>p[k]===l[k]))
+  mod.innerHTML=['Standard',mods[id].name,alternate[id].name].map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('')
+  mod.value=Number(l.modified)
+  mod.title=modFor(id,l.modified).desc
+ }
  function refresh(){
+  refreshKit()
   const {equipped}=arrange(profile,load())
   $('#balance').textContent='$'+profile.cash
   $('#points').textContent=profile.points+' PT'
-  $('#atRisk').textContent=equipped.filter(k=>item(k).t).length+' at risk'
+  const riskCount=equipped.filter(k=>item(k).t).length
+  $('#atRisk').textContent=riskCount?riskCount+' at risk':''
   $('#loadSlots').innerHTML=equipped.map((k,i)=>tile(k,'data-slot="'+i+'"',slotNames[i])).join('')+
    tile(code(13,0),'data-fixed','Permanent')
   for(const b of all('[data-section]')){
@@ -167,12 +187,14 @@ export function locker(load,save,planning,brief){
   tip.style.left=clamp(rightSide?left+16:(x??rect.left)-w-16,innerWidth-w)+'px'
   tip.style.top=clamp(top+(y!=null?12:0),innerHeight-h)+'px'
  }
- function inspect(el,pin=false,x,y){
+ function inspect(el,pin=false,x,y,previewMod){
   const {id,t}=info(el)
-  const {slot}=ref(el),modified=load().primary===gunIndex(id)?load().modified:false
+  const {slot}=ref(el),modified=previewMod??(load().primary===gunIndex(id)?load().modified:false)
   const key=+el.dataset.key,p='ware' in el.dataset?profile.stock[+el.dataset.ware]:profile.gear[key]
   const actions=[]
-  if(pin&&el.hasAttribute('data-cell')){
+  if(previewMod!==undefined){
+   if(slot!==0||modified!==load().modified)actions.push('<button data-fit="'+Number(modified)+'">Equip primary</button>')
+  }else if(pin&&el.hasAttribute('data-cell')){
    slotNames.forEach((label,i)=>{
     if(fits(id,i))actions.push('<button data-place="'+i+'">'+(isGun(id)?label:'Equip')+'</button>')
    })
@@ -284,6 +306,13 @@ export function locker(load,save,planning,brief){
    }
    return
   }
+  if('fit' in d&&pinned){
+   const from=ref(pinned),l=load()
+   if(from.slot!==0&&!transfer(profile,l,from,{slot:0}))return
+   l.modified=[false,true,2][+d.fit]
+   save();update('Primary equipped')
+   return
+  }
   if('place' in d&&pinned)return move(ref(pinned),{slot:+d.place})
   if('stow' in d&&pinned){
    const {cells}=arrange(profile,load())
@@ -329,6 +358,16 @@ export function locker(load,save,planning,brief){
   $('#basePlan span').textContent=planning()?'Return to plan':'Plan assault'
   dialog.showModal();$('.baseBench').scrollTop=0
  }
+ // The armory is a preview. Confirm the exact weapon and mod here,
+ // using the same inventory transfer as a drag onto the primary slot.
+ function preview(i,modified){
+  const id=weaponIds[i],key=profile.worn[id]||code(id,0)
+  const {cells}=arrange(profile,load())
+  page=Math.max(0,Math.floor(cells.indexOf(key)/pageSize))
+  open()
+  const tile=dialog.querySelector('[data-key="'+key+'"]')
+  if(tile)inspect(tile,true,undefined,undefined,modified)
+ }
  function reveal(key){
   const {cells}=arrange(profile,load())
   const i=cells.indexOf(key)
@@ -371,5 +410,5 @@ export function locker(load,save,planning,brief){
   const ground=b??profile.building
   return profile.level===2&&!unlocked(profile,2,ground)?1:profile.level
  }
- return {open,summary,guest,finish,level,profile:()=>profile,available:(i,b)=>unlocked(profile,i,b),wins:(i,b)=>groundWins(profile,b)[i],funds:()=>({cash:profile.cash,points:profile.points}),bonuses:()=>bonuses(profile,load())}
+ return {open,preview,summary,guest,finish,level,profile:()=>profile,available:(i,b)=>unlocked(profile,i,b),wins:(i,b)=>groundWins(profile,b)[i],funds:()=>({cash:profile.cash,points:profile.points}),bonuses:()=>bonuses(profile,load())}
 }

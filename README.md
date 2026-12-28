@@ -12,8 +12,8 @@ Hunt vampire lords solo or with a second hunter in WebGL 2. St. Vesper Cathedral
 
 Choose **Enter hideout** to walk around the chapter house. Approach a station and face it, then press **E** (Stake / interact), click, or tap the prompt. On a phone, drag on the left to move and on the right to look.
 
-- At the **table**, choose the difficulty, bounty, entry and traps. Check which passages are open. Changing your equipment keeps the same layout. The rites appear when the hunt begins. The lord’s identity stays secret until the summoning.
-- At the **armory**, drag to turn any of the five weapons. Preview either modification and press **Equip primary** to carry it into the hunt. Choosing your current secondary swaps the two weapons.
+- At the **table**, choose the grounds and difficulty under **Hunt**. Set your entry and trap sites under **Route**. Check drop odds and choose a bounty under **Rewards**.
+- At the **armory**, drag to turn any of the five weapons. Preview either modification, select **View in loadout** and press **Equip primary** to carry it into the hunt. Choosing your current secondary swaps the two weapons.
 - Use the **supply counter** to buy gear and the **talents** altar to spend points.
 - Choose **St. Vesper Cathedral**, **Abbessberg Vault** or **Blackthorn Cemetery** at the plan table. Each has its own rites, escapes and records. Clear Nightmare on all three grounds to unlock **The Ninth Choir**. Both hunters need those clears in co-op. Defeat the Den Mother and extract through the narthex doors for a guaranteed Red bounty in your selected slot.
 - In the den, shoot the three reliquaries from close range. After the first damage window, lure her strikes into the gold circles and dodge when the red mark locks. In the final phase, face her and time two pushes to reflect her gaze. Fire into her glowing heart whenever her ward breaks.
@@ -35,7 +35,7 @@ The shotgun throws its hull when the pump comes back. The revolver holds spent b
 
 ![Hunter’s base with a sample loadout and a stash of graded equipment](base.webp)
 
-Open **Stash & shop** from the main menu, or **Stash** from the assault plan or results. Hover over an item to see its stats. Click or tap it for actions. Drag a weapon onto either weapon slot, or drop armor, a gadget or a trap into its matching slot. Drag an equipped upgrade back to an empty cell to use standard issue again.
+Open **Loadout** from the main menu, hideout menu or assault plan. Hover over an item to see its stats. Click or tap it for actions. Drag a weapon onto either weapon slot, or drop armor, a gadget or a trap into its matching slot. Drag an equipped upgrade back to an empty cell to use standard issue again.
 
 Each piece has a permanent roll within its grade. Two blue rifles can play differently. Blood draw restores health on headshots, while Consecrated rewards soaking targets with holy water. Purple and Red pieces carry two traits. You can sell spares, temper each piece once to try for a higher base roll, or drag an item over a page arrow to move it between shelves.
 
@@ -282,7 +282,9 @@ Flaring eyes, a shriek and an orange direction marker warn of a dive. The attack
 
 ## Loadout and finishers
 
-Ambush, Ghost, Bulwark and Breakout set your entry, weapons, modification, gadget and two trap sites. Customize any part. The game remembers your kit on this device.
+Use **Loadout** to pick a preset or change the primary weapon mod. Ambush, Ghost, Bulwark and Breakout set both weapons, the primary mod, gadget and trap type. **Route** has matching presets for the entry and trap sites. You can change either independently. Both are saved on this device.
+
+The compact HUD shows your objective, health, ammunition and supplies. Pause and choose **Field map** for the full list of rites. Turn on **Settings → Detailed HUD and tips** to see the compass, enemy count, opening orders and extra guidance.
 
 Press **Q** or tap the gadget beside **Water**. Choose one before deploying.
 

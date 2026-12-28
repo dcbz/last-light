@@ -76,7 +76,7 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
   p.y=1.65+(pref.motion?.022*Math.sin(bob):0)
   cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld()
   slot=nearby(p,yaw)
-  use.hidden=!slot;guide.hidden=!!slot
+  use.hidden=!slot;guide.hidden=!!slot||(!pref.fullHud&&t>4)
   if(slot){
    const str=(handheld?'':keyName(k.stake)+'   /   ')+slot.title
    if(use.textContent!==str)use.textContent=str

@@ -2921,6 +2921,27 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert(await deploy(),'the page never recovered after a fallback')
   assert.equal((await import('./docs/layout.js')).currentMap(),'vesper','the facade ended on the wrong ground')
   deployment.game.stop()
+  // Exercise the shipped plan and locker callbacks in both directions.
+  // Stand in for the button rows normally created via innerHTML.
+  for(const [id,count] of [['buildings',4],['hunts',3],['plans',4],['entry',4]]){
+   document.querySelector('#'+id).children=Array.from({length:count},()=>Object.assign(new MockElement(),{querySelector:()=>new MockElement()}))
+  }
+  elements['#plan'].onclick()
+  const savedKit=()=>JSON.parse(localStorage.getItem('lastLightKit'))
+  elements['#plans'].children[0].onclick()
+  const route=savedKit()
+  assert.deepEqual(route.sites,[3,14])
+  elements['#kitPreset'].value='1';elements['#kitPreset'].onchange()
+  elements['#kitMod'].value='2';elements['#kitMod'].onchange()
+  const equipped=savedKit()
+  assert.equal(equipped.modified,2)
+  assert.equal(equipped.entry,route.entry)
+  assert.deepEqual(equipped.sites,route.sites)
+  elements['#plans'].children[3].onclick()
+  const rerouted=savedKit()
+  assert.notDeepEqual(rerouted.sites,route.sites)
+  for(const field of ['primary','secondary','modified','trap','tool'])assert.equal(rerouted[field],equipped[field])
+  console.log('Route and loadout presets preserve each other across saves')
   if(kit0===null)localStorage.removeItem('lastLightKit');else localStorage.setItem('lastLightKit',kit0)
   console.log('Shipped deploy path proven: per-building contract draw, ground activation, one-context retry and GPU fail-soft fallback')
 

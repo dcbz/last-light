@@ -1,10 +1,10 @@
 import {locker,groundRecords} from './stash.js'
-import {setupControls,inputCode,keyName} from './controls.js'
+import {setupControls,inputCode} from './controls.js'
 import {weatherAudio} from './weather-audio.js'
 import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots,listBuildings,useBuilding} from './layout.js'
 import {greatAisle} from './abbessberg.js'
-import {guns,snares,kit,plans,tools,mods,alternate,modFor} from './gear.js'
+import {guns,snares,kit,plans,tools,modFor} from './gear.js'
 import {grades,slots,inventory,bountyTrait,signatures,choirLock} from './progression.js'
 import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
 import {retireGL} from './gl.js'
@@ -33,7 +33,7 @@ document.fonts.load("500px Anton").then(()=>{
  for(let i=0;i<150;i++){ctx.globalAlpha=rnd()*.7;let x=rnd()*960,y=rnd()*942;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rnd()*100,y-10-rnd()*120);ctx.lineWidth=rnd()*1.6;ctx.stroke()}
 })
 for(let i=0;i<(handheld?14:45);i++){let e=document.createElement('i');e.style.cssText='left:'+Math.random()*95+'%;bottom:'+Math.random()*50+'%;width:'+(1+Math.random()*2)+'px;height:'+Math.random()*4+'px;animation-delay:-'+Math.random()*16+'s;animation-duration:'+(6+Math.random()*10)+'s';$('#ash').append(e)}
-const pref={subtitles:true,vol:65,music:65,sense:43,quality:1,motion:!handheld,lightning:!matchMedia('(prefers-reduced-motion: reduce)').matches,vrTurn:1,vrSpeed:130,vrStab:true}
+const pref={fullHud:false,subtitles:true,vol:65,music:65,sense:43,quality:1,motion:!handheld,lightning:!matchMedia('(prefers-reduced-motion: reduce)').matches,vrTurn:1,vrSpeed:130,vrStab:true}
 try{Object.assign(pref,JSON.parse(localStorage.getItem('lastLightSettings')))}catch{}
 // Use supported values even when the browser restores an older profile.
 if(![.75,1,1.5].includes(Number(pref.quality)))pref.quality=1
@@ -59,8 +59,10 @@ function sound(type,location){
  if(!soundtrack?.cue(type,location))playCue?.(type,location)
 }
 function volume(){if(master)master.gain.value=muted?0:pref.vol*.007;$('#audio use').setAttribute('href',muted||!pref.vol?'#mute':'#sound')}
+function hudMode(){document.documentElement.classList.toggle('detailed',!!pref.fullHud)}
+hudMode()
 for(let key in pref){let el=$('#'+key),out=$('#'+key+'Out');if(el.type==='checkbox')el.checked=pref[key];else el.value=pref[key];if(out)out.value=pref[key]+'%'
- el.oninput=()=>{pref[key]=el.type==='checkbox'?el.checked:+el.value;if(out)out.value=el.value+'%';try{localStorage.setItem('lastLightSettings',JSON.stringify(pref))}catch{}if(key==='vol'){muted=false;volume();sound('ui')}else if(key==='music')soundtrack?.volume(pref.music);else if(state==='hideout')house.resize();else game?.resize()}}
+ el.oninput=()=>{pref[key]=el.type==='checkbox'?el.checked:+el.value;if(out)out.value=el.value+'%';try{localStorage.setItem('lastLightSettings',JSON.stringify(pref))}catch{}if(key==='fullHud')hudMode();else if(key==='vol'){muted=false;volume();sound('ui')}else if(key==='music')soundtrack?.volume(pref.music);else if(state==='hideout')house.resize();else game?.resize()}}
 function syncTurnSpeed(){
  const speed=$('#vrSpeed')
  speed.disabled=pref.vrTurn!==1
@@ -249,7 +251,7 @@ function brief(){
  house?.stop();assignment();screen('brief')
  $('#returnPlan').hidden=!fromHouse
  $('#brief .close').setAttribute('aria-label',fromHouse?'Back to hideout':'Back to menu')
- draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})
+ showPlan('hunt');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})
 }
 function houseMenu(){
  if(state!=='hideout')return
@@ -259,7 +261,7 @@ function visit(id){
  screen('rest')
  if(id==='plan')return brief()
  if(id==='storage')return house.armory.open(load,stash.bonuses(),(i,modified)=>{
-  selectWeapon('primary',i);load.modified=modified;save();sound('ui')
+  house.armory.close();stash.preview(i,modified)
  })
  if(id!=='gate')return stash.open(id)
  const hunt=huntStage(building,contract.level)
@@ -305,35 +307,31 @@ async function enterHouse(){
  }
 }
 $('#benchClose').onclick=()=>returnToHouse()
-$('#benchStash').onclick=()=>{house.armory.close();stash.open()}
 $('#locker').addEventListener('close',()=>{if(state==='rest'&&!sub)returnToHouse()})
 $('#returnPlan').onclick=$('#backToHouse').onclick=$('#stay').onclick=()=>returnToHouse()
 $('#deskShortcut').onclick=$('#editPlan').onclick=$('#plan').onclick=brief
 $('#again').onclick=$('#enterRefuge').onclick=enterHouse
 $('#retreat').onclick=()=>{hunt.end(true);contract=null;if(game)useBuilding(game.building());enterHouse()}
-const toolIcons=[
- '<path d="M14 3h12v4H14zM16 7v6L9 24a9 9 0 0 0 8 13h6a9 9 0 0 0 8-13l-7-11V7M11 21h18"/><path fill="currentColor" d="M20 24l-3 5a3.4 3.4 0 1 0 6 0z"/>',
- '<circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="10"/><path d="M20 20L30 8M4 20h5m22 0h5M20 4v5m0 22v5"/><circle cx="20" cy="20" r="2"/>',
- '<path d="M16 8V6a4 4 0 0 1 8 0v2M11 9h18l2 5H9zM12 14l2 17h12l2-17M10 36l3-5h14l3 5zM20 17v11m-4-7h8M5 19l-3-2m3 9-3 2m33-9 3-2m-3 9 3 2"/>',
- '<path d="M24 5l11 11m-9-3 5-5m-3-3 7 7M22 9 8 23l9 9 14-14M12 28l-9 9M16 16l4 4m-8 0 4 4M8 20l12 12"/>'
-]
+function showPlan(name){
+ for(const b of all('[data-plan]')){
+  const active=b.dataset.plan===name
+  b.setAttribute('aria-pressed',String(active))
+  $('#'+b.dataset.plan+'Page').hidden=!active
+ }
+ $('#planBody').scrollTop=0
+}
+for(const b of all('[data-plan]'))b.onclick=()=>showPlan(b.dataset.plan)
+$('#reviewRoute').onclick=()=>{showPlan('route');$('[data-plan="route"]').focus()}
 function choices(id,labels,current,select){
  const root=$('#'+id)
  // Reuse focused buttons when the rest of the plan updates.
  if(root.children.length!==labels.length)root.innerHTML=labels.map(()=>'<button></button>').join('')
  Array.from(root.children).forEach((b,i)=>{
-  b.innerHTML=(id==='tools'?'<svg aria-hidden="true" viewBox="0 0 40 40">'+toolIcons[i]+'</svg>':'')+labels[i]
+  b.textContent=labels[i]
   b.classList.toggle('sel',i===current)
   b.setAttribute('aria-pressed',String(i===current))
   b.onclick=()=>{select(i);save()}
  })
-}
-function selectWeapon(slot,i){
- const other=slot==='primary'?'secondary':'primary'
- if(i===load[slot])return
- if(slot==='primary'||i===load.primary)load.modified=false
- if(i===load[other])load[other]=load[slot]
- load[slot]=i
 }
 const groundsName=()=>(listBuildings().find(b=>b.id===building)||listBuildings()[0]).name
 function draw(){
@@ -352,7 +350,7 @@ function draw(){
   }
   // A win can unlock the hall while the original buttons are still mounted.
   const lock=b.id==='choir'?choirLock(stash.profile()):''
-  el.innerHTML='<small>GROUNDS</small><strong>'+b.name+'</strong>'+(b.playable&&!lock?'':'<span>'+(lock||"Sealed — the survey is unfinished")+'</span>')
+  el.innerHTML='<small>0'+(i+1)+'</small><strong>'+b.name+'</strong>'+(b.playable&&!lock?'':'<span>'+(lock||"Sealed — the survey is unfinished")+'</span>')
   el.disabled=!b.playable||!!lock
   el.setAttribute('aria-pressed',String(b.id===building))
  }
@@ -360,34 +358,37 @@ function draw(){
  if(!board.children.length){
   for(const [i,stage] of hunts.entries()){
    const b=document.createElement('button')
-   b.innerHTML='<small></small><strong></strong><span></span>'
+   b.innerHTML='<strong></strong><span></span>'
    b.onclick=()=>{contract.level=stash.level(i,building);draw()}
    board.append(b)
   }
  }
  Array.from(board.children).forEach((b,i)=>{
   const stage=huntStage(building,i)
-  b.querySelector('small').textContent='0'+(i+1)+' / '+stage.rank
-  b.querySelector('strong').textContent=stage.name
+  b.querySelector('strong').textContent=stage.rank
   b.setAttribute('aria-pressed',String(i===contract.level))
   b.disabled=!stash.available(i,building)
   const wins=stash.wins(i,building)
-  b.querySelector('span').textContent=b.disabled?'Clear Veteran':wins?'✓ '+wins+' clear'+(wins===1?'':'s'):stage.drops+' drops'
+  b.querySelector('span').textContent=b.disabled?'Clear Veteran':wins?'✓ '+wins:''
  })
- $('#planGround').textContent=building==='vesper'?'St. Vesper Cathedral':groundsName()
+ $('#huntName').textContent=hunt.name
+ $('#routeSummary').textContent=entryNames[entry]+(spots.length?'  ·  '+selected.size+(selected.size===1?' trap':' traps'):'')
  $('#huntRule').textContent=hunt.rule
  const drops=building==='choir'?hunt.drops+' random drops + 1 Red':hunt.drops+' drops'
- $('#huntPay').textContent=hunt.pay+'× pay  ·  '+drops+'  ·  '+hunt.points+' PT  ·  '+hunt.odds.map((n,i)=>n?grades[i]+' '+n+'%':'').filter(Boolean).join(' / ')
+ $('#huntPay').textContent=hunt.pay+'× pay  ·  '+drops+'  ·  '+hunt.points+' PT'
+ $('#dropOdds').textContent=hunt.odds.map((n,i)=>n?grades[i]+' '+n+'%':'').filter(Boolean).join(' / ')
  $('.bounty small').textContent=building==='choir'?'Guaranteed Red bounty':'Optional bounty'
  $('#bountyGoal').textContent=(building==='choir'?'Slay the boss and extract for a Red item with ':bountyText(hunt)+' and extract for an extra drop with ')+bountyTrait(slots(load)[focus])
  const target=$('#bountyTarget')
  target.innerHTML=slots(load).map((id,i)=>'<option value="'+i+'">'+inventory[id]+'</option>').join('')
  target.value=focus
  target.onchange=()=>{focus=+target.value;save()}
- const weapons=guns.map(g=>g.name)
- const preset=plans.findIndex(p=>p.entry===entry&&Object.keys(load).every(k=>p[k]===load[k])&&p.sites.length===selected.size&&p.sites.every(i=>selected.has(i)))
- choices('plans',plans.map(p=>p.name),preset,i=>{
-  const p=plans[i];entry=p.entry;load=kit(p);selected=new Set(p.sites)
+ // Route templates never write to the hunter's kit.
+ const routes=plans.filter(p=>entries[p.entry]&&p.sites.every(i=>spots[i]))
+ $('#routes').hidden=!routes.length
+ const preset=routes.findIndex(p=>p.entry===entry&&p.sites.length===selected.size&&p.sites.every(i=>selected.has(i)))
+ choices('plans',routes.map(p=>p.name),preset,i=>{
+  entry=routes[i].entry;selected=new Set(routes[i].sites)
  })
  $('#sectorCode').textContent=contract.seed.toString(36).padStart(6,'0').toUpperCase()
  $('#strategy').textContent=building==='graveyard'?'Find the blue lantern in the west graves. The central stairs lead to the crypt, the eastern stairs to the nest.':building==='abbessberg'?[
@@ -395,21 +396,11 @@ function draw(){
   'Pass the burial niches to reach the salt cellar under cover.',
   'Look up for the bell-cote sigils. The western arch leads to the sluice wheel.',
   'Follow the raised aisle to the altar. Turn right before the altar for a shortcut to the salt cellar.'
- ][entry]:building==='choir'?'Break her reliquaries, bait her strikes into altars, then reflect her gaze.':plans[preset]?.hint||'Finish the marked rites in any order. Choose an entry and place up to three traps.'
+ ][entry]:building==='choir'?'Break her reliquaries, bait her strikes into altars, then reflect her gaze.':''
  choices('entry',entryNames,entry,i=>entry=i)
- choices('load',weapons,load.primary,i=>selectWeapon('primary',i))
- choices('second',weapons,load.secondary,i=>selectWeapon('secondary',i))
- const mod=modFor(load.primary,load.modified),tool=tools[load.tool]
  $('#cacheNote').textContent=(building==='choir'?'Choose a weapon above to earn ':'Collect 3 gold seals from fallen guards and escape for ')+signatures[building][0]+'. '+signatures[building][1]
- choices('tuning',['Standard',mods[load.primary].name,alternate[load.primary].name],Number(load.modified),i=>load.modified=[false,true,2][i])
- choices('tools',tools.map(t=>t.name),load.tool,i=>load.tool=i)
- choices('snare',snares.map(s=>s.name),load.trap,i=>load.trap=i)
- $('#weaponNote').textContent=mod.desc
- $('#uses').textContent=tool.count+(tool.count===1?' charge':' charges')+'  /  '+(handheld?'Tap '+tool.short:keyName(controls.keys.gadget))
- const bonuses=stash.bonuses()
- $('#toolNote').textContent=tool.desc.replace(tool.time+'s',tool.time+bonuses.duration+'s')
- const trapText=snares[load.trap].desc.replace('five seconds',5+bonuses.mine+' seconds').replace('half strength',50+bonuses.stake+'% health')
- $('#trapNote').textContent=trapText+(spots.length?' '+(handheld?'Tap':'Click')+' blue sites to place or remove traps.':' Place traps during the hunt.')
+ $('#trapType').textContent=snares[load.trap].name
+ $('#trapNote').textContent=spots.length?'Select blue sites to place or remove traps.':'Place traps during the hunt.'
  $('#count').textContent=spots.length?selected.size+' / 3 PLACED':'3 CARRIED'
  $('#map').innerHTML=diagram({entry,selected,mission:contract})
  all('#map [role]').forEach(b=>{let click=()=>{let i=+b.dataset.i;if(i>=spots.length)entry=i-spots.length;else if(selected.has(i))selected.delete(i);else if(selected.size<3)selected.add(i);else{$('#count').textContent='3 / 3 · REMOVE ONE FIRST';return}sound('ui');save()};b.onclick=click;b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}}})

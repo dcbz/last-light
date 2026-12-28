@@ -544,7 +544,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  function resume(){
   if(contextLost)return
   pauseMessage('');frameFailures=0;audioWarning=false
-  resetInput();gear.hud();playing=true;last=performance.now();cancelAnimationFrame(frame)
+  resetInput();gear.hud()
+  if(!touch){
+   writeHud('#trapKey',key('trap'));writeHud('#waterKey',key('water'));writeHud('#toolKey',key('gadget'))
+   $('#trapIcon').setAttribute('href',loadout.trap?'#stakeIcon':'#mineIcon')
+   $('#toolIcon').setAttribute('href','#item'+loadout.tool)
+  }
+  playing=true;last=performance.now();cancelAnimationFrame(frame)
   if(vr){renderer.xr.setAnimationLoop(loop);return}
   resize();lock();frame=requestAnimationFrame(loop)
  }
@@ -1157,7 +1163,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  writeHud('#area',({tower:'Bell tower',vault:'Lower crypt',stair:'Mausoleum stairs'})[annex(hero.x,hero.z)]||names[area])
  const [objective,destination]=mission.goal(),ms=mission.state
- $('#revelation').hidden=!ms.required.length||stats.time>7||ms.count>0||damageTime>0||stats.shots>0
+ $('#revelation').hidden=!pref.fullHud||!ms.required.length||stats.time>7||ms.count>0||damageTime>0||stats.shots>0
  if(ms.awakened)stats.boss=monsters[7].kind
  const waypoint=guide(destination)
  writeHud('#objective',objective)
@@ -1206,10 +1212,15 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   $('#crouch').setAttribute('aria-disabled',String(stride.sprint&&!stride.canSlide))
   $('#crouch').setAttribute('aria-pressed',String(stride.low||stride.sliding))
   $('#push').setAttribute('aria-disabled',String(!push.ready||stab>0))
+  writeHud('#trap','Trap '+trapCount)
   writeHud('#water','Water '+flasks)
   writeHud('#stake',!ready&&mission.nearCord()?(builtAs==='abbessberg'?'Turn':'Pull'):!ready&&horde.near?'Jab':'Stake')
   $('#stake').setAttribute('aria-pressed',String(!!ready))
  }else writeHud('#stance',stride.sliding?'SLIDING':stride.low?'CROUCHED  ·  '+key('crouch')+' TO STAND':(stride.latched?'SPRINT ON  ':'')+(stride.canSlide?key('crouch')+'  /  SLIDE':''))
+ if(!touch&&!pref.fullHud){
+  writeHud('#mineQty',trapCount);writeHud('#waterQty',flasks)
+  writeHud('#toolQty',gear.left>0?Math.ceil(gear.left)+'s':gear.charges)
+ }
  writeHud('#traps',(touch?'':key('trap')+'  /  ')+snares[loadout.trap].name.toUpperCase()+' × '+trapCount+(touch?'':'     '+key('water')+'  /  HOLY WATER × '+flasks))
  writeHud('#gun',(touch?'':key(weaponId===loadout.primary?'primary':'secondary')+'  /  ')+guns[weaponId].name.toUpperCase())
  writeHud('#rounds',String(ammo[weaponId]).padStart(2,'0'));writeHud('#reserve','/ '+reserve[weaponId])
@@ -1232,25 +1243,30 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   warning.style.transform='translate(-50%,-50%) rotate('+angle+'rad)'
  }
  let hint=''
- const alert=hunters.alertLevel(),supplyHint=cases.hint()
- if(ready&&!stab)hint=touch?'Tap Stake to finish':key('stake')+'   Stake  ·  Restore '+(15+(bonuses.heal||0))+' health'
- else if(ms.chant>0)hint=!ms.required.length?ms.warning:boss.ward?ms.warning+'  ·  Save your flask':ms.warning+' or interrupt with holy water'
+ const tips=pref.fullHud,alert=tips?hunters.alertLevel():0,supplyHint=cases.hint()
+ if(danger?.hp>0)hint=attacks[danger.state]?.hint||'Incoming dive  ·  Sidestep'
+ else if(ready&&!stab&&tips)hint=touch?'Tap Stake to finish':key('stake')+'   Stake  ·  Restore '+(15+(bonuses.heal||0))+' health'
+ else if(tips&&ms.chant>0)hint=!ms.required.length?ms.warning:boss.ward?ms.warning+'  ·  Save your flask':ms.warning+' or interrupt with holy water'
  else if(mission.nearCord()&&builtAs==='abbessberg')hint=touch?'Tap Turn to open the sluice':key('stake')+'   Turn the sluice wheel'
  else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':key('stake')+'   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
- else if(danger?.hp>0)hint=attacks[danger.state]?.hint||'Incoming dive  ·  Sidestep'
- else if(supplyHint)hint=supplyHint
- else if(mission.mother&&!ms.escape)hint=!boss.ward?'Ward broken  ·  Aim for the glowing heart':[
+ else if(supplyHint&&(tips||!messageTime))hint=supplyHint
+ else if(tips&&mission.mother&&!ms.escape)hint=!boss.ward?'Ward broken  ·  Aim for the glowing heart':[
   'Follow the red threads  ·  Shoot the crystals up close',
   'Stand in gold  ·  Dodge when the red circle appears',
   'Face her  ·  '+(touch||vr?'Push':key('push'))+' when the beam turns blue'
  ][ms.phase-1]
- else if(!ms.escape&&hunters.noise>=3.1)hint='Gunfire is drawing the coven'
+ else if(tips&&!ms.escape&&hunters.noise>=3.1)hint='Gunfire is drawing the coven'
  else if(!ms.escape&&!horde.near&&alert===2)hint='Searching  ·  Move quietly'
  else if(!ms.escape&&alert===1)hint='Suspicious  ·  Stay out of sight'
- else if(streak>1&&stats.time<streakUntil)hint=streak+' thralls in a row'
+ else if(tips&&streak>1&&stats.time<streakUntil)hint=streak+' thralls in a row'
  else if(reload>0)hint=weaponId===1?'Loading bolt':'Reloading'
  else if(!ammo[weaponId])hint='Empty · switch weapons'
+ else if(!tips){
+  // The current objective already guides the route. Keep the centre
+  // clear between interactions, threats and time-sensitive prompts.
+  if(ammo[weaponId]<7&&!weaponId&&!messageTime)hint=touch?'Tap Reload':key('reload')+'   Reload'
+ }
  else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?walkKeys()+'  Move    ·    '+key('primary')+' / '+key('secondary')+'  Weapons    ·    '+key('trap')+'  Trap':key('aim')+' to aim  ·  Drag to look  ·  '+walkKeys()+' to move'
  else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the '+(ms.exitName||operation.exitName).toLowerCase()
  else if(ms.count===ms.required.length&&!ms.awakened)hint=ms.guards?'Hunt the remaining guards':'Enter the '+operation.arena.toLowerCase()

@@ -72,10 +72,8 @@ body{touch-action:auto}
 .handheld .legend{gap:15px;font-size:12px;letter-spacing:0;padding:6px 0}
 .handheld .map-panel{padding:6px;min-width:0}
 .handheld .map-frame{height:clamp(315px,49dvh,446px)}
-.handheld .orders{gap:9px;min-width:0}
-.handheld .orders p,.handheld .objective{font-size:15px;line-height:1.38}
+.handheld .objective{font-size:15px;line-height:1.38}
 .handheld #map [role] circle:first-child{stroke:none}
-.handheld .orders .label{margin-top:6px;letter-spacing:.05em}
 .handheld .location{right:calc(var(--safe-r) + 18px);bottom:calc(var(--safe-b) + 16px)}
 .handheld .hero{left:calc(var(--safe-l) + 6vw);top:49%;width:clamp(180px,50vw,32dvh)}
 .handheld nav button{min-height:46px;white-space:nowrap;font-size:17px;gap:12px;padding-inline:14px;letter-spacing:.055em}
@@ -170,12 +168,6 @@ body{touch-action:auto}
 #wide:hover{background:#080807b5;border-color:var(--paper)}
 #wide svg,#fullscreen svg{width:18px;height:18px}
 .handheld #wide{display:none}
-#brief .orders{gap:clamp(5px,.78vh,11px)}
-#brief .orders .label{margin-top:6px}
-.orders .kit{font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:#ffecd0}
-.kit span{padding:0 .4em;color:#88dcff}
-.orders p{font-size:15px;line-height:1.38}
-.orders .objective{font-size:17px;line-height:1.35}
 #brief .choices button{min-height:42px}
 #prey{position:absolute;top:35%;left:50%;transform:translate(-50%,-50%);width:148px;text-align:center;font-size:15px;letter-spacing:.11em;text-transform:uppercase;color:#fff1db}
 #prey>div{background:#130d0cbd;box-shadow:0 0 4px #0009;margin-top:4px}
@@ -195,13 +187,11 @@ body{touch-action:auto}
  #brief .columns{margin-top:2vh}
  #brief h2{font-size:clamp(34px,5.3vh,45px);margin-top:5px}
  #brief .objective{font-size:15px}
- #brief .orders p{font-size:14px}
  #brief #deploy{margin-top:3px}
 }
 @media(max-width:420px),(max-height:500px){
  #brief .choices{gap:4px}
  #brief .choices button{font-size:14px;padding:0 2px;letter-spacing:.02em}
- #brief .kit{font-size:13px}
 }
 #hud.finishing :is(.health,.ammo,.mission,#notice,#tip,#prey,#reticle,#marker,#direction,#warning,#compass,#touch){opacity:0}
 #order,#waypoint,#boss,#rite{position:absolute;text-transform:uppercase;letter-spacing:.1em;color:#ffdda0;font-size:16px;text-shadow:0 1px 4px #000,0 1px 3px #000;text-align:center}
@@ -227,22 +217,11 @@ body{touch-action:auto}
  .handheld #boss{top:calc(var(--safe-t) + 57px);width:27%}
 }
 
-/* The route and its equipment can be edited independently of quick plans. */
 #brief .plan-wrap{width:min(1120px,100%)}
-#brief .columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,62px)}
-#brief .route{display:flex;flex-direction:column;gap:9px;min-width:0}
-#brief .route .label{margin-top:6px}
 #brief .map-panel{flex:1;width:100%}
 #brief .map-frame{height:auto;aspect-ratio:512/430}
-#brief .orders{min-width:0}
 #brief p{margin:0;font-size:15px;line-height:1.34}
 #brief .choices button{min-width:0;line-height:1.1}
-#brief #tuning{gap:0}
-#brief #tuning button{font-size:14px;min-height:34px;letter-spacing:.09em}
-#brief #tuning .sel{color:#afe8ff;background:#25475b75;border-color:#76c3e6b0}
-#brief #tools button{min-height:77px;flex-direction:column;gap:6px;padding:6px 2px;font-size:15px;letter-spacing:.035em}
-#tools svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
-#tools .sel svg{color:#ff8a61}
 #brief #deploy{margin-top:5px}
 #readouts,#hud[data-effect=Stim]:after{position:absolute;inset:0;pointer-events:none}
 #readouts span{position:absolute;transform:translate(-50%,-100%);padding:3px 5px;background:#100e0edb;border-bottom:1px solid #ffbc7e;color:#ffe2b5;font:14px Barlow;white-space:nowrap}
@@ -257,36 +236,18 @@ body{touch-action:auto}
 @media (max-width:900px),(max-height:770px){
  #brief .choices{gap:4px}
  #brief .choices button{font-size:14px;padding:0 2px;letter-spacing:.02em}
- #brief #tools button{font-size:14px;min-height:68px}
- #brief .orders,#brief .route{gap:6px}
  #brief p{font-size:14px}
 }
 @media (max-width:720px),(max-aspect-ratio:1/1){
- #brief .columns{display:flex;flex-direction:column;gap:16px}
  #brief .plan-wrap{max-width:530px}
- #brief #tools button{font-size:13px}
  #brief .choices button{min-height:44px}
- #brief #tuning button{min-height:40px}
 }
 #readouts .edge{border:1px solid #ffba7880;border-radius:2px}
 #readouts .edge:after{display:none}
 @media(min-width:900px) and (orientation:landscape){
  #brief .map-frame{max-height:clamp(275px,46vh,490px)}
  #brief #strategy{min-height:2.68em}
- #brief .orders{justify-content:flex-start}
  #brief #deploy{margin-top:auto}
-}
-#assignment{display:grid;grid-template-columns:repeat(2,auto);gap:9px clamp(16px,3vw,44px);margin:0 auto;text-align:left;font:16px/1.2 Barlow,sans-serif}
-#assignment span{display:flex;align-items:center;gap:9px}
-#assignment b{font:600 12px/1 Barlow,sans-serif;letter-spacing:1px;color:#ffbb76}
-#assignment span:last-child b{color:#ff6447}
-@media(max-width:850px){
- #brief header{flex-wrap:wrap}
- #assignment{width:100%;order:3;margin:16px 0 0;gap:8px;font-size:15px}
-}
-@media(max-width:450px){
- #assignment{font-size:13px;grid-template-columns:1fr 1fr}
- #assignment span{gap:5px}
 }
 
 /* Keep the title and the fourth menu action clear of the phone safe area. */
@@ -374,8 +335,6 @@ body{touch-action:auto}
 /* The stash shares the briefing palette and uses labels alongside rarity colors. */
 [data-tier="1"]{--grade:#f6f2e9}[data-tier="2"]{--grade:#8fd99b}[data-tier="3"]{--grade:#78beff}[data-tier="4"]{--grade:#cc9afe}[data-tier="5"]{--grade:#ff766a}
 b[data-tier]{color:var(--grade);font-weight:500}
-.carry{font-size:16px;letter-spacing:.06em;text-align:left;gap:8px;background:#ffffff09;border:1px solid var(--line);padding:6px 12px}
-#carried{font:13px/1.4 Arial,sans-serif;letter-spacing:0;text-transform:none;margin-left:auto;text-align:right;color:#d0c9bb}
 #payout{border-block:1px solid var(--line);padding:12px 0;line-height:1.45}
 #payout strong,#balance,#points{color:#ffc582;font-weight:500}
 @media(orientation:landscape) and (max-height:480px){
@@ -712,7 +671,6 @@ b[data-tier]{color:var(--grade);font-weight:500}
 }
 
 /* Contracts, the quartermaster and individual drops */
-.contracts{margin-top:16px}
 #buildings{display:grid;gap:8px;margin-bottom:10px}
 #buildings button{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 15px;border:1px solid var(--line);background:#121213b0}
 #buildings button[aria-pressed=true]{background:linear-gradient(110deg,#7d302673,#451b1330);border-color:#f36847;box-shadow:inset 3px 0 #ef5433}
@@ -727,10 +685,7 @@ b[data-tier]{color:var(--grade);font-weight:500}
 #hunts small{color:#e8ac72;font-size:11px;grid-column:1/-1}
 #hunts strong{font:normal clamp(18px,1.6vw,24px) Anton,sans-serif;letter-spacing:.04em}
 #hunts span{color:#dbd0be;font:13px Barlow,sans-serif;letter-spacing:.05em}
-.huntIntel{display:flex;align-items:center;gap:12px;margin-top:10px;justify-content:space-between}
-#brief .huntIntel p{font-size:14px}
 #huntPay{color:#e5b879;text-align:right;font:15px/1.25 Barlow,sans-serif;letter-spacing:.03em;min-width:37%}
-#brief .columns{margin-top:16px}
 #locker #wares{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:clamp(90px,13vw,166px)}
 #locker .sold{border:1px dashed var(--edgeLine);color:#90897e;display:grid;place-items:center;text-transform:uppercase;letter-spacing:.12em;font-size:15px}
 #locker .huntGoods{margin-top:20px;border-left:2px solid #ca95ff;padding:4px 16px;background:linear-gradient(90deg,#c594ff09,transparent)}
@@ -753,7 +708,6 @@ b[data-tier]{color:var(--grade);font-weight:500}
  #hunts small,#hunts span{font-size:10px;letter-spacing:.04em}
  #hunts strong{font-size:16px;line-height:1.2}
  #hunts{gap:5px}
- .huntIntel{display:block}
  #huntPay{display:block;font-size:14px;margin-top:4px;text-align:left}
  #locker #loadSlots b.rollValue{font-size:10px;bottom:24%;right:3px}
  #locker #wares{grid-auto-rows:95px}
@@ -816,8 +770,6 @@ b[data-tier]{color:var(--grade);font-weight:500}
  .handheld #revelation{top:calc(var(--safe-t) + 135px);left:6%;background:linear-gradient(90deg,#0e1014e6,#100d09aa 75%,transparent)}
 }
 
-#brief :is(#load,#second){display:grid;grid-template-columns:1fr 1.25fr 1.18fr 1.23fr .8fr;gap:3px}
-#brief :is(#load,#second) button{font-size:clamp(12px,1.12vw,17px);padding:0 1px;justify-content:center;letter-spacing:.02em}
 #cacheNote{color:#f0c688;font-size:14px;line-height:1.35;margin:0}
 #benchAlt:before{content:'+'}
 #benchAlt[aria-pressed=true]:before{content:'✓'}
@@ -826,9 +778,6 @@ b[data-tier]{color:var(--grade);font-weight:500}
 #locker .signature{border-left:2px solid #e6b968;padding-left:10px;color:#ffe3ad}
 img.gearArt{object-fit:contain;pointer-events:none}
 @media(max-width:420px){
- #brief :is(#load,#second){grid-template-columns:repeat(6,1fr)}
- #brief :is(#load,#second) button{grid-column:span 2}
- #brief :is(#load,#second) button:nth-child(n+4){grid-column:span 3}
  #benchEquip{min-width:0}
 }
 
@@ -867,3 +816,128 @@ img.gearArt{object-fit:contain;pointer-events:none}
 @media(max-height:410px) and (orientation:landscape){
  nav button,.handheld nav button,.handheld nav button.primary,nav button.primary{min-height:clamp(29px,12dvh,43px)}
 }
+
+/* Quick access to the secondary menus without three more rows. */
+.shortcuts{display:flex;gap:10px;margin-top:12px;padding-left:8px}
+.shortcuts button,.handheld .shortcuts button{min-height:44px;width:46px;padding:0;justify-content:center;color:#e6d6bd;border:1px solid var(--line);background:#0d0b0b65}
+.shortcuts button:hover,.shortcuts button:focus-visible{color:#fff;border-color:var(--red)}
+#manual details,#mapView details,#end details,#settings details,#training details{border-top:1px solid var(--line);margin:0}
+:is(.dialog,#locker) summary{cursor:pointer;padding:14px 0;color:#f3ddba;font:18px Barlow,sans-serif;letter-spacing:.04em}
+:is(.dialog,#locker) summary:hover{color:white}
+#manual details[open] summary{color:var(--red)}
+#manual .keys{margin:10px 0 18px}
+#locker .kitSettings{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:12px}
+.kitSettings label{display:grid;gap:5px;font:12px Barlow,sans-serif;color:var(--brass);text-transform:uppercase;letter-spacing:.1em;min-width:0}
+#locker .kitSettings select{width:100%;min-width:0;min-height:40px;padding:4px 9px;font-size:16px;letter-spacing:.04em;background:#141312;color:var(--paper);border:1px solid var(--edgeLine)}
+#locker .mannequin{grid-template-rows:auto minmax(0,1fr) auto}
+#locker .huntGoods{display:block}
+#locker #training details p,#locker .huntGoods p{font:15px/1.4 Arial,sans-serif;color:#cdc2b1;margin:0 0 12px}
+@media(max-height:600px),(max-width:680px){
+ #locker .kitSettings{padding-top:5px;gap:7px}
+ #locker .kitSettings label{font-size:10px;gap:2px}
+ #locker .kitSettings select{min-height:32px;font-size:14px}
+ .shortcuts{margin-top:6px}
+}
+@media(max-height:410px) and (orientation:landscape){
+ .shortcuts button,.handheld .shortcuts button{min-height:36px}
+}
+
+/* Keep the hunt controls in reach while the map or rewards scroll. */
+#brief{padding:0 max(4vw,var(--safe-l,0px)) 0 max(4vw,var(--safe-r,0px));overflow:hidden}
+#brief .plan-wrap{width:min(940px,100%);max-width:none;display:flex;flex-direction:column;height:min(740px,100%);padding:max(3vh,var(--safe-t,0px)) 0 max(3vh,var(--safe-b,0px))}
+#brief .plan-wrap header{padding:0;border:0;flex-wrap:nowrap;gap:10px}
+#brief header h2{margin:0;font-size:clamp(34px,5.8vh,54px)}
+#planTabs{display:flex;gap:clamp(12px,4vw,48px);border-bottom:1px solid var(--line);margin-top:14px}
+#planTabs button{position:relative;padding:0 3px;min-height:48px;color:#bdb6aa}
+#planTabs [aria-pressed=true]{color:#fff}
+#planTabs [aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--red);box-shadow:0 -3px 14px #ff452872}
+#planBody{flex:1;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:clamp(20px,4vh,40px) 3px 20px;scrollbar-color:#967263 transparent}
+.planGrid{display:grid;grid-template-columns:1.08fr 1fr;gap:clamp(20px,5vw,72px);align-items:start}
+.planGrid>div{min-width:0}
+#brief .planGrid h3,#brief .planGrid small{display:block;font:600 13px/1.3 Barlow,sans-serif;letter-spacing:.13em;text-transform:uppercase;margin:0 0 12px;color:#e8b37b}
+#brief .planGrid h3:not(:first-child),#routes,#brief #routePage small{margin-top:22px}
+#brief #buildings{margin:0}
+#brief #buildings button{display:grid;grid-template-columns:24px 1fr;text-align:left;gap:5px 10px;min-height:clamp(52px,8dvh,72px)}
+#brief #buildings small{margin:0}
+#brief #buildings span{grid-column:2;letter-spacing:.02em;text-transform:none;line-height:1.24}
+#brief #buildings button:disabled,#brief #hunts button:disabled{opacity:.68}
+#brief #hunts button{display:flex;align-items:center;flex-direction:column;justify-content:center;text-align:center;padding:6px 2px;gap:4px;min-height:clamp(52px,8dvh,72px)}
+#brief #hunts strong{font:normal clamp(15px,1.7vw,20px)/1.2 Barlow,sans-serif;letter-spacing:.04em}
+#brief #hunts span:empty,#brief #strategy:empty{display:none}
+#brief #hunts span{font-size:12px;letter-spacing:.02em}
+.huntInfo{margin:clamp(15px,3vh,32px) 0}
+#huntName{font:normal 26px Anton,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+#brief .planGrid p{font:16px/1.45 Arial,sans-serif;color:#d1ccc4;margin:8px 0}
+#reviewRoute{gap:12px;padding:0;color:#e7bd8b;border-block:1px solid var(--line);width:100%;min-height:48px;text-align:left;font-size:16px}
+#reviewRoute b{margin-left:auto;font-size:24px}
+#brief .planGrid .choices{flex-wrap:wrap;gap:6px}
+#brief .planGrid .choices button{flex:1 0 40%;padding:4px;line-height:1.14;font-size:15px}
+#brief #routePage .map-frame{height:auto;max-height:unset;width:100%}
+#brief #strategy{min-height:0;color:#cab18e}
+#brief #count{float:right;color:#9ddaf2}
+#brief .bounty{display:grid;gap:14px;padding:16px}
+#brief #bountyTarget{width:100%;max-width:none}
+#brief #cacheNote{margin-top:16px}
+#brief #vaultRecords{margin-top:24px}
+#brief #vaultRecords small{width:100%}
+.planActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--line)}
+.planActions button{border:1px solid var(--line);min-height:48px;padding-inline:18px;font-size:17px;letter-spacing:.05em}
+#brief .planActions #deploy{margin:0 0 0 auto;min-width:216px;justify-content:center;border:0}
+#brief .planActions p{width:100%;font-size:14px;color:#ffbb8a}
+@media(max-width:700px){
+ #brief .plan-wrap{height:100%}
+ #planTabs button{flex:1;justify-content:center;min-height:44px;font-size:16px}
+ #planTabs{gap:5px}
+ .planGrid{grid-template-columns:1fr;gap:20px}
+ #brief .planGrid h3{margin-bottom:8px}
+ #brief #buildings button{min-height:46px;padding:8px 12px}
+ #brief #buildings span{font-size:13px}
+ #brief #hunts strong{font-size:15px}
+ #brief #hunts button{min-height:50px}
+ #brief .planGrid p{font-size:14px}
+ .huntInfo{margin:12px 0}
+ #huntName{font-size:21px}
+ .planActions{gap:7px;padding-top:10px}
+ #brief .planActions button{flex:auto;justify-content:center;padding:0 8px;font-size:15px;min-height:44px;gap:8px}
+ #brief .planActions #deploy{min-width:0;flex-grow:2}
+ #brief .planActions #returnPlan{font-size:13px}
+ #brief .planActions:has(#returnPlan:not([hidden])) button svg{display:none}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #brief .plan-wrap{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:1fr 1fr;padding-block:max(7px,var(--safe-t,0px)) max(7px,var(--safe-b,0px))}
+ #brief header,#planBody,.planActions{grid-column:1/-1}
+ #brief header,#planTabs{grid-row:1}
+ #brief header h2{font-size:26px}
+ #planTabs{grid-column:2;gap:12px;margin:0 54px 0 -12vw;border:0}
+ #planTabs button{min-height:39px;font-size:15px}
+ #planBody{padding-block:12px}
+ .planGrid{grid-template-columns:1fr 1fr;gap:15px}
+ #brief .planGrid h3{margin-bottom:6px;font-size:11px}
+ #brief #buildings{gap:4px}
+ #brief #buildings button{min-height:38px;padding:6px;gap:3px}
+ #brief #buildings span{font-size:11px}
+ #brief #hunts strong{font-size:14px}
+ #brief .planGrid p{font-size:13px}
+ #huntName{font-size:18px}
+ .huntInfo{margin:8px 0}
+ .planActions{padding-top:6px;gap:5px}
+ #brief .planActions button,#brief .planActions #deploy{min-height:39px;font-size:15px}
+}
+
+/* Reduced HUD. The field map and detailed setting keep the full readouts. */
+#pockets{display:none}
+html:not(.detailed) #hud :is(.mission,#compass,#wide span,#traps,#gadgetStatus),
+html:not(.detailed) #refuge .refugeTitle>:is(small,strong,#nextHunt){display:none}
+html:not(.detailed):not(.handheld) #order{top:5%;max-width:48%;text-align:left}
+html:not(.detailed) #wide{width:43px;padding:0;justify-content:center}
+html:not(.detailed):not(.handheld) #pockets{display:flex;gap:15px;margin-top:10px}
+#pockets div{display:flex;gap:4px;align-items:center}
+#pockets svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.7;stroke-linejoin:round;stroke-linecap:round}
+#pockets div:nth-child(2){color:#bdeeff}
+#pockets div:last-child{color:#ffcd8d}
+#pockets kbd{font:14px Barlow,sans-serif;color:var(--paper);background:#0a0909a8;padding:1px 4px;border:1px solid #eee5}
+#pockets b{font:18px Barlow,sans-serif}
+#hud:has(#gadgetStatus[data-state=active]) #pockets div:last-child{color:#9dffe8}
+html:not(.detailed).handheld #order{top:calc(var(--safe-t) + 47px)}
+html:not(.detailed).handheld #hud:not(.finishing) #tip:not(:empty){display:block;white-space:normal;max-width:min(76vw,380px);left:50%;top:67%;bottom:auto;padding:4px 8px;font-size:13px}
+html:not(.detailed).handheld #hud:has(#rite:not([hidden])) #tip{visibility:hidden}

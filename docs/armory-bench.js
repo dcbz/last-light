@@ -20,7 +20,7 @@ export function bench(renderer,rack){
   model.scale.setScalar(1);model.position.z=.43;pivot.add(model)
   return model
  })
- let id,modified,kit,equip,drag,zoom,frame,bonuses
+ let id,modified,kit,review,drag,zoom,frame,bonuses
  function draw(){
   if(ui.hidden)return
   const aspect=canvas.clientWidth/canvas.clientHeight
@@ -36,7 +36,6 @@ export function bench(renderer,rack){
   zoom=1;schedule()
  }
  function update(){
-  const equipped=id===kit.primary&&modified===kit.modified
   const gun=guns[id],mod=mods[id],spec=modFor(id,modified)
   models.forEach((m,i)=>{m.visible=i===id})
   models[id].getObjectByName('Modification').visible=modified===true
@@ -49,8 +48,7 @@ export function bench(renderer,rack){
   $('benchMod').setAttribute('aria-pressed',String(modified===true))
   $('benchAlt').textContent=alternate[id].name
   $('benchAlt').setAttribute('aria-pressed',String(modified===2))
-  $('benchEquip').disabled=equipped
-  $('benchEquip').textContent=equipped?'Equipped':'Equip primary'
+  $('benchEquip').textContent='View in loadout'
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(id===i)))
   schedule()
  }
@@ -62,7 +60,7 @@ export function bench(renderer,rack){
  })
  $('benchMod').onclick=()=>{modified=modified!==true;update()}
  $('benchAlt').onclick=()=>{modified=modified===2?false:2;update()}
- $('benchEquip').onclick=()=>{equip(id,modified);update()}
+ $('benchEquip').onclick=()=>review(id,modified)
  $('benchReset').onclick=reset
  $('benchZoom').onclick=()=>{zoom=zoom===1?1.42:1;schedule()}
  canvas.addEventListener('pointerdown',e=>{
@@ -78,7 +76,7 @@ export function bench(renderer,rack){
  })
  canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===drag?.id)drag=null})
  return {
-  open(load,bonus,apply){bonuses=bonus;kit=load;equip=apply;ui.hidden=false;select(kit.primary)},
+  open(load,bonus,apply){bonuses=bonus;kit=load;review=apply;ui.hidden=false;select(kit.primary)},
   close(){ui.hidden=true;drag=null;cancelAnimationFrame(frame)},
   resize:schedule
  }
