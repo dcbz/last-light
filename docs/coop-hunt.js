@@ -1,15 +1,8 @@
 import {floorY} from './layout.js'
 import {hunterModel} from './hunter-model.js'
-// Co-op increment 3: the shared hunt. The host tab alone steps the world;
-// the guest tab enters the host's hunt through onStart with the host's
-// contract, sends only inputs, and renders from the host's snapshots. On
-// the host, the guest's hunter is simulated here — kinematics against the
-// live collider boxes and aimed shots that drop thralls — and every other
-// seat-2 effect on the hunt screen lives in this module. The game seam is
-// one `if(hunt)hunt.pump(dt)` line plus a guarded world API in game.js;
-// with no session joined, hook() returns undefined and the shipped solo
-// frame is byte-identical.
-const RATE=1/15,SPEED=3.4,FIRE_CD=.55,REACH=22,CONE=.94
+// The host resolves combat and movement. Guests predict local movement,
+// send actions on their next frame and reconcile against acknowledged input.
+const RATE=1/20,INPUT=1/30,SPEED=3.4,FIRE_CD=.55,REACH=22,CONE=.94
 // Seat two dropping off the wire: the chair is HELD this many seconds of
 // game time for a rejoin, then the seat is expelled from the hunt.
 const HOLD=20
@@ -41,13 +34,15 @@ export function huntDriver(){
   // main.js: a guest consumes the host's contract instead of rolling one
   takeContract(){const c=contract;contract=null;return c},
   // main.js: the hunt option for createGame; undefined keeps solo exact
-  hook(){bound={prepare:scene=>{hunterModel(scene).visible=false},pump:dt=>this.frame(dt),world:null,pressure:1.25,replica:this.active()&&!link.host()};if(host)this.wire();return this.active()?bound:undefined},
+  hook(){bound={events:[],dx:0,dz:0,prepare:(scene,arsenal)=>{hunterModel(scene,false,arsenal).visible=false},pump:dt=>this.frame(dt),world:null,pressure:1.25,replica:this.active()&&!link.host()};if(host)this.wire();return this.active()?bound:undefined},
   input(seat,i){
    if(!host||seat!==2||host.s2.down||host.s2.lost)return
    // Multiple messages can arrive between frames. Keep unconsumed edges.
    if(i.fire&&Array.isArray(i.shots)){
     for(const [j,rays] of i.shots.entries())if(Array.isArray(rays)&&host.shots.length<4)host.shots.push([rays,i.weapons?.[j]])
    }
+   if(Array.isArray(i.events))for(const event of i.events)if(host.events.length<24)host.events.push(event)
+   host.age=0
    host.rx={...i,push:i.push||host.rx?.push,fire:i.fire&&!i.shots?.length||host.rx?.fire,use:i.use||host.rx?.use,stake:i.stake||host.rx?.stake}
   },
   // the session start handshake (both tabs see it)
@@ -59,12 +54,15 @@ export function huntDriver(){
     // The host has just spawned at a valid entry on the selected ground.
     const [x,,z,yaw]=bound?.world?.hero()??[0,0,0,0]
     host={rx:null,s2:{x,z,yaw,hp:100,down:false,rev:0,lost:0,seatMsg:0,expelled:0},
-    cd:0,shots:[],cred:{kills:0,thralls:0,heads:0,sun:0}};this.wire()}
+    cd:0,shots:[],events:[],cred:{kills:0,thralls:0,heads:0,sun:0}};this.wire()}
    else if(deployHook){contract=c;deployHook(false)}
   },
   end(retreat=false){
    if(retreat&&host&&this.active())link.session().broadcast({aborted:true},bound.t??0)
-   if(bound){bound.ally=bound.hit=bound.partner=bound.cred=undefined}
+   if(bound){
+    bound.events.length=0;bound.dx=bound.dz=bound.t=0
+    bound.shots=bound.weapons=bound.push=bound.stake=undefined
+    bound.heal=bound.credit=bound.ally=bound.hit=bound.partner=bound.cred=undefined}
    host=null;guest=null
    if(figure)figure.visible=false,figure=null
    if(ally)ally.visible=false,ally=null},
@@ -73,9 +71,11 @@ export function huntDriver(){
   // seat that dropped off the wire reads as present but inert (hp 0, down)
   // so rites and aggro ignore the frozen body during the hold window.
   wire(){if(!bound||!host)return
+   bound.credit=host.cred
+   bound.heal=n=>{if(!host.s2.down)host.s2.hp=Math.min(100,host.s2.hp+n)}
    bound.ally=()=>({yaw:host.s2.yaw,x:host.s2.x,z:host.s2.z,y:floorY(host.s2.x,host.s2.z)+1.4,
     hp:(host.s2.down||host.s2.lost)?0:host.s2.hp,down:host.s2.down||!!host.s2.lost})
-   bound.hit=n=>{const s=host.s2;if(s.down||s.lost||s.grace>0)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){host.rx=null;host.shots.length=0;s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
+   bound.hit=n=>{const s=host.s2;if(s.down||s.lost||s.grace>0)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){host.rx=null;host.shots.length=host.events.length=0;s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
    // The pressure valve in words, per the coordinator's ruling: a downed
    // partner reads as a clock. Both states count — the wait to reach them
    // and the second and a half of hands on the stake — so the line is
@@ -94,7 +94,7 @@ export function huntDriver(){
     if(link.host()){
      if(!host)return
      const s=host.s2
-     if(!s.lost){bound.world.guestPush?.(null);host.rx=null;host.shots.length=0;s.rev=0;s.lost=dt||Number.EPSILON;const h=bound.world
+     if(!s.lost){bound.world.guestPush?.(null);host.rx=null;host.shots.length=host.events.length=0;s.rev=0;s.lost=dt||Number.EPSILON;const h=bound.world
       if(h&&h.toast)h.toast('SEAT LOST  ·  holding the chair',2.2)}
      else s.lost+=dt
      s.seatMsg=1
@@ -120,13 +120,19 @@ export function huntDriver(){
     if(!figure)figure=hunterModel(w.scene)
     // Let the rescued hunter clear the pack before another swipe lands.
     s.grace=Math.max(0,(s.grace||0)-dt)
-    const mv=s.down?[0,0]:(host.rx?.mv||[0,0])
-    if(host.rx?.aim!=null)s.yaw=host.rx.aim
+    host.age=(host.age||0)+dt
+    const mv=s.down||host.age>.4?[0,0]:(host.rx?.mv||[0,0])
+    if(host.rx?.aim!=null){
+     s.yaw=host.rx.aim
+     const turn=s.yaw-(host.heading??s.yaw)
+     host.heading=(host.heading??s.yaw)+Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*35))
+    }
     const ax=-Math.sin(s.yaw),az=-Math.cos(s.yaw)
     if(mv[0]||mv[1]){
      // Camera-local input, with -Z forward as in movement.js. Share the
      // hero collision path, including pillars, map limits and route changes.
-     const step=SPEED*dt/Math.max(1,Math.hypot(...mv))
+     const pace=host.rx?.pace
+     const step=(Number.isFinite(pace)?Math.min(12.3,Math.max(0,pace)):SPEED)*dt/Math.max(Number.isFinite(pace)?.001:1,Math.hypot(...mv))
      w.moveBy(s,(-mv[0]*az-mv[1]*ax)*step,(-mv[1]*az+mv[0]*ax)*step,.34)
     }
     if(s.down){
@@ -139,7 +145,9 @@ export function huntDriver(){
     const viewer=w.hero()
     const distance=Math.hypot(viewer[0]-s.x,viewer[2]-s.z)
     figure.visible=distance>.48
-    figure.position.set(s.x,floorY(s.x,s.z),s.z);figure.userData.pose(dt,s.yaw+Math.PI,s.down,distance)
+    figure.position.set(s.x,floorY(s.x,s.z),s.z);figure.userData.pose(dt,(host.heading??s.yaw)+Math.PI,s.down,distance,host.rx?.pose)
+    for(const event of host.events.splice(0))w.remote?.(figure,event,s)
+    if(host.rx?.push)figure.userData.gear?.act('push')
     if(w.guestPush){
      host.cred.thralls+=w.guestPush(s,dt,!s.down&&host.rx?.push)
      if(host.rx)host.rx.push=false
@@ -148,7 +156,7 @@ export function huntDriver(){
     let missed=false
     if(host.shots.length&&host.cd<=0){
      const before=w.stats().thralls
-     const {landed,head}=w.guestShot(s,...host.shots.shift())
+     const {landed,head}=w.guestShot(s,...host.shots.shift(),figure)
      host.cred.thralls+=w.stats().thralls-before
      w.stats().thralls=before
      if(head)host.cred.heads++
@@ -178,7 +186,7 @@ export function huntDriver(){
     }
     if(host.rx)host.rx.fire=false
     if(host.rx?.stake){
-     const e=w.scouts?.find(e=>e.id===host.rx.stake)
+     const e=w.enemies?.find(e=>e.id===host.rx.stake-1)
      host.rx.stake=0
      if(e&&w.finishScout(e,s)){
       host.cred.kills++
@@ -186,35 +194,63 @@ export function huntDriver(){
      }
     }
     if(host.rx?.use){host.rx.use=false;if(w.riteAct)w.riteAct()}
-    if(t-(host.sent??-9)>=RATE){
+    if(b.events.length||t-(host.sent??-9)>=RATE-1e-6){
      host.sent=t
      const snap=w.snapshot()
-     link.session().broadcast({h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
+     link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
-      rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5]]),scouts:snap.scouts,alarm:snap.alarm,
+      rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5],r[6]??0]),scouts:snap.scouts,alarm:snap.alarm,
       casts:snap.casts,den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
       stats:snap.stats,drops:snap.drops,ms:snap.ms,cred:host.cred,result:snap.result},t)
     }
    }else{
-    if(!guest)guest={seen:new Set(),last:-9}
-    if(!guest.snap)return
-    w.replica(guest.snap)
-    // Position is authoritative, but the local camera owns aim. Echoing the
-    // last host yaw here would erase every mouse turn before input is sent.
-    w.setHero(guest.snap.s2[0],guest.snap.s2[1])
-    w.setHp(guest.snap.s2[3]??100)
+    if(!guest?.snap)return
+    const snap=guest.snap,[x,z,,hp=100]=snap.s2
+    const [px,,pz]=w.hero()
+    // Reconcile against the input the host actually consumed. Retain
+    // movement since that sample instead of erasing it on every render.
+    if(guest.fresh){
+     const at=guest.history?.get(snap.ack)
+     const dx=x+(at?b.dx-at[0]:0)-px,dz=z+(at?b.dz-at[1]:0)-pz
+     if(!guest.ready||Math.hypot(dx,dz)>1.65||!hp){
+      w.setHero(x,z)
+      guest.error=null
+     }else guest.error={x:dx,z:dz}
+     w.replica(snap)
+     guest.fresh=false;guest.ready=true
+    }
+    if(!hp)w.setHero(x,z)
+    else if(guest.error&&w.moveBy){
+     const k=1-Math.exp(-dt*13),p={x:px,z:pz},e=guest.error
+     w.moveBy(p,e.x*k,e.z*k,.34)
+     e.x*=1-k;e.z*=1-k
+     w.setHero(p.x,p.z)
+    }
+    w.setHp(hp)
     if(!ally)ally=hunterModel(w.scene)
-    const distance=Math.hypot(guest.snap.h[0]-guest.snap.s2[0],guest.snap.h[2]-guest.snap.s2[1])
+    const [hx,,hz,heading]=snap.h
+    // Critically damp packet steps with a short, frame-rate independent
+    // follow. Warp only on spawn or a genuine discontinuity.
+    const pos=ally.position
+    const warp=guest.heading==null||Math.hypot(pos.x-hx,pos.z-hz)>2.5
+    const k=warp?1:1-Math.exp(-dt*24)
+    pos.x+=(hx-pos.x)*k;pos.z+=(hz-pos.z)*k
+    pos.y=floorY(pos.x,pos.z)
+    const turn=heading-(guest.heading??heading)
+    guest.heading=warp?heading:guest.heading+Math.atan2(Math.sin(turn),Math.cos(turn))*k
+    const distance=Math.hypot(pos.x-px,pos.z-pz)
     ally.visible=distance>.48
-    ally.position.set(guest.snap.h[0],floorY(guest.snap.h[0],guest.snap.h[2]),guest.snap.h[2]);ally.userData.pose(dt,guest.snap.h[3]+Math.PI,false,distance)
-    // Thin client: the guest's own fire/move leave the tab as inputs and
-    // nothing else; the authoritative positions snap back on each tick.
-    if(t-guest.last>=RATE){
-     guest.last=t
+    ally.userData.pose(dt,guest.heading+Math.PI,false,distance,snap.pose)
+    for(const event of guest.events.splice(0))w.remote?.(ally,event)
+    const mv=w.move(),aim=w.hero()[3],pose=w.pose?.()
+    const change=mv[0]!==guest.mx||mv[1]!==guest.mz||pose?.[0]!==guest.weapon
+    if(change||b.shots?.length||b.events.length||b.push||b.stake||t-guest.last>=INPUT-1e-6){
+     guest.last=t;guest.mx=mv[0];guest.mz=mv[1];guest.weapon=pose?.[0]
      const st=w.stats(),fire=(st.shots??0)>(guest.ls??0);guest.ls=st.shots??0
-     // Rite acts latch locally (stake near a cord, replica-guarded) and ride
-     // the input frame to the authority; nothing about a rite resolves here.
-     link.session().input({mv:w.move(),aim:w.hero()[3],fire,shots:b.shots?.splice(0),weapons:b.weapons?.splice(0),push:b.push,stake:b.stake,use:!!(w.useAct&&w.useAct())},t)
+     const id=++guest.id
+     guest.history.set(id,[b.dx,b.dz]);guest.history.delete(id-120)
+     link.session().input({mv,aim,pose,id,pace:b.pace,events:b.events.splice(0),
+      fire,shots:b.shots?.splice(0),weapons:b.weapons?.splice(0),push:b.push,stake:b.stake,use:!!w.useAct?.()},t)
      b.push=false;b.stake=0
     }
    }
@@ -223,7 +259,10 @@ export function huntDriver(){
   onSnapshot(world){
    if(!world||!link||link.host())return
    if(world.aborted){abortHook?.();return}
-   guest??={last:-9};guest.snap=world
+   guest??={last:-9,id:0,history:new Map(),events:[]}
+   // Several packets can arrive between two animation frames.
+   if(world.events)for(const event of world.events)if(guest.events.length<64)guest.events.push(event)
+   if(!world.effectsOnly){guest.snap=world;guest.fresh=true}
   },
   get debug(){return{host,guest,figure,ally,bound}}
  }

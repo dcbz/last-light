@@ -2,7 +2,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v1-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v2-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -12,6 +12,31 @@ function generate(){
 }
 const numbers=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite)
 const rows=(a,test)=>Array.isArray(a)&&a.length<=512&&a.every(test)
+const gun=id=>Number.isInteger(id)&&id>=0&&id<=4
+const bit=n=>n===0||n===1
+const unit=n=>n>=0&&n<=1
+const direction=r=>numbers(r,3)&&Math.abs(Math.hypot(...r)-1)<.02
+const stance=a=>a==null||numbers(a,5)&&gun(a[0])&&Math.abs(a[1])<=1.6&&unit(a[2])&&unit(a[3])&&bit(a[4])
+const trap=r=>numbers(r,4)&&Number.isInteger(r[0])&&r[0]>=0&&r[0]<6&&bit(r[3])
+function actions(list,host){
+ if(list==null)return true
+ return Array.isArray(list)&&list.length<=24&&list.every(e=>{
+  if(!Array.isArray(e))return false
+  const [kind,...args]=e
+  switch(kind){
+   case 'trap':return numbers(args,3)&&bit(args[0])
+   case 'tool':return [0,1,2,3].includes(args[0])&&direction(args.slice(1))
+   case 'water':return direction(args)
+   case 'stake':return !args.length
+   case 'reload':return args.length===1&&gun(args[0])
+   case 'refund':case 'push':return !host&&!args.length
+   case 'trigger':return !host&&numbers(args,4)&&bit(args[0])
+   case 'shot':return !host&&gun(args[0])&&typeof args[1]==='boolean'&&Array.isArray(args[2])&&
+    args[2].length<=5&&args[2].every(p=>numbers(p,4)&&[0,1,4,5].includes(p[3]))
+   default:return false
+  }
+ })
+}
 function validLaunch(launch){
  const {contract:c,sealed:s,launchId}=launch||{}
  return Number.isFinite(launchId)&&Number.isInteger(c?.seed)&&Number.isInteger(c.level)&&!!hunts[c.level]&&
@@ -21,7 +46,10 @@ function validLaunch(launch){
   s.required.every(r=>typeof r==='string'&&Object.hasOwn(rites,r))
 }
 function validWorld(w){
- return w?.aborted===true||numbers(w?.h,4)&&numbers(w.s2,4)&&rows(w.rows,r=>numbers(r,6))&&
+ return w?.aborted===true||numbers(w?.h,4)&&numbers(w.s2,4)&&stance(w.pose)&&actions(w.events,false)&&
+  (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&
+  (!w.holes||rows(w.holes,Number.isInteger))&&
+  (!w.traps||rows(w.traps,trap)&&w.traps.length<=6)&&rows(w.rows,r=>numbers(r,7))&&
   rows(w.scouts,r=>r===null||numbers(r,4))&&rows(w.drops,r=>numbers(r,3))&&
   rows(w.casts,r=>Array.isArray(r)&&r.length===10&&['sweep','funnel','rupture'].includes(r[1]))&&
   (!w.den||Array.isArray(w.den)&&rows(w.den[8],r=>numbers(r,2)))&&numbers(w.boss,2)&&
@@ -42,7 +70,12 @@ export function decodePacket(data,host){
   case 'hello':if(host)return m;break
   case 'admit':if(!host)return m;break
   case 'input':
-   if(host&&numbers(m.i?.mv,2)&&Number.isFinite(m.i.aim)&&(!m.i.shots||Array.isArray(m.i.shots)&&m.i.shots.length<=16))return m
+   if(host&&numbers(m.i?.mv,2)&&Number.isFinite(m.i.aim)&&stance(m.i.pose)&&actions(m.i.events,true)&&
+    (m.i.id==null||Number.isSafeInteger(m.i.id))&&
+    (m.i.stake==null||Number.isInteger(m.i.stake)&&m.i.stake>=0&&m.i.stake<=10)&&
+    (m.i.pace==null||Number.isFinite(m.i.pace)&&m.i.pace>=0)&&
+    (!m.i.weapons||rows(m.i.weapons,r=>Array.isArray(r)&&gun(r[0])&&[true,false,2].includes(r[1]))&&m.i.weapons.length<=16)&&
+    (!m.i.shots||rows(m.i.shots,r=>rows(r,direction)&&r.length<=10)&&m.i.shots.length<=16))return m
    break
   case 'start':
    if(!host&&validLaunch(m.contract)&&Array.isArray(m.roster)&&m.roster.length===2&&
@@ -53,6 +86,9 @@ export function decodePacket(data,host){
     m.contract={contract:{seed,level,building,entry,sites},sealed:{lord,required},launchId}
     return m
    }
+   break
+  case 'effects':
+   if(!host&&Array.isArray(m.events)&&actions(m.events,false))return {...m,type:'snapshot',world:{effectsOnly:true,events:m.events}}
    break
   case 'snapshot':
    if(!host&&validWorld(m.world)){delete m.roster;return m}
@@ -93,8 +129,15 @@ export function openRoom({join,onCode,onConnect,onClose}){
    onmessage:null,close:()=>close(),
    postMessage(m){
     if(!c.open||closed)return
-    // During congestion send the next fresh frame instead of queuing stale poses.
-    if(m.type==='snapshot'&&!m.world.result&&!m.world.aborted&&c.dataChannel.bufferedAmount>32768)return
+    // Keep at most a few world frames in flight. During congestion,
+    // preserve discrete actions without appending another full horde.
+    if(m.type==='snapshot'){
+     delete m.roster
+     if(!m.world.result&&!m.world.aborted&&c.dataChannel.bufferedAmount>8192){
+      if(m.world.events?.length)c.send(JSON.stringify({type:'effects',from:m.from,id:m.id,to:m.to,events:m.world.events}))
+      return
+     }
+    }
     c.send(JSON.stringify(m))
    }
   }

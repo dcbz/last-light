@@ -50,7 +50,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
  }
  function reset(e){
-  e.cast=null;e.specialWait=.55+.12*(e.id%4)
+  e.network=null;e.attackPose=0;e.cast=null;e.specialWait=.55+.12*(e.id%4)
   e.speech=e.hush=e.rethink=0;e.ignoreLure=0;e.investigate=false;e.settle=0;e.connected=false;e.lastBeam=null;e.glareSide=-1;e.glance=0
   e.fear=e.fearDelay=e.awayX=e.awayZ=e.drive=0
   e.rising=0;e.landed=false;e.reachLimit=1.25;e.resetMotion()
@@ -834,6 +834,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   const focus=tracking?hero:e.memory
   const look=Math.asin(clamp(forward.subVectors(focus,p).addScaledVector(e.normal,-(1.78-.56*e.crouch)).normalize().dot(e.normal),-.8,.8))
   e.reachLimit=clamp(flat(p,hero)-.48,.34,1.25)
+  e.attackPose=attack
   e.pose(e.anim,e.pace,attack,Math.min(1,e.stun*5),e.crouch,e.air,warned,e.state==='idle'?e.scanPitch:e.state==='dive'||e.state==='search'?0:look*.73,dt)
   if(e.footfall&&d<8&&!e.fear){
    if(e.state==='rush'&&sight)sound(e.footfall<0?'strideL':'strideR',e)
@@ -860,5 +861,49 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.active=true;e.memory.copy(where);search(e)
   e.clock=e.duration=12
  }
- return {reset,track,step,mirrorAttacks,relocate,visible,down,swarmCenter,reform,hear,update,alertLevel,rebuild,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
+ // Send animation controls rather than bone matrices. The guest runs
+ // the same pose solver without starting a second AI or resolving hits.
+ function sample(e){
+  if(e.hp<=0||e.sealed)return null
+  const row=[...e.g.position.toArray(),...e.g.quaternion.toArray(),e.hp,
+   e.state==='down'?e.down:0,e.pace,e.attackPose,e.crouch,e.air,e.stun,+!!e.ward,e.wet]
+  if(e.state==='swarm')row.push(...e.source.toArray(),...e.sink.toArray(),...e.bend.toArray(),e.arc,1-e.clock/e.duration)
+  return row.map(v=>Math.round(v*100)/100)
+ }
+ function receive(e,row){
+  const n=e.network??={p:new V(),q:new T.Quaternion()}
+  n.p.fromArray(row);n.q.fromArray(row,3).normalize()
+  const [hp,fallen,pace,attack,low,air,stun,ward,wet]=row.slice(7)
+  if(e.hp<=0||e.g.position.distanceToSquared(n.p)>6.25)e.g.position.copy(n.p)
+  e.death=0;e.ward=!!ward;e.wet=wet;e.g.visible=true
+  if(fallen){
+   if(e.state!=='down')down(e,fallen)
+   e.down=fallen
+  }else{
+   if(e.state==='down'||e.state==='swarm')change(e,'idle')
+   e.pace=pace;e.attackPose=attack;e.crouch=low;e.air=air;e.stun=stun
+   if(row.length>16){
+    e.source=new V().fromArray(row,16);e.sink=new V().fromArray(row,19)
+    e.bend=new V().fromArray(row,22);e.arc=row[25]
+    change(e,'swarm',1);e.clock=1-row[26]
+   }else {e.flock.cloud.visible=false;e.g.scale.setScalar(1)}
+  }
+  e.hp=hp
+ }
+ function playback(e,dt,t){
+  const n=e.network,k=1-Math.exp(-dt*28)
+  if(e.state==='down'){recover(e,dt);return}
+  e.g.position.lerp(n.p,k);e.g.quaternion.slerp(n.q,k)
+  if(e.state==='swarm'){
+   const u=1-e.clock,scale=Math.max(0,1-Math.min(u,1-u)*5)
+   e.g.visible=scale>.02;e.g.scale.setScalar(scale)
+   e.flock.fly(t,u,e.source,e.sink,e.arc,e.bend)
+   return
+  }
+  if(casting(e)&&e.cast.elapsed<e.cast.wind)warning(e)
+  e.anim+=dt*(2.2+e.pace*8.8+e.air*2)
+  e.pose(e.anim,e.pace,e.attackPose,Math.min(1,e.stun*5),e.crouch,e.air,0,0,dt)
+  if(e.footfall&&flat(e.g.position,hero)<8)sound(e.footfall<0?'strideL':'strideR',e)
+ }
+ return {reset,track,step,sample,receive,playback,mirrorAttacks,relocate,visible,down,swarmCenter,reform,hear,update,alertLevel,rebuild,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
 }

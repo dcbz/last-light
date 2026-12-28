@@ -113,7 +113,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(applied,1,'input from a dropped seat was still applied')
  // Snapshot codec budget (design note open question 1): the JSON envelope
  // for a full hunt — both hunters, the lord, 64 thralls, effects — must ride
- // BroadcastChannel at 15 Hz well under one kilobyte per frame per actor.
+ // BroadcastChannel at 20 Hz well under one kilobyte per frame per actor.
  {
   const world={t:0,hunt:{seed:9,level:1},heroes:[{p:[1,2,3],y:0.4},{p:[4,5,6],y:1.2}],
    lord:{p:[7,8,9],hp:0.61,state:2},
@@ -121,7 +121,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
    actors:Array.from({length:16},(_,i)=>({p:[i,i,i],k:i%3})),
    events:[{s:'bell',p:[1,2,3]}]}
   const bytes=JSON.stringify(world).length
-  console.log('snapshot envelope: '+bytes+' bytes · '+(bytes*8*15/1000).toFixed(0)+' kbit/s at 15 Hz')
+  console.log('snapshot envelope: '+bytes+' bytes · '+(bytes*8*20/1000).toFixed(0)+' kbit/s at 20 Hz')
   assert(bytes<4096,'the JSON codec must stay inside the 4 KB frame budget: '+bytes)
  }
  console.log('Co-op increment 1 proven: two-seat roster, host-only deploy, seed×1000+seat loot, third tab turned away, silent seat dropped')
@@ -444,6 +444,37 @@ function flush(){ // drain reply waves too: an admit is a second hop
  console.log('Per-seat credit proven: guest kills land on the seat account and never the host tally, a host beside an idle partner scores as solo, an idle guest banks no kill-class income while a working one banks its drops, and old wires still decode')
 }
 
+{
+ // Stale acknowledgements must preserve pending local travel. Render
+ // intermediate poses even when two actions and a newer state arrive together.
+ const {huntDriver}=await import('./docs/coop-hunt.js')
+ const G=huntDriver(),inputs=[],seen=[]
+ G.linkTo({active:()=>true,host:()=>false,session:()=>({input:i=>inputs.push(i)})})
+ const b=G.hook(),pos={x:0,z:0}
+ b.world={scene:new Scene(),hero:()=>[pos.x,1.65,pos.z,0],move:()=>[1,0],stats:()=>({}),
+  setHero(x,z){Object.assign(pos,{x,z})},setHp(){},replica(){},
+  moveBy(p,x,z){p.x+=x;p.z+=z},remote:(actor,[name])=>seen.push(name)}
+ const snap={h:[3,1.65,0,3.13],s2:[0,0,0,100]}
+ G.onSnapshot(snap);G.frame(1/60)
+ pos.x=b.dx=.23
+ G.onSnapshot({...snap,ack:inputs[0].id,h:[3.1,1.65,0,-3.13],events:[['shot']]})
+ G.onSnapshot({effectsOnly:true,events:[['trap']]})
+ G.onSnapshot({...snap,ack:inputs[0].id,h:[3.3,1.65,0,-3.1]})
+ G.frame(1/60)
+ const first=G.debug.ally.position.x
+ assert(first>3&&first<3.3)
+ assert(Math.abs(G.debug.ally.rotation.y-2*Math.PI)<.1,'partner spun through the yaw seam')
+ assert.equal(pos.x,.23,'late acknowledgement rewound the camera')
+ G.frame(1/60)
+ assert(G.debug.ally.position.x>first&&G.debug.ally.position.x<3.3)
+ assert.deepEqual(seen,['shot','trap'])
+ assert.equal(inputs.length,2)
+ G.onSnapshot({...snap,h:[24,1.65,0,0],s2:[10,5,0,100]});G.frame(1/60)
+ assert.deepEqual(pos,{x:10,z:5})
+ assert.equal(G.debug.ally.position.x,24)
+ console.log('Prediction, smooth packet gaps, turn wrapping and ordered action playback passed')
+}
+
 // The online transport must survive real serialization, reject packets for
 // the wrong role, and keep the room live across a blocking shader upload.
 {
@@ -456,6 +487,14 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(wire({type:'start'}),undefined)
  assert.equal(wire({type:'input',i:{mv:[1,2,3],aim:1}}),undefined)
  assert.equal(wire({type:'input',i:{mv:[1,0],aim:1}}).i.mv[0],1)
+ const i={mv:[1,0],aim:0,id:7,pose:[2,.4,.5,0,0],events:[['water',0,0,-1],['trap',1,2,3]],shots:[[[0,0,-1]]]}
+ assert.deepEqual(wire({type:'input',i}).i,i)
+ assert(!wire({type:'input',i:{...i,shots:[[[0,0,0]]]}}))
+ assert(!wire({type:'input',i:{...i,events:[['trigger',1,0,0,0]]}}))
+ assert(!wire({type:'input',i:{...i,pose:[77,0,0,0,0]}}))
+ const effects=[['shot',3,false,[[1,2,3,1]]],['trigger',1,0,0,0]]
+ assert.deepEqual(wire({type:'effects',from:1,events:effects},false).world.events,effects)
+ assert(!wire({type:'effects',events:effects}))
  assert.equal(wire({type:'snapshot',from:1,world:{rows:[]}},false),undefined)
  const contract={contract:{seed:33,building:'vesper',entry:0,sites:[1,2],level:0},
   sealed:{required:['tower','vault','quarry','forge'],lord:0},launchId:91}

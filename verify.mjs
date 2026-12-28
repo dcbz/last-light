@@ -3028,7 +3028,19 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   const {huntDriver}=await import('./docs/coop-hunt.js')
   const {createGame:CG}=await import('./docs/test-module.mjs')
   let cqueue=[];const cboxes={}
-  const cw=n=>n.map(k=>{const ch={postMessage:m=>cqueue.push([k,m]),onmessage:null};cboxes[k]=ch;return ch})
+  const {decodePacket}=await import('./docs/rtc.js')
+  const cw=n=>n.map(k=>{
+   const ch={postMessage:m=>{
+    if(m.type==='snapshot'||m.type==='input'){
+     const decoded=decodePacket(JSON.stringify(m),k==='b')
+     assert(decoded,'Online transport rejected '+JSON.stringify(m))
+     m=decoded
+    }
+    cqueue.push([k,m])
+   },onmessage:null}
+   cboxes[k]=ch
+   return ch
+  })
   const cf=()=>{let guard=0;while(cqueue.length&&guard++<80)for(const[f,m]of cqueue.splice(0))for(const k of Object.keys(cboxes))
    if(k!==f&&cboxes[k].onmessage)cboxes[k].onmessage?.({data:{...m,from:m.from??f}})}
   const [chA,chB]=cw(['a','b'])
@@ -3165,6 +3177,59 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   HB.debug.bound.world.replica(snapshot)
   assert(gb.monsters[8]?.hp>0&&gb.monsters[8].hp===ga.monsters[8].hp)
   assert(gb.monsters[8].g.position.distanceTo(ga.monsters[8].g.position)<.001)
+  // Exercise real fire, deployment and trigger code in both game instances.
+  ga.horde.reset();ga.horde.ambient=false
+  for(const e of ga.monsters.slice(0,7)){e.g.position.set(-4,0,-4);e.stun=2}
+  ga.hero.set(-1.5,1.65,13);seat2.x=1.5;seat2.z=13
+  for(let i=0;i<4;i++)cycle(4)
+  const received=[[],[]]
+  for(const [i,actor] of [HA.debug.figure,HB.debug.ally].entries()){
+   const gear=actor.userData.gear,perform=gear.act
+   gear.act=(...args)=>{received[i].push(args[0]);perform(...args)}
+   assert(actor.getObjectByName('Partner weapon'))
+  }
+  for(const game of [ga,gb]){
+   game.aim(game.hero.x,2,8)
+   game.deploy();game.fire();game.cast()
+  }
+  for(let i=0;i<5;i++)cycle(4)
+  for(const list of received)for(const type of ['shot','water','trap']){
+   assert.equal(list.filter(k=>k===type).length,1,'missing or repeated '+type+' '+JSON.stringify(received))
+  }
+  for(const game of [ga,gb]){
+   assert.equal(game.traps.filter(t=>t.active).length,2)
+   assert.equal(game.params().trapCount,2)
+  }
+  const mine=ga.traps.find(t=>t.active&&t.guest)
+  const startCredit=HA.debug.host.cred.thralls
+  const caught=ga.horde.spawn(mine.g.position.x,mine.g.position.z)
+  caught.age=1;caught.stun=1
+  for(let i=0;i<4;i++)cycle(4)
+  assert(!caught.live&&!mine.active)
+  assert.equal(HA.debug.host.cred.thralls,startCredit+1)
+  assert(!gb.traps.some(t=>t.active&&t.guest))
+  assert(gb.scene.children.some(m=>m.visible&&m.userData.skill==='mine'))
+  console.log('Two-way gunfire, water, trap placement, mine detonation and guest kill credit passed')
+  // Guard zero is a valid target even though the input uses zero for no stake.
+  const guard=ga.monsters[0],mirror=gb.monsters[0]
+  guard.g.position.set(seat2.x,0,seat2.z-1.65)
+  guard.hp=1;guard.stun=2;guard.ward=false
+  const zone=guard.zones.find(z=>z.zone==='head')||guard.zones[0]
+  shootAt(zone.bone.localToWorld(zone.center.clone()))
+  for(let i=0;i<8;i++)cycle(4)
+  assert.equal(guard.state,'down')
+  assert.equal(mirror.state,'down')
+  const kills=HA.debug.host.cred.kills
+  gb.aim(guard.g.position.x,.7,guard.g.position.z);gb.stake()
+  for(let i=0;i<8;i++)cycle(4)
+  assert.equal(guard.hp,0)
+  assert.equal(mirror.hp,0)
+  assert.equal(HA.debug.host.cred.kills,kills+1)
+  for(let i=0;i<18;i++)cycle(4) // let the stake animation release the hands
+  ga.useGear();gb.useGear()
+  for(let i=0;i<3;i++)cycle(4)
+  for(const list of received)assert.equal(list.filter(k=>k==='tool').length,1)
+  console.log('Guest shot, shared vampire knockdown, guest stake and two-way gadgets passed')
   const wire=HB.debug.bound.world
   const ms=[0,0,1,...contract.required.map(()=>1)]
   wire.replica({...snapshot,ms,boss:[100,200]})

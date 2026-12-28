@@ -3,6 +3,7 @@
 import * as T from './three.js'
 import {group,mesh,pool,compact,V,PI} from './scene.js'
 import {RoundedBoxGeometry} from './rounded.js'
+import {partnerRig} from './partner.js'
 import {materials} from './hunter-surfaces.js'
 import {denLight} from './den-light.js'
 import {handheld} from './touch.js'
@@ -547,7 +548,7 @@ function arm(p,m,s){
  }
  band(p,m,s*187,390,0,64,62,21,10*s,4*s)
 }
-function gauntlet(p,m,s){
+function gauntlet(p,m,s,armed){
  const x=s*248
  form(p,m.coat,[[445,s*198,0,34,35],[464,s*204,4,53,52],[480,s*207,5,56,55],[518,s*217,9,54,53],[553,s*225,17,47,49],
  [607,s*238,28,41,42],[637,s*242,32,43,44],[668,x,37,36,35]],1.9,44,compression(s,cuff),48)
@@ -571,7 +572,7 @@ function gauntlet(p,m,s){
  const thumb=s<0?[x+20,736,76]:[x-27,727,96]
  cord(p,m.black,[[x-s*15,691,70],[x-s*27,702,86],thumb],11,13,10)
  sphere(p,m.black,...thumb,11,11,11,12)
- if(s<0){
+ if(s<0&&!armed){
   const g=group(p,x,-726,54);g.rotation.z=-.14;g.rotation.x=-.13
   form(g,m.strap,[[-66,0,0,1,1],[-60,0,0,18,17],[-42,0,0,16,16],[26,0,0,15,15],[36,0,0,24,22],
    [68,0,0,21,20],[169,0,0,12,11],[251,0,0,1,1]],0,12)
@@ -679,7 +680,7 @@ function drape(skirt){
  }
 }
 const models=new WeakMap()
-function build(scene,refuge){
+function build(scene,refuge,arsenal){
  const root=new T.Group(),body=group(root),m=materials(),levels=[]
  for(const mat of [m.coat,m.black,m.scale,m.lining])mat.vertexColors=true
  root.name='Hunter'
@@ -692,7 +693,7 @@ function build(scene,refuge){
   pivot.name=make.name+(s===1?'.L':s===-1?'.R':'')
   pivot.position.copy(origin).sub(parent.userData.origin||new V())
   pivot.userData.origin=origin
-  make(pieces,m,s)
+  make(pieces,m,s,!!arsenal)
   batch(pieces,levels)
   pieces.position.copy(origin).negate()
   pivot.add(pieces)
@@ -722,9 +723,10 @@ function build(scene,refuge){
    }
   })
  }
- let t=0,phase=0,stride=0,fall=0,lastX,lastZ,speed=0
+ const gear=arsenal&&(root.userData.gear=partnerRig(trunk,sides,arsenal,unit))
+ let low=0,t=0,phase=0,stride=0,fall=0,lastX,lastZ,speed=0
  let distant=false
- function pose(dt,yaw,down=false,distance=0){
+ function pose(dt,yaw,down=false,distance=0,stance=[0,0,0,0,0]){
   const far=distance>(handheld?3.1:5.3)+(distant?-.4:.4)
   if(far!==distant){
    for(const {g,near,far:coarse} of levels)g.setDrawRange(far?near:0,far?coarse:near)
@@ -742,11 +744,12 @@ function build(scene,refuge){
   fall+=(Number(down)-fall)*(1-exp(-dt*7))
   phase+=dt*speed*4.4
   const step=sin(phase)*stride,breath=sin(t*1.83),lift=cos(phase*2)*stride
-  body.position.y=(1445+lift*8-fall*435)*unit
+  low+=(stance[4]*(1-fall)-low)*(1-exp(-dt*16))
+  body.position.y=(1445+lift*8-fall*435-low*152)*unit
   root.rotation.y=yaw
   hip.rotation.y=step*.072+.036*(1-stride)
   trunk.rotation.set(.018+stride*.077+.36*fall+breath*.007,-step*.16,step*.023-.019*(1-stride))
-  hood.rotation.set(.01-breath*.014+.26*fall,.054*sin(t*.77)+step*.065,0)
+  hood.rotation.set(.01-breath*.014+.26*fall-.58*stance[1],.054*sin(t*.77)+step*.065,0)
   animateCloth(dt,yaw,step,stride,t,fall)
   for(const {s,shoulder,elbow,thigh,knee,shade} of sides){
    shoulder.rotation.set(s*.32*step-.16*fall,.045*s,s*(.032+breath*.009))
@@ -754,11 +757,12 @@ function build(scene,refuge){
    const bend=Math.max(0,cos(phase)*s)*stride
    thigh.rotation.z=s*(.065-.033*stride)
    knee.rotation.y=s*.095
-   thigh.rotation.x=-s*.48*step-.29*bend-.2*fall
-   knee.rotation.x=.03+.78*bend+1.94*fall
+   thigh.rotation.x=-s*.48*step-.29*bend-.2*fall-.67*low
+   knee.rotation.x=.03+.78*bend+1.94*fall+1.2*low
    shade.position.z=.064-unit*(295*sin(thigh.rotation.x)+482*sin(thigh.rotation.x+knee.rotation.x))
    shade.material.opacity=.77-.55*bend-.44*fall
   }
+  gear?.update(dt,stance,step,breath,fall)
  }
  root.userData.pose=pose
  pose(0,0)
@@ -766,8 +770,8 @@ function build(scene,refuge){
  models.set(scene,root)
  return root
 }
-export function hunterModel(scene,refuge=false){
- const g=models.get(scene)||build(scene,refuge)
+export function hunterModel(scene,refuge=false,arsenal){
+ const g=models.get(scene)||build(scene,refuge,arsenal)
  if(g.parent!==scene)scene.add(g)
  return g
 }

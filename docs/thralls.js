@@ -9,7 +9,7 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 
 // Vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
-export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,ally,hurtAlly,pressure,
+export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,ally,hurtAlly,pressure,
  sound,burst,blood,say,breaches,water,traps,trigger,onKill}){
  // Co-op pressure (owner ruling): with a second seat the table passes a
  // horde multiplier; solo passes nothing and the cap is exact.
@@ -401,9 +401,28 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   }
   if(x||z)moveBy(p,x,z,.245)
  }
+ // Only the authority navigates and attacks. Keep the last authoritative
+ // coordinates for gameplay and advance a separate visual pose between packets.
+ function follow(e,dt){
+  const target=e.g.position,p=e.shown
+  if(!p)return
+  const x=p.x,z=p.z
+  p.lerp(target,p.distanceToSquared(target)>4?1:1-Math.exp(-dt*26))
+  p.y=floorY(p.x,p.z)
+  const moved=hypot(p.x-x,p.z-z)
+  if(moved>.002){
+   const turn=atan2(p.x-x,p.z-z)-e.angle
+   e.angle+=atan2(sin(turn),cos(turn))*min(1,dt*15)
+  }
+  e.pace+=(min(1,moved/max(.001,dt*e.speed))-e.pace)*min(1,dt*12)
+  e.phase+=moved*3.13/e.stride+dt*.71
+  e.age+=dt;e.hurt=max(0,e.hurt-dt)
+  e.swing=max(0,e.swing-dt);e.down=max(0,e.down-dt)
+  e.rise=1-min(1,e.down/.45)
+ }
  function tick(dt,ms,lure,camera){
   const start=idx(hero.x,hero.z)
-  if((alive||ms.bell||ms.font||ms.escape)&&cell!==start){
+  if(!replica&&(alive||ms.bell||ms.font||ms.escape)&&cell!==start){
    flood(start,walkable,field);cell=start
    const a0=ally&&ally()
    if(a0){allyCell=idx(a0.x,a0.z);flood(allyCell,walkable,allyField)}
@@ -412,11 +431,11 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    const a1=ally(),ac=a1?idx(a1.x,a1.z):-1
    if(ac>=0&&ac!==allyCell){allyCell=ac;flood(ac,walkable,allyField)}
   }
-  if(ms.building!=='choir')director(dt,ms)
+  if(!replica&&ms.building!=='choir')director(dt,ms)
   footDelay-=dt;audioDelay-=dt
   damageDelay-=dt;allyDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
   for(const e of crowd){
-   if(e.live)step(e,dt,lure)
+   if(e.live){if(replica)follow(e,dt);else step(e,dt,lure)}
    else if(e.fall>0){
     e.fall+=dt
     if(e.rag.advance(dt)&&landDelay<=0&&distance(e.chest,hero)<9){
@@ -426,7 +445,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
     if(e.fall>=1.36){settle(e,e.rag.rest());e.fall=0}
    }
   }
-  for(const e of crowd)if(e.live){separate(e);const p=e.g.position;p.y=floorY(p.x,p.z)}
+  if(!replica)for(const e of crowd)if(e.live){separate(e);const p=e.g.position;p.y=floorY(p.x,p.z)}
   if(audioDelay<=0){
    audioDelay=.12
    // Build pressure from actual moving feet. A shove clears a pocket of
@@ -496,15 +515,24 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  // every new arrival even when the replica never spawned that slot locally.
  function mirror(rows){
   const live=new Set(rows.map(r=>r[0]))
-  for(const e of crowd)if(e.live&&!live.has(e.id))e.live=e.roaming=false
-  for(const [id,x,z,generation,hp=2,rush] of rows){
+  for(const e of crowd)if(e.live&&!live.has(e.id)){
+   // A nearby enemy removed by the host should fall on both screens.
+   if(e.age>.5&&distance(e.g.position,hero)<14){
+    collapse(e,push.subVectors(e.chest,hero).setY(0).normalize(),e.chest,'hit',2.3,groundCover)
+    e.fall=.001
+   }
+   e.live=e.roaming=false
+  }
+  for(const [id,x,z,generation,hp=2,rush,action=0] of rows){
    const e=crowd[id]
    if(!e)continue
    if(!e.live||generation!=null&&e.spawnId!==generation){
     spawn(x,z,e,generation??id)
+    e.shown=e.g.position.clone()
    }
    if(e.hp>hp)e.hurt=.24
    e.hp=hp;e.surge=rush||0
+   e.swing=max(0,action/100);e.down=max(0,-action/100)
    e.g.position.set(x,floorY(x,z),z)
   }
   alive=drifters=0

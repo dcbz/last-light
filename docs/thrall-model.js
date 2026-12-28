@@ -313,7 +313,7 @@ export function thrallModel(scene,capacity,limit=24){
  ]
  const {smoothstep:ease,lerp:mix}=T.MathUtils
  function running(e){
-  const p=e.g.position,variant=(e.spawnId??e.id)%5
+  const p=e.shown||e.g.position,variant=(e.spawnId??e.id)%5
   const [pitch,drive,clearance,roll,guard]=gaits[variant]
   const rise=max(0,1-e.age/.74)
   const stagger=e.stagger?staggerPose(e):null

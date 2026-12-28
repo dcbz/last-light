@@ -30,7 +30,7 @@ function beacon(scene,ward){
  return {g,halo,spill,ring}
 }
 
-export function gadgets({show,scene,hero,cam,keyHint,monsters,horde,hunters,open,sound,say,heal}){
+export function gadgets({remote=false,show,scene,hero,cam,keyHint,monsters,horde,hunters,open,sound,say,heal}){
  const lure=beacon(scene,false),lamp=beacon(scene,true)
  const point=new V(),aim=new V(),origin=new V(),target=new V(),launch=new V()
  function marker(){
@@ -38,7 +38,7 @@ export function gadgets({show,scene,hero,cam,keyHint,monsters,horde,hunters,open
   document.querySelector('#readouts').append(m)
   return m
  }
- const markers=monsters.map(marker)
+ const markers=remote?[]:monsters.map(marker)
  const status=document.querySelector('#gadgetStatus'),key=document.querySelector('#gadget')
  const sides=[null,null]
  let id,duration,charges,left,flight,pulse,ui='',device
@@ -52,6 +52,7 @@ export function gadgets({show,scene,hero,cam,keyHint,monsters,horde,hunters,open
  }
  function resupply(){charges=Math.min(tools[id].count,charges+1);hud()}
  function hud(){
+  if(remote)return
   const tool=tools[id],value=left>0?Math.ceil(left)+'s':'×'+charges
   const hint=keyHint()
   if(ui===hint+tool.short+value)return

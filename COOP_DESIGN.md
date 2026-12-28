@@ -25,14 +25,22 @@ the partner in the hideout and locks guest deployment. `docs/rtc.js` checks
 incoming messages against the sender's role and the expected packet format.
 
 `docs/coop-hunt.js` runs the second hunter on the host, using the game's
-collision, gunfire, shove and revive logic. Guests send movement, aim and
-action inputs. The host sends positions, horde state, mission progress,
-attacks and results at 15 Hz. The guest camera keeps its local aim while
-position follows the host. On high-latency links movement can feel delayed.
+collision, gunfire, shove and revive logic. The guest predicts movement locally and sends input
+at 30 Hz, with immediate updates for movement changes and actions. The host
+acknowledges the input it consumed. The guest keeps subsequent local movement
+and gradually corrects small differences against the level colliders.
 
-`verify-coop.mjs` covers admission, authority, packet validation, loading
-timeouts and seat loss. A browser smoke test also needs two players to join
-by code, enter a hunt, and verify input and snapshots in both directions.
+The host targets 20 world updates per second. Both clients retain action
+events across packets and animate the partner's weapon, aim, hands and stance
+on each render frame. The host tests guest shot directions against the world,
+owns trap placement and detonation, and tracks each hunter's kills. The guest
+interpolates horde movement and guard poses from the host's samples.
+
+`verify-coop.mjs` covers admission, authority, packet validation, movement
+correction, queued actions, timeouts and seat loss. `verify.mjs` runs two game
+instances through the online packet decoder to test combat and equipment.
+For a browser smoke test join by code, deploy together, move apart and have
+each hunter fire, throw holy water and deploy a trap in sight of the other.
 
 ## Inventory persistence
 
@@ -49,6 +57,8 @@ during the hunt leaves the surviving hunter's roll unchanged.
 
 ## Bandwidth
 
-The sample JSON envelope in `verify-coop.mjs` is about 3 KB, or 360 kbit/s at
-15 Hz. If the WebRTC send buffer exceeds 32 KiB the host skips intermediate
-snapshots. Final results and retreat notifications always go through.
+The 64-thrall example in `verify-coop.mjs` is about 3 KB, or 477 kbit/s at
+20 Hz. Actual traffic varies with crowd size and activity. When the WebRTC
+send buffer exceeds 8 KiB the host skips intermediate world updates and
+sends pending actions separately. Final results and retreat notifications
+always go through.
