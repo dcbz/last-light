@@ -34,7 +34,15 @@ export function huntDriver(){
   // main.js: a guest consumes the host's contract instead of rolling one
   takeContract(){const c=contract;contract=null;return c},
   // main.js: the hunt option for createGame; undefined keeps solo exact
-  hook(){bound={events:[],dx:0,dz:0,prepare:(scene,arsenal)=>{hunterModel(scene,false,arsenal).visible=false},pump:dt=>this.frame(dt),world:null,pressure:1.25,replica:this.active()&&!link.host()};if(host)this.wire();return this.active()?bound:undefined},
+  hook(){
+   bound={events:[],dx:0,dz:0,prediction:1,prepare(scene,arsenal){
+    const model=hunterModel(scene,false,arsenal)
+    model.visible=false
+    return model
+   },pump:dt=>this.frame(dt),world:null,pressure:1.25,replica:this.active()&&!link.host()}
+   if(host)this.wire()
+   return this.active()?bound:undefined
+  },
   input(seat,i){
    if(!host||seat!==2||host.s2.down||host.s2.lost)return
    // Multiple messages can arrive between frames. Keep unconsumed edges.
@@ -60,7 +68,7 @@ export function huntDriver(){
   end(retreat=false){
    if(retreat&&host&&this.active())link.session().broadcast({aborted:true},bound.t??0)
    if(bound){
-    bound.events.length=0;bound.dx=bound.dz=bound.t=0
+    bound.events.length=0;bound.dx=bound.dz=bound.t=0;bound.prediction=1
     bound.shots=bound.weapons=bound.push=bound.stake=undefined
     bound.heal=bound.credit=bound.ally=bound.hit=bound.partner=bound.cred=undefined}
    host=null;guest=null
@@ -209,6 +217,10 @@ export function huntDriver(){
     const [px,,pz]=w.hero()
     // Reconcile against the input the host actually consumed. Retain
     // movement since that sample instead of erasing it on every render.
+    // A stalled host cannot consume movement. Ease prediction to a stop
+    // across prolonged gaps but keep sending the real intended pace.
+    guest.gap=guest.fresh?0:(guest.gap||0)+dt
+    b.prediction=hp?Math.max(0,Math.min(1,(.21-guest.gap)/.12)):0
     if(guest.fresh){
      const at=guest.history?.get(snap.ack)
      const dx=x+(at?b.dx-at[0]:0)-px,dz=z+(at?b.dz-at[1]:0)-pz

@@ -469,7 +469,15 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(G.debug.ally.position.x>first&&G.debug.ally.position.x<3.3)
  assert.deepEqual(seen,['shot','trap'])
  assert.equal(inputs.length,2)
+ let predicted=0
+ for(let i=0;i<120;i++){
+  predicted+=b.prediction*4.2/60
+  G.frame(1/60)
+ }
+ assert.equal(b.prediction,0)
+ assert(predicted<.8&&inputs.length>50,'a stalled host must limit travel without silencing input')
  G.onSnapshot({...snap,h:[24,1.65,0,0],s2:[10,5,0,100]});G.frame(1/60)
+ assert.equal(b.prediction,1)
  assert.deepEqual(pos,{x:10,z:5})
  assert.equal(G.debug.ally.position.x,24)
  console.log('Prediction, smooth packet gaps, turn wrapping and ordered action playback passed')

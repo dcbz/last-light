@@ -654,7 +654,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  Object.assign(e,{hp:maxHp,maxHp,kind:i===7?lord.name:elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
- huntlink?.prepare?.(scene,arsenal)
+ const partnerModel=huntlink?.prepare?.(scene,arsenal)
  lighting.prepare()
  mission.reset({...contract,level:stats.level,seats:huntlink?2:1});stats.boss='Unknown lord';horde.reset();hunters.quiet()
  waves.reset()
@@ -669,7 +669,14 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   resize()
   for(const [i,item] of arsenal.entries())item.g.visible=i===weaponId
   hostile.prepare();fx.prepare?.(renderer)
-  return lens.prepare(scene,cam,rig,view,progress,()=>weather(renderer,0,hero,false,sound)).then(ready)
+  // Hidden meshes compile, but their buffers and skinning resources
+  // are uploaded on first draw. Include the partner in the loading pass.
+  if(partnerModel){
+   partnerModel.position.set(hero.x-2*Math.sin(yaw),floorY(hero.x,hero.z),hero.z-2*Math.cos(yaw))
+   partnerModel.visible=true
+  }
+  return lens.prepare(scene,cam,rig,view,progress,()=>weather(renderer,0,hero,false,sound))
+   .finally(()=>{if(partnerModel)partnerModel.visible=false}).then(ready)
  }
  return ready()
  }
@@ -1447,12 +1454,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(!gameOver&&!victim&&!grip.enemy){
  yaw+=dt*1.7*(+!!keys[binds.lookLeft]-!!keys[binds.lookRight]);pitch=clamp(pitch+dt*1.3*(+!!keys[binds.lookUp]-!!keys[binds.lookDown]),-1.557,1.557)
  const prevX=hero.x,prevZ=hero.z
- stride.tick(dt,x,z,yaw,!!(keys[binds.sprint]||move.sprint),aiming,!vr&&pref.motion)
+ const strideDt=dt*(huntlink?.prediction??1)
+ if(strideDt>0)stride.tick(strideDt,x,z,yaw,!!(keys[binds.sprint]||move.sprint),aiming,!vr&&pref.motion)
  if(huntlink?.replica){
   const dx=hero.x-prevX,dz=hero.z-prevZ
   huntlink.dx+=dx;huntlink.dz+=dz
   const travel=Math.hypot(dx,dz)
-  huntlink.pace=dt?Math.round(travel/dt*100)/100:0
+  if(strideDt>0)huntlink.pace=Math.round(travel/strideDt*100)/100
   if(travel&&stride.sliding)huntlink.axes=[(dx*Math.cos(yaw)-dz*Math.sin(yaw))/travel,(dx*Math.sin(yaw)+dz*Math.cos(yaw))/travel]
  }
  }else if(gameOver){
