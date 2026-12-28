@@ -80,7 +80,7 @@ Shipped shape, in one line each: `docs/endgame-arena.js` and `docs/endgame-hall.
 - How should the solo payouts and case drops work for a co-op team? Answered: per-seat credit. Each seat rolls its own loot from seed×1000+seat, kill-class income lands on the seat that made it, cash scales with heads while points do not, and an idle partner banks nothing.
 - Which specializations should unlock after the initial three ranks? Answered for now: two branches per existing line, chosen at rank 3 and trainable to rank 3. The extra-line question is answered: a fourth line of six record-gated marks shipped with item 11; deeper tiers within lines remain open.
 - What makes the endgame boss fight distinct, and how should its difficulty scale for solo hunters and teams? Answered for the shipped hall: the arena is the weapon, the ward only drops when the choir grieves, and difficulty scales on health and wave size — never on telegraph time — so reflexes stay identical for one hunter or two.
-- Open as a platform note, not a task: transport beyond one machine. Co-op rides BroadcastChannel, so multi-tab and same-browser play are shipped behaviour; wide-area signalling, relays and the trust model a public peer implies are an owner decision about the product, with no definition of done attached.
+- Online co-op uses one-use room codes and WebRTC. Same-device play uses BroadcastChannel.
 ## Verification
 
 Every line above is backed by a harness, not by a play session: the running

@@ -941,3 +941,15 @@ html:not(.detailed):not(.handheld) #pockets{display:flex;gap:15px;margin-top:10p
 html:not(.detailed).handheld #order{top:calc(var(--safe-t) + 47px)}
 html:not(.detailed).handheld #hud:not(.finishing) #tip:not(:empty){display:block;white-space:normal;max-width:min(76vw,380px);left:50%;top:67%;bottom:auto;padding:4px 8px;font-size:13px}
 html:not(.detailed).handheld #hud:has(#rite:not([hidden])) #tip{visibility:hidden}
+
+/* Room codes stay selectable even with the game's touch controls active. */
+#joinRoom,#invitation{display:flex;align-items:stretch;gap:10px}
+#lobby :is(#joinRoom,#invitation) button{margin:0;width:auto;justify-content:center;border:1px solid #ffffff48;padding:0 1.2em}
+#roomInput,#roomCode{min-width:0;flex:1;padding:13px 10px;background:#090a0b99;border:1px solid #ffffff48;user-select:text;-webkit-user-select:text;letter-spacing:.09em;text-transform:uppercase;text-align:center;font:bold clamp(18px,5vw,26px) monospace;color:var(--paper)}
+#roomInput::placeholder{font:16px Arial,sans-serif;letter-spacing:.06em;color:#bab6b2}
+#roomInput:focus{outline:1px solid #ed8d62}
+#roomCode{color:#ffc0a3;letter-spacing:.04em}
+#lobby #localPlay{margin-top:24px;border-top:1px solid var(--line);color:#cbc7bf}
+#lobbyStatus:empty{display:none}
+#localCoop.paired:after{content:'2 / 2';margin-left:auto;color:#8ff0e0}
+@media(max-width:390px){#lobby :is(#joinRoom,#invitation) button{padding:0 .6em;font-size:15px}}

@@ -50,6 +50,7 @@ export function huntDriver(){
   bindDeploy(fn){deployHook=fn},
   bindAbort(fn){abortHook=fn},
   active:()=>!!link&&link.active(),
+  replica:()=>!!bound?.replica,
   attached:()=>!!(bound&&bound.world),
   // main.js: a guest consumes the host's contract instead of rolling one
   takeContract(){const c=contract;contract=null;return c},

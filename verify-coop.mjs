@@ -443,3 +443,51 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(bytes<190,'the credit wire blew the frame budget: '+bytes+' bytes')
  console.log('Per-seat credit proven: guest kills land on the seat account and never the host tally, a host beside an idle partner scores as solo, an idle guest banks no kill-class income while a working one banks its drops, and old wires still decode')
 }
+
+// The online transport must survive real serialization, reject packets for
+// the wrong role, and keep the room live across a blocking shader upload.
+{
+ const {roomCode,decodePacket}=await import('./docs/rtc.js')
+ const {boundary}=await import('./docs/coop-hideout.js')
+ assert.equal(roomCode(' abcd-23fg '),'ABCD23FG')
+ for(const bad of ['','123','<script>','AAAA-0000','ABCDEFGHI'])assert.equal(roomCode(bad),'')
+ const wire=({from=2,...m},host=true)=>decodePacket(JSON.stringify({from,id:'abc',...m}),host)
+ assert.equal(wire({type:'write'}),undefined)
+ assert.equal(wire({type:'start'}),undefined)
+ assert.equal(wire({type:'input',i:{mv:[1,2,3],aim:1}}),undefined)
+ assert.equal(wire({type:'input',i:{mv:[1,0],aim:1}}).i.mv[0],1)
+ assert.equal(wire({type:'snapshot',from:1,world:{rows:[]}},false),undefined)
+ const contract={contract:{seed:33,building:'vesper',entry:0,sites:[1,2],level:0},
+  sealed:{required:['tower','vault','quarry','forge'],lord:0},launchId:91}
+ const start={type:'start',from:1,contract,roster:[[1,{ready:true}],[2,{ready:true}]]}
+ assert.deepEqual(wire(start,false).contract,contract)
+ contract.sealed.required.push('unknown')
+ assert.equal(wire(start,false),undefined)
+ const a=boundary(),b=boundary(),hud={hidden:true},queue=[]
+ const channel=host=>({postMessage(m){
+  const msg=decodePacket(JSON.stringify(m),!host)
+  if(msg)queue.push(()=>channels[host?1:0].onmessage({data:msg}))
+ }})
+ const channels=[channel(true),channel(false)]
+ const flush=()=>{while(queue.length)queue.shift()()}
+ a.configure({drive:false,hud})
+ b.configure({drive:false,kit:()=>'<b>bad</b>'})
+ a.connect(channels[0],true)
+ b.connect(channels[1],false)
+ flush()
+ a.step(1);b.step(1);flush();a.step(1)
+ assert(a.online&&b.online&&a.active()&&b.lockedOut())
+ assert(hud.innerHTML.includes('&lt;b>bad'))
+ b.session.publish({loading:true});flush()
+ a.session.tick(22)
+ assert(a.active(),'shader upload dropped an online partner')
+ b.session.publish({loading:false,loaded:91});flush()
+ assert.equal(a.session.roster.get(2).loaded,91)
+ a.session.tick(36)
+ assert(!a.active(),'normal heartbeat timeout was not restored')
+ b.disconnected()
+ assert(!b.active())
+ a.stop();b.stop()
+ assert(!a.online&&!b.online)
+ console.log('Online code parsing, packet roles, roster, loading grace and disconnect passed')
+}

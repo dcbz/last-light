@@ -5,7 +5,7 @@
 // requires both seats present and ready, loot rolls are keyed by the contract
 // seed times one thousand plus the seat so every hunter's drops are their own
 // and reproducible, silent seats are dropped, and writes from anyone but the
-// host are ignored. The channel is injected so the browser (BroadcastChannel)
+// host are ignored. The channel is injected so the browser (WebRTC or BroadcastChannel)
 // and the headless harness (wired boxes) run the same code path.
 export const MAX_SEATS=2
 export const seatRoll=(seed,seat)=>seed*1000+seat
@@ -58,6 +58,7 @@ export function session({seat,host=false,channel,onInput,onSnapshot,onStart,onRe
  }
  return {
   seat,host,known,roster,up,
+  disconnect(s){down.add(s)},
   join(){post({type:'hello'})},
   leave(){post({type:'bye'})},
   beat(t){post({type:'ping',t})}, // presence heartbeat; rides the snapshot clock
@@ -76,7 +77,8 @@ export function session({seat,host=false,channel,onInput,onSnapshot,onStart,onRe
    onStart?.(contract,new Map(roster))
    return true
   },
-  tick(t){time=t;for(const s of known)if(s!==seat&&t-(seen.get(s)??0)>timeout){
+  // First shader uploads can block the peer's JS thread for many seconds.
+  tick(t){time=t;for(const s of known)if(s!==seat&&t-(seen.get(s)??0)>(roster.get(s)?.loading?90:timeout)){
    down.add(s)
    const r=roster.get(s)
    if(r)roster.set(s,{...r,down:true})

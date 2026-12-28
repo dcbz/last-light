@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=7b8f7a58e845">
+<link rel="stylesheet" href="style.css?v=830a621d2024">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -45,7 +45,7 @@
 <nav>
 <button id="enterRefuge" class="primary"><svg><use href="#play"/></svg><span>Enter hideout</span><i></i></button>
 <button id="plan"><svg><use href="#pin"/></svg>Plan assault</button>
-<button id="localCoop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3M16 4a4 4 0 0 1 0 7m2 2q4 1 4 6v2"/></svg>Local co-op</button>
+<button id="localCoop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3M16 4a4 4 0 0 1 0 7m2 2q4 1 4 6v2"/></svg>Co-op</button>
 <button data-locker><svg><use href="#chest"/></svg>Loadout</button>
 <div class="shortcuts">
 <button data-panel="controls" title="Controls" aria-label="Controls"><svg><use href="#keyboard"/></svg></button>
@@ -156,12 +156,21 @@
 <button class="close" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
 <div class="label red">Last Light &nbsp; / &nbsp; St. Vesper</div>
 <section id="lobby" hidden>
-<h2>Local co-op</h2>
-<p>Two hunters, one device. Open a second window in the same browser profile and keep both windows visible side by side. Each window takes input when focused.</p>
-<p id="lobbyStatus" role="status">Finding hunters…</p>
+<h2>Co-op</h2>
+<div id="roomOptions">
+<button class="primary" id="hostRoom"><svg><use href="#play"/></svg>Host online</button>
+<form id="joinRoom">
+<input id="roomInput" aria-label="Room code" placeholder="Room code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
+<button type="submit">Join</button>
+</form>
+<button id="localPlay">Play on one device</button>
+</div>
+<div id="invitation" hidden><span id="roomCode"></span><button id="copyCode">Copy code</button></div>
+<p id="lobbyStatus" role="status"></p>
 <button class="primary" id="secondWindow" hidden>Open second window</button>
 <button class="primary" id="coopPlan" hidden>Plan assault</button>
-<p id="popupError" hidden>Allow pop-ups or open Last Light in another window and choose Local co-op.</p>
+<button id="leaveRoom" hidden>Cancel</button>
+<p id="popupError" hidden>Allow pop-ups or open another window and choose Play on one device.</p>
 </section>
 <section id="controls" aria-labelledby="controlsTitle" hidden>
 <h2 id="controlsTitle">Controls</h2>
@@ -320,9 +329,9 @@
     "./churchyard.js": "./churchyard.js?v=9c554adc41aa",
     "./contracts.js": "./contracts.js?v=30da026f34be",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
-    "./coop-hideout.js": "./coop-hideout.js?v=cc1cd73c74fd",
-    "./coop-hunt.js": "./coop-hunt.js?v=a896dc59573f",
-    "./coop.js": "./coop.js?v=5461c43a1e02",
+    "./coop-hideout.js": "./coop-hideout.js?v=a2f7b61c3e62",
+    "./coop-hunt.js": "./coop-hunt.js?v=b980bb4e985e",
+    "./coop.js": "./coop.js?v=c2142690003f",
     "./coven-attacks.js": "./coven-attacks.js?v=df2435451d6e",
     "./coven-fx.js": "./coven-fx.js?v=d6a3338e6737",
     "./coven.js": "./coven.js?v=605a5fe34a46",
@@ -344,14 +353,14 @@
     "./floodwater.js": "./floodwater.js?v=59fbd4406cca",
     "./foundry.js": "./foundry.js?v=d887d5311a8e",
     "./gadgets.js": "./gadgets.js?v=0f482f0b64ba",
-    "./game.js": "./game.js?v=bb34603baa76",
+    "./game.js": "./game.js?v=ada86ad88646",
     "./gear.js": "./gear.js?v=98e63b8be6c3",
     "./gl.js": "./gl.js?v=393e2e7da2bc",
     "./grapple.js": "./grapple.js?v=0c4447f44a44",
     "./grave-rites.js": "./grave-rites.js?v=f878e9a7ddc5",
     "./graveyard.js": "./graveyard.js?v=6efdc9446316",
     "./handling.js": "./handling.js?v=81e41493f211",
-    "./hideout.js": "./hideout.js?v=3f6849c14818",
+    "./hideout.js": "./hideout.js?v=cabb5d5652e0",
     "./holy.js": "./holy.js?v=fae924cb3d92",
     "./hunt.js": "./hunt.js?v=6af1e84afa5e",
     "./hunter.js": "./hunter.js?v=cf2a74ec4797",
@@ -360,6 +369,7 @@
     "./item-info.js": "./item-info.js?v=67fa56f91b9a",
     "./labyrinth.js": "./labyrinth.js?v=e1a8a8dcc82e",
     "./layout.js": "./layout.js?v=76b3e9964eba",
+    "./lobby.js": "./lobby.js?v=a4a33860c63a",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=d686d1d37199",
@@ -380,6 +390,7 @@
     "./ritual.js": "./ritual.js?v=86cc1ac1fc8f",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./routes.js": "./routes.js?v=ab253a7127de",
+    "./rtc.js": "./rtc.js?v=cc852660200a",
     "./scene.js": "./scene.js?v=4117fd1f43a5",
     "./scenery.js": "./scenery.js?v=3217aff69c87",
     "./shove.js": "./shove.js?v=9b176067411c",
@@ -410,5 +421,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=6cd38479bb42"></script>
+<script type="module" src="main.js?v=8df3d0c181ea"></script>
 </body></html>

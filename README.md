@@ -21,7 +21,13 @@ Choose **Enter hideout** to walk around the chapter house. Approach a station an
 
 ![Close-up of the Den Mother in the light of the rose window](docs/den-mother.webp)
 
-Choose **Local co-op → Open second window** on the main menu. Both windows must stay visible in the same browser profile on one device. Keyboard and mouse input follows window focus. The hideout still pairs two windows automatically. When both hunters are ready, choose **Plan assault** and have the host deploy. The host waits for the guest to finish loading. On first admission, the guest starts with a copy of the current hunter. Later guest sessions use a separate saved inventory and talent record.
+### Two-player co-op
+
+Choose **Co-op → Host online** and share the one-use room code privately. The other hunter opens **Co-op**, enters the code and selects **Join**. Each device uses its own hunter. Once both hunters are ready, the host chooses **Plan assault** and deploys. The host waits for both games to load.
+
+Online play uses PeerJS Cloud for introductions and Google and Cloudflare STUN for direct WebRTC connections. Some networks block direct connections. There is no dedicated TURN relay. Create a fresh room if either hunter disconnects.
+
+To play in two windows on one device, choose **Co-op → Play on one device → Open second window**. Keep both windows visible in the same browser profile. Keyboard and mouse input follows window focus. This mode gives the guest a separate saved copy of the hunter.
 
 ![Rifle on the armory bench with the suppressor option and ammunition details](armory.webp)
 

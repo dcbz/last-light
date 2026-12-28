@@ -1691,6 +1691,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(s.drops){
     for(const d of drops)d.root.visible=false
     for(const [i,x,z] of s.drops){
+     if(!Number.isInteger(i)||!drops[i])continue
      drops[i].root.visible=true
      drops[i].root.position.set(x,floorY(x,z)+.69,z)
     }
@@ -1723,7 +1724,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    // A downed guest waits for revival. Only the host's death or extraction
    // settles the shared hunt, including on grounds without a rite mirror.
    if(s.result&&!gameOver){
-    Object.assign(stats,s.result)
+    const {escaped,bossSlain,rites,boss}=s.result
+    Object.assign(stats,{escaped:!!escaped,bossSlain:!!bossSlain,rites,boss})
     cleared=stats.escaped
     gameOver=cleared?1.1:.78
    }

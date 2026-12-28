@@ -20,7 +20,7 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
  $('#world').append(canvas)
  const room=chapterHouse(),cam=new T.PerspectiveCamera(68,1,.04,44),empty=new T.Scene()
  // Co-op boundary: inert solo, live the moment a second tab joins.
- coop.attach({scene:room.scene,hud:$('#coop')});coop.start()
+ coop.attach({scene:room.scene,hud:$('#coop')})
  const armory=bench(renderer,room.rack)
  const p=cam.position,move={x:0,z:0},keys=new Set(),k=controls.keys
  const hud=$('#refuge'),use=$('#interact'),guide=$('#guide'),labels=$('#places')

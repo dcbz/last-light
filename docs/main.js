@@ -10,6 +10,7 @@ import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
 import {retireGL} from './gl.js'
 import {coop} from './coop-hideout.js'
 import {hunt} from './coop-hunt.js'
+import {setupLobby} from './lobby.js'
 import {seatRoll} from './coop.js'
 import {refuse} from './endgame-boss.js'
 import {diagram} from './plan.js'
@@ -129,6 +130,7 @@ all('[data-back]').forEach(e=>e.onclick=()=>{
 })
 function back(){
  if(loading)return
+ if(sub==='lobby')lobby.dismiss()
  if(state==='hideout')return houseMenu()
  if(state==='rest'){
   if(!$('#inspection').hidden||sub==='refugeMenu'||sub==='departure')return returnToHouse()
@@ -183,7 +185,7 @@ function restoreKit(){
 }
 restoreKit()
 coop.configure({choirReady:()=>!refuse(stash.profile(),load),onSeat(seat){
- if(seat!==2)return
+ if(seat!==2||coop.online)return
  stash.guest()
  kitKey='lastLightKit:guest'
  contract=null
@@ -192,47 +194,7 @@ coop.configure({choirReady:()=>!refuse(stash.profile(),load),onSeat(seat){
  if(state==='hideout'){house.stop();returnToHouse()}
  else if(state==='brief')draw()
 }})
-// BroadcastChannel pairs same-profile windows only. Surface the table
-// before loading a 3D hideout and keep the role visible at deployment.
-let lobbyFull=false
-function lobbyStatus(text){
- const status=$('#lobbyStatus')
- if(status.textContent!==text)status.textContent=text
-}
-coop.configure({
- onFull(){lobbyFull=true;lobbyStatus('Both seats are taken. Close a hunter window and try again.')},
- onUnavailable(){lobbyStatus('Local co-op requires a browser that supports BroadcastChannel.')},
- onPresence(live,host,ready){
-  const role=host?'Host':'Guest'
-  const text=live?role+' · '+(ready?'2 hunters ready':'Connecting partner…'):''
-  const status=$('#teamStatus')
-  if(status.textContent!==text)status.textContent=text
-  status.hidden=!live
-  if(sub!=='lobby'||lobbyFull)return
-  $('#secondWindow').hidden=!host||live
-  $('#coopPlan').hidden=!live||!ready
-  if(live)$('#popupError').hidden=true
-  lobbyStatus(live?text+(host?' · You start the hunt.':' · Choose your kit. The host starts the hunt.'):
-   host?'Host · Waiting for a second hunter':'Guest · Waiting for host')
- }
-})
-function localCoop(){
- panel('lobby')
- $('#popupError').hidden=$('#secondWindow').hidden=$('#coopPlan').hidden=true
- lobbyStatus('Finding hunters…')
- if(lobbyFull){coop.stop();lobbyFull=false}
- try{coop.start()}catch{lobbyStatus('Browser privacy settings blocked local co-op.')}
-}
-$('#localCoop').onclick=localCoop
-$('#secondWindow').onclick=()=>{
- const url=new URL(location.href)
- url.searchParams.set('coop','join')
- const partner=window.open(url.href,'lastlightPartner','popup,width=860,height=700')
- $('#popupError').hidden=!!partner
- partner?.focus()
-}
-$('#coopPlan').onclick=brief
-if(new URLSearchParams(globalThis.location?.search).get('coop')==='join')localCoop()
+const lobby=setupLobby(panel,brief)
 function save(){
  activatePlan()
  try{localStorage.setItem(kitKey,JSON.stringify({...load,entry,focus,building,sites:[...selected]}))}catch{}
@@ -440,7 +402,8 @@ function finish(stats){
  // hunt, so the vault and the basilica never borrow each other's times.
  for(const g of groundRecords())if(g.times[stats.level||0])
   results.push(['Fastest escape · '+g.name,elapsed(g.times[stats.level||0])])
- $('#results').innerHTML=results.map(([k,v])=>'<span>'+k+'</span><b>'+v+'</b>').join('')
+ const label=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
+ $('#results').innerHTML=results.map(([k,v])=>'<span>'+label(k)+'</span><b>'+label(v)+'</b>').join('')
 }
 // Co-op lock-out: a guest tab never starts a hunt; solo sees false instantly.
 $('#depart').onclick=$('#deploy').onclick=()=>deployHunt(false)
@@ -479,6 +442,7 @@ async function deployHunt(vr){
   screen('brief');draw();error.textContent='Waiting for both hunters to be ready.';error.hidden=false
   return
  }
+ if(duo)coop.session.publish({loading:true})
  loading=true;$('#deploy span').textContent='Entering '+groundsName()+'…'
  $('#brief').inert=true
  let session
@@ -491,7 +455,7 @@ async function deployHunt(vr){
  const boot=async()=>{
   // A different ground means a freshly assembled world. The renderer
   // survives; the game scene is rebuilt around the active building.
-  if(!game||game.building()!==building||duo!==hunt.attached()){game?.destroy();game=null}
+  if(!game||game.building()!==building||duo!==hunt.attached()||duo&&hunt.replica()!==!!shared){game?.destroy();game=null}
   activatePlan();loadingScreen(groundsName())
   if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused'),hunt:hunt.hook()})
  }
@@ -502,7 +466,9 @@ async function deployHunt(vr){
  }
  const run=async sealed=>{
   screen('play')
-  const begin=await game.start(entries[entry],{...load,standby:duo,contract:{...sealed,...contract},focus,bonuses:stash.bonuses(),xrSession:session},[...selected].map(i=>spots[i]),progress)
+  const spawn=entries[shared?.contract.entry]||entries[entry]
+  const sites=shared?.contract.sites??[...selected]
+  const begin=await game.start(spawn,{...load,standby:duo,contract:{...sealed,...contract},focus,bonuses:stash.bonuses(),xrSession:session},sites.map(i=>spots[i]).filter(Boolean),progress)
   riteCount=sealed.required.length
   rollSeat=duo?coop.seat:0
   if(duo){
@@ -514,7 +480,7 @@ async function deployHunt(vr){
    if(shared){
     if(paired)coop.session.publish({loaded:id})
    }else{
-    paired=paired&&hunt.announce(contract,sealed,id)
+    paired=paired&&hunt.announce({...contract,entry,sites:[...selected]},sealed,id)
     const deadline=performance.now()+90000
     while(paired&&coop.session.roster.get(2)?.loaded!==id){
      await new Promise(r=>setTimeout(r,80))
@@ -523,7 +489,7 @@ async function deployHunt(vr){
    }
    if(!paired){
     hunt.end(true);game.stop();screen('brief');draw()
-    error.textContent='Partner unavailable. Check both windows and deploy again.'
+    error.textContent='Partner unavailable. Rejoin co-op and deploy again.'
     error.hidden=false
     return
    }
@@ -571,7 +537,10 @@ async function deployHunt(vr){
    error.hidden=false;error.scrollIntoView({block:'nearest'})
   }
  }
- finally{loading=false;$('#loading').hidden=true;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
+ finally{
+  if(duo)coop.session?.publish({loading:false})
+  loading=false;$('#loading').hidden=true;$('#brief').inert=false;$('#deploy span').textContent=coop.lockedOut()?'Waiting for host':'Begin assault'
+ }
 }
 hunt.bindDeploy(deployHunt)
 // Host left the table: the hunt ends for the guest too (COOP_DESIGN).

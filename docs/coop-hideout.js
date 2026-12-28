@@ -1,18 +1,11 @@
-import * as T from './three.js'
 import {hunt} from './coop-hunt.js'
 import {session} from './coop.js'
-import {group,cyl,mesh,std,lit,glow} from './scene.js'
-// Hideout boundary for co-op (branch-only increment 2). One module owns
-// everything a second hunter changes on the shipped screens: the channel,
-// the election, the presence loop, the roster panel, the second hero in
-// the refuge and the guest's deploy lock-out. With no peer present every
-// hook is inert — the panel stays hidden, no figure is ever added, and
-// main.js's deploy guard returns false on the first line. BroadcastChannel
-// is the v1 final transport; the session layer stays channel-injected so a
-// relay could drop in later (see COOP_DESIGN.md's open platform note).
+import {group,cyl,std,glow} from './scene.js'
+// Online rooms already know their roles. Only local windows elect a host.
+const escapeText=value=>typeof value==='string'?value.slice(0,90).replaceAll('&','&amp;').replaceAll('<','&lt;'):''
 const ROOM_H=1.62
 export function boundary(){
- let chan=null,me=null,driver=null,election=null,seat=0,host=false,claim=false
+ let online=false,chan=null,me=null,driver=null,election=null,seat=0,host=false,claim=false
  let cfg={scene:null,hud:null,kit:()=>''}
  let figure=null,lastPublish=-9,lastTick=null,presence=0
  function install(isHost){
@@ -23,15 +16,15 @@ export function boundary(){
    if(e.data&&e.data.from!==seat)f({data:e.data})}}
   }
   hunt.linkTo({active:()=>active(),host:()=>host,session:()=>me})
-  me=session({seat,host:isHost,channel,timeout:2.5,onAdmit:()=>cfg.onSeat?.(seat),onReject:()=>cfg.onFull?.(),
+  me=session({seat,host:isHost,channel,timeout:online?12:2.5,onAdmit:()=>cfg.onSeat?.(seat),onReject:()=>cfg.onFull?.(),
    onSnapshot:(w,t,roster)=>{if(roster)cfg.roster=roster;hunt.onSnapshot(w,t)},
    onInput:(s,i,t)=>hunt.input(s,i,t),onStart:c=>hunt.start(c)})
-  if(isHost)chan.postMessage({claim:true,from:1})
-  else me.join()
+  if(!isHost)me.join()
+  else if(!online)chan.postMessage({claim:true,from:1})
   sync(performance.now()/1000)
  }
  function peerSeat(){return host?2:1}
- const active=()=>me&&me.up(peerSeat())
+ const active=()=>!!me&&me.up(peerSeat())
  function hero(on){
   if(!cfg.scene)return
   if(on&&!figure){
@@ -64,10 +57,28 @@ export function boundary(){
   if(!live){panel('');return}
   const other=me.roster.get(peerSeat())||{}
   const down=other.down?' · OFFLINE':''
-  panel('<b>CO-OP</b><span>Seat '+peerSeat()+' · '+(other.name||'Hunter')+
-   (other.kit?' · '+other.kit:'')+down+'</span><span>'+(host?'You hold the table — you deploy':'The host holds the table')+'</span>')
+  panel('<b>CO-OP</b><span>Seat '+peerSeat()+' · '+(escapeText(other.name)||'Hunter')+
+   (other.kit?' · '+escapeText(other.kit):'')+down+'</span><span>'+(host?'You hold the table — you deploy':'The host holds the table')+'</span>')
  }
- return {
+ function run(isHost){
+  install(isHost)
+  if(cfg.drive!==false){
+   const tick=()=>api.step(performance.now()/1000)
+   tick()
+   driver=setInterval(tick,250)
+  }
+ }
+ const api={
+  get online(){return online},
+  connect(channel,isHost){
+   if(chan)throw Error('Already in a room')
+   chan=channel;online=true
+   run(isHost)
+  },
+  disconnected(){
+   // Preserve the role while the live hunt handles losing its partner.
+   if(online&&me){clearInterval(driver);me.disconnect(peerSeat());sync()}
+  },
   attach(o){Object.assign(cfg,o)},
   configure(o){Object.assign(cfg,o)},
   start(){
@@ -83,11 +94,7 @@ export function boundary(){
    chan.postMessage({discover:true})
    election=setTimeout(()=>{
     chan.onmessage=null
-    install(!claim)
-    if(cfg.drive!==false){
-     this.step(performance.now()/1000)
-     driver=setInterval(()=>this.step(performance.now()/1000),250)
-    }
+    run(!claim)
    },250)
   },
   step(t){
@@ -110,10 +117,11 @@ export function boundary(){
   refuse(){panel('<b>LOCKED</b><span>The host starts the hunt</span>')},
   stop(){
    clearTimeout(election);clearInterval(driver);lastPublish=-9;lastTick=null;presence=0
-   hunt.end();me?.leave();me=null;seat=0;host=false
+   hunt.end();me?.leave();me=null;seat=0;host=false;online=false
    if(chan){chan.onmessage=null;chan.close?.();chan=null}
-   hero(false);panel('')
+   sync()
   }
  }
+ return api
 }
 export const coop=boundary()
