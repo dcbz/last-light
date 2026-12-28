@@ -29,14 +29,14 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
  const allyField=new Int16Array(walkable.length)
  let allyCell=-1
  const push=new V(),origin=new V(),hit=new V(),sphere=new T.Sphere(),box=new T.Box3()
- let landDelay,cell,alive,serial,damageDelay,callDelay,escapeDelay,tide,events,near
+ let landDelay,cell,alive,serial,damageDelay,allyDelay,callDelay,escapeDelay,tide,events,near
  let audioDelay,footDelay
  let drifters=0,roamDelay=1.8,ambient=true
  const pending=[]
  function reset(){
   clear();pile.clear()
   audioDelay=footDelay=0
-  cell=-1;landDelay=alive=serial=damageDelay=callDelay=escapeDelay=tide=events=0
+  cell=-1;landDelay=alive=serial=damageDelay=allyDelay=callDelay=escapeDelay=tide=events=0
   near=false;pending.length=0
   drifters=0;roamDelay=1.8
   for(const e of crowd){e.live=false;e.fall=0}
@@ -374,9 +374,9 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   if(e.swing>0){
    const before=e.swing
    e.swing=max(0,before-dt);e.pace*=max(0,1-10*dt)
-   if(before>.26&&e.swing<=.26&&d<1.58&&damageDelay<=0&&visible(e.chest,tg)){
-    if(tg===a)hurtAlly&&hurtAlly(e,tide?6:4);else damage(e,tide?6:4)
-    damageDelay=.46
+   if(before>.26&&e.swing<=.26&&d<1.58&&(tg===a?allyDelay:damageDelay)<=0&&visible(e.chest,tg)){
+    if(tg===a){allyDelay=.46;hurtAlly?.(e,tide?6:4)}
+    else{damageDelay=.46;damage(e,tide?6:4)}
    }
   }else if(d<1.34&&e.wait<=0&&visible(e.chest,tg)){
    e.angle=atan2(tg.x-p.x,tg.z-p.z);e.swing=.62;e.wait=1.26+.21*sin(e.offset+e.age*1.76)
@@ -414,7 +414,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
   }
   if(ms.building!=='choir')director(dt,ms)
   footDelay-=dt;audioDelay-=dt
-  damageDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
+  damageDelay-=dt;allyDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
   for(const e of crowd){
    if(e.live)step(e,dt,lure)
    else if(e.fall>0){

@@ -104,7 +104,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','brass','hull','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
+for(const kind of ['rakeWind','bloodCall','quakeWind','bloodRush','bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','brass','hull','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -1903,6 +1903,48 @@ for(let attempt=0;attempt<1000&&!result;attempt++){
 // Pursuit can take a detour into the ossuary. All three objectives still matter.
 assert([0,1,2].every(room=>visited.has(room)))
 assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stats:g.stats(),boss:g.monsters[7].hp}));console.log('Crossbow and stake extraction via the direct route',result)
+{
+ const seed=simulationSeed
+ g.horde.ambient=false
+ const visible=()=>g.scene.children.some(o=>o.name==='Vampire attack'&&o.visible)
+ function windup(id,d,kind,bonuses={}){
+  const e=solo(id,{primary:0,secondary:1,trap:0,tool:0,bonuses})
+  assert(!visible())
+  e.g.position.set(0,0,13-d)
+  Object.assign(e,{active:true,state:'rush',clock:3,dodge:2,specialWait:0,hp:60})
+  e.resetMotion()
+  run(.1)
+  assert.equal(e.state,kind)
+  run(e.cast.wind-.2)
+  assert(visible())
+  assert.equal(g.params().hp,100)
+  return e
+ }
+ let e=windup(1,3.1,'sweep')
+ run(.5);assert.equal(g.params().hp,77)
+ e=windup(1,3.1,'sweep')
+ g.hero.z=e.g.position.z-2
+ run(.24);assert.equal(g.params().hp,100)
+ e=windup(3,2.82,'rupture')
+ g.hero.z=e.g.position.z-2
+ run(.45);assert.equal(g.params().hp,74)
+ e=windup(2,6,'funnel')
+ const {inAttack}=await import('./docs/coven-attacks.js')
+ assert(!inAttack(e.cast,g.hero,()=>false))
+ run(.18);assert.equal(e.hp,67)
+ run(.6);assert.equal(e.hp,81);assert.equal(g.params().hp,79)
+ e=windup(2,6,'funnel')
+ g.hero.x+=1.4
+ run(.76);assert.equal(e.hp,60);assert.equal(g.params().hp,100)
+ e=windup(2,6,'funnel',{startShield:40})
+ run(.76);assert.equal(e.hp,60);assert.equal(g.params().hp,100)
+ e=windup(2,6,'funnel')
+ g.wound(e,10,.3);run(.33)
+ assert(!visible());assert.equal(g.params().hp,100)
+ g.horde.ambient=true
+ simulationSeed=seed
+ console.log('Vampire wind-ups, melee sectors, siphon healing, cover, ward, evasion and interruption passed')
+}
 // A connected grid alone doesn't prove actors can use a flight. Run the
 // chase around each bend in both directions and require an actual hit.
 {

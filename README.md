@@ -21,7 +21,7 @@ Choose **Enter hideout** to walk around the chapter house. Approach a station an
 
 ![Close-up of the Den Mother in the light of the rose window](docs/den-mother.webp)
 
-For **local co-op**, enter the hideout in one browser tab, then enter in a second tab in the same browser profile. Wait for the roster to appear. The first tab deploys both hunters. On first admission, the guest starts with a copy of the current hunter. Later guest sessions use a separate saved inventory and talent record.
+Choose **Local co-op → Open second window** on the main menu. Both windows must stay visible in the same browser profile on one device. Keyboard and mouse input follows window focus. The hideout still pairs two windows automatically. When both hunters are ready, choose **Plan assault** and have the host deploy. The host waits for the guest to finish loading. On first admission, the guest starts with a copy of the current hunter. Later guest sessions use a separate saved inventory and talent record.
 
 ![Rifle on the armory bench with the suppressor option and ammunition details](armory.webp)
 
@@ -309,6 +309,8 @@ Choose two different weapons. Fit one mod to your primary at the armory or in th
 - Place three UV mines to knock down groups for five seconds, or take three stake traps to finish individual vampires at half health or less. You can carry any traps you leave off the map.
 - Four flasks of holy water can interrupt bat flight. The splash hurts vampires and leaves a seven-second pool. Soaked guards move slowly, cannot turn into bats and take 60% more weapon damage. An unwarded boss takes 25% more weapon damage for 1.3 seconds after a splash and resists another splash for 3.25 seconds.
 - When a vampire gets hold of you, tap or hold **Space** (your Shove binding) or the **Struggle** button. Each bite heals the attacker. A successful escape staggers it and briefly prevents another grab.
+- Watch the vampire’s hands. One claw drawn back signals a wide amber sweep. Get behind the attacker or beyond four metres. Both hands overhead signal a blood quake that hits in every direction within 3.4 metres.
+- Some guards channel a blood siphon between their palms. Sidestep the red lane, take cover, or interrupt with a headshot. Three pulses each target 7% of current health before modifiers, rounded up. Only health lost feeds the vampire. A ward can absorb the drain.
 - Press **Space** or tap **Push** to shove enemies within 2.35 metres in every direction. The shove interrupts swipes and stops at solid cover. Enemies reel, backstep and brace before attacking again. Thralls stumble farther than vampires, and a full follow-through from melee range turns a stumble into a fall on their back. Three shoves of the same thrall kill it. The boss resists most of the push. Push again after 0.75 seconds to catch nearby thralls before their 0.86-second stagger ends.
 - A stake jab can push back a standing attacker. Sunlight can kill a vampire even at full health.
 

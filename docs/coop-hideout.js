@@ -23,7 +23,7 @@ export function boundary(){
    if(e.data&&e.data.from!==seat)f({data:e.data})}}
   }
   hunt.linkTo({active:()=>active(),host:()=>host,session:()=>me})
-  me=session({seat,host:isHost,channel,timeout:2.5,onAdmit:()=>cfg.onSeat?.(seat),
+  me=session({seat,host:isHost,channel,timeout:2.5,onAdmit:()=>cfg.onSeat?.(seat),onReject:()=>cfg.onFull?.(),
    onSnapshot:(w,t,roster)=>{if(roster)cfg.roster=roster;hunt.onSnapshot(w,t)},
    onInput:(s,i,t)=>hunt.input(s,i,t),onStart:c=>hunt.start(c)})
   if(isHost)chan.postMessage({claim:true,from:1})
@@ -59,6 +59,7 @@ export function boundary(){
  }
  function sync(t){
   const live=active()
+  cfg.onPresence?.(!!live,host,!!me?.roster.get(peerSeat())?.ready)
   hero(live)
   if(!live){panel('');return}
   const other=me.roster.get(peerSeat())||{}
@@ -74,7 +75,7 @@ export function boundary(){
    const factory=cfg.factory||(()=>typeof BroadcastChannel==='function'?
     new BroadcastChannel('lastlight-hideout'):null)
    chan=factory()
-   if(!chan)return
+   if(!chan){cfg.onUnavailable?.();return}
    // A background tab's timer can be throttled well past the election
    // window. Prompt the existing host instead of waiting for its next ping.
    claim=false
@@ -109,7 +110,7 @@ export function boundary(){
   refuse(){panel('<b>LOCKED</b><span>The host starts the hunt</span>')},
   stop(){
    clearTimeout(election);clearInterval(driver);lastPublish=-9;lastTick=null;presence=0
-   hunt.end();me?.leave();me=null
+   hunt.end();me?.leave();me=null;seat=0;host=false
    if(chan){chan.onmessage=null;chan.close?.();chan=null}
    hero(false);panel('')
   }

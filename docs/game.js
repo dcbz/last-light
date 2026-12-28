@@ -1,3 +1,5 @@
+import {covenFX} from './coven-fx.js'
+import {attacks,casting} from './coven-attacks.js'
 import {headset} from './xr.js'
 import {transferCount} from './xr-input.js'
 import {acoustics} from './spatial.js'
@@ -296,7 +298,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   const hit=Math.max(1,Math.round(amount*operation.hit*(1-(bonuses.armor||0)/100)*(1-collar/100)))
   const absorbed=Math.min(shield,hit)
   shield-=absorbed
-  hp=Math.max(0,hp-hit+absorbed)
+  const lost=Math.min(hp,hit-absorbed)
+  hp-=lost
   if(!hp&&revive){
    hp=revive;revive=0;nextGrab=stats.time+4
    if(grip.enemy)e.stun=Math.max(.8,e.stun)
@@ -304,13 +307,19 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }else if(absorbed)say('Ward blocked '+absorbed+'  ·  '+shield+' left',.95)
   sound('pain');damageTime=.58
   if(!hp)gameOver=.78
+  return lost
  }
- const hunters=hunt({scene,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,grab,warning:e=>{danger=e}})
+ const ally=()=>huntlink?.ally?.()
+ function hurtAlly(n){
+  const before=ally()?.hp||0
+  if(before)huntlink.hit(n)
+  return Math.max(0,before-(ally()?.hp||0))
+ }
+ const hunters=hunt({scene,ally,hurtAlly,health:()=>hp,replica:()=>huntlink?.replica,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,grab,warning:e=>{danger=e}})
  const water=holyWater(scene,colliders,splash)
  const hearing=acoustics(cam,hunters)
  // The second seat, in one accessor: the horde hunts it and the halls
  // answer it, so a two-head hunt can never disagree with itself.
- const ally=()=>huntlink&&huntlink.ally&&huntlink.ally()
  const horde=thralls({scene,mobile:touch,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
   sound,burst,blood,say,breaches,water,traps,trigger:triggerTrap,
   // Co-op two-heads: ally/hurtAlly/pressure stay undefined solo (huntlink
@@ -330,7 +339,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(bonuses.respite)hp=Math.min(100,hp+bonuses.respite)
   }
  }
- const arts=skillEffects(scene)
+ const arts=skillEffects(scene),hostile=covenFX(scene)
  const makePush=origin=>shove({hero:origin,enemies:monsters,horde,hunters,moveBy,sound,show:arts.show})
  const push=makePush(hero)
  const guestEye=huntlink&&!huntlink.replica?new V():null
@@ -566,12 +575,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   $('#resume').disabled=false
   pauseMessage('Graphics restored. Resume to continue your assault.')
  })
- function start(entry,load,placed){
+ function start(entry,load,placed,progress){
   useBuilding(builtAs)
  if(contextLost){onPause();return}
  stop()
  grip.reset();nextGrab=0;struggle.hidden=true;$('#hud').classList.toggle('grappled',false)
- arts.reset();fx.reset();blood.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
+ hostile.reset();arts.reset();fx.reset();blood.reset();weaponMotion.reset();danger=null;lastSector=-1;crackle=0
  streak=streakUntil=0;markerCell=-1
  for(const d of drops)d.root.visible=false
  stats={escaped:false,seals:0,gadgets:0,thralls:0,bestStreak:0,stake:0,downs:0,shots:0,hits:0,heads:0,kills:0,sun:0,trap:0,holes:0,time:0};useAct=0;hero.set(entry[0],1.65+floorY(...entry),entry[1]);yaw=entry[0]>23?0:entry[0]>10?.21:entry[0]*.029;pitch=.003;hp=100
@@ -626,8 +635,15 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  $('#directives').textContent=contract.required.map((id,i)=>'0'+(i+1)+'   '+rites[id].label).join('\n')
  $('#notice').textContent='';$('#marker').style.opacity='0';$('#hurt').style.opacity=0
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud()
- if(load.xrSession)return enterVR(load.xrSession)
- resume()
+ const launch=()=>load.xrSession?enterVR(load.xrSession):resume()
+ const ready=()=>load.standby?launch:launch()
+ if(progress&&renderer.compileAsync){
+  resize()
+  for(const [i,item] of arsenal.entries())item.g.visible=i===weaponId
+  hostile.prepare();fx.prepare?.(renderer)
+  return lens.prepare(scene,cam,rig,view,progress,()=>weather(renderer,0,hero,false,sound)).then(ready)
+ }
+ return ready()
  }
  async function enterVR(session){
   // Prime the storm's separate shadow texture before Three owns the headset framebuffer.
@@ -963,6 +979,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   const bonus=(bonuses.damage?.[weaponId]||0)+(zone==='head'?bonuses.headshot||0:0)+(range<=5?bonuses.close||0:0)
   const opener=signature==='vesper'&&ammo[weaponId]===gun.cap-1?1.35:1
   wound(e,damageFor(weaponId,zone,range,modified)*(1+bonus/100)*soaked*opener,bow?.42:pump?.25:.084)
+  if(zone==='head'&&e.cast?.kind===e.state)e.cast.interrupted=true
   if(signature==='abbessberg'&&zone==='head')e.wet=Math.max(e.wet||0,3)
   if(signature==='graveyard'&&e.state==='down')hp=Math.min(100,hp+12)
   if(zone==='head'&&traits.draught&&!drawn&&stats.time>=nextDraw&&hp<100){
@@ -975,7 +992,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    ammo[weaponId]+=n;reserve[weaponId]-=n
   }
   finishHit||=e.state==='down'
-  if(!pellet&&e.id!==7&&!e.anchor&&heightAboveFloor(e.g.position)<.01&&e.state!=='down')moveHunter(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
+  if(!pellet&&e.id!==7&&!e.anchor&&!casting(e)&&heightAboveFloor(e.g.position)<.01&&e.state!=='down')moveHunter(e.g.position,aimDir.x*.094,aimDir.z*.094,.28)
   burst(point,1,pump?3:12,1.6)
  }else if(part)breach(part)
  else if(pellet<4){
@@ -1084,6 +1101,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    const burning=breaches.some(a=>inLight(a,center))
    e.burn.visible=burning
    if(burning){
+    if(e.cast)e.cast.interrupted=true
     e.burning+=dt;e.stun=.15;pt.y+=rand(-.4,.72);burst(pt,3,4)
     if(e.burning>.26){kill(e,'sun');return}
     return
@@ -1220,7 +1238,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  else if(mission.nearCord()&&builtAs==='abbessberg')hint=touch?'Tap Turn to open the sluice':key('stake')+'   Turn the sluice wheel'
  else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':key('stake')+'   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
- else if(danger?.hp>0)hint='Incoming dive  ·  Sidestep'
+ else if(danger?.hp>0)hint=attacks[danger.state]?.hint||'Incoming dive  ·  Sidestep'
  else if(supplyHint)hint=supplyHint
  else if(mission.mother&&!ms.escape)hint=!boss.ward?'Ward broken  ·  Aim for the glowing heart':[
   'Follow the red threads  ·  Shoot the crystals up close',
@@ -1377,6 +1395,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // line only lends the notice lane, anywhere in the hall, never solo.
  if(huntlink?.partner&&messageTime<=0){const p=huntlink.partner();if(p)say(p,.8)}
  danger=null;for(let e of monsters)if(e!==victim)tickEnemy(e,worldDt)
+ hostile.tick(monsters)
  if(!victim)renderCam=struggleTick(dt)
  if(vr)renderCam=cam
  for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);const size=Math.max(.001,a.size*a.life/a.max)
@@ -1521,9 +1540,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  })
  listen(globalThis,'keyup',e=>release(inputCode(e.code)))
  listen(globalThis,'wheel',e=>{if(playing&&!grip.enemy&&swapTime<=0)swap()})
- listen(globalThis,'blur',()=>{if(!vr)pause()})
+ listen(globalThis,'blur',()=>{if(!vr){if(huntlink)resetInput();else pause()}})
  listen(document,'visibilitychange',()=>{if(document.hidden&&!vr)pause()})
- listen(document,'pointerlockchange',()=>{if(document.pointerLockElement===canvas)hadLock=true;else if(hadLock&&playing)pause()})
+ listen(document,'pointerlockchange',()=>{if(document.pointerLockElement===canvas)hadLock=true;else if(hadLock&&playing){if(huntlink){hadLock=false;resetInput()}else pause()}})
  if(touch){
   const controls=Object.fromEntries(['stick','fire','swap','trap','reload','aim','stake','water','push','crouch','gadget'].map(id=>[id,$('#'+id)]))
   pad=bindTouch({canvas,controls,pad:$('#touch'),move,look,active:()=>playing&&!gameOver&&!grip.enemy,
@@ -1587,6 +1606,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
      }
      continue
     }
+    if(target?.hp>0&&casting(target)&&!target.thrall&&zone==='head'){
+     target.cast.interrupted=true
+     landed=head=true
+     continue
+    }
     if(!target?.thrall)continue
     landed=true
     if(horde.shoot(target,zone,point,aimDir,rays.length>1?4.3:3.45)&&zone==='head')head=true
@@ -1612,6 +1636,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    for(const e of horde.crowd)if(e.live)rows.push([e.id,e.g.position.x,e.g.position.z,e.spawnId,e.hp,Math.ceil(e.surge)])
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
     scouts:scouts.map(e=>e.hp>0?[e.g.position.x,e.g.position.z,e.hp,e.state==='down'?e.down:0]:null),
+    casts:monsters.filter(e=>e.hp>0&&casting(e)&&!e.cast.interrupted).map(e=>{
+     const c=e.cast
+     return [e.id,c.kind,c.origin.x,c.origin.z,c.wind,c.yaw,c.reach,c.elapsed,c.drained,e.hp]
+    }),
     alarm:waves.warning,
     drops:drops.flatMap(({root},i)=>root.visible?[[i,root.position.x,root.position.z]]:[]),
     stats:{seals:stats.seals,kills:stats.kills,time:stats.time,thralls:stats.thralls,heads:stats.heads,sun:stats.sun},
@@ -1637,6 +1665,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     if(down&&e.state!=='down')hunters.down(e,down)
     e.hp=health
    }
+   if(s.casts)hunters.mirrorAttacks(s.casts)
    // Fuller guest HUD (item 3): counts and mission facts ride readMirror so
    // a tab that predates ms[] simply keeps the old kills-only mirror.
    // Display keeps the host aggregates (hunt progress reads stats.kills);

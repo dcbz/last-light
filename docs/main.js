@@ -111,7 +111,7 @@ function screen(name){
 function panel(name){
  sub=name;$('#overlay').hidden=!name;$('#dismiss').hidden=name==='end'
  $('#overlay').classList.toggle('editing',name==='controls')
- for(let id of ['controls','manual','settings','mapView','paused','end','refugeMenu','departure'])$('#'+id).hidden=name!==id
+ for(let id of ['lobby','controls','manual','settings','mapView','paused','end','refugeMenu','departure'])$('#'+id).hidden=name!==id
  $('#overlay').scrollTop=0
  if(name==='controls'){
   $('#controlsStatus').textContent=''
@@ -190,6 +190,47 @@ coop.configure({choirReady:()=>!refuse(stash.profile(),load),onSeat(seat){
  if(state==='hideout'){house.stop();returnToHouse()}
  else if(state==='brief')draw()
 }})
+// BroadcastChannel pairs same-profile windows only. Surface the table
+// before loading a 3D hideout and keep the role visible at deployment.
+let lobbyFull=false
+function lobbyStatus(text){
+ const status=$('#lobbyStatus')
+ if(status.textContent!==text)status.textContent=text
+}
+coop.configure({
+ onFull(){lobbyFull=true;lobbyStatus('Both seats are taken. Close a hunter window and try again.')},
+ onUnavailable(){lobbyStatus('Local co-op requires a browser that supports BroadcastChannel.')},
+ onPresence(live,host,ready){
+  const role=host?'Host':'Guest'
+  const text=live?role+' · '+(ready?'2 hunters ready':'Connecting partner…'):''
+  const status=$('#teamStatus')
+  if(status.textContent!==text)status.textContent=text
+  status.hidden=!live
+  if(sub!=='lobby'||lobbyFull)return
+  $('#secondWindow').hidden=!host||live
+  $('#coopPlan').hidden=!live||!ready
+  if(live)$('#popupError').hidden=true
+  lobbyStatus(live?text+(host?' · You start the hunt.':' · Choose your kit. The host starts the hunt.'):
+   host?'Host · Waiting for a second hunter':'Guest · Waiting for host')
+ }
+})
+function localCoop(){
+ panel('lobby')
+ $('#popupError').hidden=$('#secondWindow').hidden=$('#coopPlan').hidden=true
+ lobbyStatus('Finding hunters…')
+ if(lobbyFull){coop.stop();lobbyFull=false}
+ try{coop.start()}catch{lobbyStatus('Browser privacy settings blocked local co-op.')}
+}
+$('#localCoop').onclick=localCoop
+$('#secondWindow').onclick=()=>{
+ const url=new URL(location.href)
+ url.searchParams.set('coop','join')
+ const partner=window.open(url.href,'lastlightPartner','popup,width=860,height=700')
+ $('#popupError').hidden=!!partner
+ partner?.focus()
+}
+$('#coopPlan').onclick=brief
+if(new URLSearchParams(globalThis.location?.search).get('coop')==='join')localCoop()
 function save(){
  activatePlan()
  try{localStorage.setItem(kitKey,JSON.stringify({...load,entry,focus,building,sites:[...selected]}))}catch{}
@@ -234,19 +275,33 @@ function returnToHouse(fresh=false){
  screen('hideout')
  house.enter({contract:assignment(),entry,selected,...stash.funds()},fresh)
 }
+function progress(label,stage){
+ const stageLabel=$('#loadStage')
+ if(stageLabel.textContent!==label)stageLabel.textContent=label
+ $('#loadMeter').value=stage
+}
+function loadingScreen(name){
+ $('#loadName').textContent=name
+ progress('Building the scene',1)
+ $('#loading').hidden=false
+}
 async function enterHouse(){
  if(loading)return
- loading=true;$('#startError').hidden=true
+ loading=true;$('#startError').hidden=true;loadingScreen('Hunter’s hideout')
  $('#enterRefuge span').textContent='Entering…';$('#home').inert=true
  try{
   game?.stop()
-  if(!house)house=(await import('./hideout.js')).hideout({display,pref,controls,sound,visit,pause:houseMenu,fullscreen})
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  if(!house){
+   house=(await import('./hideout.js')).hideout({display,pref,controls,sound,visit,pause:houseMenu,fullscreen})
+   await house.prepare(progress)
+  }
   returnToHouse(true)
  }catch(e){
   console.error(e);house?.stop();screen('home')
   $('#startError').hidden=false;$('#startError').textContent='Could not open the hideout. Check WebGL 2 or use Plan assault.'
  }finally{
-  loading=false;$('#home').inert=false;$('#enterRefuge span').textContent='Enter hideout'
+  loading=false;$('#loading').hidden=true;$('#home').inert=false;$('#enterRefuge span').textContent='Enter hideout'
  }
 }
 $('#benchClose').onclick=()=>returnToHouse()
@@ -446,7 +501,7 @@ async function deployHunt(vr){
   // A different ground means a freshly assembled world. The renderer
   // survives; the game scene is rebuilt around the active building.
   if(!game||game.building()!==building||duo!==hunt.attached()){game?.destroy();game=null}
-  activatePlan()
+  activatePlan();loadingScreen(groundsName())
   if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused'),hunt:hunt.hook()})
  }
  const orders=async()=>{
@@ -456,14 +511,32 @@ async function deployHunt(vr){
  }
  const run=async sealed=>{
   screen('play')
-  await game.start(entries[entry],{...load,contract:{...sealed,...contract},focus,bonuses:stash.bonuses(),xrSession:session},[...selected].map(i=>spots[i]))
+  const begin=await game.start(entries[entry],{...load,standby:duo,contract:{...sealed,...contract},focus,bonuses:stash.bonuses(),xrSession:session},[...selected].map(i=>spots[i]),progress)
   riteCount=sealed.required.length
   rollSeat=duo?coop.seat:0
-  if(duo&&!shared&&!hunt.announce(contract,sealed)){
-   game.stop();screen('brief');draw()
-   error.textContent='Partner disconnected. Review the plan and deploy again.'
-   error.hidden=false
-   return
+  if(duo){
+   // The host holds simulation at frame zero until the guest has uploaded
+   // this particular hunt. Replaying a plan must not reuse a stale ready bit.
+   const id=shared?.launchId??performance.now()
+   progress('Waiting for your partner',5)
+   let paired=coop.active()
+   if(shared){
+    if(paired)coop.session.publish({loaded:id})
+   }else{
+    paired=paired&&hunt.announce(contract,sealed,id)
+    const deadline=performance.now()+90000
+    while(paired&&coop.session.roster.get(2)?.loaded!==id){
+     await new Promise(r=>setTimeout(r,80))
+     paired=coop.active()&&performance.now()<deadline
+    }
+   }
+   if(!paired){
+    hunt.end(true);game.stop();screen('brief');draw()
+    error.textContent='Partner unavailable. Check both windows and deploy again.'
+    error.hidden=false
+    return
+   }
+   await begin()
   }
   previous=sealed;lastGround=building
   try{localStorage.setItem('lastLightOrders',JSON.stringify(sealed))}catch{}
@@ -507,7 +580,7 @@ async function deployHunt(vr){
    error.hidden=false;error.scrollIntoView({block:'nearest'})
   }
  }
- finally{loading=false;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
+ finally{loading=false;$('#loading').hidden=true;$('#brief').inert=false;$('#deploy span').textContent='Begin assault'}
 }
 hunt.bindDeploy(deployHunt)
 // Host left the table: the hunt ends for the guest too (COOP_DESIGN).

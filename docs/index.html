@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=7ef549ce23eb">
+<link rel="stylesheet" href="style.css?v=60ae128cb1cf">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -25,6 +25,12 @@
 <symbol id="close" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20"/></symbol>
 <symbol id="sun" viewBox="0 0 24 24"><path d="M1 17h22M4 20h16M6 17a6 6 0 0 1 12 0M12 2v5M3 6l4 4M21 6l-4 4M0 12l3 1M24 12l-3 1"/></symbol>
 </defs></svg>
+<section id="loading" class="screen" role="status" hidden>
+ <small>LAST LIGHT &nbsp; / &nbsp; LOADING</small>
+ <h2 id="loadName"></h2>
+ <progress id="loadMeter" max="5" value="1" aria-label="Loading stage"></progress>
+ <span id="loadStage"></span>
+</section>
 <div id="art"></div><div id="ash"></div>
 <main id="home" class="screen">
 <div class="hero">
@@ -33,6 +39,7 @@
 <nav>
 <button id="enterRefuge" class="primary"><svg><use href="#play"/></svg><span>Enter hideout</span><i></i></button>
 <button id="plan"><svg><use href="#pin"/></svg>Plan assault</button>
+<button id="localCoop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3M16 4a4 4 0 0 1 0 7m2 2q4 1 4 6v2"/></svg>Local co-op</button>
 <button data-locker><svg><use href="#chest"/></svg>Stash &amp; shop</button>
 <button data-panel="controls"><svg><use href="#keyboard"/></svg>Controls</button>
 <button data-panel="manual"><svg><use href="#book"/></svg>Field manual</button>
@@ -73,6 +80,7 @@
 <button data-locker class="carry"><svg><use href="#chest"/></svg>Stash <span id="carried"></span></button>
 <div class="kit">Oak stake <span>+</span> 4 holy water flasks</div>
 <button id="returnPlan" hidden>Save &amp; return to hideout</button>
+<p id="teamStatus" hidden role="status"></p>
 <p id="deploymentError" hidden role="status"></p>
 <button data-vr hidden>Begin in VR</button>
 <button id="deploy" class="primary"><svg><use href="#play"/></svg><span>Begin assault</span><i></i></button>
@@ -127,6 +135,14 @@
 <section id="overlay" class="screen veil" hidden><div class="dialog">
 <button class="close" id="dismiss" aria-label="Close"><svg><use href="#close"/></svg></button>
 <div class="label red">Last Light &nbsp; / &nbsp; St. Vesper</div>
+<section id="lobby" hidden>
+<h2>Local co-op</h2>
+<p>Two hunters, one device. Open a second window in the same browser profile and keep both windows visible side by side. Each window takes input when focused.</p>
+<p id="lobbyStatus" role="status">Finding hunters…</p>
+<button class="primary" id="secondWindow" hidden>Open second window</button>
+<button class="primary" id="coopPlan" hidden>Plan assault</button>
+<p id="popupError" hidden>Allow pop-ups or open Last Light in another window and choose Local co-op.</p>
+</section>
 <section id="controls" aria-labelledby="controlsTitle" hidden>
 <h2 id="controlsTitle">Controls</h2>
 <div class="controlMode">
@@ -150,6 +166,7 @@
 <p>Quick plans replace your entry, gear and trap sites. Customize any part before you deploy. Choose one of two modifications for your primary. The backup stays standard. Walk over gold seals dropped by guards. Each pays $20 on escape and three earn a named weapon.</p>
 <p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
 <p>Crouch to move quietly behind cover. Sprint to stand and run. While sprinting, crouch to slide. You can turn and fire while sliding. Sliding uphill slows you down. Downhill slides last to the bottom of the stairs. You stand automatically and resume sprinting if you keep moving.</p>
+<p>Read the vampire’s wind-up. Slip behind the amber arc, get outside the crimson quake ring or sidestep the blood siphon. Cover breaks the siphon, and wards deny its healing. A headshot interrupts the cast.</p>
 <p>If seized, tap or hold Struggle on screen or use your Shove key to break free before the vampire drains your blood. Shove to interrupt attacks from every direction within 2.35 metres. Push again after 0.75 seconds to keep nearby thralls staggered. Walls block the shove. A white hit marker means a hit, gold means a headshot and red means a knockdown or kill.</p>
 <p>The ossuary links the east side of the cloister to the crypt. Follow the torches and look for blue vials on the middle tomb. Walk up to refill health, holy water, ammunition and one gadget charge once. Stay in the shadows to slip past distant guards. Torchlight exposes you but won’t burn them.</p>
 <p>Line up a wall behind a vampire or shoot it against the ceiling to pin it with a crossbow. In open space a bolt only wounds and briefly staggers it.</p>
@@ -266,9 +283,11 @@
     "./churchyard.js": "./churchyard.js?v=9c554adc41aa",
     "./contracts.js": "./contracts.js?v=30da026f34be",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
-    "./coop-hideout.js": "./coop-hideout.js?v=7621e458716b",
-    "./coop-hunt.js": "./coop-hunt.js?v=c39bf59b833e",
+    "./coop-hideout.js": "./coop-hideout.js?v=cc1cd73c74fd",
+    "./coop-hunt.js": "./coop-hunt.js?v=a896dc59573f",
     "./coop.js": "./coop.js?v=5461c43a1e02",
+    "./coven-attacks.js": "./coven-attacks.js?v=df2435451d6e",
+    "./coven-fx.js": "./coven-fx.js?v=d6a3338e6737",
     "./coven.js": "./coven.js?v=605a5fe34a46",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
     "./den-face.js": "./den-face.js?v=87abe171bd77",
@@ -282,22 +301,22 @@
     "./endgame-boss.js": "./endgame-boss.js?v=059ceb708b0c",
     "./endgame-hall.js": "./endgame-hall.js?v=ca988959d64c",
     "./endgame-mission.js": "./endgame-mission.js?v=d48682208bd8",
-    "./film.js": "./film.js?v=aae0b1541155",
+    "./film.js": "./film.js?v=874e67a0f25a",
     "./finish-metal.js": "./finish-metal.js?v=35a99dd4cbbd",
     "./finish.js": "./finish.js?v=8e6484a1971c",
     "./floodwater.js": "./floodwater.js?v=59fbd4406cca",
     "./foundry.js": "./foundry.js?v=d887d5311a8e",
     "./gadgets.js": "./gadgets.js?v=0f482f0b64ba",
-    "./game.js": "./game.js?v=1311ad0463de",
+    "./game.js": "./game.js?v=a307cd541e98",
     "./gear.js": "./gear.js?v=98e63b8be6c3",
     "./gl.js": "./gl.js?v=393e2e7da2bc",
     "./grapple.js": "./grapple.js?v=0c4447f44a44",
     "./grave-rites.js": "./grave-rites.js?v=f878e9a7ddc5",
     "./graveyard.js": "./graveyard.js?v=6efdc9446316",
     "./handling.js": "./handling.js?v=81e41493f211",
-    "./hideout.js": "./hideout.js?v=f4c1d9b391df",
+    "./hideout.js": "./hideout.js?v=05b56e262faf",
     "./holy.js": "./holy.js?v=fae924cb3d92",
-    "./hunt.js": "./hunt.js?v=4fd7a87df2d9",
+    "./hunt.js": "./hunt.js?v=6af1e84afa5e",
     "./hunter.js": "./hunter.js?v=cf2a74ec4797",
     "./illumination.js": "./illumination.js?v=b08643a5ce32",
     "./incursions.js": "./incursions.js?v=bfb204c0b8c9",
@@ -308,7 +327,7 @@
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=d686d1d37199",
     "./moonrise.js": "./moonrise.js?v=a2243fc0ee09",
-    "./motion.js": "./motion.js?v=2651ae8a4a11",
+    "./motion.js": "./motion.js?v=7f089568fe6b",
     "./movement.js": "./movement.js?v=8c71f6525df5",
     "./nest.js": "./nest.js?v=a6fd143af45d",
     "./ossuary.js": "./ossuary.js?v=fd0c91328150",
@@ -320,11 +339,11 @@
     "./refuge-art.js": "./refuge-art.js?v=981be3d64f78",
     "./refuge-plan.js": "./refuge-plan.js?v=7b043ea378ad",
     "./relics.js": "./relics.js?v=77bce7174fc2",
-    "./report.js": "./report.js?v=ea0a96af384e",
+    "./report.js": "./report.js?v=36c025a4ed75",
     "./ritual.js": "./ritual.js?v=86cc1ac1fc8f",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./routes.js": "./routes.js?v=ab253a7127de",
-    "./scene.js": "./scene.js?v=d442e8362bfc",
+    "./scene.js": "./scene.js?v=4117fd1f43a5",
     "./scenery.js": "./scenery.js?v=3217aff69c87",
     "./shove.js": "./shove.js?v=9b176067411c",
     "./skill-fx.js": "./skill-fx.js?v=c6c648b1222e",
@@ -340,7 +359,7 @@
     "./thrall-batches.js": "./thrall-batches.js?v=bec42c7e98ac",
     "./thrall-fall.js": "./thrall-fall.js?v=0a0b7aeedf4d",
     "./thrall-model.js": "./thrall-model.js?v=052768121946",
-    "./thralls.js": "./thralls.js?v=4e1924accc24",
+    "./thralls.js": "./thralls.js?v=a0db9baf8acb",
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=87213147ea9a",
     "./vault-rites.js": "./vault-rites.js?v=95b3dba72645",
@@ -354,5 +373,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=88d9cba3ea53"></script>
+<script type="module" src="main.js?v=e0f7df32a075"></script>
 </body></html>

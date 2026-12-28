@@ -64,7 +64,7 @@ export function huntDriver(){
    host.rx={...i,push:i.push||host.rx?.push,fire:i.fire&&!i.shots?.length||host.rx?.fire,use:i.use||host.rx?.use,stake:i.stake||host.rx?.stake}
   },
   // the session start handshake (both tabs see it)
-  announce(c,sealed){return this.active()&&link.host()&&link.session().deploy({contract:c,sealed})},
+  announce(c,sealed,launchId){return this.active()&&link.host()&&link.session().deploy({contract:c,sealed,launchId})},
   start(c){
    if(!this.active())return
    this.end()
@@ -88,7 +88,7 @@ export function huntDriver(){
   wire(){if(!bound||!host)return
    bound.ally=()=>({yaw:host.s2.yaw,x:host.s2.x,z:host.s2.z,y:floorY(host.s2.x,host.s2.z)+1.4,
     hp:(host.s2.down||host.s2.lost)?0:host.s2.hp,down:host.s2.down||!!host.s2.lost})
-   bound.hit=n=>{const s=host.s2;if(s.down||s.lost)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){host.rx=null;host.shots.length=0;s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
+   bound.hit=n=>{const s=host.s2;if(s.down||s.lost||s.grace>0)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){host.rx=null;host.shots.length=0;s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
    // The pressure valve in words, per the coordinator's ruling: a downed
    // partner reads as a clock. Both states count — the wait to reach them
    // and the second and a half of hands on the stake — so the line is
@@ -131,6 +131,8 @@ export function huntDriver(){
      s.lost=0;s.seatMsg=0;s.expelled=0
     }
     if(!figure)figure=heroFigure(w.scene,s.x,s.z,0)
+    // Let the rescued hunter clear the pack before another swipe lands.
+    s.grace=Math.max(0,(s.grace||0)-dt)
     const mv=s.down?[0,0]:(host.rx?.mv||[0,0])
     if(host.rx?.aim!=null)s.yaw=host.rx.aim
     const ax=-Math.sin(s.yaw),az=-Math.cos(s.yaw)
@@ -143,7 +145,7 @@ export function huntDriver(){
     if(s.down){
      const h=w.hero()
      s.downFor=(s.downFor||0)+dt
-     if(Math.hypot(h[0]-s.x,h[2]-s.z)<2.5){s.rev+=dt;if(s.rev>1.2){s.hp=60;s.down=false;s.rev=0;s.downFor=0}}else s.rev=0
+     if(Math.hypot(h[0]-s.x,h[2]-s.z)<2.5){s.rev+=dt;if(s.rev>1.2){s.hp=60;s.grace=1;s.down=false;s.rev=0;s.downFor=0}}else s.rev=0
     }
     // Both seats start on the same tile. Keep the partner's hat and coat
     // out of the first-person view until the two hunters separate.
@@ -202,7 +204,7 @@ export function huntDriver(){
      link.session().broadcast({h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5]]),scouts:snap.scouts,alarm:snap.alarm,
-      den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
+      casts:snap.casts,den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
       stats:snap.stats,drops:snap.drops,ms:snap.ms,cred:host.cred,result:snap.result},t)
     }
    }else{

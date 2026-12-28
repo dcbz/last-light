@@ -159,7 +159,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    grip=mix(grip,e.chant>0?1:0,1-Math.exp(-dt*7))
    velocityBlend=mix(velocityBlend,clamp(step/(dt*2.75),0,1),blend)
    if(change&&state==='recover'&&['jump','dive','drop'].includes(lastState))landing=.45
-   if(change&&state==='strike'){hand*=-1;beat++;finishing=0}
+   if(change&&state==='strike'){hand*=-1;e.swipeHand=hand;beat++;finishing=0}
    if(change&&lastState==='strike'&&state==='recover')finishing=.35
    finishing=max(0,finishing-dt)
    impact=max(0,impact-dt);landing=max(0,landing-dt)
@@ -243,6 +243,18 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    head.rotation.x+=force*(-.28*recoil+.18*brace)
    head.rotation.y-=force*twist*.54
    head.rotation.z+=lead*force*(.16*recoil-.11*brace)
+  }
+  // Special moves plant both feet. Rotate from the ribs into the lead
+  // shoulder, then drive both IK targets through the release beat.
+  const cast=e.cast?.kind===state?e.cast:null
+  const beatTime=cast?cast.elapsed-cast.wind:0
+  const gather=cast?ease(cast.elapsed,0,cast.wind*.6)*ease(e.clock,0,.35):0
+  const release=cast?ease(beatTime,-.19,.09):0
+  if(gather){
+   const twist=state==='sweep'?.91-1.86*release:0
+   const lean=state==='rupture'?-.22+.94*release:-.12+.36*release
+   torso.rotation.y+=twist*gather;head.rotation.y-=twist*gather*.82
+   torso.rotation.x+=lean*gather;head.rotation.x-=lean*gather*.72
   }
   const jaw=clamp((stagger?.recoil||0)*.58+(e.speech||0)+.192*lift+.23*scent+.171*prayer+.052+.051*breath+roar*.83+chanting*.63+attack*.91+shock*.42,0,1)
   const snarl=clamp(.08+.19*lift+.36*scent+.074*breath+.93*attack+.92*roar+.35*shock+.38*chanting,0,1)
@@ -437,7 +449,22 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
     wrist.rotation.y=mix(wrist.rotation.y,-s*(1.46-.24*gait),steady)
    }
    let pin=0
-   if(shield>.01&&s===e.glareSide&&!striking){
+   if(gather){
+    pin=gather
+    if(state==='sweep'){
+     // Left claw winds back, cuts across the chest and follows through.
+     const a=1.52-2.88*release
+     if(s<0)target.set(-.83*sin(a),1.64-.55*release,.96*cos(a))
+     else target.set(.28+.46*release,1.21+.15*release,.49-.68*release)
+    }else if(state==='rupture'){
+     target.set(s*(.25+.34*release),2.08-1.43*release,.09+.72*release)
+    }else{
+     const spread=.27-.13*release+.036*sin(9*beatTime)
+     target.set(spread*s,1.48+.13*s*(1-release),.32+.48*release)
+    }
+    pole.set(s,-.43,-.24)
+    palm.set(state==='rupture'?-2.48+2*release:-1.46,-s*.31,s*.49,'YXZ')
+   }else if(shield>.01&&s===e.glareSide&&!striking){
     // Throw the forearm between the eyes and the west windows.
     target.copy(head.position).add(delta.set(-s*.021,-.014,.222))
     target.applyQuaternion(torso.quaternion).add(torso.position)

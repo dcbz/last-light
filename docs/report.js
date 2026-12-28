@@ -111,7 +111,7 @@ export function makeSoundBank(ac,mix,noise){
   let master=mix
   if(location&&Number.isFinite(location.pan)){
    const step=type==='paceL'||type==='paceR'
-   const warning=type==='shriek'||type==='wings'||type==='claw'
+   const warning=type==='shriek'||type==='wings'||type==='claw'||type==='rakeWind'||type==='bloodCall'||type==='quakeWind'
    const life=step?.23:type.startsWith('stride')?.18:type==='land'||type==='climb'||type==='thud'?.43:2.2
    const attenuation=p=>levelAt(p,warning)/(step?1+.074*p.distance*p.distance:
     1+Math.max(0,p.distance-1.8)*(warning?.10:.195))
@@ -194,6 +194,18 @@ export function makeSoundBank(ac,mix,noise){
   if(type==='broodCall'){
    for(const f of [147,220,293])tone(f,f*.47,1.4,.11,0,'triangle')
    for(let i=0;i<7;i++)hiss(410,1800,.29,.15,i*.115)
+  }
+  if(type==='rakeWind'){
+   hiss(470,6200,.93,.25);tone(173,680,.86,.091,0,'triangle')
+   for(let i=0;i<3;i++)tone(1370+i*150,320,.37,.053,i*.114)
+  }
+  if(type==='quakeWind'){
+   for(let i=0;i<4;i++){tone(114+14*i,34,.34,.22,.29*i);hiss(340,130,.19,.17,.29*i)}
+  }
+  if(type==='bloodCall'||type==='bloodRush'){
+   const draw=type==='bloodCall'
+   hiss(draw?137:3200,draw?2600:174,draw?1.16:.68,.38)
+   for(let i=0;i<9;i++)tone(draw?93+i*i*4:278-i*21,draw?50+i*i*6:49,.15,.086,i*(draw?.111:.068),'triangle')
   }
   if(type==='siphon'){
    // A reversed breath over two rising, beating pipes.

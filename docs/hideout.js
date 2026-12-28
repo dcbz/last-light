@@ -129,5 +129,9 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;if(live)pause()})
  canvas.addEventListener('webglcontextrestored',()=>{lost=false;room.refresh()})
  addEventListener('resize',resize);globalThis.visualViewport?.addEventListener('resize',resize)
- return {enter,stop,resize,armory}
+ function prepare(progress){
+  p.set(0,1.65,4.45);cam.rotation.set(-.09,0,0,'YXZ')
+  return lens.prepare(room.scene,cam,empty,cam,progress)
+ }
+ return {enter,stop,resize,armory,prepare}
 }

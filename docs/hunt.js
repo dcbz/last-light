@@ -1,3 +1,4 @@
+import {attacks,casting,chooseAttack,beginAttack,advanceAttack} from './coven-attacks.js'
 import {ceilings} from './graveyard.js'
 import {ambushes} from './ambush.js'
 import {solidBox,hitSolid} from './solids.js'
@@ -18,7 +19,8 @@ const surface=s=>s==='wall'||s==='ceiling'
 const airborne=s=>s==='jump'||s==='dive'||s==='swarm'||s==='drop'
 const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time;e.prowl='';e.hidden=false}
 
-export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning,grab=()=>false}){
+export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning,grab=()=>false,ally,hurtAlly,health=()=>100,replica=()=>false}){
+ const combat={hero,ally,visible,damage,health,hurtAlly,sound,warning}
  const tactics=ambushes({enemies,hero,open,sun,visible,colliders,sound})
  const gaze=new V(),line=new T.Ray(),hit=new V()
  const obstacles=[],pillars=[],barriers=[]
@@ -48,6 +50,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
  }
  function reset(e){
+  e.cast=null;e.specialWait=.55+.12*(e.id%4)
   e.speech=e.hush=e.rethink=0;e.ignoreLure=0;e.investigate=false;e.settle=0;e.connected=false;e.lastBeam=null;e.glareSide=-1;e.glance=0
   e.fear=e.fearDelay=e.awayX=e.awayZ=e.drive=0
   e.rising=0;e.landed=false;e.reachLimit=1.25;e.resetMotion()
@@ -295,7 +298,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   if(open(hero.x,hero.z,.25)&&!sun.unsafe(hero.x,hero.z,.47))return new V(hero.x,floorY(hero.x,hero.z),hero.z)
  }
  function pressure(e){
-  return enemies.filter(f=>f!==e&&f.hp>0&&['warn','dive','strike'].includes(f.state)).length
+  return enemies.filter(f=>f!==e&&f.hp>0&&(casting(f)||['warn','dive','strike'].includes(f.state))).length
  }
  function warn(e){
   e.goal=landing(e)
@@ -317,7 +320,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    e.shadow.visible=true
    e.connected=e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(e.goal.y+1.05))
    if(e.connected)damage(e,e.kind==='Elder'?26:22)
-   e.landed=true;e.wait=1.45;change(e,'recover',.82)
+   e.dove=e.state==='dive';e.landed=true;e.wait=1.45;change(e,'recover',.82)
    if(flat(e.g.position,hero)<7)sound('land',e)
   }
  }
@@ -447,10 +450,37 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   }
   e.dodge=.75
  }
+ // Only the host selects a cast and resolves hits. Keep a guest's rig
+ // planted at the host's origin for the entire telegraph and release.
+ function mirrorAttacks(rows){
+  for(const e of enemies)if(casting(e)&&!rows.some(r=>r[0]===e.id)){
+   e.landed=false;change(e,'recover',.64)
+  }
+  for(const [id,kind,x,z,wind,yaw,reach,elapsed,drained,hp] of rows){
+   const e=enemies.find(f=>f.id===id)
+   if(!e||id===7||!attacks[kind]||e.state==='down'||e.hp<=0)continue
+   if(!casting(e)){
+    e.active=true;e.normal=ground;e.flock.cloud.visible=false;e.shadow.visible=true
+    e.g.visible=true;e.g.scale.setScalar(1);e.g.position.set(x,floorY(x,z),z)
+    e.g.rotation.set(0,yaw,0);e.anchor=null;e.stun=e.pin=e.wet=0
+    e.cast={kind,wind,yaw,reach,elapsed:0,origin:new V(x,e.g.position.y+1.37,z)}
+    change(e,kind,wind+attacks[kind].tail)
+    sound(kind==='funnel'?'bloodCall':kind==='sweep'?'rakeWind':'quakeWind',e)
+   }
+   if(elapsed>=wind&&e.cast.elapsed<wind)sound(kind==='funnel'?'bloodRush':kind==='sweep'?'guillotine':'thunderclap',e)
+   if(drained&&!e.cast.drained)sound('drain',e)
+   e.hp=hp;e.clock=e.duration-elapsed
+   Object.assign(e.cast,{elapsed,drained,interrupted:false})
+  }
+ }
  function step(e,dt,t,reloading,escape,lure){
   if(e.prowl&&e.state!=='stalk'){e.prowl='';e.hidden=false}
   e.hush=Math.max(0,e.hush-dt);e.rethink=Math.max(0,e.rethink-dt)
   e.ignoreLure=Math.max(0,e.ignoreLure-dt)
+  e.specialWait=Math.max(0,e.specialWait-dt)
+  if(casting(e)&&(e.pin>0||e.wet>0||e.stun>=.17||e.cast.interrupted)){
+   e.landed=false;e.wait=.85;change(e,'recover',.58);sound('recoil',e)
+  }
   if(e.state==='down'){recover(e,dt);return}
   if(e.chant>0){
    e.anim+=dt*2.9;e.pace*=Math.exp(-dt*10);e.stun=Math.max(0,e.stun-dt)
@@ -587,7 +617,17 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    if(e.state==='dive'){attack=.64;warning(e)}
   }else{
    const pursuing=e.state==='rush'||e.state==='stalk'||e.state==='withdraw'
-   if(e.state!=='search'&&(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden))turn(e,e.normal,dt,tracking?hero:e.memory)
+   const special=!press&&!e.prowl&&(e.state==='rush'||e.state==='stalk')&&tracking&&sight&&same&&!bound&&!stairs&&!e.stun&&!e.fear&&!replica()&&
+     Math.abs(p.y-floorY(hero.x,hero.z))<.42&&chooseAttack(e,d)
+   if(special&&!pressure(e)&&!sun.unsafe(p.x,p.z,.49)){
+     change(e,special,beginAttack(e,special,hero,obstacles,mobile))
+     sound(special==='funnel'?'bloodCall':special==='sweep'?'rakeWind':'quakeWind',e)
+   }
+   if(casting(e)){
+    const c=e.cast
+    tmp.copy(c.origin);tmp.x+=Math.sin(c.yaw);tmp.z+=Math.cos(c.yaw)
+    turn(e,ground,dt,tmp)
+   }else if(e.state!=='search'&&(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden))turn(e,e.normal,dt,tracking?hero:e.memory)
    if(e.state==='withdraw'){
     const leave=e.clock<=0||relentless||bound||e.stun||e.guard>0||noise>=3.1||
      d<2.15&&tracking&&e.duration-e.clock>1.1
@@ -660,6 +700,16 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      else if(!bound&&e.cooldown<=0&&d<4){e.side*=-1;vanish(e)}
      else if(d>4&&e.id%2)flank(e)
      else change(e,'rush',rand(2,4))
+    }
+   }else if(casting(e)){
+    if(!replica())advanceAttack(e,combat)
+    else if(e.cast.elapsed<e.cast.wind)warning(e)
+    const c=e.cast
+    attack=T.MathUtils.smoothstep(c.elapsed,0,c.wind)
+    attack*=T.MathUtils.smoothstep(e.clock,0,.36)
+    if(e.clock<=0){
+     e.landed=false;e.wait=1.1;e.cooldown=Math.max(e.cooldown,1.4)
+     change(e,'recover',.64)
     }
    }else if(e.state==='strike'){
     attack=Math.sin(Math.PI*clamp(1-e.clock/e.duration,0,1))
@@ -810,5 +860,5 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.active=true;e.memory.copy(where);search(e)
   e.clock=e.duration=12
  }
- return {reset,track,step,relocate,visible,down,swarmCenter,reform,hear,update,alertLevel,rebuild,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
+ return {reset,track,step,mirrorAttacks,relocate,visible,down,swarmCenter,reform,hear,update,alertLevel,rebuild,quiet(){noise=0;tactics.reset()},get noise(){return noise}}
 }

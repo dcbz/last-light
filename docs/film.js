@@ -1,3 +1,4 @@
+import {textureReady} from './scene.js'
 import * as T from './three.js'
 import {handheld} from './touch.js'
 import {lampCount} from './illumination.js'
@@ -118,6 +119,13 @@ export function film(renderer,pref){
   quad.material=mat;renderer.setRenderTarget(target);renderer.render(quad,camera)
  }
  return {
+  prepare(scene,cam,rig,view,progress,prime){
+   if(!renderer.compileAsync)return
+   return warm(renderer,scene,cam,rig,view,world,combined,progress,()=>{
+    prime?.()
+    this.render(scene,cam,rig,view,0)
+   })
+  },
   resize(w,h){
    const x=Math.max(1,Math.round(w)),y=Math.max(1,Math.round(h))
    px.value.set(1/x,1/y)
@@ -165,4 +173,58 @@ export function film(renderer,pref){
    draw(grade,null)
   }
  }
+}
+// Compile against the same linear targets that the film uses in play.
+// Three walks hidden meshes too, including holstered weapons and dormant FX.
+async function warm(renderer,scene,cam,rig,view,world,combined,progress,preview){
+ const original=renderer.getRenderTarget()
+ const textures=new Set()
+ function collect(o){
+  if(!o.material)return
+  for(const m of Array.isArray(o.material)?o.material:[o.material]){
+   for(const t of Object.values(m))if(t?.isTexture&&!t.isRenderTargetTexture)textures.add(t)
+   for(const u of Object.values(m.uniforms||{})){
+    const t=u.value
+    if(t?.isTexture&&!t.isRenderTargetTexture)textures.add(t)
+   }
+  }
+ }
+ progress('Compiling shaders',2)
+ scene.traverse(collect);rig.traverse(collect)
+ try{
+  for(const [root,camera,target] of [[scene,cam,world],[rig,view,combined]]){
+   renderer.setRenderTarget(target)
+   await renderer.compileAsync(root,camera)
+  }
+  progress('Preparing textures',3)
+  let loaded=0,uploaded=0
+  await Promise.all([...textures].map(async t=>{
+   await textureReady(t)
+   progress('Preparing textures',3+.45*(++loaded/textures.size))
+  }))
+  let last=performance.now()
+  for(const t of textures){
+   if(t.image&&!t.isDepthTexture)renderer.initTexture(t)
+   uploaded++
+   if(performance.now()-last>32){
+    progress('Uploading textures',3.45+.55*uploaded/textures.size)
+    await new Promise(r=>setTimeout(r,0))
+    last=performance.now()
+   }
+  }
+  progress('Lighting the scene',4)
+  preview()
+  // Wait for the actual shadow, post-process and geometry uploads without
+  // blocking the UI thread on gl.finish(). Never spin on a lost context.
+  const gl=renderer.getContext(),sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+  if(sync){
+   gl.flush()
+   try{
+    const end=performance.now()+8000
+    while(performance.now()<end&&!gl.isContextLost()&&gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED)
+     await new Promise(r=>setTimeout(r,16))
+   }finally{gl.deleteSync(sync)}
+  }
+  if(gl.isContextLost())throw Error('Context lost while loading')
+ }finally{renderer.setRenderTarget(original)}
 }
