@@ -101,7 +101,7 @@ export const air=`
  uniform mat4 inverseLens,viewWorld;
  uniform sampler2D mist;
  uniform float darkness;
- uniform bool localLight,flooded,cemetery;
+ uniform bool localLight,flooded,cemetery,choir;
  uniform sampler2D field;
  uniform bool scatter;
  uniform sampler2D lampTiles,roseLight;
@@ -205,13 +205,24 @@ export const air=`
   vec3 bounce=vec3(0.);
   if(localLight){
    vec2 fieldSpan=vec2(textureSize(field,0))*.25;
-   vec4 airLight=texture2D(field,(sampleAt.xz+vec2(16.,40.))/fieldSpan);
-   vec4 surfaceLight=texture2D(field,(eye.xz+delta.xz+vec2(16.,40.))/fieldSpan);
+   vec4 airLight=texture2D(field,(sampleAt.xz+vec2(choir?38.:16.,40.))/fieldSpan);
+   vec4 surfaceLight=texture2D(field,(eye.xz+delta.xz+vec2(choir?38.:16.,40.))/fieldSpan);
    shade=1.-mix(airLight.r,surfaceLight.r,.43);
    bounce=airLight.b*vec3(.044,.017,.004)+airLight.a*vec3(.005,.02,.047);
   }
   vapor=mix(vapor,vec3(.012,.011,.014),shade)+bounce;
   c=mix(c,vapor,amount*(.49+.18*court));
+  if(choir){
+   // Nine spokes in the great rose cast a blood-red shaft down to the dais.
+   vec2 offset=eye.xy-vec2(0.,12.)+vec2(0.,.61)*(eye.z+21.);
+   float t;
+   float path=chord(offset*.16,(dir.xy+vec2(0.,.61)*dir.z)*.16,len,t);
+   vec3 p=eye+dir*t;
+   vec2 q=p.xy-vec2(0.,12.)+vec2(0.,.61)*(p.z+21.);
+   float spokes=.63+.37*cos(9.*atan(q.x+.0001,q.y));
+   float fall=1.-smoothstep(-18.,0.,p.z);
+   return c+vec3(1.,.074,.023)*fall*spokes*path*(.025+.028*wisps);
+  }
   if(shade>.985)return c;
   float light=0.;
   if(flooded){

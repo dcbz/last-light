@@ -13,7 +13,7 @@ import * as T from './docs/three.js'
 globalThis.matchMedia=()=>({matches:false})
 const mkEl=()=>({width:0,height:0,hidden:true,textContent:'',innerHTML:'',value:'',style:{setProperty(k,v){this[k]=v}},
  classList:{add(){},remove(){},toggle(){},contains:()=>false},dataset:{},children:[],childElementCount:0,inert:false,scrollTop:0,disabled:false,checked:false,
- getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},drawImage(){},save(){},restore(){},translate(){},scale(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},putImageData(){},getImageData:()=>({data:new Uint8ClampedArray(256*256*4)})}),
+ getContext:()=>({quadraticCurveTo(){},createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),fillRect(){},fillText(){},drawImage(){},save(){},restore(){},translate(){},scale(){},beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){},putImageData(){},getImageData:()=>({data:new Uint8ClampedArray(256*256*4)})}),
  addEventListener(){},removeEventListener(){},setAttribute(k,v){this[k]=v},getAttribute(){return null},
  append(...k){if(k.length)this.children[this.children.length-1]=k[k.length-1]},appendChild(k){this.children.push(k)},
  appendChild(){},removeChild(){},remove(){},replaceChildren(...k){this.children=k},
@@ -52,13 +52,14 @@ function auditGround(scene,name){
 }
 {
  const scene=new T.Scene()
- // Every opening in the hall's shell has to be a real gap: a portal whose
- // centre a full-height wall covers is a door painted onto stone, and the
- // connectivity proof below would simply route around it.
- for(const p of arena.portals){
-  const blocked=[...arena.walls,...arena.cover].some(c=>!c.base&&
-   Math.abs(p.x-c.x)<(c.w||c.radius||0)+.01&&Math.abs(p.z-c.z)<(c.d||c.radius||0)+.01)
-  assert(!blocked,'portal at '+p.x+','+p.z+' is not an opening')
+ // The floor must be enclosed, with a clear view of the dais from the entrance.
+ assert.equal(arena.floors.length,arena.names.length)
+ assert.equal(arena.walls.length,4,'the den should only have perimeter walls')
+ assert.equal(arena.portals.length,0)
+ const inWall=(x,z)=>arena.walls.some(c=>Math.abs(x-c.x)<=c.w&&Math.abs(z-c.z)<=c.d)
+ for(const side of [-1,1]){
+  for(let x=-28;x<=28;x+=.25)assert(inWall(x,side*22),'gap along a short wall')
+  for(let z=-22;z<=22;z+=.25)assert(inWall(side*28,z),'gap along a long wall')
  }
  // No grave, spawn point or entry may sit inside a solid of its own hall:
  // a thrall birthed in furniture cannot path, and the connectivity proof
@@ -81,6 +82,12 @@ function auditGround(scene,name){
  assert.equal(a.misses.length,0,'unregistered arena textures: '+a.misses.join(' | '))
  assert(a.files.length>=3,'the arena renders with fewer than three atlas textures: '+a.files.length)
  assert(scene.userData.lightField,'the arena shipped without a baked light field')
+ const {data,width}=scene.userData.lightField.image
+ for(const x of [-26,0,26])for(const z of [-17,0,17]){
+  const k=(Math.floor((x+38)*4)+width*Math.floor((z+40)*4))*4
+  assert(data[k]>110,'the den lost its ambient light at '+x+','+z)
+  if(x&&z)assert(data[k+2]>0,'the corner torch lost its baked light at '+x+','+z)
+ }
  assert(built.lamps.length===10,'the arena left the fixed lamp budget')
  const lit=new T.Vector3(0,1.65,4)
  const dark=built.animate(1.5,false,.016,lit,[])
@@ -89,12 +96,8 @@ function auditGround(scene,name){
  console.log('Endgame arena passes the ground gates: '+a.files.length+' registered files, baked field, ten lamps')
 }
 {
- // Connectivity: a 1-metre flood fill over the floor rectangles; wall boxes
- // block except across a portal opening. Every entry, the pier ring, the
- // chancel dais and both transept doors must be reachable from the nave.
- const cell=(x,z)=>arena.inside(x,z)&&!arena.walls.some(c=>c.h>1&&Math.abs(x-c.x)<c.w+.45&&Math.abs(z-c.z)<c.d+.45&&
-  !arena.portals.some(p=>Math.abs(p.x-c.x)<.01&&Math.abs(p.z-c.z)<.01&&
-   (p.across?Math.abs(x-p.x)<p.width/2&&Math.abs(z-p.z)<1.6:Math.abs(z-p.z)<p.width/2&&Math.abs(x-p.x)<1.6)))
+ // All entries, the dais and the pier ring must be connected.
+ const cell=(x,z)=>arena.inside(x,z)&&!arena.walls.some(c=>Math.abs(x-c.x)<c.w+.45&&Math.abs(z-c.z)<c.d+.45)
  const [l0,t0,,b0]=arena.extent
  const W=Math.ceil(arena.extent[2]-arena.extent[0]),H=Math.ceil(arena.extent[3]-arena.extent[1])
  const start=[12,20],seen=new Set([start.join()]),q=[start]
@@ -114,38 +117,38 @@ function auditGround(scene,name){
 {
  // Boss machine: run the fight out under a scripted hunter, solo and duo.
  function run(seats){
-  const b=choirBoss({seats,seed:11})
-  let t=0,phaseLog=[],summons=0,collapses=0,grieves=0,headEvery=0,fire=0,poke=0
-  const dps=seats>1?1.85:1
-  const dt=1/10
-  while(!b.state.dead&&t<4000){
-   headEvery++
-   const ev=b.update(dt)
-   for(const x of ev){
-    if(x.e==='phase')phaseLog.push(x.to)
-    if(x.e==='summon')summons+=x.n
-    if(x.e==='collapse')collapses++
-    if(x.e==='grieve')grieves++
+  const b=choirBoss({seats}),st=b.state
+  let t=0,phaseLog=[],summons=0,fire=0
+  while(!st.dead&&t<1000){
+   for(const x of b.update(.1))if(x.e==='summon')summons+=x.n
+   if(st.ward){
+    assert.equal(b.hit(9999),0)
+    if(t>25){
+     if(st.phase<3){
+      assert(!b.breakSeal(0,3))
+      for(let i=0;i<3;i++)assert(b.breakSeal(i,st.phase))
+     }else if(st.chant>0&&st.chant<.6)assert(b.reflect())
+    }
+   }else if((fire-=.1)<=0){
+    fire=.5
+    const phase=st.phase
+    b.hit(11*(seats===2?1.85:1))
+    if(st.phase!==phase)phaseLog.push(st.phase)
    }
-   // hunter doctrine: half-second shots, one stake into each grieve window
-   if((fire-=dt)<=0&&!b.state.ward){fire=.5
-    b.hit({dmg:11*dps,head:headEvery++%4===0})}
-   if(!b.state.ward&&b.state.grieve>4&&(poke-=dt)<=0){poke=19;b.hit({dmg:10,stake:true})}
-   t+=dt
-   if(t>3600)break
+   t+=.1
   }
-  return {t,phaseLog,summons,collapses,grieves,dead:b.state.dead,seats}
+  return {t,phaseLog,summons,returns:st.returns,dead:st.dead,seats}
  }
  const solo=run(1),duo=run(2)
  assert(solo.dead&&duo.dead,'the boss machine never died: solo '+solo.t+'s duo '+duo.t+'s')
  assert.deepEqual(solo.phaseLog,[2,3],'phase order wrong: '+solo.phaseLog)
- assert.equal(solo.collapses,2,'the arena must collapse twice (one per late phase)')
+ assert.equal(solo.returns,2)
  assert(solo.summons>20&&solo.t>120&&solo.t<2400,'solo pacing off-band: '+solo.t+'s '+solo.summons+' summons')
  assert(duo.t>=solo.t*.55&&duo.t<=solo.t*1.35,'duo pacing must absorb the hp scale, not double it: '+solo.t+' vs '+duo.t)
  assert.deepEqual(duo.phaseLog,[2,3])
  const s=scaling(1),d=scaling(2)
  assert(d.hp>s.hp&&d.hp<s.hp*2&&d.cadence===1,'scaling rule broken: solo and team share every telegraph')
- console.log('Boss machine proven: '+solo.t.toFixed(0)+'s solo vs '+duo.t.toFixed(0)+'s duo, phases 2-3 in order, '+solo.collapses+' collapses, timers identical per seat count')
+ console.log('Boss machine proven: '+solo.t.toFixed(0)+'s solo vs '+duo.t.toFixed(0)+'s duo, phases 2-3 in order, two reflections, timers identical per seat count')
 }
  {
  // The gate reads the shipped save, so the proof reads the shipped save:
@@ -156,7 +159,7 @@ function auditGround(scene,name){
  const save=(deep)=>{
   const h=hunter({version:5,cash:deep?400:40,ranks:deep?[3,3,3]:[1,1,1],
    spec:deep?[0,0,0]:[-1,-1,-1],specRanks:deep?[3,3,0]:[0,0,0],
-   wins:{vesper:[1,1,1],abbessberg:[1,1,1]}})
+   wins:{vesper:[1,1,1],abbessberg:[1,1,1],graveyard:[1,1,1]}})
   for(const [id,t] of (deep?[[0,3],[1,2],[3,3],[9,2]]:[[0,1],[1,0],[3,1],[9,0]])){
    const p=piece(id,t);h.gear[p.key]=p;h.worn[id]=p.key}
   return h}
@@ -254,70 +257,89 @@ function auditGround(scene,name){
  const boss=g.monsters[7]
  assert(boss.ward,'the lord was vulnerable until the first tick')
  assert.equal(g.mission.state.level,2)
- assert.equal(g.mission.goal()[1],boss.g.position,'the waypoint lost the moving lord')
+ assert.equal(g.mission.goal()[1],g.mission.targets[0].g.position)
  const checkMarker=()=>{
   assert.match(document.querySelector('#wayDist').textContent,/^\d+ m$/)
   assert(Number.isFinite(parseFloat(document.querySelector('#waypoint').style.left)))
  }
  checkMarker()
- assert(Math.abs(boss.g.position.z+18)<1&&Math.abs(boss.g.position.x)<1,'the choir never took the dais')
+ assert(Math.abs(boss.g.position.z+12)<1&&Math.abs(boss.g.position.x)<1,'the choir never took the dais')
  assert(boss.hp>3000,'the capstone lord did not scale to the hall: '+boss.hp)
  run(.1)
  assert(boss.ward,'the choir opened unwarded')
  const hp0=boss.hp;g.wound(boss,60)
  assert.equal(boss.hp,hp0,'the ward let a straight wound through')
- // The room before the phases rewrite it: the pier ring and every aisle
- // mouth stand, and the crowd's grid knows it.
- const shaft=[-10.1,-6],door=[-12,-17],mouth=[-19,14]
+ const shaft=[-10.1,-6]
  assert(!g.open(...shaft,.32),'the nave pier did not block the hall')
- assert(g.open(...door,.32),'the chancel door stood shut before the screen fell: '+JSON.stringify(g.colliders.filter(c=>!c.base&&Math.abs(door[0]-c.x)<(c.w||c.radius||0)+.32&&Math.abs(door[1]-c.z)<(c.d||c.radius||0)+.32)))
- assert(g.open(...mouth,.32),'the aisle mouth stood shut before the screen fell')
+ assert(g.hunters.visible(new V(0,1.65,18),new V(0,5,boss.g.position.z)),'the den entrance hides the Mother')
  const sight=[new V(-9,1.4,-3),new V(-9,1.4,-9)]
  assert(!g.hunters.visible(sight[0],sight[1]),'a pier did not break the line of sight')
- g.invulnerable=true // the harness pins boss and swarm; the loop under test is the machine
- const phases=new Set([g.mission.state.phase]);const tips=new Set();let t=0
- // A pillar that falls has to fall ON something. Park a thrall and a wounded
- // elder under the west end of the middle row, bring the row down with the
- // phase II threshold, and read the room afterwards.
- const row=arena.cover.filter(c=>c.kind==='pier'&&c.z===-6)
- assert.equal(row.length,2,'the middle row does not hold one pier per side')
- const spy=row[0]
- const standing=g.horde.spawn(spy.x,spy.z)
- assert(standing&&standing.live,'no crowd slot to bury')
- const elder=g.monsters.find(e=>e.id===3)
- elder.g.position.set(spy.x+.4,0,spy.z+.4);elder.hp=100;elder.state='idle'
- // Survivable before: the row stands until its phase line, so four seconds
- // under a standing pier — with the hall ticking, waves falling and the lord
- // fighting — hurt nobody. Then the line falls, and the very same spot
- // stops being survivable. The lord is pinned every tick exactly as the
- // fight loop below does it: unpinned it wanders out of the stake's reach
- // and the hunt never closes, which is the lesson this control taught.
- boss.hp=Math.round(boss.maxHp*.71) // three percent above the phase II line
- for(let i=0;i<20;i++){
-  boss.g.position.set(0,1.25,-14);boss.escaped=false;boss.hidden=false
-  standing.g.position.set(spy.x,0,spy.z);standing.head.set(spy.x,1.53,spy.z)
-  run(.2)}
- assert.equal(g.mission.state.phase,1,'the hall collapsed before its threshold')
- assert(standing.live&&elder.state!=='down',
-  'standing under a pier was already lethal before it fell: live '+standing.live)
- boss.hp=Math.round(boss.maxHp*.68) // the phase II line, crossed on the next tick
- run(.2)
- assert(!standing.live,'a thrall standing under a falling pier walked away from it')
- assert(elder.state==='down'&&elder.hp===1,'the crush left the elder standing: state '+elder.state+' hp '+elder.hp)
- assert(g.stats().thralls>0,'a crush kill was credited to nothing')
- standing.fall=0 // free the slot for the blocks below
-
- while(boss.hp>0&&t<3000){
-  boss.g.position.set(0,1.25,-14);boss.escaped=false;boss.hidden=false // pin: fixture, not flight
-  run(.1);t+=.1
-  phases.add(g.mission.state.phase)
-  tips.add(String(document.querySelector('#tip').textContent))
-  for(const thr of g.horde.crowd)if(thr.live)g.horde.drop(thr,'sun') // swarm kept out; stake
-  if(boss.state==='down'){g.hero.set(0,1.65,-12.4);g.stake()} // then closes on the lord only
-   else{g.hero.set(24,1.65,-16);if(!boss.ward){g.woundCount=(g.woundCount||0)+1;g.wound(boss,1200)}} // volley in the grieve window
+ assert(g.monsters.slice(0,7).every(e=>!e.hp&&!e.g.visible))
+ const tips=new Set(),ms=g.mission.state
+ const waitFor=fn=>{
+  for(let i=0;i<160&&!fn();i++){
+   run(.05);tips.add(document.querySelector('#tip').textContent)
+  }
+  assert(fn(),'timed out: '+JSON.stringify(ms))
  }
- assert(boss.hp<=0,'the choir never died: '+boss.hp+' simtime '+g.stats().time.toFixed(0)+' wounds '+(g.woundCount||0))
- assert([...phases].sort().join()==='1,2,3','phase walk wrong: '+[...phases])
+ const clear=()=>{for(const e of g.horde.crowd)if(e.live)g.horde.drop(e,'sun')}
+ const {targets,mother}=g.mission
+ const aimAt=p=>g.aim(p.x,p.y,p.z)
+ // Shooting from the entrance or simply waiting cannot solve a ward.
+ aimAt(targets[0].g.position);g.fire();run(.2)
+ assert(targets[0].g.visible)
+ run(4.8);assert(g.params().hp<100,'telegraphed attack missed a stationary hunter')
+ g.invulnerable=true
+ for(const t of targets){
+  const p=t.g.position
+  g.hero.set(p.x,1.65,p.z+3);run(.2)
+  aimAt(p);assert.equal(g.aimHit().target,t)
+  g.fire();assert(!t.g.visible)
+ }
+ assert(!boss.ward)
+ g.hero.set(0,1.65,1);run(.35)
+ const heart=mother.targets.find(t=>t.zone==='head')
+ const point=heart.bone.localToWorld(heart.center.clone())
+ aimAt(point)
+ assert.equal(g.aimHit().target,boss)
+ assert.equal(g.aimHit().zone,'head')
+ g.fire();assert(boss.hp<hp0)
+ const spy=arena.cover.find(c=>c.kind==='pier'&&c.z===-6)
+ const standing=g.horde.spawn(spy.x,spy.z)
+ assert(standing.live)
+ g.wound(boss,99999)
+ assert.equal(ms.phase,2);assert(boss.ward)
+ assert(!standing.live,'a thrall survived a falling pier')
+ g.wound(boss,99999);assert.equal(boss.hp,Math.round(.7*hp0))
+ for(const t of targets){
+  assert(t.circle.visible&&!t.g.visible)
+  g.mission.shatter(t);assert(t.circle.visible)
+  g.hero.copy(t.g.position)
+  waitFor(()=>ms.chant>0)
+  g.hero.x+=4
+  waitFor(()=>ms.chant===0)
+  assert(!t.circle.visible)
+  clear()
+ }
+ assert(!boss.ward)
+ g.wound(boss,99999)
+ assert.equal(ms.phase,3);assert(boss.ward)
+ assert.equal(boss.hp,Math.round(.35*hp0))
+ g.hero.set(0,1.65,10)
+ for(let i=0;i<2;i++){
+  waitFor(()=>ms.chant>1)
+  g.mission.parry(g.hero,0)
+  assert(ms.chant>0)
+  waitFor(()=>ms.chant<=.6)
+  g.mission.parry(g.hero,Math.PI)
+  assert(ms.chant>0)
+  g.mission.parry(g.hero,0)
+  assert.equal(ms.chant,0)
+  assert.equal(boss.ward,i===0)
+ }
+ clear()
+ g.wound(boss,99999)
+ assert(g.stats().bossSlain&&boss.hp===0)
  assert(g.mission.state.escape,'killing the choir never opened extraction')
  assert.equal(g.mission.state.progress,1)
  assert.deepEqual(g.mission.goal()[1].toArray(),[0,1.3,18])
@@ -335,11 +357,6 @@ function auditGround(scene,name){
  g.hero.set(2.1,1.65,18)
  assert(!g.mission.atExit(),'Nightmare used the wider Standard extraction radius')
  assert(!g.stats().escaped,'the capstone ended the hunt wherever it found you')
- // The roster walks with the lord: a surviving elder reaches the narthex and
- // takes a hold, and a held frame waits on input no machine run can give it.
- // The hall is silent only when the hall is empty, so clear it — the way the
- // shipping fight's own stake path does, entity by entity.
- for(const e of g.monsters)if(e.hp>0&&e.id!==7)g.kill(e,'sun')
  g.hero.set(0,1.65,18)
  assert(g.mission.atExit(),'the narthex reads closed while the hunter stands on it')
  run(.4)
@@ -354,20 +371,14 @@ function auditGround(scene,name){
   assert(ms.castProgress>=0&&ms.castProgress<=1,'castProgress left the panel range')
   assert(ms.progress>=0&&ms.progress<=1,'progress is not a fraction of the lord')
   assert.equal(ms.exitName,'Narthex doors','the escape tip lost the hall\'s own door')}
- // The phases rewrote the room for real, not in the pixels alone: the two
- // rows of piers are out of the collider list, their rubble stands in the
- // middle, the grid opened around it, sight passes over it, and phase III's
- // screen shut the chancel doors and both aisle mouths.
+ // Collapses open the crowd grid and sight lines over the rubble.
  const piers=g.colliders.filter(c=>c.kind==='pier')
  assert.equal(piers.length,4,'a fallen pier stayed in the world: '+piers.length+' left')
  assert.equal(g.colliders.filter(c=>c.kind==='rubble').length,4,'a fallen pier left no rubble')
  assert(g.open(...shaft,.32),'the fallen pier still blocked movement')
  assert.equal(g.walkable[g.idx(shaft[0],shaft[1])],1,'the swarm grid never learned the pier had fallen')
  assert(g.hunters.visible(sight[0],sight[1]),'line of sight still hits a pier that is on the floor')
- assert(!g.open(...door,.32),'the choir screen did not shut the chancel door')
- assert(!g.open(...mouth,.32),'the choir screen did not shut the aisle mouth')
- let sealN=0;g.scene.traverse(o=>{if(o.userData&&o.userData.seal!==undefined&&o.visible)sealN++})
- assert.equal(sealN,4,'a dropped screen was invisible')
+ assert(!g.colliders.some(c=>c.kind==='screen'),'the last phase divided the den')
  const rubbleMeshes=()=>{
   let n=0
   g.scene.traverseVisible(o=>{if(o.isMesh&&o.scale.equals(new V(1.7,1.05,1.7)))n++})
@@ -381,40 +392,9 @@ function auditGround(scene,name){
  assert.equal(g.mission.state.castProgress,0)
  assert.equal(g.colliders.filter(c=>c.kind==='pier').length,8,'a re-deployed hall kept its piers down')
  assert.equal(g.colliders.filter(c=>c.kind==='rubble').length,0,'rubble survived into the next hunt')
- assert(!g.colliders.some(c=>c.kind==='screen'),'the choir screen stayed dropped')
- assert(g.open(...door,.32)&&g.open(...mouth,.32),'the second hall was still sealed')
- // The slab has to blind the hall as well as block it. A thrall waits in the
- // west aisle with a hunter in the transept across the open mouth; it hunts
- // through the gap until the screen falls, and afterwards it cannot see far
- // enough to keep hunting at all.
- const eye=arena.seals.find(s=>s.z===14&&s.x<0)
- // Across sectors the swarm sees four metres. Start just inside that
- // range and leave enough space for the slab to fall between them.
- const watcher=g.horde.spawn(eye.x,11.8)
- assert(watcher&&watcher.live,'no crowd slot for the watcher')
- g.hero.set(eye.x,1.65,15.65)
- run(.05)
-  assert(g.hunters.visible(watcher.chest,g.hero),'the aisle never saw the transept at all')
- const near=p=>Math.hypot(p.x-eye.x,p.z-15.65)
- const before=near(watcher.g.position)
- run(.81)
- const closed=before-near(watcher.g.position)
- assert(closed>0.7,'the watcher never hunted through an open mouth: '+closed.toFixed(2)+' m')
- boss.hp=Math.round(boss.maxHp*.34);run(.2) // phase III: the screen drops
- assert.equal(g.colliders.filter(c=>c.kind==='screen').length,4,'the screen did not drop')
- // A late snapshot can cross both thresholds at once.
- assert.equal(g.colliders.filter(c=>c.kind==='rubble').length,4,'a skipped frame spared a row of piers')
- assert.equal(rubbleMeshes(),4,'the previous deployment left extra rubble meshes')
- assert(!g.hunters.visible(watcher.chest,g.hero),
-  'the choir screen sealed the path but not the sight')
- run(6) // the memory of the last sighting goes cold behind the slab
- const held=near(watcher.g.position);run(3)
- assert(near(watcher.g.position)>held-0.4,'a thrall behind a sealed mouth kept hunting through it: '
-  +(held-near(watcher.g.position)).toFixed(2)+' m')
- assert(near(watcher.g.position)>2.2,'a thrall reached the hunter through a sealed mouth: '
-  +near(watcher.g.position).toFixed(2)+' m')
- assert(closed>0.7,'the open-mouth control never closed before the drop either')
- for(const thr of g.horde.crowd)if(thr.live)g.horde.drop(thr,'sun')
+ assert.equal(rubbleMeshes(),0)
+ assert(targets.every(t=>t.g.visible))
+ assert(boss.ward&&mother.root.visible)
  // At a corner much of a summon ring is outside the playable floor.
  g.start(entries[0],choirKit,[])
  g.hero.set(-27,1.65,-21)
@@ -427,7 +407,7 @@ function auditGround(scene,name){
  }
  g.destroy()
  globalThis.requestAnimationFrame=raf
- console.log('Capstone shipping path proven: registered ground, dais, ward-gated wounds, phase walk I-II-III, geometry rewritten for real and burying what stood under it, extraction only at the narthex, HUD units honest, no borrowed rite advisories, the screen sealing sight as well as path, hall restored on redeploy')
+ console.log('Capstone shipping path proven: registered ground, dais, ward-gated wounds, phase walk I-II-III, geometry rewritten for real and burying what stood under it, extraction only at the narthex, HUD units honest, no borrowed rite advisories, hall restored on redeploy')
 }
 
 {
@@ -487,15 +467,32 @@ function auditGround(scene,name){
  assert(allyPressure,'the horde never touched the second hunter: s2 hp '+s2.hp)
  // Stage two: the fight itself, on both tabs.
  const hostPhases=new Set(),guestPhases=new Set()
- while(lord.hp>0&&t<3090){
-  lord.g.position.set(0,1.25,-14);lord.escaped=false;lord.hidden=false // pin: fixture, not flight
+ const clear=()=>{for(const e of ga.horde.crowd)if(e.live)ga.horde.drop(e,'sun')}
+ clear()
+ Object.assign(s2,{hp:100,down:false,rev:0,downFor:0})
+ const target=ga.mission.targets[0].g.position
+ s2.x=target.x;s2.z=target.z+2
+ assert(HA.debug.bound.world.guestShot(s2,[[0,0,-1]]).landed)
+ cycle(12)
+ assert(!gb.mission.targets[0].g.visible,'guest shot never replicated')
+ while(lord.hp>0&&t<160){
+  clear()
+  const ms=ga.mission.state
+  if(lord.ward){
+   if(ms.phase===1){
+    const mark=ga.mission.targets.find(t=>t.g.visible)
+    ga.hero.copy(mark.g.position);ga.mission.shatter(mark)
+   }else if(ms.phase===2)ga.hero.copy(ga.mission.goal()[1])
+   else{
+    ga.hero.set(0,1.65,10)
+    if(ms.chant>0&&ms.chant<.55)ga.mission.parry(ga.hero,0)
+   }
+  }else ga.wound(lord,900)
   cycle(6);t+=.1
-  hostPhases.add(ga.mission.state.phase);guestPhases.add(gb.mission.state.phase)
-  if(lord.state==='down'){
-   for(const thr of ga.horde.crowd)if(thr.live)ga.horde.drop(thr,'sun') // cleared only here,
-   ga.hero.set(0,1.65,-12.4);cycle(2);ga.stake();cycle(2) // so the stake sees one lord
-  }else if(!lord.ward)ga.wound(lord,900) // volley in the grieve window
- } assert(lord.hp<=0,'the duo never silenced the choir: '+lord.hp)
+  hostPhases.add(ms.phase);guestPhases.add(gb.mission.state.phase)
+ }
+ clear()
+ assert(lord.hp<=0,'the duo never silenced the choir: '+lord.hp)
  for(let i=0;i<12&&!gb.mission.state.escape;i++)cycle(5) // let the last wire land
  assert(ga.mission.state.escape,'extraction never opened for the host')
  assert(gb.mission.state.escape,'extraction never opened for the guest seat: guest lord '+echo.hp)
@@ -505,10 +502,10 @@ function auditGround(scene,name){
  assert([...guestPhases].sort().join()==='1,2,3','the guest hall never walked its phases: '+[...guestPhases])
  for(const tab of [ga,gb]){
   assert(!tab.colliders.some(c=>c.kind==='pier'&&Math.abs(c.z)===6),'a hall kept its middle piers standing')
-  assert.equal(tab.colliders.filter(c=>c.kind==='screen').length,4,'the choir screen fell on one tab only')
+  assert(!tab.colliders.some(c=>c.kind==='screen'),'a co-op seat gained a screen')
  }
  // The set piece the ruling asked for: a partner down at the far end of the
- // sealed transept reads as a clock, in the notice lane and not the lord's
+ // transept reads as a clock, in the notice lane and not the lord's
  // panel, and standing beside them turns the clock into a countdown.
  Object.assign(s2,{hp:100,down:false,rev:0,downFor:0}) // the set piece starts on its feet
  ga.hero.set(-4,1.65,19);s2.x=-24;s2.z=17 // stay clear of the extraction radius

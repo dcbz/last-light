@@ -59,7 +59,7 @@ export function huntDriver(){
    if(!host||seat!==2||host.s2.down||host.s2.lost)return
    // Multiple messages can arrive between frames. Keep unconsumed edges.
    if(i.fire&&Array.isArray(i.shots)){
-    for(const rays of i.shots)if(Array.isArray(rays)&&host.shots.length<4)host.shots.push(rays)
+    for(const [j,rays] of i.shots.entries())if(Array.isArray(rays)&&host.shots.length<4)host.shots.push([rays,i.weapons?.[j]])
    }
    host.rx={...i,push:i.push||host.rx?.push,fire:i.fire&&!i.shots?.length||host.rx?.fire,use:i.use||host.rx?.use,stake:i.stake||host.rx?.stake}
   },
@@ -158,7 +158,7 @@ export function huntDriver(){
     let missed=false
     if(host.shots.length&&host.cd<=0){
      const before=w.stats().thralls
-     const {landed,head}=w.guestShot(s,host.shots.shift())
+     const {landed,head}=w.guestShot(s,...host.shots.shift())
      host.cred.thralls+=w.stats().thralls-before
      w.stats().thralls=before
      if(head)host.cred.heads++
@@ -202,7 +202,7 @@ export function huntDriver(){
      link.session().broadcast({h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5]]),scouts:snap.scouts,alarm:snap.alarm,
-      boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
+      den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
       stats:snap.stats,drops:snap.drops,ms:snap.ms,cred:host.cred,result:snap.result},t)
     }
    }else{
@@ -223,7 +223,7 @@ export function huntDriver(){
      const st=w.stats(),fire=(st.shots??0)>(guest.ls??0);guest.ls=st.shots??0
      // Rite acts latch locally (stake near a cord, replica-guarded) and ride
      // the input frame to the authority; nothing about a rite resolves here.
-     link.session().input({mv:w.move(),aim:w.hero()[3],fire,shots:b.shots?.splice(0),push:b.push,stake:b.stake,use:!!(w.useAct&&w.useAct())},t)
+     link.session().input({mv:w.move(),aim:w.hero()[3],fire,shots:b.shots?.splice(0),weapons:b.weapons?.splice(0),push:b.push,stake:b.stake,use:!!(w.useAct&&w.useAct())},t)
      b.push=false;b.stake=0
     }
    }

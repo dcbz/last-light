@@ -25,14 +25,14 @@ export function skylight(x,z){
 // and screen footprints once at load time instead of rendering shadow maps
 // for ten moving light slots every frame. Movable enemies are receivers.
 const fieldSize=304,tile=64
-function bake(lights,colliders,previous,sun=skylight){
+function bake(lights,colliders,previous,sun=skylight,west=16){
  const fires=lights.filter(l=>l.flame)
  const side=Math.ceil(Math.sqrt(fires.length)),width=side*tile
  const masks=previous?.shadows.image.data??new Uint8Array(width*width)
  const field=previous?.sky.image.data??new Uint8Array(fieldSize*fieldSize*4)
  if(previous)field.fill(0)
  for(let j=0;j<fieldSize;j++)for(let i=0;i<fieldSize;i++){
-  const x=(i+.5)/4-16,z=(j+.5)/4-40,k=(j*fieldSize+i)*4
+  const x=(i+.5)/4-west,z=(j+.5)/4-40,k=(j*fieldSize+i)*4
   const sky=sun(x,z)
   field[k]=Math.round(255*sky)
   field[k+1]=Math.round(255*s(sky,.25,1))
@@ -67,9 +67,9 @@ function bake(lights,colliders,previous,sun=skylight){
   // Warm/cold diffuse bounce persists when a distant fire leaves the real
   // time light budget. Restrict it to this side of the masonry.
   for(let j=Math.floor((l.z+40-l.r)*4);j<=(l.z+40+l.r)*4;j++)
-   for(let i=Math.floor((l.x+16-l.r)*4);i<=(l.x+16+l.r)*4;i++){
+   for(let i=Math.floor((l.x+west-l.r)*4);i<=(l.x+west+l.r)*4;i++){
     if(i<0||j<0||i>=fieldSize||j>=fieldSize)continue
-    const dx=(i+.5)/4-16-l.x,dz=(j+.5)/4-40-l.z
+    const dx=(i+.5)/4-west-l.x,dz=(j+.5)/4-40-l.z
     const w=Math.max(0,1-(dx*dx+dz*dz)/(l.r*l.r))
     if(!w||!lit(dx,dz))continue
     const k=(j*fieldSize+i)*4+(l.flame[4]?3:2)
@@ -92,7 +92,10 @@ function bake(lights,colliders,previous,sun=skylight){
 // dissolve shaders, and keep local light separate from the sun and sky.
 const registered=new WeakSet()
 export function illumination(scene,lights,colliders,sun=skylight){
- const {sky,shadows}=bake(lights,colliders,undefined,sun),casters=castShadows(lampCount)
+ // The Choir extends to x=-28. Centre its field so the west aisle receives
+ // its own sky and torch samples, with the same offset in the mist pass.
+ const west=scene.userData.choir?38:16
+ const {sky,shadows}=bake(lights,colliders,undefined,sun,west),casters=castShadows(lampCount)
  const slots=Array.from({length:lampCount},()=>new T.Vector4(0,0,0,0))
  scene.userData.lightField=sky
  // The mist uses the same shadow tiles and fading lights as the stone.
@@ -121,7 +124,7 @@ export function illumination(scene,lights,colliders,sun=skylight){
   if(!m?.isMeshStandardMaterial||registered.has(m))return
   registered.add(m)
   const previous=m.onBeforeCompile,key=m.customProgramCacheKey()
-  m.customProgramCacheKey=()=>key+'-chapter-light'
+  m.customProgramCacheKey=()=>key+'-chapter-light'+west
   m.onBeforeCompile=function(shader,renderer){
    previous.call(this,shader,renderer)
    if(shader.uniforms.lightField)return
@@ -137,7 +140,7 @@ export function illumination(scene,lights,colliders,sun=skylight){
      .replace('max( pow( lightDistance, decayExponent ), 0.01 )','(pow( lightDistance, decayExponent ) + .125)'))
     .replace('#include <lights_fragment_begin>',`
      vec2 floorPos=(cameraPosition-vViewPosition*mat3(viewMatrix)).xz;
-     vec4 area=texture2D(lightField,(floorPos+vec2(16.,40.))/${fieldSize/4}.);
+     vec4 area=texture2D(lightField,(floorPos+vec2(${west}.,40.))/${fieldSize/4}.);
      ${begin}
      irradiance=irradiance*area.r+vec3(.158,.047,.013)*area.b+vec3(.025,.066,.125)*area.a;
     `)
@@ -146,5 +149,5 @@ export function illumination(scene,lights,colliders,sun=skylight){
   }
   m.needsUpdate=true
  }
- return {slots,rebake(){bake(lights,colliders,{sky,shadows},sun)},project,prepare(){scene.traverse(o=>mount(o.material))}}
+ return {slots,rebake(){bake(lights,colliders,{sky,shadows},sun,west)},project,prepare(){scene.traverse(o=>mount(o.material))}}
 }

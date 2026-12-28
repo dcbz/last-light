@@ -15,8 +15,11 @@ Choose **Enter hideout** to walk around the chapter house. Approach a station an
 - At the **table**, choose the difficulty, bounty, entry and traps. Check which passages are open. Changing your equipment keeps the same layout. The rites appear when the hunt begins. The lord’s identity stays secret until the summoning.
 - At the **armory**, drag to turn any of the five weapons. Preview either modification and press **Equip primary** to carry it into the hunt. Choosing your current secondary swaps the two weapons.
 - Use the **supply counter** to buy gear and the **talents** altar to spend points.
-- Choose **St. Vesper Cathedral**, **Abbessberg Vault** or **Blackthorn Cemetery** at the plan table. Each has its own rites, escapes and records. Clear Nightmare at St. Vesper and Abbessberg to unlock **The Ninth Choir**. Bring your traps into the hall and place them during the fight.
+- Choose **St. Vesper Cathedral**, **Abbessberg Vault** or **Blackthorn Cemetery** at the plan table. Each has its own rites, escapes and records. Clear Nightmare on all three grounds to unlock **The Ninth Choir**. Both hunters need those clears in co-op. Defeat the Den Mother and extract through the narthex doors for a guaranteed Red bounty in your selected slot.
+- In the den, shoot the three reliquaries from close range. After the first damage window, lure her strikes into the gold circles and dodge when the red mark locks. In the final phase, face her and time two pushes to reflect her gaze. Fire into her glowing heart whenever her ward breaks.
 - Walk around the table to the **gate** to review your orders and deploy. You can also start at the table or use **Plan assault** directly from the title screen.
+
+![Close-up of the Den Mother in the light of the rose window](docs/den-mother.webp)
 
 For **local co-op**, enter the hideout in one browser tab, then enter in a second tab in the same browser profile. Wait for the roster to appear. The first tab deploys both hunters. On first admission, the guest starts with a copy of the current hunter. Later guest sessions use a separate saved inventory and talent record.
 
@@ -38,7 +41,7 @@ Each piece has a permanent roll within its grade. Two blue rifles can play diffe
 
 You start with $300 and free issue gear. The **Shop** offers four White or Green pieces and restocks after a hunt. A $200 supply case can roll up to Blue. Extract for the rarest grades and hunt-exclusive traits. Select a drop on the results screen to inspect or equip that exact piece. Death risks each deployed upgrade separately. Spares stay safe. The [campaign plan](GAME_PLAN.md) lists stat ranges, traits, cash payouts and loss rates. Progress saves in this browser on this device.
 
-**Gold seals** drop when you kill a guard. Walk over a seal to collect it. The field map shows uncollected seals as gold rings. Either hunter can collect for the team. Escape to earn $20 per seal. Three or more also award one extra weapon with a signature power, in addition to normal drops and any bounty. Each hunter rolls their own weapon and traits. The ground determines the power.
+**Gold seals** drop when you kill a guard on the three campaign grounds. The Ninth Choir has no guards. Target a weapon bounty there to earn Last Word on a Red weapon. Walk over a seal to collect it. The field map shows uncollected seals as gold rings. Either hunter can collect for the team. Escape to earn $20 per seal. Three or more also award one extra weapon with a signature power, in addition to normal drops and any bounty. Each hunter rolls their own weapon and traits. The ground determines the power.
 
 | Ground | Weapon | Power |
 | --- | --- | --- |
@@ -396,7 +399,7 @@ The Blackthorn tests walk both stairways, aim at the sloping floor, complete the
 
 Run `node verify-coop.mjs` for the two-seat hunt: the shared hideout boundary (a joined table shows the roster and a second hero, a guest tab cannot deploy, silence clears the seat), host authority with inputs-only guests, per-seat loot rolls and credit assignment, dual-activator rites answering either seat, and the worded seat-loss and expulsion.
 
-Run `node verify-endgame.mjs` for The Ninth Choir: the hall passes the same ground and connectivity gates as every building, its piers fall into the live collider list and bury what stood under them, the phase III screen seals sight through the aisle mouths as well as path, extraction opens only at the narthex doors, and the whole hunt is driven frame by frame through the shipped game module, solo and with a second seat on the wire.
+Run `node verify-endgame.mjs` for The Ninth Choir: the hall passes the same ground and connectivity gates as every building, its piers fall into the live collider list and bury what stood under them, the three wards require shots, baited strikes and timed reflections, extraction opens only at the narthex doors, and the whole hunt is driven frame by frame through the shipped game module, solo and with a second seat on the wire.
 
 Run `node talent-sim.mjs` to play the campaign economically against the real progression functions — every hunt, both grounds, scripted death and escape mixes with chain streaks — and check nine balance claims about point income, specialization coverage and effective multipliers per build archetype. Exit code is the number of failed claims; `--json` dumps the tables.
 Run `node verify-audio.mjs` to check loop synchronization, mix transitions, stereo calls, playback limits and missing-file fallback with a simulated Web Audio context.

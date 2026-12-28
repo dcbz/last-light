@@ -38,7 +38,7 @@ execFileSync(process.execPath,['versions.mjs','--check'])
 const elements={},events={},captures=new Map()
 class MockElement {
  style={setProperty(k,v){this[k]=v}}
- getContext(){return {createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),fillText(){},fillRect(){},
+ getContext(){return {quadraticCurveTo(){},createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}}),fillText(){},fillRect(){},
   measureText:()=>({width:960,actualBoundingBoxAscent:440}),getImageData:()=>({data:new Uint8ClampedArray(64)}),
   putImageData(){},save(){},restore(){},rotate(){},strokeRect(){},translate(){},scale(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}}}
  append(...kids){if(kids.length)this.child=kids[kids.length-1]}
@@ -2816,7 +2816,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   }})
   const kit0=localStorage.getItem('lastLightKit')
   const original=localStorage.getItem('lastLightHunter1')
-  localStorage.setItem('lastLightHunter1',JSON.stringify({version:5,wins:{vesper:[1,1,1],abbessberg:[1,1,1]}}))
+  localStorage.setItem('lastLightHunter1',JSON.stringify({version:5,wins:{vesper:[1,1,1],abbessberg:[1,1,1],graveyard:[1,1,1]}}))
   localStorage.setItem('lastLightKit',JSON.stringify({primary:1,secondary:0,trap:1,entry:3,building:'choir',sites:[20,21,22]}))
   const {deployment}=await import('./docs/test-main.mjs')
   assert.equal(deployment.building,'choir','the saved ground was checked before the hunter loaded')

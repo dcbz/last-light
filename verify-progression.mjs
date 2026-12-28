@@ -3,6 +3,7 @@ import {hunter,buy,buyCase,settle,slots,bonuses,train,choose,trainSpec,trainMark
 import {arrange,transfer,item,code} from './docs/storage.js'
 import {kit} from './docs/gear.js'
 import {hunts,rollContract,rites,lords} from './docs/contracts.js'
+import {refuse} from './docs/endgame-boss.js'
 const load={primary:0,secondary:2,tool:2,trap:1}
 const stats={kills:6,rites:2,heads:3,thralls:14,escaped:false}
 const success={...stats,kills:8,rites:3,bossSlain:true,escaped:true}
@@ -268,6 +269,38 @@ console.log('Specialization save compatibility passed')
  assert.deepEqual(hunter({wins:[4,2,0],gear:{},serial:1}).wins.vesper,[4,2,0],'a bare array always folds to vesper')
 }
 console.log('Per-ground wins, Nightmare gates and profile v5 folding passed')
+{
+ // Even a saved Choir plan and a previous clear cannot bypass a missing Nightmare.
+ const completed={vesper:[1,1,1],abbessberg:[1,1,1],graveyard:[1,1,1],choir:[1,1,1]}
+ for(const id of ['vesper','abbessberg','graveyard']){
+  const h=hunter({version:5,building:'choir',level:2,wins:{...completed,[id]:[2,2,0]}})
+  for(const level of [0,1,2])assert(!unlocked(h,level))
+  assert.match(refuse(h,load),id==='graveyard'?/Blackthorn Cemetery/:/Clear Nightmare/)
+  settle(h,load,{...success,building:id,level:2},()=>0)
+  assert(!refuse(h,load).includes('Clear Nightmare'))
+  assert(unlocked(copy(h),2,'choir'))
+ }
+ // Worst possible rolls, including a missing focus, must still produce a saved
+ // Red item in the right slot with Red stats and two traits on every difficulty.
+ const h=hunter({version:5,wins:completed})
+ for(const level of [0,1,2])for(const focus of [0,1,2,3,4,undefined]){
+  const result=settle(h,load,{...success,building:'choir',level,focus},()=>0)
+  const p=result.bounty
+  assert.equal(p.id,slots(load)[focus??0])
+  assert.equal(p.t,5)
+  assert.equal(p.stat,band(p.id,5)[0])
+  assert.equal(perks(p).length,2)
+  assert.equal(result.loot[0],p)
+  assert.equal(result.loot.length,hunts[level].drops+1)
+  assert.equal(new Set(result.loot.map(p=>p.id)).size,result.loot.length)
+  const saved=copy(h).gear[p.key]
+  assert.equal(saved.t,5)
+  assert.equal(saved.signature,(focus??0)<2?'choir':undefined)
+ }
+ for(const flag of ['escaped','bossSlain'])
+  assert.equal(settle(h,load,{...success,building:'choir',focus:0,[flag]:false},()=>0).bounty,null)
+}
+console.log('Ninth Choir campaign gate and guaranteed Red bounties passed')
 {
  const stash=inventory.map(()=>Array(6).fill(0)),worn=inventory.map(()=>0)
  for(const [id,t] of [[0,1],[2,2],[3,3],[6,4],[9,5],[1,4]]){

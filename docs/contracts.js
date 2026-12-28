@@ -28,7 +28,7 @@ export const lords=[
  {name:'The Abbess',warning:'Leave the flood ring',hp:395,color:0x7fd8c9,building:'abbessberg'},
  // The capstone lord: never drawn by rollContract (the building filters it
  // out of every normal keep list); the choir contract pins it by index.
- {name:'The Ninth Choir',warning:'Grieve breaks the ward',hp:2000,color:0xd8c27a,building:'choir'}
+ {name:'The Den Mother',warning:'Dodge the blood strike',hp:2000,color:0xd8c27a,building:'choir'}
 ]
 export function rollContract(last,random=Math.random,building='vesper',extra=0){
  // The capstone draw: no rite pack, just the hall and its choir.
@@ -64,7 +64,7 @@ export function rollContract(last,random=Math.random,building='vesper',extra=0){
  // sentence can borrow Vesper's crypt for the choir's doors — and the lord
  // falling IS the bounty, because the hall holds no rite to complete.
  const choirStage={name:'The Ninth Choir',rule:'Silence the choir. Escape by the narthex doors.',
-  arena:'Great nave',room:0,boss:[0,-18],exit:[0,18],exitName:'Narthex doors',
+  arena:'Great nave',room:0,boss:[0,-12],exit:[0,18],exitName:'Narthex doors',
   bounty:'bossSlain',goal:1}
 
 const burialHunt=(name,rule,exit,exitName,goal)=>({

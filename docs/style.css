@@ -831,3 +831,19 @@ img.gearArt{object-fit:contain;pointer-events:none}
  #brief :is(#load,#second) button:nth-child(n+4){grid-column:span 3}
  #benchEquip{min-width:0}
 }
+
+/* Den Mother health thresholds and timed reflection cue */
+#hud:has(#boss.den:not([hidden])) #compass{display:none}
+#boss.den{top:5%;color:#ffefd1;letter-spacing:.15em;font-weight:600}
+#boss.den>div{border-color:#926c41;box-shadow:0 0 0 2px #150b12bf,0 2px 12px #0009;background:#15080eda}
+#boss.den>div::before{background:linear-gradient(90deg,transparent 34.6%,#210914 34.6% 35.4%,transparent 35.4% 69.6%,#210914 69.6% 70.4%,transparent 70.4%)}
+#boss.den>div::after{content:"";position:absolute;inset:0;background:linear-gradient(#fff3,transparent 50%,#23040966)}
+#boss.den #bossBar{height:7px}
+#boss.den #castBar{top:11px;height:3px}
+#boss.den.counter{color:#8dfbff;text-shadow:0 2px 3px #000,0 0 16px #007792}
+#boss.den.counter #castBar{box-shadow:0 0 12px #3aefff}
+.handheld #hud:has(#boss.den:not([hidden])) .mission{top:calc(var(--safe-t) + 6px)}
+.handheld #boss.den{top:calc(var(--safe-t) + 28px);letter-spacing:.04em}
+@media(orientation:landscape) and (max-height:530px){
+ .handheld #boss.den{top:calc(var(--safe-t) + 28px);width:35%}
+}

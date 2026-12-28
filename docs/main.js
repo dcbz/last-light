@@ -5,15 +5,13 @@ import {createSoundtrack} from './soundtrack.js'
 import {entries,entryNames,spots,listBuildings,useBuilding} from './layout.js'
 import {greatAisle} from './abbessberg.js'
 import {guns,snares,kit,plans,tools,mods,alternate,modFor} from './gear.js'
-import {grades,slots,inventory,bountyTrait,signatures} from './progression.js'
+import {grades,slots,inventory,bountyTrait,signatures,choirLock} from './progression.js'
 import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
 import {retireGL} from './gl.js'
 import {coop} from './coop-hideout.js'
 import {hunt} from './coop-hunt.js'
 import {seatRoll} from './coop.js'
 import {refuse} from './endgame-boss.js'
-// Optional hunts should never re-lock an earned campaign finale.
-const capOpen=()=>['vesper','abbessberg'].every(id=>stash.wins(2,id)>0)
 import {diagram} from './plan.js'
 import {makeSoundBank} from './report.js'
 import {handheld} from './touch.js'
@@ -175,7 +173,7 @@ function restoreKit(){
    load=kit(saved)
    if(Number.isInteger(saved.focus)&&saved.focus>=0&&saved.focus<5)focus=saved.focus
    if(Number.isInteger(saved.entry))entry=saved.entry
-   if(listBuildings().some(b=>b.id===saved.building&&b.playable&&!(b.id==='choir'&&!capOpen())))building=saved.building
+   if(listBuildings().some(b=>b.id===saved.building&&b.playable&&stash.available(0,b.id)))building=saved.building
    if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(Number.isInteger).slice(0,3))
   }
  }catch{}
@@ -188,7 +186,7 @@ coop.configure({choirReady:()=>!refuse(stash.profile(),load),onSeat(seat){
  kitKey='lastLightKit:guest'
  contract=null
  restoreKit()
- if(building==='choir'&&!capOpen()){building='vesper';activatePlan()}
+ if(!stash.available(0,building)){building='vesper';activatePlan()}
  if(state==='hideout'){house.stop();returnToHouse()}
  else if(state==='brief')draw()
 }})
@@ -298,9 +296,9 @@ function draw(){
    grounds.append(el)
   }
   // A win can unlock the hall while the original buttons are still mounted.
-  const lock=b.id==='choir'&&!capOpen()
-  el.innerHTML='<small>GROUNDS</small><strong>'+b.name+'</strong>'+(b.playable&&!lock?'':'<span>'+(lock?'Clear Nightmare at St. Vesper and Abbessberg':"Sealed — the survey is unfinished")+'</span>')
-  el.disabled=!b.playable||lock
+  const lock=b.id==='choir'?choirLock(stash.profile()):''
+  el.innerHTML='<small>GROUNDS</small><strong>'+b.name+'</strong>'+(b.playable&&!lock?'':'<span>'+(lock||"Sealed — the survey is unfinished")+'</span>')
+  el.disabled=!b.playable||!!lock
   el.setAttribute('aria-pressed',String(b.id===building))
  }
  const board=$('#hunts')
@@ -323,8 +321,10 @@ function draw(){
  })
  $('#planGround').textContent=building==='vesper'?'St. Vesper Cathedral':groundsName()
  $('#huntRule').textContent=hunt.rule
- $('#huntPay').textContent=hunt.pay+'× pay  ·  '+hunt.drops+' drops  ·  '+hunt.points+' PT  ·  '+hunt.odds.map((n,i)=>n?grades[i]+' '+n+'%':'').filter(Boolean).join(' / ')
- $('#bountyGoal').textContent=bountyText(hunt)+' and extract for an extra drop with '+bountyTrait(slots(load)[focus])
+ const drops=building==='choir'?hunt.drops+' random drops + 1 Red':hunt.drops+' drops'
+ $('#huntPay').textContent=hunt.pay+'× pay  ·  '+drops+'  ·  '+hunt.points+' PT  ·  '+hunt.odds.map((n,i)=>n?grades[i]+' '+n+'%':'').filter(Boolean).join(' / ')
+ $('.bounty small').textContent=building==='choir'?'Guaranteed Red bounty':'Optional bounty'
+ $('#bountyGoal').textContent=(building==='choir'?'Slay the boss and extract for a Red item with ':bountyText(hunt)+' and extract for an extra drop with ')+bountyTrait(slots(load)[focus])
  const target=$('#bountyTarget')
  target.innerHTML=slots(load).map((id,i)=>'<option value="'+i+'">'+inventory[id]+'</option>').join('')
  target.value=focus
@@ -340,12 +340,12 @@ function draw(){
   'Pass the burial niches to reach the salt cellar under cover.',
   'Look up for the bell-cote sigils. The western arch leads to the sluice wheel.',
   'Follow the raised aisle to the altar. Turn right before the altar for a shortcut to the salt cellar.'
- ][entry]:building==='choir'?'Strike when the ward drops. Set traps inside the hall.':plans[preset]?.hint||'Finish the marked rites in any order. Choose an entry and place up to three traps.'
+ ][entry]:building==='choir'?'Break her reliquaries, bait her strikes into altars, then reflect her gaze.':plans[preset]?.hint||'Finish the marked rites in any order. Choose an entry and place up to three traps.'
  choices('entry',entryNames,entry,i=>entry=i)
  choices('load',weapons,load.primary,i=>selectWeapon('primary',i))
  choices('second',weapons,load.secondary,i=>selectWeapon('secondary',i))
  const mod=modFor(load.primary,load.modified),tool=tools[load.tool]
- $('#cacheNote').textContent='Collect 3 gold seals from fallen guards and escape for '+signatures[building][0]+'. '+signatures[building][1]
+ $('#cacheNote').textContent=(building==='choir'?'Choose a weapon above to earn ':'Collect 3 gold seals from fallen guards and escape for ')+signatures[building][0]+'. '+signatures[building][1]
  choices('tuning',['Standard',mods[load.primary].name,alternate[load.primary].name],Number(load.modified),i=>load.modified=[false,true,2][i])
  choices('tools',tools.map(t=>t.name),load.tool,i=>load.tool=i)
  choices('snare',snares.map(s=>s.name),load.trap,i=>load.trap=i)
@@ -377,7 +377,7 @@ function finish(stats){
  stats.building=grounds
  stash.finish(stats,random)
  screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
- const tip=grounds==='graveyard'?'The eastern stair is a shortcut from the nest back to the graves.':grounds==='choir'?'Wait for the ward to fall before firing.':'Try a different approach or use the bell to stagger the pack.'
+ const tip=grounds==='graveyard'?'The eastern stair is a shortcut from the nest back to the graves.':grounds==='choir'?'Stand in an altar’s circle until the strike locks, then dodge. In the final rite, face her and push as the beam fires.':'Try a different approach or use the bell to stagger the pack.'
  $('#end p').textContent=stage.name+' · '+stage.rank+'  /  '+(stats.escaped?stats.boss+' is dead. Select a drop to inspect it.':stats.bossSlain?'The horde caught you. Clear a path to the '+stage.exitName.toLowerCase()+' with holy water.':tip)
  let best=0
  // Records are keyed per ground. Vesper's legacy unkeyed times are folded

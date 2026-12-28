@@ -27,6 +27,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   m+=rect(0,-12.3,6,2,'#88795e')
  }
  for(const c of [...cover,...vaultPiers]){
+  if(mission?.anchors&&c.kind==='pier'&&((c.z===-6&&mission.phase>=2)||(c.z===6&&mission.phase===3)))continue
   if(vesper&&c.kind==='tree'){m+=circle(c.x,c.z,17,'#675949')+circle(c.x,c.z,12,'#272527')+circle(c.x,c.z,5,'#948574');continue}
   m+=rect(c.x,c.z,c.w*2,c.d*2,c.kind==='screen'||c.kind==='pier'?'#a0927a':'#715f50')
  }
@@ -58,6 +59,9 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  const markers=[]
  const hunt=huntStage(mission?.building,mission?.level)
  if(hero&&mission){
+  if(mission.anchors&&mission.phase<3)for(const [i,p] of mission.anchors.entries()){
+   if(!(mission.mask&(1<<i)))markers.push([p.x,p.z,mission.phase===1?'Crystal':'Altar',true])
+  }
   for(const id of mission.required||[]){
    const {x,z}=mission.waypoints?.[id]||rites[id]
    if(x==null||z==null||(id==='casket'?mission.casketDone:mission[id]))continue

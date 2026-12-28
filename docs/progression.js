@@ -97,8 +97,8 @@ function power(type,t,r){
  return ({draught:2+Math.floor(n/2),douse:9+n*3,harvest:1+Math.floor(n/4),shell:20+n*4,
   reprisal:5+n*2,revive:9+n*2,respite:4+n*2,surge:6+n*2,recycle:t>=4?1:2,tithe:4+n*2,vigil:6+n*2,font:t>=4?2:1})[type]
 }
-// Only a recovered cache can carry a signature. It is independent of
-// grade, the rolled traits and the primary weapon attachment.
+// Named weapons come from recovered caches and the Den Mother's bounty.
+// The signature is independent of the rolled traits and weapon attachment.
 export const signatures={
  vesper:['First Light','The first shot of a full magazine deals 35% more damage.'],
  abbessberg:['Undertow','Headshots soak the target for 3 seconds after the hit.'],
@@ -263,7 +263,16 @@ export function buyCase(h,random=Math.random){
  h.cash-=casePrice
  return award(h,random,odds,'case')
 }
-export function unlocked(h,i,building){return i===0||i===1||i===2&&groundWins(h,building)[1]>0}
+// The table, saved plans and both hunters' deployment checks use the same record.
+const choirGrounds={vesper:'St. Vesper',abbessberg:'Abbessberg Vault',graveyard:'Blackthorn Cemetery'}
+export function choirLock(h){
+ const missing=Object.keys(choirGrounds).filter(id=>!h.wins[id]?.[2])
+ return missing.length?'Clear Nightmare at '+missing.map(id=>choirGrounds[id]).join(', '):''
+}
+export function unlocked(h,i,building=h.building){
+ if(building==='choir'&&choirLock(h))return false
+ return i===0||i===1||i===2&&groundWins(h,building)[1]>0
+}
 export function settle(h,load,stats,random=Math.random){
  const score=stats.kills*100+stats.thralls*5+stats.heads*10+(stats.rites||0)*150+
   (stats.bossSlain?400:0)+(stats.escaped?500:0)
@@ -283,10 +292,14 @@ export function settle(h,load,stats,random=Math.random){
  if(stats.escaped){
   wins[level]++;h.points+=hunt.points;h.streak++
   const types=inventory.map((_,id)=>id)
-  if(stats[hunt.bounty]>=hunt.goal&&Number.isInteger(stats.focus)&&slots(load)[stats.focus]!=null){
-   const id=slots(load)[stats.focus]
+  const choir=stats.building==='choir',targets=slots(load)
+  // A missing focus defaults to the primary so a clear always pays the trophy.
+  const id=(Number.isInteger(stats.focus)?targets[stats.focus]:null)??(choir?targets[0]:null)
+  if(stats[hunt.bounty]>=hunt.goal&&id!=null){
    types.splice(types.indexOf(id),1)
-   bounty=award(h,random,hunt.odds,'bounty',id)
+   bounty=choir?add(h,roll(id,grades.length-1,random,'bounty')):award(h,random,hunt.odds,'bounty',id)
+   // The den has no guards to drop gold seals. Earn Last Word directly.
+   if(choir&&isGun(id))bounty.signature='choir'
    loot.push(bounty)
   }
   if(seals>=3){

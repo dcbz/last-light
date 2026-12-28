@@ -412,7 +412,7 @@ export function thralls({scene,mobile,hero,groundCover,walkable,idx,cx,cz,dirs,f
    const a1=ally(),ac=a1?idx(a1.x,a1.z):-1
    if(ac>=0&&ac!==allyCell){allyCell=ac;flood(ac,walkable,allyField)}
   }
-  director(dt,ms)
+  if(ms.building!=='choir')director(dt,ms)
   footDelay-=dt;audioDelay-=dt
   damageDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
   for(const e of crowd){

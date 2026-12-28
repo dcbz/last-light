@@ -1,153 +1,195 @@
-import {choirBoss,hpRatio} from './endgame-boss.js'
-import {cover,seals} from './endgame-arena.js'
+import {choirBoss,scaling} from './endgame-boss.js'
 import {huntStage} from './contracts.js'
 import {V,box,group,std} from './scene.js'
-// The capstone mission (branch endgame). Same dependency surface ritual and
-// vaultRites receive from game.js — plus the world-build hook game.js calls
-// reshape — and it owns nothing but the machine's events and the extraction
-// rule: no rite list, the hall is the weapon. The phases rewrite the room for
-// real: a fallen pier leaves the collider lists, the nav grid and every
-// hunter's sight lines, and phase III's choir screen shuts the chancel doors
-// and both aisle mouths so the last phase is fought in the nave spine with
-// the swarm sealed in. The ward gates damage, and the transept doors open
-// only when the Ninth Choir falls.
-const piers=cover.filter(c=>c.kind==='pier')
-// Rows run from the middle of the nave outward: the machine's index 0 is the
-// pair at z = -6, index 1 the pair at z = 6, and so on around the ring.
-const rows=[...new Set(piers.map(c=>c.z))].sort((a,b)=>Math.abs(a)-Math.abs(b))
-export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,open,reshape,wound}){
- // Every field game.js's HUD and the settlement read is declared here, with the
- // unit the reader expects: chant and castProgress are the telegraph's seconds
- // and its fraction, progress is the share of the lord's life already spent,
- // awakened is honest (the choir is awake from the first frame), and required
- // stays empty so the rite advisories never speak in this hall.
+import {handheld} from './touch.js'
+import {denLight} from './den-light.js'
+import {denMother} from './den-mother.js'
+import {rites,altarRadius,blastRadius} from './den-rites.js'
+
+const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,open,reshape,stats,huntlink,pushLabel,hdr}){
  const state={building:'choir',required:[],phase:1,escape:false,level:0,count:0,guards:0,hold:0,
-  font:false,bell:false,chant:0,castProgress:0,progress:0,awakened:false,
-  warning:'Incoming lunge  ·  Back away',exitName:'Narthex doors'}
- let m=null,boss=null,dead=false
- const taken=[],put=[] // colliders the hall is without, and the ones it gained
- const gate=new V()
- const rub=group(scene),rubble=std(0x6c737c,.78,.92)
- let pierMeshes=[],sealMeshes=[]
- // The hall is the weapon, and it is also the hazard: what stands under a
- // falling pier is buried under it. Thralls die outright; the roster takes a
- // crush heavy enough to floor an elder, and the lord would drop into its
- // downed state the same way — the dais keeps it clear of the ring in play.
- const under=(e,c)=>{const p=e.g.position
-  return Math.abs(p.x-c.x)<c.w+1.35&&Math.abs(p.z-c.z)<c.d+1.35}
- const crush=(c)=>{
-  let n=0
-  for(const e of horde.crowd)if(e.live&&under(e,c)){horde.drop(e,'crush',e.chest);n++}
-  for(const e of enemies)if(e.hp>0&&e.state!=='down'&&under(e,c)){wound(e,120,.6);n++}
-  return n
+  font:false,bell:false,chant:0,castProgress:0,progress:0,awakened:false,warning:'',exitName:'Narthex doors'}
+ const mother=denMother(handheld),art=rites(scene),{targets}=art
+ mother.root.scale.setScalar(1.46)
+ if(hdr)denLight(mother.root)
+ scene.add(mother.root);scene.userData.denMother=mother.root
+ state.anchors=targets.map(t=>t.g.position)
+ const gate=new V(),heart=new V(),points=[]
+ const heartBone=mother.targets.find(t=>t.zone==='head').bone
+ const rubble=group(scene),stone=std(0x6c737c,.28,.92)
+ const standing=[],fallen=[],piers=[]
+ scene.traverse(o=>{if(o.userData.pier!==undefined)piers.push(o)})
+ const replica=()=>huntlink?.replica
+ let machine,s,boss
+ function collapse(z){
+  const gone=reshape(c=>c.kind==='pier'&&c.z===z)
+  const debris=[]
+  for(const c of gone){
+   for(const o of piers)if(o.userData.pier===c.pier)o.visible=false
+   const r={kind:'rubble',x:c.x-Math.sign(c.x)*.6,z,w:.85,d:.85,h:1.05}
+   debris.push(r)
+   box(rubble,stone,r.x,.5,z,1.7,1.05,1.7).rotation.y=c.pier%6*.1
+   const p=new V(c.x,1,z)
+   burst(p,4,32,3)
+   if(!replica())for(const e of horde.crowd)if(e.live&&range(e.g.position,p)<2.1)horde.drop(e,'crush',e.chest)
+  }
+  standing.push(...gone);fallen.push(...debris)
+  if(debris.length)reshape(null,debris)
+  sound('thud')
  }
- const down=n=>{for(const o of pierMeshes)if(o.userData.pier===n)o.visible=false}
+ function summon(n){
+  const partner=ally(),posts=partner?.hp>0?[hero,partner]:[hero]
+  for(let i=0;i<n;i++){
+   const p=posts[i%posts.length]
+   for(let j=0;j<24;j++){
+    const angle=i*6.28/n+j*2.4+s.cast,x=p.x+Math.sin(angle)*7,z=p.z+Math.cos(angle)*6
+    if(!open(x,z,.32)||posts.some(a=>range(a,{x,z})<4)||horde.crowd.some(e=>e.live&&range(e.g.position,{x,z})<.67))continue
+    const thrall=horde.spawn(x,z)
+    if(thrall)thrall.surge=10
+    break
+   }
+  }
+  sound('broodCall')
+ }
+ function sync(dt){
+  if(state.phase<s.phase){
+   for(let phase=state.phase+1;phase<=s.phase;phase++)collapse(phase===2?-6:6)
+   say(s.phase===2?'II  ·  Lure her strikes into the gold circles':'III  ·  Face her and push when the beam turns blue',3)
+  }
+  if(boss.ward&&!s.ward&&!s.dead){
+   burst(heart,2,38,2.5);sound('wardBreak');say('Ward broken  ·  Shoot her heart',2)
+  }
+  boss.hp=s.hp;boss.ward=s.ward;boss.wet=Math.max(0,(boss.wet||0)-dt)
+  state.phase=s.phase;state.progress=1-s.hp/s.max
+  state.chant=s.chant;state.castProgress=s.chant?1-s.chant/s.duration:0
+  const ready=!!(s.beam&&s.chant&&s.chant<=.65)
+  if(ready&&!state.parry)sound('bell')
+  state.parry=ready
+  state.mask=s.mask
+  state.warning=s.beam?(s.chant<=.65?pushLabel()+' now!':'Face her  ·  Prepare to push'):'Blood strike  ·  Dodge!'
+  if(s.dead&&!state.escape){
+   state.escape=true;boss.state='down';boss.death=1.06
+   stats().bossSlain=true
+   if(!replica())stats().kills++
+   burst(heart,3,80,4);sound('death',boss);sound('bless')
+   say('The Ninth Choir falls  ·  Extract for Red loot',3)
+  }
+  if(s.dead){
+   boss.death=Math.max(0,boss.death-dt)
+   mother.root.visible=boss.death>0
+  }
+  const p=boss.g.position
+  if(!s.dead)p.z+=([-12,-6,0][s.phase-1]-p.z)*(1-Math.exp(-dt*1.25))
+  mother.root.position.z=p.z
+  if(!replica()&&!s.dead){
+   const yaw=Math.atan2(hero.x-p.x,hero.z-p.z)
+   const gap=yaw-mother.root.rotation.y
+   mother.root.rotation.y+=Math.atan2(Math.sin(gap),Math.cos(gap))*(1-Math.exp(-dt*5))
+  }
+  mother.tick(dt,boss,state)
+  heartBone.getWorldPosition(heart)
+  art.tick(dt,s,heart,points)
+ }
+ function smash(t,phase){
+  if(!machine.breakSeal(t.i,phase))return
+  sound('bell');burst(t.g.position,2,25,2)
+  if(s.ward)say(phase===1?'Reliquary shattered':'Altar shattered',1)
+  sync(0)
+ }
+ function impact(){
+  const partner=ally()
+  art.flash();sound('thunderclap')
+  for(const p of points){
+   burst(p,1,25,3)
+   if(s.phase===2)for(const t of targets)if(range(t.g.position,p)<=altarRadius)smash(t,2)
+  }
+  // Overlapping circles hurt a hunter once. A reflected gaze protects both seats.
+  const caught=p=>s.beam||points.some(q=>range(q,p)<=blastRadius)
+  const hit=s.beam?29:18+s.phase*3
+  if(caught(hero))damage(boss,hit)
+  if(partner?.hp>0&&caught(partner))huntlink.hit(hit)
+ }
  return {
-  state,
-  targets:[],
+  state,targets,mother,
   reset(contract){
-   dead=false
-   Object.assign(state,{level:contract.level??0,lord:contract.lord,escape:false,phase:1,
-    count:0,chant:0,castProgress:0,progress:0,awakened:true})
-   // The plan marker, the escape tip and the settlement read the hall's
-   // own exit name, not the level row's Vesper default.
-   const hunt=huntStage(state.building,state.level)
-   state.exitName=hunt.exitName
+   const hunt=huntStage('choir',contract.level)
+   Object.assign(state,{level:contract.level,lord:contract.lord,escape:false,phase:1,awakened:true})
    gate.set(hunt.exit[0],1.3,hunt.exit[1])
    boss=enemies[7]
-   // game.js re-issues the lord's roster hp on every start, so scaling it
-   // here is the whole two-head rule: one number, one source.
-   boss.maxHp=Math.round(boss.maxHp*hpRatio(contract?.seats||1))
-   boss.hp=boss.maxHp;boss.ward=true
-   m=choirBoss({seats:contract?.seats||1,frac:()=>boss.hp/boss.maxHp})
+   for(const e of enemies){e.g.visible=false;e.hp=0}
+   horde.ambient=false
+   boss.maxHp=scaling(contract.seats).hp
+   machine=choirBoss({seats:contract.seats,max:boss.maxHp});s=machine.state
    boss.g.position.set(hunt.boss[0],1.25,hunt.boss[1])
-   // A re-deployed hall stands up again: put back what came down, take out
-   // what was dropped, and let the hook re-flood the crowd's grid.
-   pierMeshes=[];sealMeshes=[]
-   scene.traverse(o=>{
-    if(!o.userData)return
-    if(o.userData.pier!==undefined)pierMeshes.push(o)
-    if(o.userData.seal!==undefined){sealMeshes.push(o);o.visible=false}
-   })
-   if(taken.length||put.length)reshape(c=>put.includes(c),taken.splice(0))
-   put.length=0
-   for(const o of pierMeshes)o.visible=true
-   rub.clear()
+   boss.ward=true;boss.sealed=false
+   mother.root.rotation.y=Math.atan2(hero.x-boss.g.position.x,hero.z-boss.g.position.z)
+   mother.root.visible=true;mother.root.position.copy(boss.g.position).setY(0)
+   if(fallen.length)reshape(c=>fallen.includes(c),standing.splice(0))
+   fallen.length=0
+   for(const o of piers)o.visible=true
+   rubble.clear();points.length=0;art.reset();sync(0)
   },
   tick(dt){
-   if(!m||!boss||dead)return
-   for(const x of m.update(dt)){
-    if(x.e==='summon'){
-     // The hall answers every hunter standing in it: one ring around the
-     // lone hunter solo, a ring around each seat in co-op, so a pair is
-     // flanked instead of one player mobbed while the other watches.
-     const posts=[[hero.x,hero.z]]
-     const a0=ally&&ally()
-     if(a0&&a0.hp>0&&Math.hypot(a0.x-hero.x,a0.z-hero.z)>10)posts.push([a0.x,a0.z])
-     for(let i=0;i<x.n;i++){
-      const [px,pz]=posts[i%posts.length]
-      const at=(i+Math.random())/x.n*6.28+i*2.4
-      // Near an edge or a closed door, rotate around the same hunter
-      // until there is room to stand. Never spawn inside a solid.
-      for(let j=0;j<24;j++){
-       const angle=at+j*2.4,sx=px+Math.sin(angle)*7,sz=pz+Math.cos(angle)*5
-       if(!open(sx,sz,.32)||horde.crowd.some(e=>e.live&&Math.hypot(e.g.position.x-sx,e.g.position.z-sz)<.67))continue
-       horde.spawn(sx,sz);break
-      }
-     }
+   if(!replica())for(const x of machine.update(dt)){
+    if(x.e==='summon')summon(x.n)
+    if(x.e==='mark'){
+     points.length=0
+     const partner=ally()
+     points.push(hero.clone())
+     if(partner?.hp>0)points.push(new V(partner.x,partner.y,partner.z))
+     sound(s.beam?'stormCall':'growl',boss)
     }
-    else if(x.e==='telegraph')sound('growl',boss)
-    else if(x.e==='lunge'){
-     const p=boss.g.position
-     if(Math.hypot(hero.x-p.x,hero.z-p.z)<5.5){damage(boss,26);burst(p,8,10,2.4);sound('pain')}
-     else sound('whoosh')
-    }
-    else if(x.e==='collapse'){
-     let buried=0
-     const z=rows[x.pier%rows.length]
-     const gone=reshape(c=>c.kind==='pier'&&c.z===z)
-     for(const c of gone){
-      taken.push(c);down(c.pier)
-      // What a pier was becomes what it fell on: shoulder-high stone that
-      // stops a body and lets a sight line, and a lantern shaft, pass over.
-      const r={kind:'rubble',x:c.x+(c.x<0?.6:-.6),z:c.z,w:.85,d:.85,h:1.05}
-      put.push(r)
-      box(rub,rubble,r.x,.5,r.z,r.w*2,r.h,r.d*2).rotation.y=(c.pier*7%6)/6
-      buried+=crush(c)
-     }
-     if(gone.length)reshape(null,put.slice(-gone.length))
-     sound('thud');burst(hero,3,9,1.5)
-     if(buried)say('A pillar falls  ·  '+buried+' buried under it',2)
-    }
-    else if(x.e==='screen'){
-     // The screen drops for real. Clones, so the data module never carries
-     // bounds from a previous hall.
-     const added=seals.map(s=>({...s}))
-     put.push(...added);reshape(null,added)
-     for(const o of sealMeshes)o.visible=true
-     say('The choir screen falls — the aisles are sealed',2.4);sound('thud')
-    }
-    else if(x.e==='grieve'){say('The choir grieves — crossfire and stakes',1.8);sound('bell')}
+    if(x.e==='impact')impact()
    }
-   boss.ward=!dead&&!!m.state.ward
-   // HUD numbers, in the units the panel reads them.
-   state.chant=Math.max(0,m.state.telegraph)
-   state.castProgress=state.chant?1-state.chant/1.1:0
-   state.progress=Math.max(0,Math.min(1,1-boss.hp/boss.maxHp))
-   if(boss.hp<=0)this.escaped()
-   state.phase=m.state.phase
+   if(s.beam&&s.chant&&!replica()){
+    points[0]?.copy(hero)
+    const p=ally()
+    if(p&&points[1])points[1].set(p.x,p.y,p.z)
+   }
+   sync(dt)
   },
-  escaped(){
-   if(dead)return
-   dead=true;state.escape=true;boss.ward=false
-   state.chant=state.castProgress=0;state.progress=1
-   say('The Ninth Choir falls — reach the narthex doors',3);sound('bless')
+  hit(dmg){
+   if(!replica()&&machine.hit(dmg))sync(0)
   },
-  atExit:()=>state.escape&&Math.hypot(hero.x-gate.x,hero.z-gate.z)<(state.level?1.9:2.45),
-  goal:()=>state.escape?['Reach the '+state.exitName,gate]:['Silence the choir',boss.g.position],
-  ring(){return false},
-  nearCord(){return false},nearFont(){return false},nearTomb(){return false},
-  splash(){},shatter(){},
-  fight:{breakPhase(){return false},soak(e){return false},clear(){}},
+  parry(p,yaw){
+   if(replica()||!s.beam||!s.chant)return
+   const angle=Math.atan2(p.x-heart.x,p.z-heart.z)
+   if(Math.cos(yaw-angle)<.67)return say('Face the Den Mother',1)
+   if(!machine.reflect())return say('Wait for the blue flash',.7)
+   art.flash(true);sound('bless');burst(heart,2,40,3)
+   say(s.returns>2?'Gaze reflected':'Gaze reflected  ·  '+s.returns+' / 2',1.5);sync(0)
+  },
+  shatter(t,p=hero){
+   if(replica()||s.phase!==1)return
+   if(range(p,t.g.position)>6)return say('Move within 6 m of the reliquary',1.5)
+   smash(t,1)
+  },
+  snapshot:()=>[s.phase,s.ward,s.mask,s.returns,s.chant,s.duration,s.beam,s.cast,points.map(p=>[p.x,p.z]),mother.root.rotation.y],
+  mirror(row){
+   const [phase,ward,mask,returns,chant,duration,beam,cast,marks,yaw]=row
+   mother.root.rotation.y=yaw
+   if(cast!==s.cast)sound(beam?'stormCall':'growl',boss)
+   if(!chant&&s.chant)art.flash(returns>s.returns)
+   Object.assign(s,{phase,ward,mask,returns,chant,duration,beam,cast,hp:boss.hp,max:boss.maxHp,dead:!boss.hp})
+   points.length=0
+   for(const [x,z] of marks)points.push(new V(x,1.5,z))
+   sync(0)
+  },
+  atExit:()=>state.escape&&range(hero,gate)<(state.level?1.9:2.45),
+  goal(){
+   if(state.escape)return ['Reach the '+state.exitName,gate]
+   if(!s.ward)return ['Shoot her heart',heart]
+   if(s.phase===3)return ['Reflect her gaze  ·  '+s.returns+' / 2',heart]
+   let count=0,p
+   for(const t of targets){
+    if(s.mask&(1<<t.i))count++
+    else if(!p||range(hero,t.g.position)<range(hero,p))p=t.g.position
+   }
+   const text=s.phase===1?'Shoot crystals ≤ 6 m':range(hero,p)<=altarRadius?'Hold until marked':'Bait strike into gold'
+   return [text+'  ·  '+count+' / 3',p]
+  },
+  nearCord:()=>false,nearFont:()=>false,nearTomb:()=>false,
+  splash(){},fight:{soak:()=>false}
  }
 }
