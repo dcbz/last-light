@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=830a621d2024">
+<link rel="stylesheet" href="style.css?v=2f87fa21fd06">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -116,6 +116,17 @@
  <div id="refugeStick"><div></div></div>
  <button id="interact" hidden></button><small id="guide"></small>
 </div>
+<dialog id="conversation" aria-labelledby="keeperName" aria-describedby="speech">
+ <section id="exchange">
+  <small id="keeperRole"></small>
+  <h2 id="keeperName"></h2>
+  <p id="speech" aria-live="polite"></p>
+  <div id="sixKnocks" role="status"></div>
+  <button class="primary" id="keeperService" autofocus></button>
+  <div id="questions"></div>
+  <button id="leaveKeeper">Goodbye</button>
+ </section>
+</dialog>
 <div id="hud" class="screen" hidden>
 <button id="struggle" hidden><small>Blood draining</small><strong>Struggle</strong><span id="resist"></span><i><b id="escapeBar"></b></i></button>
 <div id="shade"></div><div id="hurt"></div><div id="direction"></div><div id="warning"></div>
@@ -329,6 +340,7 @@
     "./churchyard.js": "./churchyard.js?v=e86eac0eb447",
     "./contracts.js": "./contracts.js?v=709f49de247a",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
+    "./conversation.js": "./conversation.js?v=6b5f8cc2c00f",
     "./coop-hideout.js": "./coop-hideout.js?v=384835c98304",
     "./coop-hunt.js": "./coop-hunt.js?v=0ed0ae565374",
     "./coop.js": "./coop.js?v=c2142690003f",
@@ -336,7 +348,7 @@
     "./coven-fx.js": "./coven-fx.js?v=d6a3338e6737",
     "./coven.js": "./coven.js?v=17ca34e05781",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
-    "./den-face.js": "./den-face.js?v=87abe171bd77",
+    "./den-face.js": "./den-face.js?v=b734246cc02d",
     "./den-hands.js": "./den-hands.js?v=55212aace1ef",
     "./den-light.js": "./den-light.js?v=2dc1cfee20ed",
     "./den-mother.js": "./den-mother.js?v=9a35f14851c5",
@@ -360,15 +372,17 @@
     "./grave-rites.js": "./grave-rites.js?v=183eaf9f60f2",
     "./graveyard.js": "./graveyard.js?v=6c82f5719439",
     "./handling.js": "./handling.js?v=81e41493f211",
-    "./hideout.js": "./hideout.js?v=cd50f30c9903",
+    "./hideout.js": "./hideout.js?v=a4c78033ebb5",
     "./holy.js": "./holy.js?v=fae924cb3d92",
     "./hunt.js": "./hunt.js?v=b3f4c8d1cf79",
-    "./hunter-model.js": "./hunter-model.js?v=ba9485762abc",
+    "./hunter-model.js": "./hunter-model.js?v=2399dc10b50b",
     "./hunter-surfaces.js": "./hunter-surfaces.js?v=798e049eba4e",
     "./hunter.js": "./hunter.js?v=cf2a74ec4797",
     "./illumination.js": "./illumination.js?v=3a3105916e4c",
     "./incursions.js": "./incursions.js?v=d282b4cc7091",
     "./item-info.js": "./item-info.js?v=67fa56f91b9a",
+    "./keeper-faces.js": "./keeper-faces.js?v=8e18720570e7",
+    "./keepers.js": "./keepers.js?v=a2638d055d8d",
     "./labyrinth.js": "./labyrinth.js?v=e1a8a8dcc82e",
     "./layout.js": "./layout.js?v=76b3e9964eba",
     "./lobby.js": "./lobby.js?v=a4a33860c63a",
@@ -389,7 +403,7 @@
     "./powder.js": "./powder.js?v=a7cfa1bd0d5f",
     "./progression.js": "./progression.js?v=a882c9002249",
     "./refuge-art.js": "./refuge-art.js?v=981be3d64f78",
-    "./refuge-plan.js": "./refuge-plan.js?v=7b043ea378ad",
+    "./refuge-plan.js": "./refuge-plan.js?v=3ee19259561d",
     "./relics.js": "./relics.js?v=77bce7174fc2",
     "./report.js": "./report.js?v=f314c28cf2e2",
     "./ritual.js": "./ritual.js?v=4706d825e259",
@@ -431,5 +445,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=85b499d2b2e2"></script>
+<script type="module" src="main.js?v=d4ca9cbb1f71"></script>
 </body></html>

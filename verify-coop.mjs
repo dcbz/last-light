@@ -658,3 +658,79 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(scene.children.length,1)
  console.log('Hunter geometry, texture sets, rig and distance detail passed',{joints,near,far})
 }
+
+// Keepers remain separate from the partner model and each seat's journal.
+{
+ const {keepers}=await import('./docs/keepers.js')
+ const {exchange,keeperName}=await import('./docs/conversation.js')
+ const {stations,posts,nearby,clear}=await import('./docs/refuge-plan.js')
+ const originalStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),save=new Map()
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+  getItem:key=>save.get(key)??null,setItem:(key,v)=>save.set(key,v)
+ }})
+ const scene=new Scene(),staff=keepers(scene)
+ const plan={contract:{building:'vesper',level:0},grounds:'St. Vesper',kitKey:'host',cash:300,points:2,primary:3}
+ assert.equal(staff.cast.length,stations.length)
+ assert.equal(new Set(stations.map(s=>keeperName(s.id))).size,5)
+ const gate=()=>exchange('gate',plan).speak
+ const ready=ask=>ask('home').choices.some(([,key])=>key==='answer')
+ assert(!ready(gate()))
+ for(const {id} of stations){
+  const {x,z,yaw}=posts[id]
+  assert(!clear(x,z))
+  const viewer={x:x+Math.sin(yaw),z:z+Math.cos(yaw)}
+  // The cartographer speaks across the map table.
+  if(id==='plan'){viewer.x=0;viewer.z=1.5}
+  assert(clear(viewer.x,viewer.z))
+  assert.equal(nearby(viewer,yaw)?.id,id)
+  const actor=staff.cast.find(o=>o.id===id)
+  const count=()=>{
+   let n=0
+   actor.root.traverseVisible(o=>{if(o.isMesh&&o.geometry.index)n+=Math.min(o.geometry.drawRange.count,o.geometry.index.count)/3})
+   return n
+  }
+  staff.animate(1,{x:0,z:5})
+  const far=count()
+  staff.animate(2,viewer,id,.07)
+  const near=count()
+  assert(near>far*2&&near>200000)
+  const pitch=actor.hood.rotation.x
+  staff.animate(2.4,viewer,id,.47)
+  assert.notEqual(actor.hood.rotation.x,pitch)
+  if(actor.face){
+   actor.face(true,1,.2)
+   let levels=0
+   actor.root.traverse(o=>{
+    const g=o.geometry
+    if(!o.material?.map?.isDataTexture||!o.material.normalMap||!g.morphAttributes.position)return
+    levels++
+    assert.deepEqual(o.morphTargetInfluences,[.2,1])
+    const pixels=o.material.map.image.data
+    for(let i=0;i<pixels.length;i+=4)assert(pixels[i]>40,'dark wraparound in skin pigment')
+    const poses=[g.attributes.position,...g.morphAttributes.position]
+    const normals=[g.attributes.normal,...g.morphAttributes.normal]
+    for(const attr of [...poses,...normals])assert(attr.array.every(Number.isFinite))
+    // Joined cheek vertices must keep the same normals under speech.
+    const high=g.attributes.position.count>10000,w=high?216:84,h=high?73:24
+    for(const pose of normals)for(const i of [1,2,w-2,w-1]){
+     const a=h*(w+1)+i,b=a+w+1
+     assert.deepEqual(pose.array.slice(a*3,a*3+3),pose.array.slice(b*3,b*3+3))
+    }
+   })
+   assert.equal(levels,2)
+  }
+  const ask=exchange(id,plan).speak
+  assert(ask('home').line&&ask('advice').line)
+  assert.equal(ask('story').choices[0][1],'clue')
+  if(id!=='gate')ask('clue')
+ }
+ assert(ready(gate()))
+ assert(!ready(exchange('gate',{...plan,kitKey:'guest',guest:true}).speak))
+ assert(gate()('bell').bell)
+ assert(!gate()('bell').bell)
+ const fresh=await import('./docs/conversation.js?reload')
+ assert.match(fresh.exchange('gate',plan).speak('home').line,/rain/)
+ if(originalStorage)Object.defineProperty(globalThis,'localStorage',originalStorage)
+ else delete globalThis.localStorage
+ console.log('All five keeper conversations, approach paths, face seams, detail levels and separate journals passed')
+}

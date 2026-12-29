@@ -953,3 +953,29 @@ html:not(.detailed).handheld #hud:has(#rite:not([hidden])) #tip{visibility:hidde
 #lobbyStatus:empty{display:none}
 #localCoop.paired:after{content:'2 / 2';margin-left:auto;color:#8ff0e0}
 @media(max-width:390px){#lobby :is(#joinRoom,#invitation) button{padding:0 .6em;font-size:15px}}
+
+/* Conversation view. Leave the camera side of the frame clear. */
+#conversation{position:fixed;inset:0;width:100%;height:100dvh;max-height:none;max-width:none;padding:0;border:0;margin:0;color:var(--paper);background:linear-gradient(90deg,transparent 28%,#0c0b0bd9 52%,#0c0909f5 92%);overflow:hidden;touch-action:pan-y}
+#conversation::backdrop{background:none}
+#conversation[open]{display:flex;align-items:center;justify-content:flex-end}
+#exchange{width:47%;padding:calc(var(--safe-t) + 3vh) max(6vw,var(--safe-r)) calc(var(--safe-b) + 3vh) 1vw;overflow:auto;max-height:100%;overscroll-behavior:contain;touch-action:pan-y}
+#keeperRole,#sixKnocks{color:#ffd08b;letter-spacing:.11em}
+#keeperName{margin:1vh 0 2vh;font-size:clamp(36px,5vw,76px)}
+#speech{font:clamp(17px,1.54vw,26px)/1.42 Georgia,serif;color:#f7e9d9;margin-bottom:2.5vh;text-wrap:pretty}
+#sixKnocks:not(:empty){margin:-1vh 0 2vh;font:16px Barlow;letter-spacing:.03em}
+#exchange button{width:100%;font-size:clamp(17px,1.38vw,23px);text-align:left;min-height:max(44px,5.8vh);padding:.46em .7em}
+#questions button,#leaveKeeper{border-bottom:1px solid #e8c48a36;text-transform:none;letter-spacing:.025em}
+#questions button:before{content:'›';color:#ffbf75;font-size:1.35em;line-height:1}
+#exchange button:focus-visible{outline:2px solid var(--paper);outline-offset:-3px}
+#leaveKeeper{color:#d6c3ab}
+@media(max-aspect-ratio:19/20){
+ #conversation{background:linear-gradient(transparent 25%,#0b0909e8 43%,#0b0909 80%)}
+ #conversation[open]{align-items:flex-end}
+ #exchange{width:100%;max-height:62%;padding:1em 6vw calc(var(--safe-b) + 2vh)}
+}
+@media(max-height:520px){
+ #exchange{padding:calc(var(--safe-t) + 10px) max(3vw,var(--safe-r)) calc(var(--safe-b) + 10px) 1vw;width:51%}
+ #keeperName{font-size:30px;margin:3px 0 6px}
+ #speech{font-size:15px;line-height:1.28;margin-bottom:8px}
+ #exchange button{font-size:16px;min-height:39px;padding:.34em .56em}
+}

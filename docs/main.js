@@ -144,7 +144,7 @@ function back(){
 }
 $('#dismiss').onclick=$('#controlsDone').onclick=back
 window.addEventListener('keydown',e=>{
- if($('#locker').open||e.repeat||e.defaultPrevented||e.metaKey)return
+ if($('#locker').open||$('#conversation').open||e.repeat||e.defaultPrevented||e.metaKey)return
  const code=inputCode(e.code)
  if(code==='Escape'){back();return}
  if(sub&&sub!=='paused'&&sub!=='refugeMenu')return
@@ -237,7 +237,7 @@ function returnToHouse(fresh=false){
  house.armory.close()
  activatePlan()
  screen('hideout')
- house.enter({contract:assignment(),entry,selected,...stash.funds()},fresh)
+ house.enter({contract:assignment(),entry,selected,kitKey,primary:load.primary,...stash.funds()},fresh)
 }
 function progress(label,stage){
  const stageLabel=$('#loadStage')

@@ -275,6 +275,9 @@ function head(p,m){
   }
   for(let j=0;j<5;j++)cord(p,m.black,[[s*(42+j*4),86,43],[s*(51+j*3),125,42-j*6],[s*(49+j*3),162,28-j*6]],2.9)
  }
+ cowl(p,m)
+}
+function cowl(p,m){
  // Full shell with swept cheeks, peaked crown, padded binding and a dark return.
  const hoodRows=[[15,0,-10,.1,.12,0],[18,0,-8,22,34,0],[29,0,-4,45,73,0],[50,0,-1,62,108,0],
   [65,0,-2,71,128,0],[86,0,-4,79,133,.42],[116,0,-5,89,131,.78],[146,0,-7,97,123,1.02],
@@ -778,4 +781,59 @@ export function hunterModel(scene,refuge=false,arsenal){
  const g=models.get(scene)||build(scene,refuge,arsenal)
  if(g.parent!==scene)scene.add(g)
  return g
+}
+
+// The chapter staff share a tailored uniform. Bake the stationary joints
+// together once. Near and far index ranges share the same vertex buffers.
+export function houseUniform(){
+ const m=materials()
+ for(const mat of [m.coat,m.black,m.scale,m.lining])mat.vertexColors=true
+ const parts=[]
+ function pattern(build){
+  const pieces=new T.Group(),levels=[]
+  build(pieces)
+  batch(pieces,levels)
+  const templates=pieces.children.map(({geometry,material},i)=>{
+   const far=new T.BufferGeometry()
+   for(const [name,attribute] of Object.entries(geometry.attributes))far.setAttribute(name,attribute)
+   far.setIndex(geometry.index)
+   far.setDrawRange(levels[i].near,levels[i].far)
+   return {geometry,far,material}
+  })
+  parts.push(templates)
+ }
+ pattern(g=>{
+  waist(g,m);tails(g,m)
+  for(const s of [-1,1]){leg(g,m,s);boot(g,m,s)}
+ })
+ pattern(g=>{coat(g,m);arm(g,m,1);gauntlet(g,m,1,true);arm(g,m,-1)})
+ pattern(g=>gauntlet(g,m,-1,true))
+ pattern(g=>cowl(g,m))
+ return (parent,color,tailored)=>{
+  const cloth=m.coat.clone(),ranges=[]
+  cloth.color.setHex(color)
+  cloth.onBeforeCompile=m.coat.onBeforeCompile
+  cloth.customProgramCacheKey=m.coat.customProgramCacheKey
+  const body=group(parent,0,1445*unit,0)
+  body.scale.setScalar(unit)
+  const chest=group(body,0,-540),elbow=group(chest,-204,78,1),hood=group(chest,0,318)
+  if(tailored){
+   chest.scale.set(.89,1,.95)
+   hood.scale.set(1/.89,1,1/.95)
+  }
+  for(const [i,anchor] of [body,chest,elbow,hood].entries()){
+   if(i===3&&tailored)continue
+   const origin=[[0,0,0],[0,540,0],[204,462,-1],[0,222,0]][i]
+   const g=group(anchor,...origin)
+   for(const part of parts[i]){
+    const o=mesh(g,part.far,part.material===m.coat?cloth:part.material)
+    o.receiveShadow=true
+    ranges.push({o,part})
+   }
+  }
+  pool(parent,0,0,1.32,.93,0,.86,.015)
+  return {chest,elbow,hood,detail(near){
+   for(const {o,part} of ranges)o.geometry=near?part.geometry:part.far
+  }}
+ }
 }
