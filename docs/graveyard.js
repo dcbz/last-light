@@ -1,18 +1,19 @@
 // Blackthorn, a hillside burial ground. The two mausoleums cut through
 // the bank to the same crypt five metres below the surface.
 export const id='graveyard',name='Blackthorn Cemetery',playable=true
-export const names=['West graves','Lychgate','East graves','Ossuary','Crypt','Vampire nest']
+export const names=['West graves','Lychgate','East graves','Ossuary','Crypt','Vampire nest','Widow’s walk','Ash garden']
 export const entries=[[-4,11],[16,12],[36,11],[7,11]]
 export const entryNames=['Yew walk','Lychgate','East gate','Mourners’ path']
 export const entryYaw=[-.64,0,.46,-.41]
-export const extent=[-9,-37,41,15],navclip=-1e9
+export const extent=[-9,-37,41,36],navclip=-1e9
 export const stairs=[16,34]
 export const floors=[[-8,-7,8,14],[8,-7,24,14],[24,-7,40,14],
  [-6,-36,9,-17],[9,-36,25,-17],[25,-36,40,-17],
+ [-8,14,16,34],[16,14,40,34],
  ...stairs.map(x=>[x-2.5,-17,x+2.5,-7])]
 export const ceilings=[0,0,0,-.5,-.5,2.5]
 export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
-export const sector=(x,z)=>z<-12?x<9?3:x<25?4:5:x<8?0:x<24?1:2
+export const sector=(x,z)=>z>14?(x<16?6:7):z<-12?x<9?3:x<25?4:5:x<8?0:x<24?1:2
 export const floorY=(x,z)=>Math.min(0,Math.max(-5,(z+7)*.5))
 export const heightAboveFloor=p=>p.y-floorY(p.x,p.z)
 export const annex=(x,z)=>z< -7&&z> -17?'stair':null
@@ -23,7 +24,8 @@ export const inLight=()=>false,relic=[17,-29]
 function wall(x,z,X,Z,h,kind='wall',low=-5){
  walls.push({kind,x:(x+X)/2,z:(z+Z)/2,w:Math.abs(X-x)/2||.32,d:Math.abs(Z-z)/2||.32,h,low})
 }
-for(const line of [[-8,14,40,14],[-8,-7,-8,14],[40,-7,40,14],[-8,-7,13.5,-7],[18.5,-7,31.5,-7],[36.5,-7,40,-7]])
+for(const line of [[-8,14,0,14],[4,14,28,14],[32,14,40,14],
+ [-8,-7,-8,34],[40,-7,40,34],[-8,34,40,34],[16,14,16,17],[16,21,16,27],[16,31,16,34],[-8,-7,13.5,-7],[18.5,-7,31.5,-7],[36.5,-7,40,-7]])
  wall(...line,2.25,'fence',0)
 for(const x of stairs)for(const dx of [-2.5,2.5])wall(x+dx,-7,x+dx,-17,4,'stair')
 wall(-6,-36,-6,-17,-.5)
@@ -45,12 +47,19 @@ for(const [x,zs] of [[-5,[1,5]],[-2,[-2,2,10]],[4,[-1,6,9]],[7,[-4,0,7]],[10,[-1
  [12,[2,7,10]],[20,[-2,0,9]],[23,[2,6,11]],[28,[-1,4,7]],[32,[-2,2,10]],[36,[1,7]]]){
  for(const z of zs)add('headstone',x,z,1.02,.54,1.1+.62*Math.cos(x*z+z)**2)
 }
+for(const [x,z] of [[-5,20],[7,18],[13,26],[-1,29],[22,23],[36,19],[35,30],[19,31]])add('tree',x,z,1.3,1.3,5.5)
+for(const x of [-4,3,10,20,27,34])for(const z of [17,26,31]){
+ if(x===34&&z===31||x===20&&z===31)continue
+ add('headstone',x,z,1.1,.64,1.44)
+}
+for(const [x,z] of [[-3,25],[5,23],[10,29],[19,24],[27,20],[32,25]])add('tomb',x,z,1.56,3.2,1.31)
 for(const x of [-3,5,12,22,28,37])for(const z of [-23.5,-30]){
  add('pier',x,z,1.18,1.18,x<25?4.5:7.5)
 }
 for(const [x,z] of [[1,-21],[1,-32],[13,-26.5],[20,-26.5],[17,-33]])add('tomb',x,z,1.56,2.75,1.21)
 for(const [x,z] of [[-4,-26],[6,-26],[29,-34],[36,-34],[38,-27],[27,-27],[31,-20]])add('coffin',x,z,1.32,2.43,1.17)
 export const sconces=[
+ [1,16],[9,20],[13,31],[-6,30],[17,21],[25,16],[25,29],[38,25],[31,16],
  [13,-6],[19,-6],[13,5],[19,5],[31,-6],[37,-6],[-6,9],[6,5],[30,10],
  [14,-11,1,0],[18,-14,-1,0],[32,-11,1,0],[36,-14,-1,0],
  [-5.5,-21,1,0],[-5.5,-31,1,0],[2,-35.5,0,1],[8.5,-26,-1,0],
@@ -60,12 +69,14 @@ export const sconces=[
 export const inTorchlight=(x,z)=>sconces.some(([a,b])=>(x-a)**2+(z-b)**2<10)
 export const spots=[[-3,0],[2,6],[5,2],[7,-5],[10,2],[14,8],[16,1],[16,-5],[23,4],[26,6],[30,1],[34,-4],[34,7],
  [16,-19],[34,-19],[9,-21],[9,-31],[25,-21],[25,-31],[17,-24],[11,-32],[23,-33],[2,-24],[6,-32],[-3,-20],[-2,-29],
- [30,-24],[35,-30],[31,-32],[37,-20],[33,-25]]
+ [30,-24],[35,-30],[31,-32],[37,-20],[33,-25],[2,14],[30,14],[2,24],[10,22],[16,19],[16,29],[24,27],[36,25]]
 export const spawns=[[1,-1],[10,-4],[28,1],[1,-30],[19,-23],[35,-29],[6,-20]]
 export const graves=[
  [[-5,3],[0,-5],[4,4],[6,8]],[[9,-5],[11,3],[18,0],[22,7]],
  [[24,9],[28,-5],[37,9],[34,-2]],[[0,-19],[5,-33],[-4,-29],[7,-22]],
- [[11,-19],[17,-22],[19,-31],[23,-28]],[[27,-19],[36,-21],[38,-32],[31,-34]]
+ [[11,-19],[17,-22],[19,-31],[23,-28]],[[27,-19],[36,-21],[38,-32],[31,-34]],
+ [[-6,17],[12,18],[7,27],[-6,31],[13,32]],
+ [[18,16],[24,19],[38,17],[29,30],[37,32]]
 ].map(room=>room.map(([x,z])=>({x,z})))
 export const patrols=[
  [[1,-1],[-4,-1],[-4,8],[2,8],[5,3,'vigil',2,3]],

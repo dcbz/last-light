@@ -201,6 +201,28 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  }
  cyl(mill,brass,0,0,0,.38,.38,1.1,12).rotation.x=PI/2
  compact(mill)
+ // The paired pumps feed an open race under a grated walkway.
+ const pumps=[8,23].map(z=>{
+  const wheel=mill.clone();wheel.position.set(11,2.68,z);scene.add(wheel)
+  for(const side of [-1,1]){
+   solid(g,wood,11+side*2.15,2.66,z,.25,5.32,.84)
+   solid(g,brass,11+side*2.15,2.66,z,.31,.46,.89)
+  }
+  solid(g,wood,11,5.26,z,4.66,.24,.88)
+  light(11,3.85,z+2,38,10,amber)
+  return wheel
+ })
+ for(let i=0;i<116;i++)box(g,iron,11,.025,2.6+i*.23,2.62,.03,.073)
+ for(const x of [9.61,12.39])solid(g,blocks,x,.012,16,.16,.075,27)
+ for(const z of [8,23]){
+  arch(g,6,5.1,z,16,z,2.15,.2)
+  arch(g,25,5.1,z,34,z,4.55,.24)
+  chandelier(29.5,6.4,z,10,1.36)
+  for(const x of [25,34])banner(x,6.2,z-.69,PI)
+ }
+ rose(29.5,6.25,29.6,2.82,PI)
+ for(const x of [25,34])arch(g,x,5.1,8,x,23,4.53,.19)
+ for(const z of [6,13,20,26])lights(37.53,z,-PI/2,2.45,4.6)
  light(24,3.5,-10.32,46,12,0xff9329)
  for(const x of [21.42,26.58])solid(g,wood,x,2.78,-13.25,.28,5.6,.38)
  solid(g,wood,24,5.45,-13.25,5.72,.28,.38)
@@ -316,5 +338,5 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  for(const o of [...g.children,...fixtures.children])batches[sector(o.position.x,o.position.z)].add(o)
  scene.remove(g,fixtures)
  for(const b of batches)compact(b)
- return t=>{mill.rotation.z=-t*.13}
+ return t=>{mill.rotation.z=-t*.13;pumps[0].rotation.z=t*.24;pumps[1].rotation.z=-t*.19}
 }

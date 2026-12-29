@@ -6,6 +6,7 @@ export const lampCount=10
 // Sky visible from the ground plan. Light reaches through the openings,
 // falling off sooner at the jambs than in the middle of each passage.
 export function skylight(x,z){
+ if(x>55)return .47
  const south=s(z,6.78,7.42)
  const east=s(x,22.4,23.5)
  const opening=1-s(Math.abs(z-4.5),.96,2.03)
@@ -24,7 +25,7 @@ export function skylight(x,z){
 // Store a soft visibility mask per wall lamp. Sample the actual wall, pier
 // and screen footprints once at load time instead of rendering shadow maps
 // for ten moving light slots every frame. Movable enemies are receivers.
-const fieldSize=304,tile=64
+const fieldSize=416,tile=64
 function bake(lights,colliders,previous,sun=skylight,west=16){
  const fires=lights.filter(l=>l.flame)
  const side=Math.ceil(Math.sqrt(fires.length)),width=side*tile

@@ -35,7 +35,7 @@ export function rollContract(last,random=Math.random,building='vesper',extra=0){
  if(building==='choir')return {required:[],lord:lords.length-1}
  if(building==='graveyard'){
   const seal=last?.required.includes('thorn')?'marrow':last?.required.includes('marrow')?'thorn':random()<.5?'thorn':'marrow'
-  return {required:['lantern',...(extra?['thorn','marrow']:[seal]),'vigil'],lord:1}
+  return {journey:true,required:['lantern',...(extra?['thorn','marrow']:[seal]),'vigil'],lord:1}
  }
  // Shared rites (the marked guard, a supply cache) fit any ground; the rest
  // belong to the building that declared them.
@@ -56,7 +56,7 @@ export function rollContract(last,random=Math.random,building='vesper',extra=0){
  const base=sets[Math.floor(random()*sets.length)],pack=[...base]
  for(let i=0;extra>0&&i<choices.length;i++)
   if(!pack.includes(choices[i])&&(rites[choices[i]].building?rites[choices[i]].building===building:true)){pack.push(choices[i]);extra--}
- return {required:pack,lord:(bosses.length?bosses:keep)[Math.floor(random()*(bosses.length||keep.length))]}
+ return {journey:true,required:pack,lord:(bosses.length?bosses:keep)[Math.floor(random()*(bosses.length||keep.length))]}
 }
 
 // The capstone hall: one room at three difficulties. Its geometry fields and
@@ -76,8 +76,8 @@ const burialHunt=(name,rule,exit,exitName,goal)=>({
 export const hunts=[
  {name:'Vespers',bounty:'stake',goal:3,rank:'Standard',arena:'Upper crypt',room:2,boss:[12.3,-21.8],exit:[0,14.42],exitName:'South doors',
   hp:1,bossHp:1,hit:1,tempo:1,pay:1,drops:2,points:1,odds:[0,0,54,34,10,2],
-  rule:'Three sealed orders. Escape through the south doors.',
-  buildings:{graveyard:burialHunt('Night watch','Break the ward below the cemetery. Return to the lychgate.',[16,12.8],'Lychgate',3),abbessberg:{name:'Compline',rule:'Three sealed orders. Escape through the south grate.',arena:'Salt cellar',room:4,boss:[29,-22],exit:[-2.2,-1.3],exitName:'South grate'},choir:choirStage}},
+  rule:'Complete the orders and align the orrery. Escape south.',
+  buildings:{graveyard:burialHunt('Night watch','Guide the lost mourner and break the crypt ward. Return to the lychgate.',[16,12.8],'Lychgate',3),abbessberg:{name:'Compline',rule:'Complete the orders and silence the drowned choir. Escape south.',arena:'Salt cellar',room:4,boss:[29,-22],exit:[-2.2,-1.3],exitName:'South grate'},choir:choirStage}},
  {name:'Iron Choir',bounty:'sun',goal:1,rank:'Veteran',arena:'Bell foundry',room:4,boss:[51,-17.4],exit:[36.3,11.6],exitName:'Bell tower',
   hp:1.17,bossHp:1.32,hit:1.18,tempo:1.15,pay:1.5,drops:3,points:2,odds:[0,0,0,65,29,6],
   rule:'Each rite draws a pack. Escape up the tower.',

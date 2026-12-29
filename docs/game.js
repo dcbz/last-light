@@ -34,6 +34,7 @@ import {film} from './film.js'
 import * as T from './three.js'
 import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight,setPanel} from './scene.js'
 import {gadgets} from './gadgets.js'
+import {pilgrimage} from './pilgrimage.js'
 import {armory,kit,snares,damageFor,guns as catalog} from './gear.js'
 import {holyWater} from './holy.js'
 import {vampire} from './coven.js'
@@ -337,7 +338,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   ally,
   hurtAlly:(e,n)=>huntlink&&huntlink.hit&&huntlink.hit(n),
   pressure:huntlink&&huntlink.pressure,
-  onKill(){
+  onKill(e){
+   mission.slay?.(e.g.position)
    stats.thralls++
    streak=stats.time<streakUntil?streak+1:1
    streakUntil=stats.time+1.35
@@ -393,11 +395,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  // The rite hardware answers to either living seat (co-op polish item 1):
  // `ally` above is one accessor, shared with the horde, so both agree.
- const mission=(builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,wound,huntlink,hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),pushLabel:()=>touch||vr?'Push':key('push'),restore(cache=false){
+ const baseMission=(builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,wound,huntlink,hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),pushLabel:()=>touch||vr?'Push':key('push'),restore(cache=false){
   if(cache)gear.resupply()
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
  }})
+ const mission=pilgrimage({scene,hero,ally,horde,hunters,stats:()=>stats,collectSeal,burst,sound,say,huntlink},baseMission,builtAs)
  let viewportHeight=0
  function resize(){
  if(vr||renderer.xr?.isPresenting)return
@@ -524,10 +527,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    const near=v=>v&&!v.down&&dist(v,p)<1.65&&Math.abs(v.y-p.y)<2&&hunters.visible(sealEye.copy(v),p)
    if(!near(hero)&&!near(partner))continue
    root.visible=false
-   stats.seals++
-   hp=Math.min(100,hp+(bonuses.dressing||0))
-   sealNotice()
+   collectSeal()
   }
+ }
+ function collectSeal(){
+  stats.seals++
+  hp=Math.min(100,hp+(bonuses.dressing||0))
+  sealNotice()
  }
  function sealNotice(){
   sound('bless')
@@ -580,6 +586,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   const ms=mission.state
   const flags=mission.flags?.()||[]
   const checklist=ms.required.map((id,i)=>(flags[i]?'✓ ':'◇ ')+rites[id].label)
+  if(ms.journey)checklist.push((ms.journey.locked?'◇ ':'✓ ')+ms.journey.title)
   $('#checklist').textContent=[...checklist,ms.awakened?monsters[7].kind:'Lord unknown'].join('   /   ')
   $('#checklist').textContent+='  /  '+operation.rank+' · '+bountyText(operation,stats)+' · Exit via '+operation.exitName
   if(mission.mother)$('#checklist').textContent+='  /  '+mission.goal()[0]
@@ -828,7 +835,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   test(center.x,center.y,center.z,half.x,half.y,half.z,null)
   if(best<old)part=a
  }
- for(const [k,low,high] of [['x',-10,55],['z',-37,15.5],['y',builtAs==='graveyard'?-5:-4.5,14]]){
+ for(const [k,low,high] of [['x',originX,maxX],['z',originZ,maxZ],['y',builtAs==='graveyard'?-5:-4.5,14]]){
  let t=((aimDir[k]>0?high:low)-origin[k])/aimDir[k]
  if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);surface='stone'}
  }
@@ -1369,7 +1376,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?walkKeys()+'  Move    ·    '+key('primary')+' / '+key('secondary')+'  Weapons    ·    '+key('trap')+'  Trap':key('aim')+' to aim  ·  Drag to look  ·  '+walkKeys()+' to move'
  else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the '+(ms.exitName||operation.exitName).toLowerCase()
- else if(ms.count===ms.required.length&&!ms.awakened)hint=ms.guards?'Hunt the remaining guards':'Enter the '+operation.arena.toLowerCase()
+ else if(ms.count===ms.required.length&&!ms.journey?.locked&&!ms.awakened)hint=ms.guards?'Hunt the remaining guards':'Enter the '+operation.arena.toLowerCase()
  // The two advisories below speak for rite sites: a hall with no rite pack
  // (the capstone) must not be told to cleanse a font or breach a wall.
  else if(builtAs==='vesper'&&!ms.font&&area===1)hint='Hold the tree or cleanse it with holy water'
@@ -1503,7 +1510,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   fx.eject(gunPoint(port.set(.084,.012,-.31)),vr?.rayRotation||cam.quaternion,2)
  if(!gameOver){
   if(partnerGear?.left>0)partnerDamage(()=>partnerGear.tick(worldDt))
-  gear.tick(worldDt);hunters.update(worldDt);updateSeals();mission.tick(worldDt,stats.time);stats.rites=mission.state.count
+  gear.tick(worldDt);hunters.update(worldDt);updateSeals();mission.tick(worldDt,stats.time);stats.rites=mission.state.count+Number(mission.state.journey?.locked===false)
   if(!huntlink?.replica&&mission.atExit()&&!victim&&!grip.enemy){
    stats.escaped=cleared=true;gameOver=1.1;sound('bless');say('Extracted')
   }
@@ -1768,6 +1775,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    const rows=[]
    for(const e of horde.crowd)if(e.live)rows.push([e.id,e.g.position.x,e.g.position.z,e.spawnId,e.hp,Math.ceil(e.surge),Math.round((e.down?-e.down:e.swing)*100)])
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
+    journey:mission.journeySnapshot?.(),
     guards:mission.mother?undefined:monsters.slice(0,8).map(hunters.sample),
     holes:shutters.flatMap((a,i)=>a.part.visible?[]:[i]),
     traps:traps.flatMap((t,i)=>t.active?[[i,t.g.position.x,t.g.position.z,+t.spikes.visible]]:[]),
@@ -1786,6 +1794,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   },
   replica:s=>{
    horde.mirror(s.rows)
+   mission.mirrorJourney?.(s.journey)
    for(const i of s.holes||[])if(shutters[i]?.part.visible)breach(shutters[i])
    if(s.guards&&!mission.mother)for(const [i,row] of s.guards.entries()){
     const e=monsters[i]

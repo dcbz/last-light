@@ -37,6 +37,7 @@ export function huntDriver(){
   hook(){
    bound={events:[],dx:0,dz:0,prediction:1,prepare(scene,arsenal){
     const model=hunterModel(scene,false,arsenal)
+    scene.userData.partner=model
     model.visible=false
     return model
    },pump:dt=>this.frame(dt),world:null,pressure:1.25,replica:this.active()&&!link.host()}
@@ -205,7 +206,7 @@ export function huntDriver(){
     if(b.events.length||t-(host.sent??-9)>=RATE-1e-6){
      host.sent=t
      const snap=w.snapshot()
-     link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
+     link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,journey:snap.journey,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5],r[6]??0]),scouts:snap.scouts,alarm:snap.alarm,
       casts:snap.casts,den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],

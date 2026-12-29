@@ -133,7 +133,7 @@ export function graveRites(context){
   const prev=state.count,guards=state.guards
   state.count=state.required.filter(id=>state[id]).length
   state.guards=state.level===2?enemies.filter(e=>e.id<7&&e.hp>0).length:0
-  if(state.count===state.required.length&&!state.awakened){
+  if(state.count===state.required.length&&!state.journey?.locked&&!state.awakened){
    if(prev<state.count||guards&&!state.guards)say(state.guards?'Eliminate the remaining wardens':'Enter the vampire nest',2)
    if(!state.guards&&(inNest(hero)||inNest(ally?.())))wake()
   }

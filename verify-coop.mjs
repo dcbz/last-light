@@ -505,7 +505,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(!wire({type:'effects',events:effects}))
  assert.equal(wire({type:'snapshot',from:1,world:{rows:[]}},false),undefined)
  const contract={contract:{seed:33,building:'vesper',entry:0,sites:[1,2],level:0},
-  sealed:{required:['tower','vault','quarry','forge'],lord:0},launchId:91}
+  sealed:{required:['tower','vault','quarry','forge'],lord:0,journey:true},launchId:91}
  const start={type:'start',from:1,contract,roster:[[1,{ready:true}],[2,{ready:true}]]}
  assert.deepEqual(wire(start,false).contract,contract)
  contract.sealed.required.push('unknown')

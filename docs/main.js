@@ -353,12 +353,12 @@ function draw(){
   entry=routes[i].entry;selected=new Set(routes[i].sites)
  })
  $('#sectorCode').textContent=contract.seed.toString(36).padStart(6,'0').toUpperCase()
- $('#strategy').textContent=building==='graveyard'?'Find the blue lantern in the west graves. The central stairs lead to the crypt, the eastern stairs to the nest.':building==='abbessberg'?[
-  'Follow the lanterns to the Great Vault. Bring the canoness back to the cross by the grate.',
+ $('#strategy').textContent=building==='graveyard'?'Guide the mourner beyond the south gates. The central stairs lead to the crypt, the eastern stairs to the nest.':building==='abbessberg'?[
+  'Follow the south passage to the pumps. Bring the canoness back to the cross by the grate.',
   'Pass the burial niches to reach the salt cellar under cover.',
   'Look up for the bell-cote sigils. The western arch leads to the sluice wheel.',
   'Follow the raised aisle to the altar. Turn right before the altar for a shortcut to the salt cellar.'
- ][entry]:building==='choir'?'Break her reliquaries, bait her strikes into altars, then reflect her gaze.':''
+ ][entry]:building==='choir'?'Break her reliquaries, bait her strikes into altars, then reflect her gaze.':'Search the library east of the foundry for two star charts.'
  choices('entry',entryNames,entry,i=>entry=i)
  $('#cacheNote').textContent=(building==='choir'?'Choose a weapon above to earn ':'Collect 3 gold seals from fallen guards and escape for ')+signatures[building][0]+'. '+signatures[building][1]
  $('#trapType').textContent=snares[load.trap].name
@@ -469,7 +469,7 @@ async function deployHunt(vr){
   const spawn=entries[shared?.contract.entry]||entries[entry]
   const sites=shared?.contract.sites??[...selected]
   const begin=await game.start(spawn,{...load,standby:duo,contract:{...sealed,...contract},focus,bonuses:stash.bonuses(),xrSession:session},sites.map(i=>spots[i]).filter(Boolean),progress)
-  riteCount=sealed.required.length
+  riteCount=sealed.required.length+Number(!!sealed.journey)
   rollSeat=duo?coop.seat:0
   if(duo){
    // The host holds simulation at frame zero until the guest has uploaded

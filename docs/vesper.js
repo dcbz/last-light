@@ -12,15 +12,15 @@ export const entries=[[-8,8],[0,13],[17.62,5.94],[31.8,5.35]]
 // Walking bounds in world metres; the nav grid is derived from these at a
 // half-metre cell. The west clip is a quirk of the nave floor slab running
 // under the drawn west wall, so cells west of it are void.
-export const extent=[-11,-39,57,17],navclip=-9.49
+export const extent=[-11,-39,87,17],navclip=-9.49
 export const entryNames=['West aisle','Nave','Cloister','Ossuary']
 export const spots=[[-7,-10.5],[0,-9],[7,-10],[-7,-4],[0,-1],[7,-1],[-7,4],[0,5],[7,5],
  [0,9.5],[-4.5,-17.4],[3,-20.6],[11,-18],[16,-13.6],[18.9,-9.1],[11.68,-4.92],[13.47,4.6],
  [26,4.6],[31.8,-3.9],[34.8,-9.3],[27.75,-15],[31.8,-22.5],[21.74,-20],[13.3,-29.25],[30.2,12.95],[41,-17.4],[44.55,-13.35],[51.5,-20.7],[41,-6.8],[53,5.1]]
 export const spawns=[[0,2.1],[-7.6,-1.8],[7.85,-11.6],[37.55,-22.6],
  [14.1,-7.3],[25.3,-7.4],[-2.9,-22.6],[12.3,-21.8]]
-export const names=['Nave','Cloister','Crypt','Ossuary','Bell foundry','Labyrinth']
-export const sector=(x,z)=>x>=39&&z>=-10?5:x>=43?4:z< -25?3:x>12&&z>7?1:x>23||x>19&&z< -15?3:z< -15?2:x>10?1:0
+export const names=['Nave','Cloister','Crypt','Ossuary','Bell foundry','Labyrinth','Scriptorium','Star chapel']
+export const sector=(x,z)=>x>55?(z< -9?6:7):x>=39&&z>=-10?5:x>=43?4:z< -25?3:x>12&&z>7?1:x>23||x>19&&z< -15?3:z< -15?2:x>10?1:0
 export const floors=[[-10,-15,10,15],[10,-12,23,7],[-7.5,-25,19,-15],[14,-15,18,-12],
  [23,-25,39,7],[19,-22,23,-18]]
 export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
@@ -57,9 +57,9 @@ gate(39,-10.02,39,-7.86,3.48,5.7);strip(39,-7.86,39,3.65,5.7)
 gate(39,3.65,39,6.21,3.48,5.7);strip(39,6.21,39,7,5.7)
 strip(39,-19,43,-19,5.7);strip(39,-15.8,43,-15.8,5.7)
 strip(43,-24,43,-19,8);gate(43,-19,43,-15.8,4,8);strip(43,-15.8,43,-10,8)
-strip(43,-24,55,-24,8);strip(55,-24,55,-10,8);strip(43,-10,47.6,-10,8)
+strip(43,-24,55,-24,8);strip(55,-24,55,-19,8);gate(55,-19,55,-15,3.7,8);strip(55,-15,55,-10,8);strip(43,-10,47.6,-10,8)
 gate(47.6,-10,50.4,-10,3.5,8);strip(50.4,-10,55,-10,8)
-strip(39,-10,43,-10,5.4);strip(55,-10,55,7,5.4);strip(39,7,55,7,5.4)
+strip(39,-10,43,-10,5.4);strip(55,-10,55,3.6,5.4);gate(55,3.6,55,6.5,3.56,5.4);strip(55,6.5,55,7,5.4);strip(39,7,55,7,5.4)
 strip(23,7,39,7,5.7)
 for(const [z,a,b,c,d] of [[-4,24.1,26.6,29.85,33.75],[-15,25.95,29.55,35.35,37.95]]){
  strip(23,z,a,z,5.7);gate(a,z,b,z,3.55,5.7);strip(b,z,c,z,5.7)
@@ -150,6 +150,15 @@ export const extensions=[
  [28,-34,34,-25],[18,-34,28,-30],[7,-37,18,-27]
 ]
 floors.push(...extensions,[39,-19,43,-15.8],[43,-24,55,-10],[39,-10,55,7])
+// Two routes past the shelves, with a second return via the labyrinth.
+floors.push([55,-24,85,-9],[55,-9,85,7])
+strip(55,-24,85,-24,8);strip(85,-24,85,7,9);strip(55,7,85,7,9)
+strip(55,-9,62,-9,9);gate(62,-9,66,-9,4,9);strip(66,-9,78,-9,9)
+gate(78,-9,82,-9,4,9);strip(82,-9,85,-9,9)
+for(const x of [61,68,75,81])for(const z of [-21,-13])add('shelf',x,z,1.12,4.7,4.35)
+for(const x of [60,66,74,80])for(const z of [-5,3])add('pier',x,z,1.34,1.34,9)
+for(const x of [63,77])for(const z of [-3,1])add('grave',x,z,3.4,1.15,1.2)
+spots.push([58,-17],[71,-17],[78,-21],[64,-9],[80,-9],[70,4],[83,-1])
 for(const x of columns.slice(1,-1))for(const z of rows.slice(1,-1))add('pier',x,z,.74,.74,4.6)
 cover.push(lectern)
 for(const z of [-21,-13]){
@@ -174,7 +183,9 @@ export const graves=[
  [[-5,-23.4],[.1,-17],[3.2,-22],[8.2,-19.3],[12.3,-23.5],[17.4,-17.3]],
  [[25.5,4.8],[32.7,1.1],[37,-5.8],[26.8,-12.5],[30,-21.1],[37.5,-17]],
  [[44.5,-21.8],[48.5,-11.4],[53,-11.4],[52,-22],[44.8,-11.5]],
- [[41,-6.8],[53,-7],[41,5.1],[53,5.1],[45,-2.1],[49,-2.1]]
+ [[41,-6.8],[53,-7],[41,5.1],[53,5.1],[45,-2.1],[49,-2.1]],
+ [[57,-22],[64,-12],[71,-22],[83,-12],[78,-18]],
+ [[58,-4],[63,5],[72,-6],[83,4],[82,-4]]
 ].map(room=>room.map(([x,z])=>({x,z})))
 // Each vampire's walking order. Stop one may carry an action beat and a
 // focal point to face. The seventh entry is empty: the boss has no circuit.

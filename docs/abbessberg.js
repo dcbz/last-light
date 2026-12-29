@@ -1,22 +1,22 @@
-// Abbessberg Vault, the flooded cloister below the nunnery. The six rooms
+// Abbessberg Vault, the flooded cloister below the nunnery. The eight rooms
 // share a walkable waterline. Their vaults rise to different heights.
 export const name='Abbessberg Vault', id='abbessberg', playable=true
 export const entries=[[-2.2,-.6],[3.2,-28],[42.4,-9.2],[11,-2.6]]
 export const entryNames=['South grate','Flood stair','Bell-cote stair','Great aisle']
 export const greatAisle=3
-export const names=['Vestibule','Great vault','Tide hall','Undercroft','Salt cellar','Cistern']
-export const heights=[5,10,7.5,4.8,7.5,10]
+export const names=['Vestibule','Great vault','Tide hall','Undercroft','Salt cellar','Cistern','Pump house','Sunken choir']
+export const heights=[5,10,7.5,4.8,7.5,10,7.5,10]
 // Look through the arch on arrival, including both west entrances.
 export const entryYaw=[-1.65,-Math.PI/2,.035,0]
 export const floorY=()=>0
 export const annex=()=>null
 export const heightAboveFloor=p=>p.y
-export const sectors=6
+export const sectors=8
 export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
-export const sector=(x,z)=>x>=38&&z<-8&&z>-30?5:x>20?z<-14?4:2:x>=2?z<-24?3:1:0
+export const sector=(x,z)=>z>2?(x<20?6:7):x>=38&&z<-8&&z>-30?5:x>20?z<-14?4:2:x>=2?z<-24?3:1:0
 // Walking bounds including wall thickness; the nav grid derives from this.
 // Cell bounds on the same half-metre nav grid the engine derives from extent.
-export const extent=[-9,-33,47,2.5],navclip=-1e9
+export const extent=[-9,-33,47,32],navclip=-1e9
 export const walls=[],portals=[],cover=[]
 function strip(x,z,X,Z,h,base=0){
  walls.push({x:(x+X)/2,z:(z+Z)/2,w:(Math.abs(X-x)||.64)/2,d:(Math.abs(Z-z)||.64)/2,h,base,kind:'wall'})
@@ -32,13 +32,17 @@ strip(-8,-2,-8,2,porch);strip(-8,2,2,2,porch)
 strip(2,-2,2,-1.6,nave);gate(2,-1.6,2,1.6,nave);strip(2,1.6,2,2,nave)
 // The north aisle opens straight into the cellar. Approach the Abbess
 // through the crypt for cover, or cross the exposed nave for speed.
-strip(2,2,20,2,nave);strip(2,-24,2,-2,nave)
+strip(2,2,4,2,nave);gate(4,2,7.4,2,nave);strip(7.4,2,20,2,nave);strip(2,-24,2,-2,nave)
 strip(20,-24,20,-19.8,nave);gate(20,-19.8,20,-16.8,nave)
 strip(20,-16.8,20,-6.8,nave);gate(20,-6.8,20,-4,nave);strip(20,-4,20,2,nave)
 strip(2,-24,10.2,-24,nave);gate(10.2,-24,13,-24,nave);strip(13,-24,20,-24,nave)
 // A second entrance to the bell-cote lets a hunter circle back through
 // the sluice hall after opening the shaft.
-strip(20,2,38,2,tide)
+strip(20,2,28,2,tide);gate(28,2,32,2,tide);strip(32,2,38,2,tide)
+strip(2,2,2,30,tide);strip(2,30,38,30,nave);strip(38,30,38,2,nave)
+strip(20,2,20,7,nave);gate(20,7,20,11,nave);strip(20,11,20,23,nave)
+gate(20,23,20,27,nave);strip(20,27,20,30,nave)
+for(const [a,b] of [[2,9],[13,20],[23,29],[33,38]])strip(a,16,b,16,4.2)
 strip(38,-14,38,-12.4,tower);gate(38,-12.4,38,-9.6,tower);strip(38,-9.6,38,-8,tower)
 strip(38,-8,38,2,tide)
 strip(20,-14,26.8,-14,tide);gate(26.8,-14,29.6,-14,tide);strip(29.6,-14,38,-14,tide)
@@ -63,11 +67,16 @@ add('bench',36.5,-28.5,1.2,2.4,1.2)
 add('grave',11,-30.8,2.6,1.2,1.4)
 add('grave',5.5,-25.3,1.4,2.4,1.4)
 add('altar',11.5,-21.9,1.65,.85,1)
+for(const z of [8,23]){
+ for(const x of [6,16,25,34])add('pier',x,z,1.28,1.28,x<20?7.5:10)
+ add('mill',11,z,4.6,1.12,5.4)
+}
+for(const z of [6,10,20,24])for(const x of [27.5,32])add('bench',x,z,3,1,1.2)
 add('screen',42,-24,.9,3.2,3.6)
 export const spots=[[-6.5,-1.15],[-1.2,1],[.5,-1],[3.2,-5],[3.2,-17],[9,-6.8],[11,-11.5],
  [18.5,-5],[18.5,-20],[11,-20.5],[4.5,-22.8],[21.5,-5.1],[28,-3.5],[34,-6],[36.5,-12],
  [21.5,-11.8],[31,1.3],[4,-26.5],[16,-25.3],[13,-30.9],[25,-16.8],[29.5,-20],[35.5,-25],
- [23,-30.6],[33.5,-30.5],[34.5,-18.1],[22.5,-24],[39.5,-11],[44,-13.5],[40.5,-28.5],[44,-28]]
+ [23,-30.6],[33.5,-30.5],[34.5,-18.1],[22.5,-24],[39.5,-11],[44,-13.5],[40.5,-28.5],[44,-28],[5,4],[10,13],[11,19],[16,27],[20,9],[20,25],[30,13],[32,27]]
 export const spawns=[[10,-14],[-6,1],[30,-7],[14,-29],[26,-22],[44,-20],[16,-2]]
 export const courtX=[],courtBays=[],cryptX=[],cryptZ=[],ossuaryX=[],ossuaryZ=[]
 export const extensions=[],vaultPiers=[],boundaries=[]
@@ -78,7 +87,9 @@ export const sconces=[
  [24,1.5,0,-1],[34,1.5,0,-1],[20.5,-10,1,0],[37.5,-6,-1,0],
  [4.5,-24.5,0,-1],[16,-24.5,0,-1],[11,-31.5,0,1],
  [20.5,-25,1,0],[37.5,-26,-1,0],[26,-14.5,0,-1],[30,-31.5,0,1],
- [42,-8.5,0,-1],[45.5,-13,-1,0],[45.5,-25,-1,0],[38.5,-18,1,0]
+ [42,-8.5,0,-1],[45.5,-13,-1,0],[45.5,-25,-1,0],[38.5,-18,1,0],
+ [2.5,8,1,0],[2.5,24,1,0],[13,29.5,0,-1],[19.5,14,-1,0],[11,2.5,0,1],
+ [20.5,20,1,0],[37.5,25,-1,0],[37.5,8,-1,0],[30,29.5,0,-1],[25,2.5,0,1]
 ]
 export function inTorchlight(x,z){
  return sconces.some(([a,b,dx,dz])=>{
@@ -101,7 +112,7 @@ export function inLight(a,p){
 }
 export const relic=[42,-16]
 export const floors=[[-8,-2,2,2],[2,-24,20,2],[20,-14,38,2],[2,-32,20,-24],
- [20,-32,38,-14],[38,-30,46,-8]]
+ [20,-32,38,-14],[38,-30,46,-8],[2,2,20,30],[20,2,38,30]]
 // Sleeper markers per room, walked in order by the rite packs and wander.
 export const graves=[
  [[-6,-.6],[-1.5,-.9],[-6.5,1],[-3.4,1]],
@@ -109,7 +120,9 @@ export const graves=[
  [[22.5,-1],[28,-9],[34,-2.5],[36,-12.5],[31,1.2],[23.5,-11.6]],
  [[4,-30.8],[16,-26.5],[8.8,-29],[17.5,-27]],
  [[22,-19],[35,-17.5],[26.5,-24],[33.5,-30.5],[22.5,-25]],
- [[40,-11],[44,-21],[42.5,-28],[40.5,-21.5]]
+ [[40,-11],[44,-21],[42.5,-28],[40.5,-21.5]],
+ [[4,6],[18,6],[8,13],[11,19],[4,26],[18,28]],
+ [[23,4],[36,5],[22,13],[35,19],[23,27],[36,27]]
 ].map(room=>room.map(([x,z])=>({x,z})))
 // Seven wardens walk; the vault keeps the eighth slot for its lord.
 export const patrols=[

@@ -214,10 +214,10 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
   const previous=state.guards,completePack=count===state.required.length
   state.guards=state.level===2?enemies.filter(e=>e.id<7&&e.hp>0).length:0
   if(count>state.count&&state.level)horde.brood(room,3+state.level*2)
-  if(completePack&&(state.count<count||previous&&!state.guards))
+  if(completePack&&!state.journey?.locked&&(state.count<count||previous&&!state.guards))
    say(state.guards?'Break the ward  ·  Hunt the remaining wardens':'Rites complete  ·  Enter the '+hunt.arena.toLowerCase(),2.4)
   state.count=count
-  if(completePack&&!state.guards&&!state.awakened&&room===hunt.room)wake()
+  if(completePack&&!state.journey?.locked&&!state.guards&&!state.awakened&&room===hunt.room)wake()
   if(state.awakened&&!state.escape)fight.tick(dt,time,room)
   if((state.beat-=dt)<=0){
    const chase=state.escape||state.awakened&&room===hunt.room

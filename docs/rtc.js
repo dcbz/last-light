@@ -2,7 +2,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v2-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v3-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -47,6 +47,8 @@ function validLaunch(launch){
 }
 function validWorld(w){
  return w?.aborted===true||numbers(w?.h,4)&&numbers(w.s2,4)&&stance(w.pose)&&actions(w.events,false)&&
+  (!w.journey||numbers(w.journey,5)&&Number.isInteger(w.journey[0])&&w.journey[0]>=0&&w.journey[0]<=4&&
+   Number.isInteger(w.journey[1])&&w.journey[1]>=0&&w.journey[2]>=0&&bit(w.journey[3])&&bit(w.journey[4]))&&
   (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&
   (!w.holes||rows(w.holes,Number.isInteger))&&
   (!w.traps||rows(w.traps,trap)&&w.traps.length<=6)&&rows(w.rows,r=>numbers(r,7))&&
@@ -82,8 +84,8 @@ export function decodePacket(data,host){
     m.roster.every(r=>Array.isArray(r)&&[1,2].includes(r[0])&&r[1]?.ready===true)){
     // Only the sealed order fields can select rites and a boss. Ignore
     // extra fields before the route is combined with those orders.
-    const {contract:{seed,level,building,entry,sites},sealed:{lord,required},launchId}=m.contract
-    m.contract={contract:{seed,level,building,entry,sites},sealed:{lord,required},launchId}
+    const {contract:{seed,level,building,entry,sites},sealed:{lord,required,journey},launchId}=m.contract
+    m.contract={contract:{seed,level,building,entry,sites},sealed:{lord,required,...(journey===true?{journey}:{})},launchId}
     return m
    }
    break

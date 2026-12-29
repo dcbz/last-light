@@ -281,7 +281,7 @@ export function settle(h,load,stats,random=Math.random){
  const level=hunts[stats.level]?stats.level:0,hunt=huntStage(stats.building,level)
  // Escaping without dying builds a chain worth 10% per escape, to four.
  const chain=stats.escaped?Math.min(4,h.streak)*.1:0
- const seals=stats.escaped?Math.min(7,count(stats.seals)):0
+ const seals=stats.escaped?Math.min(8,count(stats.seals)):0
  const cash=seals*20+Math.floor(score*(stats.escaped?hunt.pay/4*(1+chain):1/12))
  const lost=[],loot=[]
  let bounty=null,cache=null

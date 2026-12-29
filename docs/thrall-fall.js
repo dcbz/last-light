@@ -71,6 +71,12 @@ export function fallRig(pile){
    v.subVectors(pt,last[i]).multiplyScalar(.989)
    last[i].copy(pt);pt.add(v);pt.y-=14*step*step
   }
+  // A lower-body hit can leave the hips planted and the torso balanced
+  // vertically. Keep the lean going until gravity can finish the fall.
+  if(elapsed>.52&&p[4].y-p[0].y>.39*size&&p[0].y-floorY(p[0].x,p[0].z)<.2*size){
+   v.subVectors(p[4],p[0]).setY(0).normalize()
+   for(let i=2;i<=4;i++)p[i].addScaledVector(v,5*step*step)
+  }
   for(let pass=0;pass<5;pass++){
    for(const c of constraints){
     const a=p[c.a],b=p[c.b]

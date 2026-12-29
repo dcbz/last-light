@@ -50,7 +50,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
    dir=push
   }
   collapse(e,dir,point,how,force,groundCover)
-  e.hp=0;e.live=false;e.fall=.001;alive--;onKill()
+  e.hp=0;e.live=false;e.fall=.001;alive--;onKill(e)
   if(e.roaming){e.roaming=false;drifters--}
   burst(point,how==='sun'?3:how==='holy'?2:1,7,1.38)
   if(how==='hit'||how==='stake'){

@@ -123,7 +123,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   const p=e.g.position,s=e.side
   const room=sector(p.x,p.z)
   if(currentMap()==='graveyard'){
-   if(room<3){
+   if(room<3||room>=6){
     // Cling to a real trunk in the open air. There is no outdoor ceiling.
     const tree=colliders.filter(c=>c.kind==='tree'&&sector(c.x,c.z)===room)
      .sort((a,b)=>flat(p,a)-flat(p,b))[0]
@@ -144,6 +144,10 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    const dz=Math.abs(p.z-(tt+b)/2)>w*.45
    return {point:new V(east?r-1.05:l+1.05,3.3,clamp(p.z,tt+1.2,b-1.2)),
     normal:dz?new V(0,0,p.z>(tt+b)/2?-1:1):new V(east?-1:1,0,0),type}
+  }
+  if(room>=6){
+   const z=clamp(p.z,room===6?-22:-7,room===6?-11:5)
+   return {point:new V(clamp(p.x,57,83),room===6?7.35:8.35,z),normal:roof,type:'ceiling'}
   }
   if(room===5){
    // Stay inside the current bay. A sealed partition in the next bay

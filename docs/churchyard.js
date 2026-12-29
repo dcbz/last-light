@@ -69,6 +69,8 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
  const soil=std(0xffffff,0,1),ground=earthMap()
  soil.map=ground.color;soil.bumpMap=soil.roughnessMap=ground.relief;soil.bumpScale=.026
  const bed=mesh(yard,new T.PlaneGeometry(48,21),soil,16,0,3.5)
+ const south=mesh(yard,new T.PlaneGeometry(48,20),soil,16,0,24)
+ south.rotation.x=-PI/2;south.receiveShadow=true
  bed.rotation.x=-PI/2;bed.receiveShadow=true
  const shade=new T.MeshBasicMaterial({map:soft,color:0x07090a,transparent:true,depthWrite:false,opacity:.87})
  const patch=new T.PlaneGeometry()
@@ -100,8 +102,8 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
   }
  }
  const pebble=new T.DodecahedronGeometry(1)
- for(let i=0;i<(handheld?1650:3550);i++){
-  const x=between(-7.95,39.95),z=between(-6.98,13.98),d=path(x,z)
+ for(let i=0;i<(handheld?2300:4950);i++){
+  const x=between(-7.95,39.95),z=between(-6.98,33.98),d=path(x,z)
   if(d>between(-.37,.28))tuft(x,z,between(.06,.24))
   else if(random()<.36){
    const o=mesh(g,pebble,random()<.75?slates:stone,x,.002,z),r=between(.016,.086)
@@ -158,7 +160,7 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
   }
  }
  for(const [x,z,h] of [[-9,1,11],[-10,12,8],[-3,-9,10],[2,-11,7],[23,-10,12],[28,-9,8],
-  [41,-6,10],[43,6,13],[40,17,8],[24,16,9],[7,17,12],[-5,17,7]])tree(x,z,.52,h,true)
+  [41,-6,10],[43,6,13],[40,37,8],[24,36,9],[7,37,12],[-5,37,7]])tree(x,z,.52,h,true)
  // The low stones are worn round at the shoulders. In alternate plots the
  // carved cross has survived, standing alone in a socket in the pedestal.
  const limestone=hewn(0xf1eddb),basalt=hewn(0x858895)
@@ -394,6 +396,31 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
   halo.push(glow(yard,x,3.44*scale,-7.33,0xff8934,5.82,5.53,.25))
  }
  chapel(16,true);chapel(34,false)
+ // A broken arcade along the south boundary, overlooking the pyres.
+ for(const x of [-6,0,6,12,18,24,30,36]){
+  const h=x===12||x===30?2.65:4.85
+  solid(g,stone,x,h/2,33.8,.78,h,.78)
+  solid(g,blocks,x,h,33.8,.96,.29,.96)
+  cross(g,limestone,x,h+.71,33.8,1.25)
+  if(h>3&&x<36&&x!==6&&x!==24)archivolt(g,blocks,x,4.65,33.8,x+6,33.8,2.25,.25)
+ }
+ for(const x of [2,30]){
+  for(const s of sides){
+   solid(g,blocks,x+s*2.3,2.1,14,.63,4.2,.66)
+   cyl(g,slates,x+s*2.3,4.53,14,.06,.65,1,4)
+  }
+  archivolt(g,stone,x-2.3,3.65,14,x+2.3,14,2.35,.23)
+  light(x,3.5,14,28,8,0x86bbff,true)
+ }
+ for(const [x,z] of [[19,24],[27,20],[32,25]]){
+  for(let i=0;i<9;i++){
+   const a=i*2.4,u=x+.41*cos(a),v=z+.91*sin(a)
+   const h=.5+.7*cos(i*13)**2
+   cyl(g,fire,u,1.28+h/2,v,.008,.17,h,6)
+  }
+  light(x,2.45,z,24,8,0xff6d26)
+  halo.push(glow(yard,x,1.86,z,0xff7320,3.7,3.3,.46))
+ }
  compact(g)
  const trees=mesh(yard,build(),bark)
  trees.name='Blackthorn yews'

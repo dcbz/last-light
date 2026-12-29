@@ -723,6 +723,10 @@ function build(scene,refuge,arsenal){
    }
   })
  }
+ if(!refuge){
+  const parts=root.userData.silhouette=[]
+  body.traverse(o=>{if(o.isMesh)parts.push(o)})
+ }
  const gear=arsenal&&(root.userData.gear=partnerRig(trunk,sides,arsenal,unit))
  let low=0,t=0,phase=0,stride=0,fall=0,lastX,lastZ,speed=0
  let distant=false

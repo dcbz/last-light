@@ -255,7 +255,34 @@ function verifySurfaces(scene,expected){
  }
  lens.render(new Scene(),new PerspectiveCamera(),rig,new PerspectiveCamera(),13)
  assert(!air.scatter.value&&air.lampTiles.value===air.mist.value)
- console.log('Shadowed mist, bloom, camera depth, weapon separation and quality changes passed')
+ // Only the second hunter gets an extra depth pass. The rim must be
+ // composited after the fog and before the local weapon at both tiers.
+ const beforeOutline=simulationSeed
+ const {Mesh,BoxGeometry}=await import('./docs/three.js')
+ const part=new Mesh(new BoxGeometry()),eye=new PerspectiveCamera(71,16/9,.04,65)
+ part.userData.silhouette=[part]
+ world.userData.partner=part
+ const render=renderer.render
+ renderer.render=(o,c)=>{
+  if(o.isScene&&o!==world&&o!==rig){
+   assert.notEqual(target.depthTexture,worldDepth)
+   assert.equal(o.children.length,1)
+   assert.equal(o.children[0].matrixWorld,part.matrixWorld)
+   order.push('partner')
+  }else if(o.material?.uniforms?.body){
+   assert.equal(o.material.uniforms.walls.value,worldDepth)
+   assert.notEqual(o.material.uniforms.body.value,worldDepth)
+   order.push('outline')
+  }else render(o,c)
+ }
+ for(const [quality,x,visible] of [[1,0,true],[.75,0,true],[1,0,false],[1,30,true]]){
+  order.length=0;pref.quality=quality
+  part.visible=visible;part.position.set(x,0,-7);part.updateMatrixWorld()
+  lens.render(world,eye,rig,eye,14)
+  assert.deepEqual(order,['world','mist',...(visible&&!x?['clear','partner','outline']:[]),'clear','weapon'])
+ }
+ simulationSeed=beforeOutline
+ console.log('Shadowed mist, bloom, camera depth, co-op outline, weapon separation and quality changes passed')
 }
 {
  const {floodwater,reflectedView}=await import('./docs/floodwater.js')
@@ -376,6 +403,87 @@ try{
 const {createGame}=await import('./docs/test-module.mjs')
 let result,pauses=0
 const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43}
+ // Test the new wings using the live navigation grid and combat targets.
+ for(const ground of ['vesper','abbessberg','graveyard']){
+  const L=await import('./docs/layout.js')
+  L.useBuilding(ground)
+  let partner
+  const game=createGame({controls,pref:settings,sound(){},finish(){},onPause(){},hunt:{ally:()=>partner,pump(){}}})
+  const {mission:m,hero,horde}=game
+  const contract={...rollContract(null,()=>.25,ground),level:0,building:ground,seed:22}
+  const start=()=>game.start(L.entries[1],{...makeKit(0),contract},[])
+  start()
+  game.flow(hero)
+  const tick=(n=1)=>{for(let i=0;i<n;i++)m.tick(.05,i*.05)}
+  function stand(x,z){
+   assert(game.open(x,z,.34)&&game.field[game.idx(x,z)]<9999,'Unreachable '+ground+' site '+[x,z])
+   hero.set(x,1.65,z)
+  }
+  const q=m.state.journey
+  assert(q?.locked&&L.names.length===8)
+  for(const [x,z] of L.spots.slice(-7))stand(x,z)
+  for(const s of game.cases.sites.slice(6))stand(s.x,s.z)
+  for(const p of L.graves.slice(6).flat())stand(p.x,p.z)
+  const treasure={vesper:[83,5],graveyard:[38,32],abbessberg:[4,28]}[ground]
+  stand(...treasure);tick(2);assert.equal(game.stats().seals,1)
+  function shoot(kind){
+   const targets=m.targets.filter(o=>o.kind===kind)
+   assert.equal(targets.length,3)
+   for(const o of targets){
+    assert(o.g.visible)
+    const p=o.g.position
+    if(kind==='lens')stand(70,-1)
+    else stand(p.x+2,p.z)
+    game.aim(...p.toArray())
+    assert(game.aimHit().target===o,'Unshootable '+kind+' at '+p.toArray())
+    m.shatter(o)
+   }
+  }
+  if(ground==='vesper'){
+   // Keep the arched ceiling above the walkable chapel aisle.
+   const {Raycaster}=await import('./docs/three.js')
+   game.scene.updateMatrixWorld()
+   const ray=new Raycaster(new V(57,1.65,-1),new V(1,0,0),0,13)
+   const masonry=game.scene.children.flatMap(o=>{
+    const meshes=[]
+    o.traverseVisible(m=>{if(m.isMesh&&m.material.color?.getHex()===0x978e83)meshes.push(m)})
+    return meshes
+   })
+   assert(masonry.length&&!ray.intersectObjects(masonry,false).length,'Chapel arches obstruct the aisle')
+   stand(64,-22);tick()
+   assert.equal(q.markers.length,1)
+   partner={x:78,y:1.65,z:-12,down:true};tick()
+   assert.equal(q.markers[0].map,'Chart')
+   partner.down=false;tick();partner=null
+   assert.equal(q.markers[0].map,'Orrery')
+   stand(70,-1);tick(16);shoot('lens')
+  }else if(ground==='abbessberg'){
+   stand(11,5);tick(40)
+   assert.equal(q.markers.length,2)
+   stand(11,26);tick(81)
+   assert.equal(q.markers.length,1)
+   stand(11,5);tick(81);stand(30,27);tick()
+   assert.equal(q.markers[0].map,'Hunt')
+   for(let i=0;i<10;i++){
+    const e=horde.spawn(30,13)
+    assert(e);horde.drop(e,'hit')
+   }
+   tick()
+  }else{
+   stand(-5,28);tick();stand(-5,32);tick(12)
+   assert.match(m.goal()[0],/Return/)
+   for(let i=0;i<450&&q.markers[0].map==='Spirit';i++){
+    const p=q.markers[0].p
+    stand(p.x,p.z);tick()
+   }
+   shoot('fire');stand(30,31);tick()
+  }
+  assert(!q.locked,ground+' ward never broke')
+  start();assert(m.state.journey.locked&&game.stats().seals===0)
+  game.destroy()
+ }
+ ;(await import("./docs/layout.js")).useBuilding("vesper")
+ console.log('Three extended hunts passed navigation, gold seals, co-op pickups, shooting, escort, pumps, kill credit and restart')
 let g=createGame({controls,pref:settings,sound(type,location){if(type.startsWith('whisper')||type==='silence')calls.push({type,...location});if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type,location)},finish:r=>result=r,onPause(){pauses++}})
 assert.equal(g.building(),'vesper') // the test world is the active building
 function run(t){for(let i=0;i<Math.ceil(t*60)&&g.params().playing;i++)cb(now+=1000/60)}
@@ -2663,8 +2771,8 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   if(verts.getY(i)<0)bases.add(root(i))
   if(verts.getY(i)>5.5)crowns.add(root(i))
  }
- assert.equal([...bases].filter(i=>crowns.has(i)).length,20)
- console.log('All 8 cemetery trunks and 12 perimeter trees have continuous bark')
+ assert.equal([...bases].filter(i=>crowns.has(i)).length,28)
+ console.log('All 16 cemetery trunks and 12 perimeter trees have continuous bark')
  let mud
  yard.scene.traverse(o=>{if(o.material?.bumpMap?.isDataTexture) mud=o.material})
  assert(mud&&mud.map!==mud.bumpMap&&mud.roughnessMap===mud.bumpMap)
@@ -2706,6 +2814,16 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert(m.nearTomb()&&ms.hold>0)
   for(let i=0;i<51;i++)m.tick(.1,2+i*.1)
   assert(ms.vigil&&ms.count===ms.required.length)
+  p.set(33,-3.35,-24);m.tick(.05,8)
+  assert(!ms.awakened&&ms.journey.locked,'the nest opened before the lost mourner was at rest')
+  p.set(-5,1.65,28);m.tick(.05,8)
+  for(let i=0;i<380&&ms.journey.markers[0].map==='Spirit';i++){
+   const point=ms.journey.markers[0].p
+   p.set(point.x,1.65,point.z);m.tick(.05,8+i*.05)
+  }
+  for(const t of m.targets)if(t.kind==='fire')m.shatter(t)
+  p.set(30,1.65,31);m.tick(.05,30)
+  assert(!ms.journey.locked)
   p.set(34,-.85,-12.1);m.tick(.05,8)
   assert(!ms.awakened,'the boss woke on the stairs')
   if(extra){
@@ -2918,6 +3036,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   {
    const ms=deployment.game.mission.state
    assert.equal(ms.building,'abbessberg','the contract lost its building through the real spread')
+   assert(ms.journey?.locked,"deployment skipped the extended quest")
    assert(ms.required.every(id=>['quarry','supplied','wheel','casket','shaft'].includes(id)),'the UI deployed foreign rites: '+ms.required)
    assert(ms.required.some(id=>['wheel','casket','shaft'].includes(id)),'the UI draw skipped the vault anchor rule')
    assert.equal(ms.lord,5,'the UI rolled a Vesper lord into the vault')
@@ -3071,6 +3190,9 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   assert(HA.debug.host,'the host never took authority')
   assert(ga.horde.allyCell>=0,'the host crowd never built the field that hunts seat two')
  assert(HA.debug.figure,'seat two never stood in the host world')
+  assert.equal(ga.scene.userData.partner,HA.debug.figure)
+  assert.equal(gb.scene.userData.partner,HB.debug.ally)
+  assert.deepEqual(lastSnap.journey,gb.mission.journeySnapshot())
   assert(lastSnap&&lastSnap.rows.length>4,'no replicated horde rode the wire: '+(lastSnap?.rows.length??0))
   const la=ga.horde.crowd.filter(e=>e.live).map(e=>e.id).sort((x,y)=>x-y)
   const lb=gb.horde.crowd.filter(e=>e.live).map(e=>e.id).sort((x,y)=>x-y)

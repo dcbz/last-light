@@ -30,7 +30,7 @@ export function vault(scene){
  const water=floodwater(scene,lamps)
  // The light field scales all ambient irradiance. Even the low gallery
  // gets some reflected light from the water, without creating lethal sun.
- const bounce=[.38,.52,.46,.32,.39,.56]
+ const bounce=[.38,.52,.46,.32,.39,.56,.48,.54]
  return kit.build((x,z)=>bounce[sector(x,z)],t=>{
   animate(t)
   shaft.p=isOpen()?100:0

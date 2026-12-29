@@ -8,9 +8,9 @@ import {tools} from './gear.js'
 // The route seed can put a wall at a landmark. Resolve to the closest
 // reachable cell with room for a case after the mission has built its walls.
 const landmarks={
- vesper:[[-5.8,4.3],[19.3,3.2],[2.8,-20.8],[32.5,-6.4],[45,-16],[52,3]],
- abbessberg:[[-6.6,-.5],[9.5,-8],[29,-9],[16,-29],[25.5,-20],[44,-21]],
- graveyard:[[-2,4],[13.5,1.5],[32.5,4],[5,-24],[20,-22],[31,-24]],
+ vesper:[[-5.8,4.3],[19.3,3.2],[2.8,-20.8],[32.5,-6.4],[45,-16],[52,3],[64,-20],[72,4]],
+ abbessberg:[[-6.6,-.5],[9.5,-8],[29,-9],[16,-29],[25.5,-20],[44,-21],[5,20],[35,13]],
+ graveyard:[[-2,4],[13.5,1.5],[32.5,4],[5,-24],[20,-22],[31,-24],[7,21],[23,31]],
  choir:[[-6,4],[6,-19],[-20,-7],[20,-7],[7,17]]
 }
 const recharge=28

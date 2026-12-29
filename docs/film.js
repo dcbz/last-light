@@ -1,3 +1,4 @@
+import {partnerGlow} from './partner-glow.js'
 import {textureReady} from './scene.js'
 import * as T from './three.js'
 import {handheld} from './touch.js'
@@ -13,6 +14,7 @@ export function film(renderer,pref){
  const format=full?{type:T.HalfFloatType}:{type:T.UnsignedByteType,colorSpace:T.SRGBColorSpace}
  const combined=new T.WebGLRenderTarget(1,1,format)
  const world=new T.WebGLRenderTarget(1,1,{...format,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
+ let outline
  const divisors=[4,4,12,12],bloom=divisors.map(()=>new T.WebGLRenderTarget(1,1,{...format,depthBuffer:false}))
  const camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const quad=new T.Mesh(new T.PlaneGeometry(2,2));quad.frustumCulled=false
@@ -158,6 +160,11 @@ export function film(renderer,pref){
    u.viewWorld.value=cam.matrixWorld
    u.darkness.value=dark
    draw(aerial,combined)
+   const partner=scene.userData.partner
+   if(partner?.visible){
+    outline??=partnerGlow(renderer,world,combined)
+    outline(partner,cam)
+   }
    renderer.clearDepth();renderer.render(rig,view)
    if(pref.quality>=1){
     // Preserve the narrow glow and spread a second, diffuse halo.

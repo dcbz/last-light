@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import * as T from './docs/three.js'
-import {entries,inside,spawns,spots} from './docs/layout.js'
+import {entries,inside,spawns,spots,extent} from './docs/layout.js'
 import {hunts} from './docs/contracts.js'
 import {partitions,routeWalls} from './docs/routes.js'
 import {solidBox,hitSolid} from './docs/solids.js'
@@ -17,7 +17,7 @@ const {configureRoutes,colliders}=cathedral(scene)
 const fixed=colliders.filter(c=>!c.base&&!c.routeBox)
 const moving=colliders.filter(c=>c.routeBox),bounds=moving.map(solidBox)
 assert.equal(moving.length,partitions.length)
-const width=136,total=width*112,cx=i=>i%width*.5-10.75,cz=i=>Math.floor(i/width)*.5-38.75
+const width=(extent[2]-extent[0])*2,total=width*(extent[3]-extent[1])*2,cx=i=>i%width*.5-10.75,cz=i=>Math.floor(i/width)*.5-38.75
 const index=(x,z)=>Math.floor((x+11)*2)+width*Math.floor((z+39)*2)
 function blocked(c,x,z){
  const u=Math.abs(x-c.x),v=Math.abs(z-c.z)
@@ -142,7 +142,7 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  assert(built.lamps.some(l=>l.intensity>0&&l.color.r>l.color.b),'no warm lamp reached the tide hall')
  assert(built.lamps.some(l=>l.intensity>0&&l.color.b>l.color.r),'no window light reached the tide hall')
  assert(L.useBuilding('vesper'))
- console.log('Abbessberg vault geometry passed: six connected rooms, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
+ console.log('Abbessberg vault geometry passed: eight connected rooms, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
 }
 
 // Blackthorn has two routes beneath the hill. Block each stair in turn
@@ -169,7 +169,7 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
   }
   for(const p of points)if(p[1]<=-17||p[1]>=-7)assert(open(...p)&&seen.has(index(...p)),'unreachable site '+p+' without stair '+x)
  }
- for(const [i,[l,t,r,b]] of H.floors.slice(0,6).entries()){
+ for(const [i,[l,t,r,b]] of H.floors.slice(0,H.names.length).entries()){
   const x=(l+r)/2,z=(t+b)/2
   assert.equal(H.sector(x,z),i)
   const eye=new T.Vector3(x,H.floorY(x,z)+1.65,z)

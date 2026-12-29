@@ -75,9 +75,57 @@ export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,b
    candles(x-w*.47,z-d*.44,h+.049,4)
   }
  }
+ // Library galleries and the observatory. The two rooms have different
+ // roof heights and the main arches follow the traversable aisles.
+ for(const [l,t,r,b] of floors.slice(-2)){
+  block(floor,(l+r)/2,-.13,(t+b)/2,r-l,.26,b-t)
+  support(rock,(l+r)/2,t===-24?8.14:9.14,(t+b)/2,r-l,.28,b-t)
+ }
+ const glass=lit(0x80dfff),sun=lit(0xffb558)
+ glass.color.multiplyScalar(3);sun.color.multiplyScalar(3)
+ for(const x of [60,66,74,80]){
+  archivolt(env,rock,x,3.15,-5,x,3,5.81,.21)
+  for(const z of [-5,3]){
+   block(cloth,x,4.3,z+.6,1.15,3.52,.05)
+   block(brass,x,4.3,z+.64,.06,2.7,.04)
+   block(brass,x,4.7,z+.64,.84,.06,.04)
+  }
+ }
+ for(const x of [59,65,72,79,83])for(const z of [-17,-1]){
+  const y=z===-1?4.45:3.65,cold=z===-1
+  line(env,iron,[x,y,z],[x,cold?9:8,z],.03)
+  cyl(env,brass,x,y,z,.37,.12,.26)
+  cyl(env,cold?glass:sun,x,y+.27,z,.22,.31,.34)
+  lights.push({x,y:y-.1,z,p:cold?48:39,r:11,color:cold?0x82caff:0xffb36a,flame:[x,y,z,.72,+cold]})
+  glow(fx,x,y+.18,z,cold?0x79caff:0xff9947,2.5,2.5,.5)
+ }
+ // Brass armillary suspended over a floor inlay.
+ for(let i=0;i<5;i++){
+  const ring=mesh(env,new T.TorusGeometry(2.3+i*.17,.043,6,64),brass,70,5.5,-1)
+  ring.rotation.set(.61*i,i*.39,0)
+  mesh(env,new T.TorusGeometry(2.3+i*.17,.024,5,64),brass,70,.018,-1).rotation.x=PI/2
+ }
+ line(env,iron,[70,5.5,-1],[70,9,-1],.08)
+ mesh(env,new T.IcosahedronGeometry(.51,2),glass,70,5.5,-1)
+ glow(fx,70,5.5,-1,0x6cdcff,5,5,.74)
+ const bindings=[cloth,wood,iron,rock]
  for(const c of cover){
   const {kind,x,z,w,d,h}=c
   pool(fx,x,z,2*w+2.4,2*d+2.4,0,.9)
+  if(kind==='shelf'){
+   block(wood,x,h/2,z,.62,h,2*d)
+   for(const s of [-1,1])block(wood,x,h/2,z+s*(d-.09),w*2,h,.18)
+   for(let i=0;i<=6;i++){
+    const y=.18+i*.67
+    block(wood,x,y,z,w*2+.08,.12,d*2)
+    if(i===6)continue
+    for(let j=0;j<16;j++){
+     const k=i*16+j+x,hh=.34+.18*Math.cos(k*21)**2
+     block(bindings[k%4],x,y+.065+hh/2,z-1.93+j*.256,1.045,hh,.238)
+    }
+    for(const s of [-1,1])block(brass,x+s*.566,y,z,.042,.04,2*d)
+   }
+  }
   if(kind==='tomb'||kind==='grave')tomb(c)
   if(kind==='pier')pier(env,block,stone,rock,c,x>23||z< -15?3.08:3.58)
   if(kind==='screen'){
