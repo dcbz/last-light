@@ -69,8 +69,19 @@ function journal(key){
 
 // Conversation progress belongs to this hunter, independently of a hunt
 // contract or the host's network snapshot. Any witness can be heard first.
+export const keeperJournal=kitKey=>journal(kitKey+':sixKnocks')
+// Follow up with the witnesses, even if the field chapter came first.
+const testimony={
+ plan:['vesper','Where did Nell run?','Past the clock shops north of the Scriptorium. Start on the west drain and follow the brass covers. I’ve marked a faster route. Five seconds can save a life.','I ran the drain covers.','Six pairs of boots on iron. Nell used to say that clock was fast. I think she set it ahead to get them home before dark.'],
+ storage:['abbessberg','Why is your hammer by the lift?','East of the Sunken Choir. Nell wedged it under the brake at Mercy Lock. Leave it there. It buys time on each pressure plate.','The brake still holds.','She filed one side flat. I kept telling her that was no way to treat a good hammer. I was wrong.'],
+ shop:['abbessberg','How did you lift six children?','Two to a cage. Take the east arch in the Sunken Choir. Stand on the green plates and shove the dead off. I’ll prime the pump for you.','I raised the cage at Mercy Lock.','One of them works the morning shift here. He still leaves room beside him when he steps into a lift.'],
+ training:['graveyard','Teach me the bell signal.','Cross the bridge west of Widow’s Walk to Knell Court. Strike left twice, right twice, then the middle twice. Keep the rhythm and the dead will miss their cue.','I rang the six knocks.','Good. The bells are far enough apart that a child inside the drain could tell which way to crawl.'],
+ gate:['graveyard','What lies beyond the yews?','The old bell court. Shoot the lit bells in pairs. I wrapped the clappers after the siege, but the bronze remembers.','The bells answered.','That last note carried all the way here. For the first time in years I let the gate stand open until morning.']
+}
 export function exchange(id,plan){
- const office=offices[id],book=journal(plan.kitKey+':sixKnocks')
+ const office=offices[id],book=keeperJournal(plan.kitKey)
+ const [ground,ask,lead,report,reply]=testimony[id]
+ const returned=()=>book.has('field-'+ground)
  const missing=()=>witnesses.filter(key=>!book.has(key))
  const ready=()=>id==='gate'&&!missing().length
  const ended=()=>book.has('bell')
@@ -78,10 +89,15 @@ export function exchange(id,plan){
  function menu(line){
   const choices=[[office.ask,'advice'],[office.topic,'story']]
   if(ready())choices.push(ended()?['How is the gate tonight?','after']:['I know who’s knocking.','answer'])
+  if(returned()||book.has(id))choices.push([returned()?report:ask,'field'])
+  if(id==='gate'&&ended()&&['vesper','abbessberg','graveyard'].every(k=>book.has('field-'+k)))
+   choices.push(['Who lights the lamps on Nell’s Walk?','lamps'])
   return page(line,choices)
  }
  function speak(branch){
   switch(branch){
+   case 'field':return menu(returned()?reply:lead)
+   case 'lamps':return menu('The six of them. They take turns. I used to think the last lamp was mine to light, until I found a little brass hammer hanging from its hook.')
    case 'advice':return menu(office.advice(plan))
    case 'story':return page(office.story,[[office.next,'clue'],['Something else…','home']])
    case 'clue':{

@@ -141,7 +141,7 @@ export function inLight(a,p){
 
 // No stacked walkable surfaces. The two turns hide the ends of the
 // stairs, while the same continuous grade drives feet and camera motion.
-export const annex=(x,z)=>z< -25?'vault':x>12&&z>7?'tower':null
+export const annex=(x,z)=>z< -25&&x<55?'vault':x>12&&z>7?'tower':null
 const grade=t=>Math.max(0,Math.min(1,t))
 export const floorY=(x,z)=>z< -25?-4.5*grade((28-x)/10):x>12&&z>7?5.04*grade((x-19)/9.6):0
 export const heightAboveFloor=p=>p.y-floorY(p.x,p.z)
@@ -150,9 +150,18 @@ export const extensions=[
  [28,-34,34,-25],[18,-34,28,-30],[7,-37,18,-27]
 ]
 floors.push(...extensions,[39,-19,43,-15.8],[43,-24,55,-10],[39,-10,55,7])
+// Clockmakers’ Row shares the scriptorium's watch. Both entrances are
+// full-width passages so a returning party can split around a rush.
+floors.push([55,-37,85,-24])
+strip(55,-37,55,-24,7.1);strip(85,-37,85,-24,7.1)
+strip(55,-37,85,-37,6.6)
+for(const x of [63.5,75])add('barrow',x,x===63.5?-29:-31,3.25,1.6,1.31)
+for(const x of [65.5,74.5])add('clockPier',x,-36.15,1.23,1.7,12.6)
 // Two routes past the shelves, with a second return via the labyrinth.
 floors.push([55,-24,85,-9],[55,-9,85,7])
-strip(55,-24,85,-24,8);strip(85,-24,85,7,9);strip(55,7,85,7,9)
+strip(55,-24,56.2,-24,8);gate(56.2,-24,59.8,-24,4.3,8)
+strip(59.8,-24,80.2,-24,8);gate(80.2,-24,83.8,-24,4.3,8)
+strip(83.8,-24,85,-24,8);strip(85,-24,85,7,9);strip(55,7,85,7,9)
 strip(55,-9,62,-9,9);gate(62,-9,66,-9,4,9);strip(66,-9,78,-9,9)
 gate(78,-9,82,-9,4,9);strip(82,-9,85,-9,9)
 for(const x of [61,68,75,81])for(const z of [-21,-13])add('shelf',x,z,1.12,4.7,4.35)
@@ -184,7 +193,7 @@ export const graves=[
  [[25.5,4.8],[32.7,1.1],[37,-5.8],[26.8,-12.5],[30,-21.1],[37.5,-17]],
  [[44.5,-21.8],[48.5,-11.4],[53,-11.4],[52,-22],[44.8,-11.5]],
  [[41,-6.8],[53,-7],[41,5.1],[53,5.1],[45,-2.1],[49,-2.1]],
- [[57,-22],[64,-12],[71,-22],[83,-12],[78,-18]],
+ [[57,-22],[64,-12],[71,-22],[83,-12],[78,-18],[57,-34],[71,-27],[83,-34]],
  [[58,-4],[63,5],[72,-6],[83,4],[82,-4]]
 ].map(room=>room.map(([x,z])=>({x,z})))
 // Each vampire's walking order. Stop one may carry an action beat and a

@@ -145,6 +145,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    return {point:new V(east?r-1.05:l+1.05,3.3,clamp(p.z,tt+1.2,b-1.2)),
     normal:dz?new V(0,0,p.z>(tt+b)/2?-1:1):new V(east?-1:1,0,0),type}
   }
+  if(room===6&&p.z< -24)return {point:new V(clamp(p.x,57,83),3.4,-35.7),normal:new V(0,0,1),type:'wall'}
   if(room>=6){
    const z=clamp(p.z,room===6?-22:-7,room===6?-11:5)
    return {point:new V(clamp(p.x,57,83),room===6?7.35:8.35,z),normal:roof,type:'ceiling'}

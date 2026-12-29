@@ -41,13 +41,14 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   if(!hero)m+='<path stroke="#f6ac59" stroke-opacity=".68" stroke-dasharray="3 3" d="M'+X(-9.7)+' '+Z(z)+'H'+X(beam.end)+'"/>'
  }
  if(graveyard){
-  for(const [l,t,r,b] of floors.slice(names.length))
+  for(const [l,t,r,b] of floors.slice(names.length,names.length+2))
    for(let z=t+1;z<b;z++)m+=rect((l+r)/2,z,r-l-1,.2,'#c6bfa9')
  }
  for(const [x,z] of sconces)m+=circle(x,z,2.35,'#ff9038')
  // Leave space for the planning buttons. In play, move the captions
  // back into the rooms so they can carry the live enemy counts.
  const centers=floors.slice(0,names.length).map(([l,t,r,b])=>[(l+r)/2,(t+b)/2])
+ if(currentMap()==='abbessberg')centers[7]=[29,20]
  const labels=vesper?(hero?
   [[.3,7.61],[16.83,-5.55],[5.5,-23.17],[31.8,-12.35],[49,-22.1],[46,14.8],[70,-19],[70,1]]:
   [[0,-13.2],[17,-6.25],[2.5,-26.6],[31,-11.35],[49,-26],[48,11],[70,-26],[70,.65]])
@@ -68,6 +69,9 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   m+=rect(x,z-.55,w,1.74,'#111418d9')+label(x,z,text,hero&&!count?'#99d9b3':'#fff3de')
  }
  m+='<path fill="#caaf88" d="M39 46l6-19 6 19-6-3z"/>'+label((45-ox)/scale,(61-oz)/scale,'N')
+ if(vesper)m+=label(70,-36,'CLOCKMAKERS’ ROW')
+ if(graveyard)m+=label(-24,33,'KNELL COURT')
+ if(currentMap()==='abbessberg')m+=label(48,26,'MERCY LOCK')
  const markers=[]
  const hunt=huntStage(mission?.building,mission?.level)
  if(hero&&mission){
@@ -79,6 +83,10 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
    if(x==null||z==null||(id==='casket'?mission.casketDone:mission[id]))continue
    const label=id==='relic'&&mission.carrying?'Altar':id==='tithe'&&mission.offering?'Thrall':rites[id].map
    markers.push([x,z,label,true])
+  }
+  if(mission.echo?.point){
+   const {x,z}=mission.echo.point
+   markers.push([x,z,'Six knocks',true])
   }
   if(mission.witchlight){
    const {x,z}=mission.witchlight
@@ -104,7 +112,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
    return c.root.visible&&!c.cool&&dx>0&&dx<21+name.length*9&&Math.abs(Z(c.z)-v)<19
   })
   const left=u>396||name==='Cache'||blocked(1)&&!blocked(-1)
-  const ink=name==='Witchlight'?'#d99cff':'#ffd78a'
+  const ink=name==='Six knocks'?'#61ffcd':name==='Witchlight'?'#d99cff':'#ffd78a'
   m+='<g transform="translate('+u+' '+v+')"><path fill="'+ink+'" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="'+(left?-10:10)+'" text-anchor="'+(left?'end':'start')+'" y="'+(name==='Seals'?-7:4)+'" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="'+ink+'" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
  }
  if(hero){

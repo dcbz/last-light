@@ -498,6 +498,45 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
   }
   assert(!q.locked,ground+' ward never broke')
   start();assert(m.state.journey.locked&&game.stats().seals===0)
+  // Six Knocks is optional. Visit each new site via the real flood
+  // grid and test timing, contested plates and actual weapon sightlines.
+  const echo=m.echo,lead=m.state.echo
+  const visit=()=>{stand(lead.point.x,lead.point.z);tick()}
+  assert.equal(echo.snapshot()[0],0)
+  visit()
+  assert.equal(echo.snapshot()[0],1,ground)
+  if(ground==='vesper'){
+   tick(410)
+   assert.equal(echo.snapshot()[0],0,'Time up must allow another attempt')
+   stand(58,-22);tick();visit()
+   for(let i=0;i<3;i++)visit()
+  }else if(ground==='abbessberg'){
+   visit()
+   const blocker=horde.spawn(hero.x,hero.z)
+   assert(blocker)
+   const before=echo.snapshot()[1]
+   tick(30)
+   assert.equal(echo.snapshot()[1],before)
+   horde.drop(blocker,'hit');tick(100)
+   assert.equal(echo.snapshot()[0],2)
+   for(let i=0;i<2;i++){visit();tick(100)}
+  }else{
+   m.shatter(echo.targets[2]);tick(7)
+   assert.equal(echo.snapshot()[0],1)
+   for(const i of [0,0,2,2,1,1]){
+    const o=echo.targets[i]
+    assert(o.g.visible)
+    game.aim(...o.g.position.toArray())
+    assert.equal(game.aimHit().target===o,true,'Blocked bell '+i)
+    const step=echo.snapshot()[0]
+    m.shatter(o);m.shatter(o);tick(7)
+    assert.equal(echo.snapshot()[0],step+1,'Single shot must count once')
+   }
+  }
+  assert(lead.done&&!lead.point&&m.state.journey.locked)
+  tick(20);assert.equal(game.stats().seals,1)
+  start();assert(!m.state.echo.done&&game.stats().seals===0)
+  console.log(ground,'Six Knocks field encounter passed')
   // Cross real scenery in each building, including a below-grade coffin.
   // Keep the two-dimensional walk mask solid to everyone else.
   const saved=simulationSeed
@@ -3572,6 +3611,24 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   cycle(12)
   assert.equal(gb.params().reserve[0],0)
   console.log('Guest Witchlight shots, timed runes and one shared reward passed')
+  // Seat two can also drive the clock trial without pulling the host
+  // off the main route. Exercise the real serialized snapshot transport.
+  for(let step=0;step<4;step++){
+   ga.horde.reset()
+   const point=ga.mission.state.echo.point
+   s2.x=point.x;s2.z=point.z
+   for(let i=0;i<4;i++)cycle(4)
+   assert.equal(ga.mission.echo.snapshot()[0],step+1)
+   assert.equal(gb.mission.echo.snapshot()[0],step+1)
+  }
+  for(const hunt of [ga,gb]){
+   assert.equal(hunt.stats().seals,initialSeals+2)
+   assert(hunt.mission.state.echo.done&&hunt.params().reserve[0]>0)
+   hunt.params().reserve[0]=0
+  }
+  cycle(12)
+  assert.equal(gb.params().reserve[0],0)
+  console.log('Guest clock race and one shared Six Knocks reward passed')
   const wire=HB.debug.bound.world
   const ms=[0,0,1,...contract.required.map(()=>1)]
   wire.replica({...snapshot,ms,boss:[100,200]})

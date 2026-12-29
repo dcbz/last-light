@@ -662,7 +662,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
 // Keepers remain separate from the partner model and each seat's journal.
 {
  const {keepers}=await import('./docs/keepers.js')
- const {exchange,keeperName}=await import('./docs/conversation.js')
+ const {exchange,keeperName,keeperJournal}=await import('./docs/conversation.js')
  const {stations,posts,nearby,clear}=await import('./docs/refuge-plan.js')
  const originalStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage'),save=new Map()
  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
@@ -755,7 +755,17 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(!ready(exchange('gate',{...plan,kitKey:'guest',guest:true}).speak))
  assert(gate()('bell').bell)
  assert(!gate()('bell').bell)
+ const journal=keeperJournal(plan.kitKey)
+ const choice=(ask,k)=>ask('home').choices.find(([,key])=>key===k)?.[0]
+ const mara=exchange('plan',plan).speak
+ assert.match(choice(mara,'field'),/Nell/)
+ assert(!choice(gate(),'lamps'))
+ for(const g of ['vesper','abbessberg','graveyard'])journal.record('field-'+g)
+ assert.match(choice(mara,'field'),/drain/)
+ assert(choice(gate(),'lamps'))
+ assert(!choice(exchange('plan',{...plan,kitKey:'guest'}).speak,'field'))
  const fresh=await import('./docs/conversation.js?reload')
+ assert(choice(fresh.exchange('gate',plan).speak,'lamps'))
  assert.match(fresh.exchange('gate',plan).speak('home').line,/rain/)
  if(originalStorage)Object.defineProperty(globalThis,'localStorage',originalStorage)
  else delete globalThis.localStorage

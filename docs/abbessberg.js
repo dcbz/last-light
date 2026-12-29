@@ -16,7 +16,7 @@ export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
 export const sector=(x,z)=>z>2?(x<20?6:7):x>=38&&z<-8&&z>-30?5:x>20?z<-14?4:2:x>=2?z<-24?3:1:0
 // Walking bounds including wall thickness; the nav grid derives from this.
 // Cell bounds on the same half-metre nav grid the engine derives from extent.
-export const extent=[-9,-33,47,32],navclip=-1e9
+export const extent=[-9,-33,59,32],navclip=-1e9
 export const walls=[],portals=[],cover=[]
 function strip(x,z,X,Z,h,base=0){
  walls.push({x:(x+X)/2,z:(z+Z)/2,w:(Math.abs(X-x)||.64)/2,d:(Math.abs(Z-z)||.64)/2,h,base,kind:'wall'})
@@ -39,7 +39,13 @@ strip(2,-24,10.2,-24,nave);gate(10.2,-24,13,-24,nave);strip(13,-24,20,-24,nave)
 // A second entrance to the bell-cote lets a hunter circle back through
 // the sluice hall after opening the shaft.
 strip(20,2,28,2,tide);gate(28,2,32,2,tide);strip(32,2,38,2,tide)
-strip(2,2,2,30,tide);strip(2,30,38,30,nave);strip(38,30,38,2,nave)
+strip(2,2,2,30,tide);strip(2,30,58,30,nave)
+// Mercy Lock forms a circuit through the eastern side of the choir.
+// It shares the choir's sector, flood sheet and acoustic volume.
+strip(38,2,58,2,nave);strip(58,2,58,30,nave)
+strip(38,2,38,3.2,nave);gate(38,3.2,38,6.8,nave)
+strip(38,6.8,38,21.2,nave);gate(38,21.2,38,24.8,nave)
+strip(38,24.8,38,30,nave)
 strip(20,2,20,7,nave);gate(20,7,20,11,nave);strip(20,11,20,23,nave)
 gate(20,23,20,27,nave);strip(20,27,20,30,nave)
 for(const [a,b] of [[2,9],[13,20],[23,29],[33,38]])strip(a,16,b,16,4.2)
@@ -72,11 +78,18 @@ for(const z of [8,23]){
  add('mill',11,z,4.6,1.12,5.4)
 }
 for(const z of [6,10,20,24])for(const x of [27.5,32])add('bench',x,z,3,1,1.2)
+// The fixed grate and guide rails occupy the full shaft, even as the
+// cradle rises. The paired overflow races are bounded by chest-high weirs.
+add('lift',48,14,4.4,4.4,10)
+add('anvil',41.8,14,1,1.4,1.04)
+for(const x of [43,53])for(const z of [10.5,17.5])add('pier',x,z,1.25,1.25,10)
+for(const z of [6,22])add('weir',56.8,z,1.75,4.7,1.18)
 add('screen',42,-24,.9,3.2,3.6)
 export const spots=[[-6.5,-1.15],[-1.2,1],[.5,-1],[3.2,-5],[3.2,-17],[9,-6.8],[11,-11.5],
  [18.5,-5],[18.5,-20],[11,-20.5],[4.5,-22.8],[21.5,-5.1],[28,-3.5],[34,-6],[36.5,-12],
  [21.5,-11.8],[31,1.3],[4,-26.5],[16,-25.3],[13,-30.9],[25,-16.8],[29.5,-20],[35.5,-25],
- [23,-30.6],[33.5,-30.5],[34.5,-18.1],[22.5,-24],[39.5,-11],[44,-13.5],[40.5,-28.5],[44,-28],[5,4],[10,13],[11,19],[16,27],[20,9],[20,25],[30,13],[32,27]]
+ [23,-30.6],[33.5,-30.5],[34.5,-18.1],[22.5,-24],[39.5,-11],[44,-13.5],[40.5,-28.5],[44,-28],[5,4],[10,13],[11,19],[16,27],[20,9],[20,25],[30,13],[32,27],
+ [41,5],[50,7],[55,12],[51,20],[44,24],[52,27]]
 export const spawns=[[10,-14],[-6,1],[30,-7],[14,-29],[26,-22],[44,-20],[16,-2]]
 export const courtX=[],courtBays=[],cryptX=[],cryptZ=[],ossuaryX=[],ossuaryZ=[]
 export const extensions=[],vaultPiers=[],boundaries=[]
@@ -89,7 +102,8 @@ export const sconces=[
  [20.5,-25,1,0],[37.5,-26,-1,0],[26,-14.5,0,-1],[30,-31.5,0,1],
  [42,-8.5,0,-1],[45.5,-13,-1,0],[45.5,-25,-1,0],[38.5,-18,1,0],
  [2.5,8,1,0],[2.5,24,1,0],[13,29.5,0,-1],[19.5,14,-1,0],[11,2.5,0,1],
- [20.5,20,1,0],[37.5,25,-1,0],[37.5,8,-1,0],[30,29.5,0,-1],[25,2.5,0,1]
+ [20.5,20,1,0],[37.5,25,-1,0],[37.5,8,-1,0],[30,29.5,0,-1],[25,2.5,0,1],
+ [38.5,8,1,0],[38.5,20,1,0],[43,2.5,0,1],[53,2.5,0,1],[57.5,14,-1,0],[45,29.5,0,-1],[53,29.5,0,-1]
 ]
 export function inTorchlight(x,z){
  return sconces.some(([a,b,dx,dz])=>{
@@ -112,7 +126,7 @@ export function inLight(a,p){
 }
 export const relic=[42,-16]
 export const floors=[[-8,-2,2,2],[2,-24,20,2],[20,-14,38,2],[2,-32,20,-24],
- [20,-32,38,-14],[38,-30,46,-8],[2,2,20,30],[20,2,38,30]]
+ [20,-32,38,-14],[38,-30,46,-8],[2,2,20,30],[20,2,58,30]]
 // Sleeper markers per room, walked in order by the rite packs and wander.
 export const graves=[
  [[-6,-.6],[-1.5,-.9],[-6.5,1],[-3.4,1]],
@@ -122,7 +136,7 @@ export const graves=[
  [[22,-19],[35,-17.5],[26.5,-24],[33.5,-30.5],[22.5,-25]],
  [[40,-11],[44,-21],[42.5,-28],[40.5,-21.5]],
  [[4,6],[18,6],[8,13],[11,19],[4,26],[18,28]],
- [[23,4],[36,5],[22,13],[35,19],[23,27],[36,27]]
+ [[23,4],[36,5],[22,13],[35,19],[23,27],[36,27],[41,8],[55,9],[40,24],[54,28]]
 ].map(room=>room.map(([x,z])=>({x,z})))
 // Seven wardens walk; the vault keeps the eighth slot for its lord.
 export const patrols=[

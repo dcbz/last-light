@@ -35,6 +35,7 @@ import {film} from './film.js'
 import * as T from './three.js'
 import {V,PI,rand,group,mesh,box,cyl,glow,pool,std,lit,cathedral,sunlight,setPanel} from './scene.js'
 import {gadgets} from './gadgets.js'
+import {fieldName} from './six-knocks.js'
 import {pilgrimage} from './pilgrimage.js'
 import {armory,kit,snares,damageFor,guns as catalog} from './gear.js'
 import {holyWater} from './holy.js'
@@ -587,6 +588,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   const ms=mission.state
   const flags=mission.flags?.()||[]
   const checklist=ms.required.map((id,i)=>(flags[i]?'✓ ':'◇ ')+rites[id].label)
+  if(ms.echo?.done)checklist.push('✓ '+ms.echo.title)
   if(ms.journey)checklist.push((ms.journey.locked?'◇ ':'✓ ')+ms.journey.title)
   $('#checklist').textContent=[...checklist,ms.awakened?monsters[7].kind:'Lord unknown'].join('   /   ')
   $('#checklist').textContent+='  /  '+operation.rank+' · '+bountyText(operation,stats)+' · Exit via '+operation.exitName
@@ -674,7 +676,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
  }
  lighting.prepare()
- mission.reset({...contract,level:stats.level,seats:huntlink?2:1});stats.boss='Unknown lord';horde.reset();hunters.quiet()
+ mission.reset({...contract,kitKey:load.kitKey,level:stats.level,seats:huntlink?2:1});stats.boss='Unknown lord';horde.reset();hunters.quiet()
  waves.reset()
  cases.reset({guns,loadout,reserve,gear,bonus:bonuses.extraAmmo||0,water:()=>flasks,addWater:n=>flasks+=n,
   trap:()=>trapCount+traps.filter(t=>t.active&&t.guest===!!huntlink?.replica).length,addTrap:()=>trapCount++})
@@ -830,6 +832,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   test(p.x,p.y,p.z,.48,.53,.48,t)
  }
  // Require a direct hit to opt in. Keep this out of the assisted rite targets.
+ for(const bell of mission.echo?.targets||[])if(bell.g.visible){
+  const p=bell.g.position
+  test(p.x,p.y,p.z,.84,.85,.84,bell,'iron')
+ }
  const lamp=mission.trial?.target
  if(lamp?.g.visible){
   const p=lamp.g.position
@@ -1280,12 +1286,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(lastSector!==area){
   if(!mission.mother&&lastSector!==-1&&!gameOver&&!mission.state.escape){
    const n=monsters.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===area).length
-   say(names[area]+'  ·  '+(n?n+' vampires':'No vampires'),1.34)
+   say((fieldName(builtAs,hero.x,hero.z)||names[area])+'  ·  '+(n?n+' vampires':'No vampires'),1.34)
   }
   sound('weather',area)
   lastSector=area
  }
- writeHud('#area',({tower:'Bell tower',vault:'Lower crypt',stair:'Mausoleum stairs'})[annex(hero.x,hero.z)]||names[area])
+ writeHud('#area',fieldName(builtAs,hero.x,hero.z)||({tower:'Bell tower',vault:'Lower crypt',stair:'Mausoleum stairs'})[annex(hero.x,hero.z)]||names[area])
  const [objective,destination]=mission.goal(),ms=mission.state
  $('#revelation').hidden=!pref.fullHud||!ms.required.length||stats.time>7||ms.count>0||damageTime>0||stats.shots>0
  if(ms.awakened)stats.boss=monsters[7].kind
@@ -1811,7 +1817,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
     rests:rests.length?rests:undefined,
     climbs:climbs.length?climbs:undefined,trips:trips.length?trips:undefined,
-    journey:mission.journeySnapshot?.(),trial:mission.trial?.snapshot(),
+    journey:mission.journeySnapshot?.(),trial:mission.trial?.snapshot(),echo:mission.echo?.snapshot(),
     guards:mission.mother?undefined:monsters.slice(0,8).map(hunters.sample),
     holes:shutters.flatMap((a,i)=>a.part.visible?[]:[i]),
     traps:traps.flatMap((t,i)=>t.active?[[i,t.g.position.x,t.g.position.z,+t.spikes.visible]]:[]),
@@ -1901,6 +1907,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     }
    }
    mission.trial?.mirror(s.trial)
+   mission.echo?.mirror(s.echo)
    // A downed guest waits for revival. Only the host's death or extraction
    // settles the shared hunt, including on grounds without a rite mirror.
    if(s.result&&!gameOver){

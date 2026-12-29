@@ -3,6 +3,7 @@ import {group,cyl,line,lit,glow,compact,PI} from './scene.js'
 import {masonry} from './stonework.js'
 import {archivolt} from './masonry.js'
 import {churchyard} from './churchyard.js'
+import {bellCourt} from './bell-garden.js'
 import {nest} from './nest.js'
 import {bats} from './bats.js'
 import {moonrise} from './moonrise.js'
@@ -29,8 +30,7 @@ export function cemetery(scene){
   solid(lower,slates,x,ceilings[i]+.17,z,r-l,.34,b-t)
  }
  for(const {x,z,w,d,h,kind,low} of walls){
-  if(kind==='fence')continue
-  if(kind==='stair')continue
+  if(kind!=='wall')continue
   solid(lower,stone,x,(low+h)*.5,z,w*2,h-low,d*2)
   for(const y of [-4.81,-4.47,h-.17])solid(lower,blocks,x,y,z,w*2+.18,.22,d*2+.18)
  }
@@ -39,7 +39,7 @@ export function cemetery(scene){
   solid(lower,stone,x,(top-1.3)/2,z,.64,top+1.3,width)
  }
  compact(lower)
- const garden=churchyard(scene,assets),brood=nest(lower,assets)
+ const garden=churchyard(scene,assets),brood=nest(lower,assets),court=bellCourt(scene,assets)
  // The inclined roof follows the stairs. Each step stays within ten
  // centimetres of the continuous grade used for movement and aiming.
  for(const x of stairs){
@@ -115,7 +115,7 @@ export function cemetery(scene){
   const crossing=((t+4)%24)/11
   if(eye.z> -6&&crossing<1)flock.fly(t,crossing,west,east,1.5)
   else flock.cloud.visible=false
-  garden(t,eye);brood(t,eye)
+  garden(t,eye);brood(t,eye);court(eye)
   lower.visible=eye.z< -2
   scene.fog.color.setHex(0x331521).lerp(blue,outside)
   return .77-.17*outside

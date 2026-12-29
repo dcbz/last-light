@@ -468,7 +468,7 @@ async function deployHunt(vr){
   screen('play')
   const spawn=entries[shared?.contract.entry]||entries[entry]
   const sites=shared?.contract.sites??[...selected]
-  const begin=await game.start(spawn,{...load,standby:duo,contract:{...sealed,...contract},focus,bonuses:stash.bonuses(),xrSession:session},sites.map(i=>spots[i]).filter(Boolean),progress)
+  const begin=await game.start(spawn,{...load,kitKey,standby:duo,contract:{...sealed,...contract},focus,bonuses:stash.bonuses(),xrSession:session},sites.map(i=>spots[i]).filter(Boolean),progress)
   riteCount=sealed.required.length+Number(!!sealed.journey)
   rollSeat=duo?coop.seat:0
   if(duo){

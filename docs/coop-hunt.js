@@ -232,7 +232,7 @@ export function huntDriver(){
     if(b.events.length||t-(host.sent??-9)>=RATE-1e-6){
      host.sent=t
      const snap=w.snapshot()
-     link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,journey:snap.journey,trial:snap.trial,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
+     link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,journey:snap.journey,trial:snap.trial,echo:snap.echo,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       travel:host.rx?.id!=null?[q2(s.x-host.startX),q2(s.z-host.startZ)]:undefined,
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rests:snap.rests?.map(r=>r.map(q2)),

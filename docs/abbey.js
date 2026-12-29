@@ -222,7 +222,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  }
  rose(29.5,6.25,29.6,2.82,PI)
  for(const x of [25,34])arch(g,x,5.1,8,x,23,4.53,.19)
- for(const z of [6,13,20,26])lights(37.53,z,-PI/2,2.45,4.6)
+ for(const z of [10.3,15.5,27.2])lights(37.53,z,-PI/2,2.45,4.6)
  light(24,3.5,-10.32,46,12,0xff9329)
  for(const x of [21.42,26.58])solid(g,wood,x,2.78,-13.25,.28,5.6,.38)
  solid(g,wood,24,5.45,-13.25,5.72,.28,.38)
@@ -275,7 +275,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
   const {x,z,w,d,h,kind}=c
   const blot=mesh(g,foot,shadow,x,.014,z)
   blot.scale.set(4*w+1.6,4*d+1.6,1);blot.rotation.x=-PI/2
-  if(kind==='mill')continue
+  if(kind==='mill'||kind==='anvil'||kind==='lift'||kind==='weir')continue
   if(kind==='pier'){
    pier(g,(...a)=>solid(g,...a),blocks,slates,c,5.05)
    for(const y of [.61,3.85,4.45])cyl(g,brass,x,y,z,.39,.39,.082,12)

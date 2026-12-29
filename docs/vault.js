@@ -2,6 +2,7 @@ import * as T from './three.js'
 import {group,compact} from './scene.js'
 import {masonry} from './stonework.js'
 import {walls,portals,cover,floors,sconces,heights,sector,isOpen} from './abbessberg.js'
+import {mercyLock} from './drain.js'
 import {abbey} from './abbey.js'
 import {floodwater} from './floodwater.js'
 
@@ -26,13 +27,14 @@ export function vault(scene){
  }
  compact(g)
  const animate=abbey(scene,{...kit,cover,portals,sconces})
+ const lock=mercyLock(scene,kit)
  const shaft=light(42,5.7,-16,0,9,0xffe6a2,true)
  const water=floodwater(scene,lamps)
  // The light field scales all ambient irradiance. Even the low gallery
  // gets some reflected light from the water, without creating lethal sun.
  const bounce=[.38,.52,.46,.32,.39,.56,.48,.54]
  return kit.build((x,z)=>bounce[sector(x,z)],t=>{
-  animate(t)
+  animate(t);lock(t)
   shaft.p=isOpen()?100:0
   return .51
  },water)

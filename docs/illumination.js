@@ -93,9 +93,9 @@ function bake(lights,colliders,previous,sun=skylight,west=16){
 // dissolve shaders, and keep local light separate from the sun and sky.
 const registered=new WeakSet()
 export function illumination(scene,lights,colliders,sun=skylight){
- // The Choir extends to x=-28. Centre its field so the west aisle receives
+ // Centre the western grounds so the choir aisle and Knell Court receive
  // its own sky and torch samples, with the same offset in the mist pass.
- const west=scene.userData.choir?38:16
+ const west=scene.userData.choir||scene.userData.cemetery?38:16
  const {sky,shadows}=bake(lights,colliders,undefined,sun,west),casters=castShadows(lampCount)
  const slots=Array.from({length:lampCount},()=>new T.Vector4(0,0,0,0))
  scene.userData.lightField=sky

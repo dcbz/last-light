@@ -191,6 +191,19 @@ export function makeSoundBank(ac,mix,noise){
   if(type==='shot')rifle(master)
   if(type==='shotgun'){rifle(master);tone(126,31,.53,.87);hiss(2600,50,.79,.88);hiss(6100,310,.16,.54,.19);hiss(5000,110,.15,.63,.39)}
   if(type==='glass'){hiss(9100,1400,.67,.47);tone(2300,1310,.28,.12);tone(3440,2770,.31,.08,.08);hiss(1400,340,.76,.5,.11)}
+  if(type==='courtLow'||type==='courtMid'||type==='courtHigh'){
+   // Different castings, short tails so the second knock stays distinct.
+   const f=type==='courtLow'?133:type==='courtMid'?182:239
+   hiss(2700,210,.17,.18)
+   for(const [ratio,gain] of [[1,.19],[2,.13],[2.39,.087],[3.01,.063],[4.13,.042]])
+    tone(f*ratio,f*ratio*.997,2.3/Math.sqrt(ratio),gain)
+  }
+  if(type==='liftCatch'){
+   for(const delay of [0,.13,.26]){
+    tone(273,81,.18,.19,delay,'triangle');hiss(1790,118,.21,.22,delay)
+   }
+   tone(100,38,.61,.26,.36)
+  }
   if(type==='bell'){
    for(const [f,v] of [[98,.34],[196,.28],[233,.15],[294,.11],[395,.087],[537,.04],[807,.042],[1192,.03]])tone(f,f*.998,6.8,v)
    hiss(2400,160,.7,.36)

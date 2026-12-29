@@ -2,6 +2,7 @@
 // hunter can start it early or return when the orders are finished.
 import * as T from './three.js'
 import {V,PI,mesh,cyl,box,group,lit,hardware,glow,pool,compact} from './scene.js'
+import {sixKnocks} from './six-knocks.js'
 import {witchlight} from './witchlight.js'
 import {sector} from './layout.js'
 
@@ -89,6 +90,7 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
  const bonus=site('bonus',path.cache,0)
  let stage,mask,progress,found,started,reinforce,active
  const guest=!!huntlink?.replica
+ const echo=sixKnocks({scene,building,hero,ally,guest,horde,hunters,state,sound,burst,say,collectSeal,refill})
  const trial=witchlight({scene,building,hero,ally,guest,horde,hunters,stats,state,sound,burst,say,collectSeal,refill})
  const eye=new V()
  const near=(p,r)=>[hero,ally?.()].some(h=>h&&!h.down&&flat(h,p)<r&&hunters.visible(eye.copy(h),p))
@@ -96,7 +98,7 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
  const count=()=>stages[stage].sites.filter(o=>mask&(1<<o.id)).length
  function reset(contract){
   mission.reset(contract)
-  trial.reset(contract)
+  trial.reset(contract);echo.reset(contract)
   active=!!contract.journey
   stage=mask=progress=reinforce=0;found=started=false
   state.journey=active?quest:null
@@ -151,6 +153,7 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
   draw(stats().time)
  }
  function shatter(o,...rest){
+  if(echo.targets.includes(o))return echo.hit(o)
   if(o===trial.target)return trial.hit(...rest)
   if(!shots.includes(o))return mission.shatter(o,...rest)
   if(!guest)finish(o)
@@ -193,10 +196,10 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
    draw(time)
   }
   mission.tick(dt,time)
-  trial.tick(dt,time)
+  trial.tick(dt,time);echo.tick(dt,time)
  }
  function goal(){
-  const challenge=trial.goal()
+  const challenge=trial.goal()||echo.goal()
   if(challenge)return challenge
   if(!quest.locked||state.awakened||state.escape||
     (!started&&sector(hero.x,hero.z)<6&&state.count<state.required.length))return mission.goal()
@@ -208,7 +211,7 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
   else if(s.kind==='guide'&&flat(hero,p)>=3.65)text='Return to the spirit'
   return [text,p]
  }
- return {...mission,reset,tick,goal,shatter,slay,trial,targets:[...mission.targets,...shots],
+ return {...mission,reset,tick,goal,shatter,slay,trial,echo,targets:[...mission.targets,...shots],
   journeySnapshot:()=>active?[stage,mask,Math.round(progress*1000)/1000,+found,+started]:undefined,
   mirrorJourney(row){
    if(!active||!row)return

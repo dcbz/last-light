@@ -1,3 +1,4 @@
+import {clockmakersRow} from './vesper-street.js'
 import {yew} from './yew.js'
 import {pier,archivolt} from './masonry.js'
 import {garlands,skyline} from './scenery.js'
@@ -75,6 +76,7 @@ export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,b
    candles(x-w*.47,z-d*.44,h+.049,4)
   }
  }
+ clockmakersRow({scene:env.parent,block,lights,stone,rock,wood,brass,iron,floor,cloth,cover})
  // Library galleries and the observatory. The two rooms have different
  // roof heights and the main arches follow the traversable aisles.
  for(const [l,t,r,b] of floors.slice(-2)){
