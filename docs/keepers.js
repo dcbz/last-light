@@ -4,6 +4,8 @@ import * as T from './three.js'
 import {group,mesh,box,cyl,oval,line,PI,compact,std,lit,prop} from './scene.js'
 import {denLight} from './den-light.js'
 import {handheld} from './touch.js'
+import {mantle} from './iona-tailoring.js'
+import {ionaHead} from './iona.js'
 import {uncovered} from './keeper-faces.js'
 import {houseUniform} from './hunter-model.js'
 import {posts} from './refuge-plan.js'
@@ -24,7 +26,7 @@ function curve(g,m,pts,r){
 }
 function mask(parent,id,light,{gold,iron,bone,dark}){
  const g=group(parent,0,99,0),smith=id==='storage',gate=id==='gate'
- const face=uncovered(parent,id,gold,iron)
+ const face=id==='training'?ionaHead(parent):uncovered(parent,id,gold,iron)
  if(face){
   if(id==='training'){
    for(const r of [137,149])ring(g,gold,0,17,-123,r,3)
@@ -137,11 +139,13 @@ export function keepers(scene){
   const root=group(scene,x,0,z)
   root.name='Keeper · '+id
   root.rotation.y=yaw;root.scale.set(width,height,1)
-  const {hood,chest,elbow,detail}=uniform(root,color,id!=='storage'&&id!=='gate')
+  const {hood,chest,elbow,detail}=uniform(root,color,id!=='storage'&&id!=='gate',id==='training')
   const face=mask(hood,id,light,metals)
-  insignia(chest,id,light,metals)
+  const cover=id==='training'?mantle(chest):null
+  if(!cover)insignia(chest,id,light,metals)
+  detail(false);cover?.(false);face?.(false,0,0)
   if(!handheld)denLight(root)
-  return {id,x,z,yaw,face,root,hood,chest,elbow,detail,index,near:false,eye:height*1.67}
+  return {id,x,z,yaw,face,root,hood,chest,elbow,cover,detail,index,near:false,eye:height*1.67}
  })
  // Each keeper has a characteristic resting stance and a different
  // emphasis beat. Blend out a gesture before the next line starts.
@@ -152,18 +156,23 @@ export function keepers(scene){
    const {yaw,hood,chest,elbow,index:i}=o
    const dx=viewer.x-o.x,dz=viewer.z-o.z,d=Math.hypot(dx,dz),talk=speaker===o.id
    const near=talk||(!speaker&&d<(o.near?2.1:1.85))
-   if(near!==o.near){o.near=near;o.detail(near)}
+   if(near!==o.near){o.near=near;o.detail(near);o.cover?.(near)}
    const a=t*(1.6+i*.12)+i*7,turn=Math.atan2(dx,dz)-yaw
    if(o.face){
     const blink=Math.max(0,1-Math.abs((t+i*.7)%(3.1+i*.22)-1.5)*11)
     const speech=talk&&reply<duration?.24*Math.sin(reply*12+i)**2*Math.abs(Math.cos(reply*3.6))*
      Math.min(1,reply*6,(duration-reply)*5):0
-    o.face(near,blink,speech)
+    o.face(near,blink,speech,t,T.MathUtils.clamp(Math.sin(turn-hood.rotation.y)*.21,-.13,.13))
    }
    const listen=d<3.6&&Math.cos(turn)>-.15
-   const tilt=talk?(o.id==='shop'?.22:-.13):listen?T.MathUtils.clamp(Math.sin(turn)*.8,-.65,.65):.14*Math.sin(a*.32)
+   const tilt=talk?(o.id==='shop'?.22:o.id==='training'?-.26:-.13):listen?T.MathUtils.clamp(Math.sin(turn)*.8,-.65,.65):.14*Math.sin(a*.32)
    hood.rotation.y+=(tilt-hood.rotation.y)*(talk?.39:.12)
    hood.rotation.x=.018*Math.cos(a*.75)+(talk?-.028+.062*Math.sin(6*reply)*Math.exp(-reply*1.8):listen?(o.eye-1.65)/d:.1)
+   if(o.id==='training'){
+    // Settle into eye contact. Keep the chin down, clear of the collar.
+    hood.rotation.x+=.029
+    chest.position.y=-540+3*Math.sin(a*.79)
+   }
    chest.rotation.x=.01*Math.sin(a)+.015
    chest.rotation.y=.032*Math.sin(.39*a)+.04*Math.cos(i*4)
    const [rest,inward,lift]=poses[o.id]

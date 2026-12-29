@@ -6,7 +6,7 @@ import {scatterSkin} from './skin-light.js'
 import {handheld} from './touch.js'
 
 const tile=(name,channel)=>tex('hunter-'+name+channel+'.webp',!channel)
-function pbr(name,color,relief){
+export function pbr(name,color,relief){
  const m=std(color,1,1)
  m.map=tile(name,'')
  m.normalMap=tile(name,'-n')

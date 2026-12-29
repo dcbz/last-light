@@ -321,7 +321,7 @@ function cowl(p,m){
  }
  cord(p,m.strap,[...path(t=>hood(0,split*(1-t)),16),...path(t=>hood(.5,t),48).slice(1)],1.42,64)
 }
-function coat(p,m){
+function coat(p,m,side,armed,{mantle=false}={}){
  sphere(p,m.lining,0,209,22,61,54,49,24)
  // Curved collar stand joins the lapels behind the hood.
  const collar=form(p,m.coat,[[196,0,-9,109,110,1.04],[203,0,-8,114,112,.99],[226,0,-4,116,108,.89],[259,0,-8,126,96,.68],[284,0,-6,146,90,.66]],2.1,64,
@@ -374,19 +374,26 @@ function coat(p,m){
   cord(p,m.edge,path(t=>lapel(1,t),32),2.1)
   cord(p,m.strap,path(v=>lapel(.934,v)),1.27)
   sphere(p,m.brass,s*114,284,105,5,5,3)
-  cord(p,m.silver,[[s*58,192,18],[s*58,202,68],[s*45,225,87],[s*30,241,93],[8,265,106]],1.22,27,9)
+  if(!mantle)cord(p,m.silver,[[s*58,192,18],[s*58,202,68],[s*45,225,87],[s*30,241,93],[8,265,106]],1.22,27,9)
   const back=[[-s*117,576,-66],[-s*69,482,-104],[-s*14,419,-121-s*3],[s*78,333,-116],
    [s*109,252,-86],[s*103,232,-53],[s*97,216,-6],[s*92,212,44],[s*79,225,84]]
   const chest=s<0?[[-68,249,120],[-58,273,129],[-44,293,133],[0,331,134],[83,368,112],[112,384,40]]:
    [[69,253,121],[62,280,133],[50,301,141],[2,352,148],[-56,417,116],[-102,485,85],[-129,561,45]]
+  // Route the shoulder harness under the preceptor’s fitted collar.
+  if(mantle){
+   back.pop()
+   for(const pt of chest)pt[2]-=56*bell(pt[1]-251,58)
+  }
   strapLine(p,m,[...back,...chest],s<0?32:34)
  }
  pad(p,m.strap,0,408,-125,60,63,9,6).rotation.z=PI/4
  pad(p,m.brass,0,408,-131,6,55,5)
  pad(p,m.brass,0,398,-131,32,6,5)
  for(const s of [-1,1])sphere(p,m.brass,s*29,408,-131,3,3,2)
- pad(p,m.silver,8,270,109,4.7,39,5)
- pad(p,m.silver,8,262,110,25,4.5,5)
+ if(!mantle){
+  pad(p,m.silver,8,270,109,4.7,39,5)
+  pad(p,m.silver,8,262,110,25,4.5,5)
+ }
  for(let i=0;i<4;i++){
   const y=375+i*42,z=108-i*3
   const latch=(u,v)=>{
@@ -522,9 +529,10 @@ function boot(p,m,s){
   }
  }
 }
-function arm(p,m,s){
+function arm(p,m,s,armed,{plates=true}={}){
  form(p,m.black,[[252,s*155,0,43,50],[301,s*165,0,69,74],[352,s*174,2,64,63],
  [415,s*192,0,56,54],[467,s*205,0,50,52],[501,s*207,1,43,44]],2.85,48,compression(s,sleeve),52)
+ if(!plates)return
  // The three overlapping leaves sit higher at the neck than at the
  // deltoid. Roll the skirt inward to give each plate a substantial lip.
  for(let i=2;i>=0;i--){
@@ -809,7 +817,8 @@ export function houseUniform(){
  pattern(g=>{coat(g,m);arm(g,m,1);gauntlet(g,m,1,true);arm(g,m,-1)})
  pattern(g=>gauntlet(g,m,-1,true))
  pattern(g=>cowl(g,m))
- return (parent,color,tailored)=>{
+ pattern(g=>{coat(g,m,0,false,{mantle:true});arm(g,m,1,false,{plates:false});gauntlet(g,m,1,true);arm(g,m,-1,false,{plates:false})})
+ return (parent,color,tailored,habit=false)=>{
   const cloth=m.coat.clone(),ranges=[]
   cloth.color.setHex(color)
   cloth.onBeforeCompile=m.coat.onBeforeCompile
@@ -825,7 +834,7 @@ export function houseUniform(){
    if(i===3&&tailored)continue
    const origin=[[0,0,0],[0,540,0],[204,462,-1],[0,222,0]][i]
    const g=group(anchor,...origin)
-   for(const part of parts[i]){
+   for(const part of parts[habit&&i===1?4:i]){
     const o=mesh(g,part.far,part.material===m.coat?cloth:part.material)
     o.receiveShadow=true
     ranges.push({o,part})

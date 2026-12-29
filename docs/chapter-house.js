@@ -25,6 +25,7 @@ export function chapterHouse(){
  const folio=prop('folio',0xc6bdae,.55,true)
  const wax=prop('wax',0xffefc8,.52),wick=lit(0xffcc78),bulb=lit(0xffda95)
  wick.color.setRGB(4,1.53,.23);bulb.color.setRGB(3.4,2.3,.95)
+ let lectern
  const flames=[],rack=[]
  function block(m,x,y,z,w,h,d,parent=shell,size=2.5){
   const geo=new T.BoxGeometry(w,h,d),{position:p,normal:n,uv}=geo.attributes
@@ -268,7 +269,7 @@ export function chapterHouse(){
    }
    for(const s of [-1,1])block(walnut,s*1.56,1.97,-.39,.084,1.99,.31,g)
   }else{
-   c.intensity=6.8
+   lectern=c;c.intensity=6.8
    cross(g,0,2.11,-.48,1.49)
    mesh(g,new T.TorusGeometry(.55,.036,6,48),brass,0,2.39,-.46)
    for(const s of [-1,1]){
@@ -297,7 +298,7 @@ export function chapterHouse(){
  scene.add(new T.HemisphereLight(0xc6d9ff,0x94838a,1.13))
  const fill=new T.DirectionalLight(0xa0c4ff,1.04);fill.position.set(4,6,-5);scene.add(fill)
  // Raking light on the east shelves reveals the raised spine bands.
- point(4.24,2.43,2.03,0xffd4a0,4.3,3.6)
+ const edge=point(4.24,2.43,2.03,0xffd4a0,4.3,3.6)
  point(0,3.6,4.7,0x99bce0,12,7)
  point(0,3.4,-1.8,0xffaa62,4.1,6)
  const flecks=new T.BufferGeometry(),count=handheld?120:380
@@ -312,5 +313,16 @@ export function chapterHouse(){
   for(let i=0;i<flames.length;i++)flames[i].material.opacity=.43+.065*Math.sin(t*9+i*7)+.055*Math.sin(t*27+i)
   dust.position.set(.22*Math.sin(t*.17),.22*Math.sin(t*.24),.38*Math.cos(t*.146))
  }
- return {scene,rack,animate,update:atlas.update,refresh(){spot.shadow.needsUpdate=true}}
+ // Reuse the shelf light for a cool rim, with the hemisphere as
+ // fill. Keep the same light count so conversations use warm shaders.
+ function portrait(on){
+  if(on){
+   edge.position.set(4.83,2.12,-3.38);edge.color.setHex(0xbfd7ff)
+   edge.intensity=2.6;lectern.intensity=3.65
+  }else{
+   edge.position.set(4.24,2.43,2.03);edge.color.setHex(0xffd4a0)
+   edge.intensity=4.3;lectern.intensity=6.8
+  }
+ }
+ return {scene,rack,animate,portrait,update:atlas.update,refresh(){spot.shadow.needsUpdate=true}}
 }
