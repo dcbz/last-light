@@ -1,3 +1,4 @@
+import {loadArmory,slots} from './weapon-audio.js'
 import {emitter,levelAt} from './spatial.js'
 // Bake the close crack, action, wall reflections and decay into a small stereo
 // sample bank. A long burst only needs one new buffer source per round.
@@ -106,17 +107,25 @@ export function loadAttacks(context){
 
 // All cue scheduling, including the no-delay climb, uses numeric times.
 export function makeSoundBank(ac,mix,noise){
- const rifle=loadReports(ac),attacks=loadAttacks(ac)
- return function play(type,location){
+ const armory=loadArmory(ac),rifle=loadReports(ac),attacks=loadAttacks(ac)
+ play.ready=armory.ready
+ return play
+ function play(type,location){
   let master=mix
   if(location&&Number.isFinite(location.pan)){
    const step=type==='paceL'||type==='paceR'
    const warning=type==='shriek'||type==='wings'||type==='claw'||type==='rakeWind'||type==='bloodCall'||type==='quakeWind'
    const life=step?.23:type.startsWith('stride')?.18:type==='land'||type==='climb'||type==='thud'?.43:2.2
-   const attenuation=p=>levelAt(p,warning)/(step?1+.074*p.distance*p.distance:
+   // The stereo panner folds the opposite channel into the near ear.
+   // Leave headroom for correlated weapon transients at hard pans.
+   const weapon=Object.hasOwn(slots,type)
+   const attenuation=p=>levelAt(p,warning)/(weapon?1+Math.sin(Math.abs(p.pan)*.91*Math.PI/2):1)/(step?1+.074*p.distance*p.distance:
     1+Math.max(0,p.distance-1.8)*(warning?.10:.195))
    master=emitter(ac,mix,location,attenuation,.91,life).volume
   }
+  if(armory(type,master))return
+  // Keep the first shot immediate on slow or offline connections.
+  if(type==='quietSmg')type='quietShot'
   function tone(f,to,d,v,delay=0,w='sine'){
    const t=ac.currentTime+delay,g=ac.createGain()
    const o=w==='noise'?ac.createBufferSource():ac.createOscillator()
@@ -130,6 +139,12 @@ export function makeSoundBank(ac,mix,noise){
   }
   // Keep the wave type in the sixth argument, even with no delay.
   const hiss=(f,to,d,v,delay=0)=>tone(f,to,d,v,delay,'noise')
+  if(type==='span'){hiss(1800,4800,.48,.13);return}
+  if(type==='click'||type==='latch'||type==='rack'){
+   hiss(type==='click'?7700:4600,730,.1,.26)
+   tone(type==='rack'?490:840,190,.08,.1,.004,'triangle')
+   return
+  }
   if(type==='brass'||type==='hull'){
    const metal=type==='brass'
    hiss(metal?7400:4100,900,.061,metal?.065:.106)

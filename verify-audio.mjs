@@ -153,3 +153,64 @@ try{
  }finally{console.warn=warn}
  console.log('Music sync, transitions, independent volume, 20 spatial calls, voice limits and fallback passed')
 }finally{globalThis.fetch=original}
+
+{
+ const {makeSoundBank}=await import('./docs/report.js')
+ const {shotCue,reloadCues,slots}=await import('./docs/weapon-audio.js')
+ const file=new URL('./docs/assets/audio/armory.wav',import.meta.url)
+ const pcm=await readFile(file)
+ assert.equal(pcm.toString('ascii',0,4),'RIFF')
+ assert.equal(pcm.readUInt16LE(20),1)
+ assert.equal(pcm.readUInt16LE(22),2)
+ assert.equal(pcm.readUInt16LE(34),16)
+ const rate=pcm.readUInt32LE(24),frames=pcm.readUInt32LE(40)/4
+ assert.equal(rate,32000)
+ assert.equal(pcm.length,44+frames*4)
+ let cursor=0
+ for(const [name,[offset,duration,n]] of Object.entries(slots)){
+  assert.equal(offset,cursor,name)
+  for(let take=0;take<n;take++){
+   const start=cursor*32
+   let peak=0,attack=0,tail=0
+   for(let i=0;i<duration*32;i++){
+    const p=44+4*(start+i)
+    const amp=Math.max(Math.abs(pcm.readInt16LE(p)),Math.abs(pcm.readInt16LE(p+2)))/32768
+    if(i<320)attack=Math.max(attack,amp)
+    if(i>=duration*32-8)tail=Math.max(tail,amp)
+    peak=Math.max(peak,amp)
+   }
+   assert(peak>.07&&peak<.99&&tail<.001,name+' silent, clipped or cut short')
+   if(!['span','click','latch','rack'].includes(name))assert(attack>.05,name+' delayed attack')
+   cursor+=duration
+  }
+ }
+ assert.equal(cursor*32,frames)
+ for(const cues of reloadCues){
+  let last=0
+  for(const [phase,type] of cues){assert(slots[type]&&phase>last&&phase<1);last=phase}
+ }
+ const shots=[0,1,2,3,4].map(i=>shotCue(i,false))
+ assert.deepEqual(shots,['shot','bow','shotgun','revolver','smg'])
+ assert.equal(shotCue(4,true),'quietSmg');assert.equal(shotCue(0,true),'quietShot')
+ const soundAC={...ac,createBuffer:()=>({copyToChannel(){}}),
+  decodeAudioData:async bytes=>({numberOfChannels:bytes.readUInt16LE(22),duration:frames/rate})}
+ try{
+  globalThis.fetch=async url=>{assert.equal(url.href,file.href);return {ok:true,arrayBuffer:async()=>pcm}}
+  const play=makeSoundBank(soundAC,node(),{})
+  await play.ready
+  for(const [type,[offset,duration,n]] of Object.entries(slots)){
+   for(let i=0;i<=n;i++){
+    const before=sources.length
+    play(type,{pan:-.8,distance:4})
+    assert.equal(sources.length,before+1)
+    const source=sources.at(-1)
+    assert.equal(source.offset,(offset+(i%n)*duration)/1000)
+    assert.equal(source.duration,duration/1000)
+    assert(source.playbackRate.value>=.975&&source.playbackRate.value<=1.025)
+    assert(source.bus.bus.pan.value<-.6)
+    assert(source.bus.gain.value>0&&source.bus.gain.value<.5)
+   }
+  }
+ }finally{globalThis.fetch=original}
+ console.log('Weapon attacks, peak headroom, stereo slots, variation, spatial playback and reload cues passed')
+}

@@ -28,6 +28,7 @@ export function partnerRig(trunk,sides,arsenal,unit){
   arm.inverse=arm.upper.clone().invert()
   arm.lower=bind(new T.Vector3(44*arm.s,-255,49))
  }
+ let reloadProgress=0
  let kick=0,light=0,quiet=false,action='',time=0,aim=0,raise=0,gunId=0
  function act(kind,id,silent){
   if(kind==='shot'){
@@ -39,6 +40,10 @@ export function partnerRig(trunk,sides,arsenal,unit){
  }
  function update(dt,pose,step,breath,fall){
   const [id,pitch,ads,reload]=pose
+  // Use replicated animation progress for the sounds of seating and
+  // locking the weapon. A cancelled reload never reaches those cues.
+  if(gunId===id&&reload>reloadProgress)rig.onReload?.(id,reloadProgress,reload)
+  reloadProgress=reload
   guns[gunId].visible=false
   gunId=guns[id]?id:0
   guns[gunId].visible=true
@@ -77,5 +82,6 @@ export function partnerRig(trunk,sides,arsenal,unit){
   light=Math.max(0,light-dt)
   kick*=exp(-dt*16)
  }
- return {act,update,muzzle:out=>flash.getWorldPosition(out)}
+ const rig={act,update,muzzle:out=>flash.getWorldPosition(out)}
+ return rig
 }

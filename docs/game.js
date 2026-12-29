@@ -1,3 +1,4 @@
+import {shotCue,reloadCues} from './weapon-audio.js'
 import {covenFX} from './coven-fx.js'
 import {attacks,casting} from './coven-attacks.js'
 import {headset} from './xr.js'
@@ -662,6 +663,16 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  hunters.reset(e)
  }
  const partnerModel=huntlink?.prepare?.(scene,arsenal)
+ const companion=partnerModel?.userData.gear
+ if(companion)companion.onReload=(id,before,after)=>{
+  // The initial action arrives on the reliable channel. Remaining
+  // clicks follow the same progress thresholds as the local weapon.
+  const cues=reloadCues[id]
+  for(let i=1;i<cues.length;i++){
+   const [phase,cue]=cues[i]
+   if(before<phase&&phase<=after)sound(cue,companion.muzzle(new V()))
+  }
+ }
  lighting.prepare()
  mission.reset({...contract,level:stats.level,seats:huntlink?2:1});stats.boss='Unknown lord';horde.reset();hunters.quiet()
  waves.reset()
@@ -702,7 +713,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(vr)return
  let id=weaponId;if(stab||reload>0||ammo[id]===guns[id].cap||!reserve[id]||gameOver)return
  const speed=(bonuses.reload||0)+(gear.left?bonuses.surge||0:0)+(aiming?bonuses.steady||0:0)
- reload=reloadLength=guns[id].reload*(1-speed/100);emit('reload',id);sound(id===1?'nock':'reload')
+ reload=reloadLength=guns[id].reload*(1-speed/100);emit('reload',id)
  }
  function kill(e,how,partner=false){
  if(e.hp<=0)return
@@ -960,7 +971,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   const gear=actor.userData.gear
   gear?.act('shot',id,quiet)
   const at=gear?gear.muzzle(new V()):actor.position.clone().add(new V(0,1.4,0))
-  sound(id===1?'bow':id===2?'shotgun':quiet?'quietShot':id===3?'revolver':id===4?'smg':'shot',at)
+  sound(shotCue(id,quiet),at)
   for(const [x,y,z,color] of points){
    const end=new V(x,y,z)
    fx.trail(at,end,id===1)
@@ -998,7 +1009,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
   if(kind==='push'&&!seat){arts.show('shove',at,2.35,.39);sound('push',at)}
   if(kind==='stake')sound('draw',at)
-  if(kind==='reload')sound(a===1?'nock':'reload',at)
+  if(kind==='reload')sound(reloadCues[a][0][1],at)
   if(kind==='tool'){
    partnerEye.copy(at)
    partnerCam.quaternion.setFromUnitVectors(forward,new V(b,c,d).normalize())
@@ -1028,7 +1039,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // holds the fireball but glows through the baffles a touch longer.
  muzzle=muzzleMax=bow?0:suppressed?.044:pump?.083:weaponId===4?.048:.066
  muzzleSide=suppressed
- sound(bow?'bow':pump?'shotgun':suppressed?'quietShot':weaponId===3?'revolver':weaponId===4?'smg':'shot')
+ sound(shotCue(weaponId,suppressed))
  if(!bow){
   const reach=gun.quiet||(pump?22:17)
   hunters.hear(hero,reach);horde.hear(hero,reach);waves.heard(reach)
@@ -1400,7 +1411,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     if(i===3)ejectDrum()
     ammo[i]+=n;reserve[i]-=n
     fireWait=Math.max(fireWait,.14*(1-((bonuses.reload||0)+(gear.left?bonuses.surge||0:0)+(aiming?bonuses.steady||0:0))/100))
-    sound(i===1?'nock':'reload');say('Loaded  ·  '+ammo[i]+' / '+reserve[i],.65)
+    sound(i===1?'latch':'rack');say('Loaded  ·  '+ammo[i]+' / '+reserve[i],.65)
    }else say(reserve[i]?'Already loaded':'No ammunition left')
   }
   if(input.use&&hunters.visible(hero,vr.leftPosition)){
@@ -1452,7 +1463,16 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  fireWait=held?Math.max(-dt,fireWait-dt):Math.max(0,fireWait-dt);swapTime=Math.max(0,swapTime-dt);muzzle=Math.max(0,muzzle-dt);damageTime=Math.max(0,damageTime-dt)
  if(hitTime>0&&(hitTime-=dt)<=0)$('#marker').style.opacity='0'
  if(messageTime>0&&(messageTime-=dt)<=0)$('#notice').textContent=''
- if(reload>0&&(reload-=dt)<=0){let n=Math.min(reserve[weaponId],guns[weaponId].cap-ammo[weaponId]);ammo[weaponId]+=n;reserve[weaponId]-=n;reload=0}
+ if(reload>0){
+  const before=1-reload/reloadLength
+  reload=Math.max(0,reload-dt)
+  const after=1-reload/reloadLength
+  for(const [phase,cue] of reloadCues[weaponId])if(before<phase&&phase<=after)sound(cue)
+  if(!reload){
+   const n=Math.min(reserve[weaponId],guns[weaponId].cap-ammo[weaponId])
+   ammo[weaponId]+=n;reserve[weaponId]-=n
+  }
+ }
  let x=+!!keys[binds.right]-!!keys[binds.left]+move.x,z=+!!keys[binds.back]-!!keys[binds.forward]+move.z
  if(huntlink?.replica){
   const blocked=gameOver||victim||grip.enemy
@@ -1538,6 +1558,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const progress=reload>0?1-reload/reloadLength:0
  const narrow=touch?clamp(cam.aspect,.57,1):1
  for(const [i,item] of arsenal.entries()){
+  if(i===1&&weaponId===1&&ammo[i]&&item.feed>.025&&item.feed-dt<=.025)sound('click')
   item.feed=Math.max(0,item.feed-dt);item.rounds=ammo[i]
   heat[i]*=Math.exp(-dt*2.35)
   if(vr){
