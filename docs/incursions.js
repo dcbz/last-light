@@ -72,6 +72,7 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
    alarm-=dt
    if(alarm>0)return
    // Budget a little more than the live target to replace early losses.
+   horde.rally()
    pending=Math.round(target*(hp<=35?.45:1.24))
    number++;lastWave=age;wave=29+Math.random()*6;noise=follow=0
   }

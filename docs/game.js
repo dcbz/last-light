@@ -401,7 +401,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   hp=Math.min(100,hp+45);flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
  }})
- const mission=pilgrimage({scene,hero,ally,horde,hunters,stats:()=>stats,collectSeal,burst,sound,say,huntlink},baseMission,builtAs)
+ const mission=pilgrimage({scene,hero,ally,horde,hunters,stats:()=>stats,collectSeal,refill:()=>cases.refill(),burst,sound,say,huntlink},baseMission,builtAs)
  let viewportHeight=0
  function resize(){
  if(vr||renderer.xr?.isPresenting)return
@@ -808,7 +808,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  let best=60,target=null,part=null,zone=null,bone=null,surface='stone',normal=new V(0,1,0)
  function test(x,y,z,w,h,d,e,kind){
  hitBox.min.set(x-w,y-h,z-d);hitBox.max.set(x+w,y+h,z+d)
- if(ray.intersectBox(hitBox,pt)){let l=origin.distanceTo(pt);if(l<best){best=l;target=e;part=null;surface=kind==='fence'||kind==='niches'?'iron':
+ if(ray.intersectBox(hitBox,pt)){let l=origin.distanceTo(pt);if(l<best){best=l;target=e;part=null;surface=kind==='iron'||kind==='fence'||kind==='niches'?'iron':
    kind==='bench'||kind==='crate'||kind==='pew'||kind==='confessional'?'wood':'stone'
  const u=Math.abs((pt.x-x)/w),v=Math.abs((pt.y-y)/h),q=Math.abs((pt.z-z)/d)
  normal.set(0,0,0)
@@ -828,6 +828,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  for(const t of mission.targets)if(t.g.visible){
   const p=t.g.position
   test(p.x,p.y,p.z,.48,.53,.48,t)
+ }
+ // Require a direct hit to opt in. Keep this out of the assisted rite targets.
+ const lamp=mission.trial?.target
+ if(lamp?.g.visible){
+  const p=lamp.g.position
+  test(p.x,p.y,p.z,.43,.54,.43,lamp,'iron')
  }
  for(const e of monsters){
   if(e.hp<=0||e.state==='swarm')continue
@@ -1361,13 +1367,14 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   warning.style.transform='translate(-50%,-50%) rotate('+angle+'rad)'
  }
  let hint=''
- const tips=pref.fullHud,alert=tips?hunters.alertLevel():0,supplyHint=cases.hint()
+ const tips=pref.fullHud,alert=tips?hunters.alertLevel():0,supplyHint=cases.hint(),trialHint=mission.trial?.hint()
  if(danger?.hp>0)hint=attacks[danger.state]?.hint||'Incoming dive  ·  Sidestep'
  else if(ready&&!stab&&tips)hint=touch?'Tap Stake to finish':key('stake')+'   Stake  ·  Restore '+(15+(bonuses.heal||0))+' health'
  else if(tips&&ms.chant>0)hint=!ms.required.length?ms.warning:boss.ward?ms.warning+'  ·  Save your flask':ms.warning+' or interrupt with holy water'
  else if(mission.nearCord()&&builtAs==='abbessberg')hint=touch?'Tap Turn to open the sluice':key('stake')+'   Turn the sluice wheel'
  else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':key('stake')+'   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
+ else if(trialHint&&!messageTime)hint=trialHint
  else if(supplyHint&&(tips||!messageTime))hint=supplyHint
  else if(tips&&mission.mother&&!ms.escape)hint=!boss.ward?'Ward broken  ·  Aim for the glowing heart':[
   'Follow the red threads  ·  Shoot the crystals up close',
@@ -1804,7 +1811,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
     rests:rests.length?rests:undefined,
     climbs:climbs.length?climbs:undefined,trips:trips.length?trips:undefined,
-    journey:mission.journeySnapshot?.(),
+    journey:mission.journeySnapshot?.(),trial:mission.trial?.snapshot(),
     guards:mission.mother?undefined:monsters.slice(0,8).map(hunters.sample),
     holes:shutters.flatMap((a,i)=>a.part.visible?[]:[i]),
     traps:traps.flatMap((t,i)=>t.active?[[i,t.g.position.x,t.g.position.z,+t.spikes.visible]]:[]),
@@ -1893,6 +1900,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
      monsters[7].g.visible=false
     }
    }
+   mission.trial?.mirror(s.trial)
    // A downed guest waits for revival. Only the host's death or extraction
    // settles the shared hunt, including on grounds without a rite mirror.
    if(s.result&&!gameOver){

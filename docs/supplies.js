@@ -98,7 +98,7 @@ export function supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible,sound
   return held.water()<=2||!held.gear.charges||held.trap()<3||
    ammo.some(a=>held.reserve[a.i]<=.75*a.max)
  }
- function collect(c){
+ function refill(){
   const {reserve,gear,loadout}=held
   const gains=[]
   let rounds=0
@@ -112,6 +112,10 @@ export function supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible,sound
   if(water>0){held.addWater(water);gains.push('Water +'+water)}
   if(gear.charges<tools[loadout.tool].count){gear.resupply();gains.push('Gear +1')}
   if(held.trap()<3){held.addTrap();gains.push('Trap +1')}
+  return gains
+ }
+ function collect(c){
+  const gains=refill()
   c.cool=recharge;c.stock.visible=c.mark.visible=false
   say(gains.join(' · '),2)
   sound('reload')
@@ -142,5 +146,5 @@ export function supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible,sound
   }
   return text
  }
- return {reset,tick,hint,sites}
+ return {reset,tick,hint,sites,refill}
 }

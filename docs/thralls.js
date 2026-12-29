@@ -127,7 +127,8 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   burst(p,4,4,.79)
   return e
  }
- function pack(room,count,minRange=6){
+ function pack(room,count,minRange=6,rush=0){
+  const partner=rush&&ally?.()
   const sites=graves[room],first=serial+tide
   let leader=null
   for(let j=0;j<sites.length&&count>0&&alive<capacity;j++){
@@ -141,9 +142,11 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
     // Cell centres already have wall clearance. Never stack a fresh
     // runner on a living body or put it inside solid scenery.
     const X=cx(k),Z=cz(k)
+    if(partner&&hypot(X-partner.x,Z-partner.z)<minRange)continue
     if(crowd.some(e=>e.live&&hypot(X-e.g.position.x,Z-e.g.position.z)<.67))continue
     const e=spawn(X,Z)
     if(!e)return
+    e.surge=rush
     // Before extraction, late arrivals know the ritual site, not the
     // player's location several seconds after leaving it.
     if(!tide&&room<2)remember(e,origin.set(room===0?0:16.7,0,room===0?-3.6:.16),3.1)
@@ -152,10 +155,10 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   if(leader)sound('horde',leader)
  }
- function brood(room,n){
+ function brood(room,n,rush=0){
   flood(idx(hero.x,hero.z),walkable,field)
   cell=idx(hero.x,hero.z)
-  pack(room,n,3.5)
+  pack(room,n,3.5,rush)
  }
  // Drifters patrol the far halls between alarms. Unseen for six seconds
  // they melt back into the crypt: no corpse, no credit, slot released.
@@ -193,6 +196,14 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    e.roaming=true;e.fade=6
    if(i%2&&e.spawnId%3===2)remember(e,site.trail,2.4)
    else e.track=0
+  }
+ }
+ // The alarm recruits existing drifters before the director fills the
+ // remaining slots. Leave the halls quiet until that rush has passed.
+ function rally(){
+  roamDelay=max(roamDelay,14)
+  for(const e of crowd)if(e.live&&e.roaming){
+   e.roaming=false;drifters--;e.surge=max(e.surge,14)
   }
  }
  function roar(e){
@@ -669,7 +680,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   for(const e of crowd)if(e.live){alive++;if(e.roaming)drifters++}
  }
  reset()
- return {crowd,reset,rebuild,mirror,tick,brood,hear,drop,shoot,purge,toll,trace,jab,stride,spawn,
+ return {crowd,reset,rebuild,mirror,tick,brood,rally,hear,drop,shoot,purge,toll,trace,jab,stride,spawn,
   get bodies(){return pile.count},get bodyLimit(){return pile.limit},
   get near(){return near},get alive(){return alive},
   get ambient(){return ambient},set ambient(v){ambient=!!v},

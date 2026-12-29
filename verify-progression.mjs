@@ -401,6 +401,10 @@ console.log('All 650 assignments reached with no consecutive repeat of trio or l
  assert.deepEqual(slots(plan),[11,10,3,4,8])
  const escape={...success,level:0,focus:0,building:'vesper',stake:7,sun:7}
  const base=settle(hunter(),plan,escape,random)
+ const eight=settle(hunter(),plan,{...escape,seals:8},()=>.5)
+ const nine=settle(hunter(),plan,{...escape,seals:9},()=>.5)
+ assert.equal(nine.cash,eight.cash+20)
+ assert.equal(nine.seals,9)
  const two=settle(hunter(),plan,{...escape,seals:2},random)
  assert.equal(two.cache,null);assert.equal(two.cash,base.cash+40)
  const death=settle(hunter(),plan,{...escape,seals:7,escaped:false},random)

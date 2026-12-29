@@ -53,6 +53,8 @@ function validWorld(w){
  return w?.aborted===true||validMotion(w)&&actions(w.events,false)&&
   (!w.journey||numbers(w.journey,5)&&Number.isInteger(w.journey[0])&&w.journey[0]>=0&&w.journey[0]<=4&&
    Number.isInteger(w.journey[1])&&w.journey[1]>=0&&w.journey[2]>=0&&bit(w.journey[3])&&bit(w.journey[4]))&&
+  (w.trial==null||numbers(w.trial,4)&&Number.isInteger(w.trial[0])&&w.trial[0]>=1&&w.trial[0]<=5&&
+   w.trial[1]>=0&&w.trial[1]<=36&&w.trial[2]>=0&&w.trial[2]<=1.6&&[0,1,2].includes(w.trial[3]))&&
   (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&
   (!w.holes||rows(w.holes,Number.isInteger))&&
   (!w.traps||rows(w.traps,trap)&&w.traps.length<=6)&&rows(w.rows,r=>numbers(r,7))&&

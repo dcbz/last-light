@@ -544,6 +544,9 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
    horde.hear(new V(0,1.65,-8),6)
    advanceHorde(.55)
    assert(!prone.rest&&!pew.rest&&wall.rest)
+   horde.rally()
+   // A regular alarm only recruits ambient drifters.
+   assert(!wall.surge)
    wall.surge=4
    advanceHorde(.4)
    assert(!wall.rest&&wall.pace>0)
@@ -582,6 +585,45 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
    }
    assert(braced&&reacted&&!rear.trip&&rear.live&&rear.hp===2,'A trip must propagate locally, then recover')
   }
+  // The Witchlight is optional. Exercise each actual shot lane, the
+  // shared charge, wrong-side fire, one-time reward and a fresh timeout.
+  start()
+  const {trial}=m,lamp=trial.target,at=lamp.g.position
+  assert(lamp.g.visible&&m.state.witchlight.equals(at))
+  assert(!m.targets.includes(lamp),'missed shots must not auto-assist into an optional trial')
+  const enter=p=>hero.set(p.x,1.65+L.floorY(p.x,p.z),p.z)
+  enter(at);hero.x-=1.8
+  assert.match(trial.hint(),/gold seal/,ground+" sightline "+[...hero.toArray(),game.open(hero.x,hero.z,.35),...at.toArray()])
+  m.shatter(lamp)
+  const reserve=game.params().reserve
+  reserve[0]=0
+  const lanes=new Set()
+  for(let step=1;step<=3;step++){
+   const rune=m.state.witchlight
+   assert.equal(trial.snapshot()[0],step)
+   assert(horde.crowd.some(e=>e.live&&e.surge),'no Witchlight rush')
+   horde.reset()
+   assert(game.open(rune.x,rune.z,1.25),ground+' blocked rune '+rune.toArray())
+   lanes.add(rune);enter(rune)
+   tick(10);m.shatter(lamp)
+   assert.equal(trial.snapshot()[0],step)
+   tick(24)
+   assert.match(m.goal()[0],/Shoot the lantern/)
+   game.aim(...at.toArray())
+   assert.equal(game.aimHit().target===lamp,true,ground+' blocked lamp '+rune.toArray())
+   const seat={x:hero.x,y:hero.y,z:hero.z,hp:100}
+   enter(at);m.shatter(lamp)
+   assert.equal(trial.snapshot()[0],step)
+   m.shatter(lamp,seat)
+  }
+  assert.equal(lanes.size,3)
+  assert(!lamp.g.visible&&reserve[0]>0&&game.stats().seals===1&&m.state.journey.locked)
+  reserve[0]=0;m.shatter(lamp);tick()
+  assert.equal(reserve[0],0)
+  assert.equal(game.stats().seals,1)
+  start();enter(at);m.shatter(lamp);tick(721)
+  assert(!lamp.g.visible&&!game.stats().seals&&trial.snapshot()[0]===5)
+  start();assert(lamp.g.visible&&!trial.snapshot())
   horde.reset();horde.ambient=true;simulationSeed=saved
   game.destroy()
  }
@@ -3484,6 +3526,34 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   for(let i=0;i<3;i++)cycle(4)
   for(const list of received)assert.equal(list.filter(k=>k==='tool').length,1)
   console.log('Guest shot, shared vampire knockdown, guest stake and two-way gadgets passed')
+  // Seat two can start, charge and finish the optional encounter. Host
+  // and guest receive their own supply refill only once per hunt.
+  const witch=ga.mission.trial,ghostTrial=gb.mission.trial,beacon=witch.target.g.position
+  const initialSeals=ga.stats().seals
+  ga.horde.reset()
+  s2.x=beacon.x-2;s2.z=beacon.z
+  shootAt(beacon)
+  for(const hunt of [ga,gb])hunt.params().reserve[0]=0
+  for(let phase=1;phase<=3;phase++){
+   assert.equal(witch.snapshot()[0],phase)
+   ga.horde.reset()
+   const rune=ga.mission.state.witchlight
+   s2.x=rune.x;s2.z=rune.z
+   for(let i=0;i<22;i++)cycle(4)
+   assert.equal(ghostTrial.snapshot()[0],phase)
+   assert.equal(ghostTrial.snapshot()[2],1.6)
+   shootAt(beacon)
+  }
+  cycle(6)
+  assert.equal(ghostTrial.snapshot()[0],4)
+  for(const hunt of [ga,gb]){
+   assert.equal(hunt.stats().seals,initialSeals+1)
+   assert(hunt.params().reserve[0]>0)
+   hunt.params().reserve[0]=0
+  }
+  cycle(12)
+  assert.equal(gb.params().reserve[0],0)
+  console.log('Guest Witchlight shots, timed runes and one shared reward passed')
   const wire=HB.debug.bound.world
   const ms=[0,0,1,...contract.required.map(()=>1)]
   wire.replica({...snapshot,ms,boss:[100,200]})
@@ -3537,7 +3607,9 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    let warned=false,peak=0,near=0
    const advance=seconds=>{
     for(let i=0;i<seconds*20;i++){
+     const previous=waves.waves
      waves.tick(.05,mission.state,100,false,false)
+     if(waves.waves>previous)assert(!horde.crowd.some(e=>e.live&&e.roaming))
      warned||=waves.warning
      for(const e of horde.crowd)if(e.live&&e.surge&&!e.age){
       assert(hero.distanceTo(e.g.position)>8)

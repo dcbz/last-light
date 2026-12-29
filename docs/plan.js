@@ -80,6 +80,10 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
    const label=id==='relic'&&mission.carrying?'Altar':id==='tithe'&&mission.offering?'Thrall':rites[id].map
    markers.push([x,z,label,true])
   }
+  if(mission.witchlight){
+   const {x,z}=mission.witchlight
+   markers.push([x,z,'Witchlight',true])
+  }
   if(mission.journey?.locked){
    for(const {p,map} of mission.journey.markers)markers.push([p.x,p.z,map,true])
   }else if(mission.count===mission.required?.length&&!mission.escape&&!mission.guards){
@@ -100,7 +104,8 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
    return c.root.visible&&!c.cool&&dx>0&&dx<21+name.length*9&&Math.abs(Z(c.z)-v)<19
   })
   const left=u>396||name==='Cache'||blocked(1)&&!blocked(-1)
-  m+='<g transform="translate('+u+' '+v+')"><path fill="#ffd78a" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="'+(left?-10:10)+'" text-anchor="'+(left?'end':'start')+'" y="'+(name==='Seals'?-7:4)+'" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="#ffd78a" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
+  const ink=name==='Witchlight'?'#d99cff':'#ffd78a'
+  m+='<g transform="translate('+u+' '+v+')"><path fill="'+ink+'" stroke="#100d0a" stroke-width="2" d="M0 -7L6 0L0 7L-6 0Z"/><text x="'+(left?-10:10)+'" text-anchor="'+(left?'end':'start')+'" y="'+(name==='Seals'?-7:4)+'" font-family="Barlow,sans-serif" font-size="12" letter-spacing="1" fill="'+ink+'" stroke="#171511" stroke-width="3" paint-order="stroke">'+name.toUpperCase()+'</text></g>'
  }
  if(hero){
   for(const {x,z,cool,root} of supplies)if(root.visible&&!cool){
