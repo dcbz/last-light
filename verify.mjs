@@ -510,6 +510,43 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
     (p.x-x)*dx+(p.z-z)*dz>depth,kind+' climb failed '+[over,hand,...p.toArray()])
   }
   if(ground==='vesper'){
+   // Place the exact same rig on a real nave wall, a pew and open paving.
+   hero.set(16,1.65,3)
+   horde.reset()
+   const idle=(x,z,drag)=>{
+    const e=horde.spawn(x,z)
+    e.track=0;e.age=2;e.drag=drag
+    return e
+   }
+   const wall=idle(8.85,-8,.4),pew=idle(2.18,-6.48,.3)
+   const seated=idle(0,6.2,.23),prone=idle(0,-9.75,.84)
+   function advanceHorde(seconds){
+    for(let i=0;i<seconds/dt;i++)horde.tick(dt,{building:'choir'})
+   }
+   advanceHorde(3)
+   for(const [i,e] of [wall,pew,seated,prone].entries()){
+    assert(e.rest?.kind===i+1&&e.rest.weight===1,'idle pose '+i+' '+JSON.stringify([e.rest?.kind,e.rest?.weight,e.rest?.support?.kind,e.g.position]))
+    assert(game.open(e.g.position.x,e.g.position.z,.245))
+   }
+   assert(Math.abs(wall.head.x-9.68)<.21&&wall.rest.support.kind==='wall')
+   const hand=pew.limbs[pew.side===1?1:0].hand
+   assert(Math.abs(hand.y-1)<.09&&Math.abs(hand.z+7.12)<.11&&pew.rest.support.kind==='pew')
+   assert(seated.head.y<1&&prone.head.y<.4&&seated.limbs.some(l=>l.knee.y>.35))
+   const {Ray}=await import('./docs/three.js')
+   const ray=new Ray(prone.head.clone().add(new V(0,1,0)),new V(0,-1,0))
+   assert.equal(horde.trace(ray,2)?.zone,'head')
+   ray.origin.copy(prone.chest);ray.origin.y++
+   assert.equal(horde.trace(ray,2)?.zone,'body')
+   partner={x:0,y:1.65,z:4,hp:100}
+   advanceHorde(.6)
+   assert(!seated.rest&&seated.head.y>1&&wall.rest&&prone.rest)
+   partner=null
+   horde.hear(new V(0,1.65,-8),6)
+   advanceHorde(.55)
+   assert(!prone.rest&&!pew.rest&&wall.rest)
+   wall.surge=4
+   advanceHorde(.4)
+   assert(!wall.rest&&wall.pace>0)
    // A shove interrupts the crossing without dropping the runner inside the pew.
    const {shove}=await import('./docs/shove.js')
    hero.set(2.18,1.65,8.9)
@@ -3384,12 +3421,20 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   const climber=ga.horde.spawn(2.18,6.4),fallen=ga.horde.spawn(0,7),chaser=ga.horde.spawn(0,6.34)
   for(const e of [climber,fallen,chaser]){e.age=2;e.surge=5}
   fallen.down=fallen.stun=1;chaser.vz=4;chaser.pace=1
+  const resting=ga.horde.spawn(2.18,-6.585)
+  resting.age=2;resting.angle=Math.PI;resting.track=0
   for(let i=0;i<5;i++)cycle(4)
   const replica=gb.horde.crowd[climber.id],stumbling=gb.horde.crowd[chaser.id]
   assert(lastSnap.climbs?.length&&replica.climb&&replica.g.position.y>.55&&replica.head.y>1.45)
   assert(lastSnap.trips?.length&&stumbling.spill&&stumbling.trip>0&&stumbling.brace===chaser.brace)
   for(let i=0;i<10;i++)cycle(4)
   assert(!replica.climb&&replica.g.position.z>8&&!stumbling.trip)
+  const leaning=gb.horde.crowd[resting.id]
+  assert(lastSnap.rests?.length&&leaning.rest?.kind===2&&leaning.rest.weight===1)
+  assert(leaning.limbs[leaning.side===1?1:0].hand.distanceTo(resting.limbs[resting.side===1?1:0].hand)<.05)
+  ga.horde.hear(new V(2,1.65,-5),4)
+  for(let i=0;i<5;i++)cycle(4)
+  assert(!leaning.rest&&!resting.rest)
   ga.horde.reset();gb.horde.reset()
   const received=[[],[]]
   for(const [i,actor] of [HA.debug.figure,HB.debug.ally].entries()){

@@ -235,6 +235,7 @@ export function huntDriver(){
      link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,journey:snap.journey,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       travel:host.rx?.id!=null?[q2(s.x-host.startX),q2(s.z-host.startZ)]:undefined,
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
+      rests:snap.rests?.map(r=>r.map(q2)),
       climbs:snap.climbs?.map(r=>r.map(q2)),trips:snap.trips?.map(r=>r.map(q2)),
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5],r[6]??0]),scouts:snap.scouts,alarm:snap.alarm,
       casts:snap.casts,den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],

@@ -1,3 +1,4 @@
+import {restingPlaces} from './thrall-rest.js'
 import {crossings,climbStep} from './thrall-climb.js'
 import {fallRig,bodyPile} from './thrall-fall.js'
 import * as T from './three.js'
@@ -22,6 +23,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   limbs:[0,1].map(()=>({shoulder:new V(),elbow:new V(),hand:new V(),knee:new V(),foot:new V()})),
   size:.95+.11*((id*7%13)/12)
  }))
+ const rest=restingPlaces(groundCover,crowd,open,moveBy)
  const routes=crossings(groundCover,idx,open,walkable,crowd)
  const field=new Int16Array(walkable.length)
  // Two heads, two distance fields: a thrall hunting the second seat has to
@@ -53,7 +55,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    dir=push
   }
   collapse(e,dir,point,how,force,groundCover)
-  e.climb=null
+  e.climb=e.rest=null
   e.hp=0;e.live=false;e.fall=.001;alive--;onKill(e)
   if(e.roaming){e.roaming=false;drifters--}
   burst(point,how==='sun'?3:how==='holy'?2:1,7,1.38)
@@ -72,6 +74,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   e.hp=1;e.hurt=.24;e.swing=0;e.wait=max(e.wait,.32)
   e.stun=max(e.stun,.105)
+  if(e.rest&&!e.track)remember(e,e.tg||hero,3.1)
   blood.hit(point,dir||push.subVectors(e.chest,hero).normalize(),.8)
   sound('thrallHit',e)
   return false
@@ -117,7 +120,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    drive:.66+.69*sample(),reach:sample()-.5,tilt:(sample()-.5)*.22,
    rhythm:1.4+sample()*1.85,offset:sample()*6.28,veer:.12+sample()*.42,
    hitch:sample()*.31,drag:sample(),flail:sample(),space:.9+.31*sample(),
-   climb:null,nextClimb:.74,trip:0,nextTrip:1,spill:false,vx:0,vz:0,burst:0,bank:0})
+   rest:null,nextRest:.82+.4*sample(),climb:null,nextClimb:.74,trip:0,nextTrip:1,spill:false,vx:0,vz:0,burst:0,bank:0})
   remember(e,hero,3.1)
   e.head.set(x,p.y+1.53,z);e.chest.set(x,p.y+1.18,z)
   alive++;serial++
@@ -165,20 +168,31 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  function wander(count){
   flood(idx(hero.x,hero.z),walkable,field)
   cell=idx(hero.x,hero.z)
-  const here=sector(hero.x,hero.z),rooms=graves.length
+  const here=sector(hero.x,hero.z),rooms=graves.length,partner=ally?.()
   for(let i=0;i<count;i++){
-   let done=false
-   for(let k=1;k<rooms&&!done;k++){
-    const room=(here+k+serial*2%(rooms-1))%rooms,sites=graves[room],at=sites[(serial*3+k)%sites.length]
-    const j=idx(at.x,at.z)
-    if(!walkable[j]||field[j]===9999||distance(at,hero)<11)continue
-    const e=spawn(cx(j),cz(j))
-    if(!e)break
-    done=true;drifters++
-    e.roaming=true;e.fade=6
-    remember(e,sites[(serial+k+4)%sites.length],9+sin(serial*11.3)*2)
+   // Let one member of each pair be glimpsed at a distance. Keep a
+   // hidden alternative when masonry blocks every long sightline.
+   let site,seen=false
+   for(let k=1;k<=rooms&&!seen;k++){
+    const room=(here+k+serial*2%(rooms-1))%rooms,sites=graves[room]
+    for(let n=0;n<sites.length;n++){
+     const at=sites[(serial*3+k+n)%sites.length],j=idx(at.x,at.z)
+     const x=cx(j),z=cz(j),range=hypot(x-hero.x,z-hero.z)
+     if(!walkable[j]||field[j]===9999||range<11.5||range>23||
+      partner&&hypot(x-partner.x,z-partner.z)<11.5||
+      crowd.some(f=>f.live&&hypot(x-f.g.position.x,z-f.g.position.z)<1.65))continue
+     seen=i%2===1||visible(origin.set(x,floorY(x,z)+1.15,z),hero)
+     if(!site||seen)site={x,z,trail:sites[(serial+k+5)%sites.length]}
+     if(seen)break
+    }
    }
-   if(!done)serial++
+   if(!site){serial++;continue}
+   const e=spawn(site.x,site.z)
+   if(!e)return
+   drifters++
+   e.roaming=true;e.fade=6
+   if(i%2&&e.spawnId%3===2)remember(e,site.trail,2.4)
+   else e.track=0
   }
  }
  function roar(e){
@@ -385,6 +399,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    if(e.down||e.stagger||e.stun)e.trip=0
    else return recover(e,dt)
   }
+  if(e.down||e.stagger)e.rest=null
   if(e.down>0){
    // Flattened by a solid shove. The stagger engine slides them while
    // they are on their back; the last half-second is the struggle up.
@@ -398,13 +413,19 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    return
   }
   e.rise=1
-  if(e.stun>0){e.stun=max(0,e.stun-dt);e.pace=0;return}
+  if(e.stun>0){if(e.rest)rest(e,dt,false);e.stun=max(0,e.stun-dt);e.pace=0;return}
   // Drifters stay while they haunt the hunter's thoughts; once the hunt
   // is loud they are ordinary runners.
-  if(e.roaming&&!tide&&(d>24||!visible(e.chest,tg)&&(e.fade-=dt)<=0))return despawn(e)
+  if(e.roaming&&!tide){
+   if(d>24)return despawn(e)
+   if(visible(e.chest,tg))e.fade=6
+   else if((e.fade-=dt)<=0)return despawn(e)
+  }
   if(lure&&!e.swing&&d>1.7&&distance(lure,p)<12&&sector(lure.x,lure.z)===sector(p.x,p.z)&&
     visible(e.chest,origin.copy(lure).setY(lure.y+.45))){
-   e.trail.copy(lure);e.track=.45;sniff(e,dt);return
+   e.trail.copy(lure);e.track=.45
+   if(!e.rest||!rest(e,dt,false))sniff(e,dt)
+   return
   }
   // A fresh wave follows the flow field through doorways until it
   // reaches the hunters. Losing sight works normally after the rush.
@@ -423,8 +444,12 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
     if(e.roaming){e.roaming=false;if(drifters)drifters--;roar(e)}
     remember(e,tg,2.6)
    }
-   else if(!e.swing){sniff(e,dt);return}
+   else if(!e.swing){
+    if(!rest(e,dt,d>7&&!e.track&&!e.stagger))sniff(e,dt)
+    return
+   }
   }
+  if(e.rest&&rest(e,dt,false))return
   if(d<7){
    near=true
    if(callDelay<=0){sound('thrall',e);callDelay=tide?.62:1.29}
@@ -470,13 +495,14 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   if(!e.climb)p.y=floorY(p.x,p.z)
   const moved=hypot(p.x-x,p.z-z)
   if(e.trip)e.trip=max(0,e.trip-dt)
-  if(e.climb)e.angle=e.climb.angle
+  if(e.rest)e.angle=e.rest.angle
+  else if(e.climb)e.angle=e.climb.angle
   else if(e.trip)e.angle=e.tripAngle
   else if(!e.down&&moved>.002){
    const turn=atan2(p.x-x,p.z-z)-e.angle
    e.angle+=atan2(sin(turn),cos(turn))*min(1,dt*15)
   }
-  if(e.climb||e.trip){
+  if(e.climb||e.trip||e.rest?.weight){
    e.age=max(e.age,.75)
    e.pace*=max(0,1-dt*9)
   }else{
@@ -558,6 +584,14 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
     const d=hit.distanceTo(ray.origin)
     if(d<best){target=e;best=d;zone='body'}
    }
+   // Reclining can put the rib cage outside the standing hip column.
+   if(e.rest?.weight){
+    sphere.center.copy(e.chest);sphere.radius=.205*e.size
+    if(ray.intersectSphere(sphere,hit)){
+     const d=hit.distanceTo(ray.origin)
+     if(d<best){target=e;best=d;zone='body'}
+    }
+   }
    sphere.center.copy(e.head);sphere.radius=.175*e.size
    if(ray.intersectSphere(sphere,hit)){
     const d=hit.distanceTo(ray.origin)
@@ -593,7 +627,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  }
  // A recycled host slot may carry a different costume and pose. Initialize
  // every new arrival even when the replica never spawned that slot locally.
- function mirror(rows,climbs,trips){
+ function mirror(rows,climbs,trips,rests){
   const live=new Set(rows.map(r=>r[0]))
   for(const e of crowd)if(e.live&&!live.has(e.id)){
    // A nearby enemy removed by the host should fall on both screens.
@@ -613,8 +647,12 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    if(e.hp>hp)e.hurt=.24
    e.hp=hp;e.surge=rush||0
    e.swing=max(0,action/100);e.down=max(0,-action/100)
-   e.climb=null;e.trip=0
+   e.climb=e.rest=null;e.trip=0
    e.g.position.set(x,floorY(x,z),z)
+  }
+  if(rests)for(const [id,kind,weight,angle,height] of rests){
+   const e=crowd[id]
+   if(e?.live)e.rest={kind,weight,angle,height}
   }
   if(trips)for(const [id,time,spill,angle] of trips){
    const e=crowd[id]

@@ -1793,14 +1793,16 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   toast:(m,t)=>say(m,t),
   hp:()=>hp,setHp:v=>{hp=v},
   snapshot(){
-   const rows=[],climbs=[],trips=[]
+   const rows=[],climbs=[],trips=[],rests=[]
    for(const e of horde.crowd)if(e.live){
     rows.push([e.id,e.g.position.x,e.g.position.z,e.spawnId,e.hp,Math.ceil(e.surge),Math.round((e.down?-e.down:e.swing)*100)])
     const a=e.climb
+    if(e.rest)rests.push([e.id,e.rest.kind,e.rest.weight,e.angle,e.rest.height])
     if(e.trip)trips.push([e.id,e.trip*e.brace,+e.spill,e.angle])
     if(a)climbs.push([e.id,a.t,e.g.position.y-a.base,a.lip,a.height,a.angle])
    }
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
+    rests:rests.length?rests:undefined,
     climbs:climbs.length?climbs:undefined,trips:trips.length?trips:undefined,
     journey:mission.journeySnapshot?.(),
     guards:mission.mother?undefined:monsters.slice(0,8).map(hunters.sample),
@@ -1820,7 +1822,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
       Number(!!mission.state.awakened),...mission.flags()]}
   },
   replica:s=>{
-   horde.mirror(s.rows,s.climbs,s.trips)
+   horde.mirror(s.rows,s.climbs,s.trips,s.rests)
    mission.mirrorJourney?.(s.journey)
    for(const i of s.holes||[])if(shutters[i]?.part.visible)breach(shutters[i])
    if(s.guards&&!mission.mother)for(const [i,row] of s.guards.entries()){

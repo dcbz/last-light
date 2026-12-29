@@ -57,6 +57,7 @@ function validWorld(w){
   (!w.holes||rows(w.holes,Number.isInteger))&&
   (!w.traps||rows(w.traps,trap)&&w.traps.length<=6)&&rows(w.rows,r=>numbers(r,7))&&
   (w.climbs==null||rows(w.climbs,r=>numbers(r,6)&&Number.isInteger(r[0])&&unit(r[1])&&r[2]>=0&&r[2]<=r[4]&&Math.abs(r[3])<3&&r[4]<=1.75&&Math.abs(r[5])<=3.15))&&
+  (w.rests==null||rows(w.rests,r=>numbers(r,5)&&Number.isInteger(r[0])&&[1,2,3,4].includes(r[1])&&unit(r[2])&&r[4]>=0&&r[4]<=1.65))&&
   (w.trips==null||rows(w.trips,r=>numbers(r,4)&&Number.isInteger(r[0])&&Math.abs(r[1])<=.88&&bit(r[2])))&&
   rows(w.scouts,r=>r===null||numbers(r,4))&&rows(w.drops,r=>numbers(r,3))&&
   rows(w.casts,r=>Array.isArray(r)&&r.length===10&&['sweep','funnel','rupture'].includes(r[1]))&&

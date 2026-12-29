@@ -1,3 +1,4 @@
+import {BACK,BRACE,SIT,SPRAWL} from './thrall-rest.js'
 import {thrallBatches} from './thrall-batches.js'
 import * as T from './three.js'
 import {staggerPose,staggerFoot,staggerArms} from './stagger.js'
@@ -331,6 +332,9 @@ export function thrallModel(scene,capacity,limit=24){
   const snatch=max(0,cos(e.age*e.rhythm+e.offset))**4*pace*(1-attack)
   const twist=snatch*e.side*(.16+.26*e.flail)
   const a=e.climb,u=a?.t||0
+  const rest=e.rest,kind=rest?.kind
+  const settle=ease(rest?.weight||0,0,1)
+  const grounded=kind===SIT||kind===SPRAWL
   const trip=e.trip?1-e.trip/(e.spill?.88:.43):0
   const catchStep=ease(trip,0,.32)*(1-ease(trip,.49,1))
   const fall=e.spill?catchStep:0
@@ -346,8 +350,9 @@ export function thrallModel(scene,capacity,limit=24){
   const heave=idle*sin(breath),lurch=idle*sin(.62*breath+variant)
   const twitch=idle*max(0,cos(breath*.81))**7*e.side
   const crouch=(stagger?.bend||0)+.062*load+.04*strike+.17*rise+.046*e.stun
-  const height=.858-.15*catchStep-.25*fall-.32*tuck-.14*land-.04*snatch+.008*heave-.015*idle-pace*(.052+.039*cos(2*phase))-crouch
-  const shift=(.035*lurch+.017*sway)*(1-vault),lunging=.145*strike-.047*load
+  let height=.858-.15*catchStep-.25*fall-.32*tuck-.14*land-.04*snatch+.008*heave-.015*idle-pace*(.052+.039*cos(2*phase))-crouch
+  if(settle)height=mix(height,grounded?.17:kind===BACK?.76:.81,settle)
+  const shift=(.035*lurch+.017*sway)*(1-vault)*(1-settle),lunging=.145*strike-.047*load
   root.position.set(p.x+shift*cos(e.angle)+lunging*sin(e.angle),p.y+e.size*(height-.95*rise),
    p.z-shift*sin(e.angle)+lunging*cos(e.angle))
   root.rotation.set(0,e.angle,.033*sway-.22*bank,'YXZ')
@@ -362,10 +367,24 @@ export function thrallModel(scene,capacity,limit=24){
    body.rotation.z+=e.brace*(.3*catchStep-.21*fall)
    body.rotation.y+=e.brace*.27*sin(2*PI*trip)
   }
-  if(a||fall)inverseBody.copy(body.quaternion).invert()
+  // Sink through the knees, then recline. The elbow and head keep
+  // moving independently while the planted hand or shoulder stays put.
+  if(settle){
+   const pitch=kind===BACK?-.36:kind===BRACE?clamp(1.5-rest.height*.77,.24,.76):
+    kind===SIT?-.48:mix(-.46,-1.57,ease(settle,.38,1))
+   body.rotation.x=mix(body.rotation.x,pitch+.018*heave,settle)
+   body.rotation.y=mix(body.rotation.y,e.side*(kind===SPRAWL?.55:.13)+.028*lurch,settle)
+   body.rotation.z=mix(body.rotation.z,e.side*(kind===BACK?.12:.06),settle)
+  }
+  if(a||fall||settle)inverseBody.copy(body.quaternion).invert()
   head.position.set(0,.692,.086)
   head.rotation.set(.14*twitch+.035*heave-body.rotation.x*.83+.055*pace*sin(phase+.23),
    -.81*body.rotation.y-.33*bank+.23*lurch+.21*twitch,.11*twitch+.073*sin(e.age*3+variant)-.58*body.rotation.z)
+  if(settle){
+   head.rotation.x=mix(head.rotation.x,(kind===BRACE?-.17:kind===SPRAWL?.23:.78)+.075*lurch,settle)
+   head.rotation.y=mix(head.rotation.y,.31*e.side+.13*heave+.18*twitch,settle)
+   head.rotation.z=mix(head.rotation.z,.28*e.side+.04*heave,settle)
+  }
   if(stagger){
    const {x,z,lead,recoil,twist,catch:brace}=stagger
    body.rotation.x+=recoil*(.77*z-.4)+.44*brace
@@ -408,7 +427,13 @@ export function thrallModel(scene,capacity,limit=24){
     footTarget.x+=s*.1*catchStep
     footTarget.y+=fall*(brace?.035:.13)
    }
-   solveLimb(hip,knee,footTarget,kneePole.set(s*(.08+.71*tuck+.38*fall),0,1),.407,.375)
+   if(settle){
+    const step=grounded?(lead?.76:kind===SIT?.27:.49):kind===BACK?(lead?.37:.22):lead?.13:-.12
+    footTarget.z=mix(footTarget.z,step,settle)
+    footTarget.x+=s*(grounded?(lead?.07:.2):.04)*settle
+    if(grounded)footTarget.y+=settle*(lead?.007:.02)
+   }
+   solveLimb(hip,knee,footTarget,kneePole.set(s*(.08+.71*tuck+.38*fall+(grounded?.4*settle:0)),grounded?settle:0,1),.407,.375)
    const grab=strike*(lead?1:variant===4?.94:.52)
    const reach=.12*sin(e.id*4+s*1.2)+.079*cos(e.age*4+s)
    const pump=cos(2*PI*(cycle-.16)+s*(e.flail-.5)*.9)*pace*(lead?1:1-.59*e.drag)
@@ -442,6 +467,21 @@ export function thrallModel(scene,capacity,limit=24){
      arm.quaternion.slerp(thighPose,1-grip);wrist.quaternion.slerp(kneePose,1-grip)
     }
    }
+   if(settle){
+    // Targets are relative to the hips. Transform them into the tilted
+    // torso's frame before solving the two arm segments.
+    const target=footTarget
+    if(kind===BRACE&&lead)target.set(s*.215,(rest.height+.035)/e.size-height,.59)
+    else if(kind===SPRAWL)target.set(s*(lead?.68:.26),lead?-.09:.17,lead?-.31:-.19)
+    else if(kind===SIT)target.set(s*(lead?.17:.41),lead?.055:-.115,lead?.34:-.29)
+    else if(kind===BACK&&lead)target.set(s*.035,.19,.19)
+    else target.set(s*.26,-.13+.017*heave,kind===BRACE?.33:.1)
+    thighPose.copy(arm.quaternion);kneePose.copy(wrist.quaternion)
+    target.applyQuaternion(inverseBody)
+    kneePole.set(s,kind===SPRAWL?-.12:-.55,-.67).applyQuaternion(inverseBody)
+    solveLimb(arm,wrist,target,kneePole,.284,.381)
+    arm.quaternion.slerp(thighPose,1-settle);wrist.quaternion.slerp(kneePose,1-settle)
+   }
    if(stagger){
     staggerArms(stagger,s,arm,wrist)
     thighPose.copy(hip.quaternion);kneePose.copy(knee.quaternion)
@@ -460,7 +500,7 @@ export function thrallModel(scene,capacity,limit=24){
    }
    // Keep the sole level during contact, then point it on toe-off.
    boot.quaternion.copy(hip.quaternion).multiply(knee.quaternion).invert()
-   boot.rotateX(1.13*toe*toe*pace*(1.26-flight))
+   boot.rotateX(1.13*toe*toe*pace*(1.26-flight)-(grounded&&lead?1.03*settle:0))
   }
   root.updateMatrixWorld(true)
  }
