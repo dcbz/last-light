@@ -12,6 +12,7 @@ import {buildAnnexes} from './annex.js'
 import {cemetery} from './cemetery.js'
 import {vault} from './vault.js'
 import {currentMap} from './layout.js'
+import {ground} from './ground.js'
 import {wings,braziers} from './wings.js'
 import * as T from './three.js'
 import {handheld} from './touch.js'
@@ -195,6 +196,11 @@ export function setPanel(panel,visible){
  }
 }
 export function cathedral(scene){
+ const world=buildWorld(scene)
+ ground(scene,world.colliders,{tex,hardware})
+ return world
+}
+function buildWorld(scene){
  if(currentMap()==='graveyard')return cemetery(scene)
  if(currentMap()==='choir')return choir(scene)
  if(currentMap()!=='vesper')return vault(scene)
