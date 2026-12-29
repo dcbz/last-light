@@ -20,6 +20,21 @@ export function readMirror(s){
   flags:s.ms?s.ms.slice(3):null}
 }
 const q2=v=>Math.round(v*100)/100
+// Both axes share the speed limit, including diagonal corrections.
+const approach=(distance,dt,gain,speed)=>Math.min(1-Math.exp(-dt*gain),speed*dt/Math.max(.00001,distance))
+function predictPartner(g,snap){
+ const [x,,z]=snap.h
+ const delta=snap.t-g.sampleTime
+ g.sampleTime=snap.t
+ g.vx=g.vz=0
+ // Derive velocity on the sender's clock. Receiving several packets on
+ // one frame must not turn a walking pace into a sprint.
+ if(delta>0&&delta<.26){
+  const vx=(x-g.x)/delta,vz=(z-g.z)/delta
+  if(Math.hypot(vx,vz)<13){g.vx=vx;g.vz=vz}
+ }
+ g.x=x;g.z=z
+}
 export function huntDriver(){
  let link=null,contract=null,deployHook=null,figure=null,ally=null
  let host=null,guest=null,bound=null,abortHook=null
@@ -48,11 +63,19 @@ export function huntDriver(){
    if(!host||seat!==2||host.s2.down||host.s2.lost)return
    // Multiple messages can arrive between frames. Keep unconsumed edges.
    if(i.fire&&Array.isArray(i.shots)){
-    for(const [j,rays] of i.shots.entries())if(Array.isArray(rays)&&host.shots.length<4)host.shots.push([rays,i.weapons?.[j]])
+    for(const [j,rays] of i.shots.entries())if(Array.isArray(rays)&&host.shots.length<24)host.shots.push([rays,i.weapons?.[j]])
    }
    if(Array.isArray(i.events))for(const event of i.events)if(host.events.length<24)host.events.push(event)
-   host.age=0
-   host.rx={...i,push:i.push||host.rx?.push,fire:i.fire&&!i.shots?.length||host.rx?.fire,use:i.use||host.rx?.use,stake:i.stake||host.rx?.stake}
+   // Reliable actions can arrive after a newer motion sample. Consume
+   // their edges once, without rewinding position, heading or the ack.
+   const last=host.rx
+   const stale=i.id!=null&&last?.id!=null&&i.id<=last.id
+   if(!stale){
+    host.age=0
+    host.startX=host.s2.x;host.startZ=host.s2.z
+   }
+   host.rx={...(stale?last:i),push:i.push||last?.push,fire:i.fire&&!i.shots?.length||last?.fire,
+    use:i.use||last?.use,stake:i.stake||last?.stake}
   },
   // the session start handshake (both tabs see it)
   announce(c,sealed,launchId){return this.active()&&link.host()&&link.session().deploy({contract:c,sealed,launchId})},
@@ -130,7 +153,7 @@ export function huntDriver(){
     // Let the rescued hunter clear the pack before another swipe lands.
     s.grace=Math.max(0,(s.grace||0)-dt)
     host.age=(host.age||0)+dt
-    const mv=s.down||host.age>.4?[0,0]:(host.rx?.mv||[0,0])
+    const mv=s.down||host.age>.32?[0,0]:(host.rx?.mv||[0,0])
     if(host.rx?.aim!=null){
      s.yaw=host.rx.aim
      const turn=s.yaw-(host.heading??s.yaw)
@@ -141,7 +164,8 @@ export function huntDriver(){
      // Camera-local input, with -Z forward as in movement.js. Share the
      // hero collision path, including pillars, map limits and route changes.
      const pace=host.rx?.pace
-     const step=(Number.isFinite(pace)?Math.min(12.3,Math.max(0,pace)):SPEED)*dt/Math.max(Number.isFinite(pace)?.001:1,Math.hypot(...mv))
+     const coast=Math.min(1,(.32-host.age)/.16)
+     const step=coast*(Number.isFinite(pace)?Math.min(12.3,Math.max(0,pace)):SPEED)*dt/Math.max(Number.isFinite(pace)?.001:1,Math.hypot(...mv))
      w.moveBy(s,(-mv[0]*az-mv[1]*ax)*step,(-mv[1]*az+mv[0]*ax)*step,.34)
     }
     if(s.down){
@@ -161,9 +185,11 @@ export function huntDriver(){
      host.cred.thralls+=w.guestPush(s,dt,!s.down&&host.rx?.push)
      if(host.rx)host.rx.push=false
     }
-    host.cd-=dt
+    // Carry a bounded amount of unused fire time across packet stalls.
+    // Limit catch-up work to two shots per frame and 20/s sustained.
+    host.cd=Math.max(-.6,host.cd-dt)
     let missed=false
-    if(host.shots.length&&host.cd<=0){
+    for(let n=0;n<2&&host.shots.length&&host.cd<=0;n++){
      const before=w.stats().thralls
      const {landed,head}=w.guestShot(s,...host.shots.shift(),figure)
      host.cred.thralls+=w.stats().thralls-before
@@ -171,8 +197,8 @@ export function huntDriver(){
      if(head)host.cred.heads++
      // Keep the existing rite/scout aim assist for shots that missed
      // the horde, with its own slower damage cooldown.
-     missed=!landed
-     host.cd=.05
+     missed||=!landed
+     host.cd+=.05
     }
     host.assist=(host.assist||0)-dt
     if((missed||host.rx?.fire)&&host.assist<=0){
@@ -207,6 +233,7 @@ export function huntDriver(){
      host.sent=t
      const snap=w.snapshot()
      link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,journey:snap.journey,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
+      travel:host.rx?.id!=null?[q2(s.x-host.startX),q2(s.z-host.startZ)]:undefined,
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5],r[6]??0]),scouts:snap.scouts,alarm:snap.alarm,
       casts:snap.casts,den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
@@ -216,38 +243,54 @@ export function huntDriver(){
     if(!guest?.snap)return
     const snap=guest.snap,[x,z,,hp=100]=snap.s2
     const [px,,pz]=w.hero()
-    // Reconcile against the input the host actually consumed. Retain
-    // movement since that sample instead of erasing it on every render.
-    // A stalled host cannot consume movement. Ease prediction to a stop
-    // across prolonged gaps but keep sending the real intended pace.
-    guest.gap=guest.fresh?0:(guest.gap||0)+dt
-    b.prediction=hp?Math.max(0,Math.min(1,(.21-guest.gap)/.12)):0
+    // Short gaps are ordinary jitter. Adapt to recently observed gaps,
+    // but bound speculation if the host really stops responding.
     if(guest.fresh){
-     const at=guest.history?.get(snap.ack)
-     const dx=x+(at?b.dx-at[0]:0)-px,dz=z+(at?b.dz-at[1]:0)-pz
-     if(!guest.ready||Math.hypot(dx,dz)>1.65||!hp){
+     const late=Math.max(0,(guest.gap||0)+dt-RATE)
+     guest.grace=Math.min(.12,Math.max(late,(guest.grace||0)*.93))
+     guest.gap=0
+     predictPartner(guest,snap)
+     const at=guest.history.get(snap.ack)
+     // The host can continue using the same input across several ticks.
+     // Remove travel it already simulated before replaying pending motion.
+     const dx=x-px+(at?b.dx-at[0]-(snap.travel?.[0]||0):0)
+     const dz=z-pz+(at?b.dz-at[1]-(snap.travel?.[1]||0):0)
+     if(!guest.ready||!hp||Math.hypot(dx,dz)>8){
       w.setHero(x,z)
-      guest.error=null
-     }else guest.error={x:dx,z:dz}
-     w.replica(snap)
+      guest.error=null;guest.blocked=0
+     }else if(at||snap.ack!=null)guest.error={x:dx,z:dz}
+     if(guest.pending){w.replica(guest.pending);guest.pending=null}
      guest.fresh=false;guest.ready=true
-    }
+    }else guest.gap+=dt
+    b.prediction=hp?Math.max(0,Math.min(1,(.21+guest.grace-guest.gap)/.12)):0
     if(!hp)w.setHero(x,z)
     else if(guest.error&&w.moveBy){
-     const k=1-Math.exp(-dt*13),p={x:px,z:pz},e=guest.error
+     const p={x:px,z:pz},e=guest.error
+     const length=Math.hypot(e.x,e.z),k=approach(length,dt,10,3.6)
      w.moveBy(p,e.x*k,e.z*k,.34)
-     e.x*=1-k;e.z*=1-k
-     w.setHero(p.x,p.z)
+     e.x-=p.x-px;e.z-=p.z-pz
+     // A changed doorway can strand prediction on the wrong side.
+     // Never keep pulling the camera into a wall indefinitely.
+     guest.blocked=length>.45&&Math.hypot(p.x-px,p.z-pz)<length*k*.2?(guest.blocked||0)+dt:0
+     if(guest.blocked>.35){w.setHero(x,z);guest.error=null;guest.blocked=0}
+     else w.setHero(p.x,p.z)
     }
     w.setHp(hp)
     if(!ally)ally=hunterModel(w.scene)
     const [hx,,hz,heading]=snap.h
-    // Critically damp packet steps with a short, frame-rate independent
-    // follow. Warp only on spawn or a genuine discontinuity.
-    const pos=ally.position
-    const warp=guest.heading==null||Math.hypot(pos.x-hx,pos.z-hz)>2.5
-    const k=warp?1:1-Math.exp(-dt*24)
-    pos.x+=(hx-pos.x)*k;pos.z+=(hz-pos.z)*k
+    // Coast between samples, easing to a stop after a short outage.
+    // Only project beyond the known position where the map allows it.
+    const pos=ally.position,target={x:hx,z:hz}
+    const lead=Math.min(.16,guest.gap+.018)
+    const horizon=lead-Math.max(0,lead-.06)**2/.2
+    if(w.moveBy&&(guest.vx||guest.vz)){
+     const steps=Math.ceil(horizon*12.3/.16)
+     for(let i=0;i<steps;i++)w.moveBy(target,guest.vx*horizon/steps,guest.vz*horizon/steps,.34)
+    }
+    const lag=Math.hypot(pos.x-target.x,pos.z-target.z)
+    const warp=guest.heading==null||lag>8
+    const k=warp?1:approach(lag,dt,27,13)
+    pos.x+=(target.x-pos.x)*k;pos.z+=(target.z-pos.z)*k
     pos.y=floorY(pos.x,pos.z)
     const turn=heading-(guest.heading??heading)
     guest.heading=warp?heading:guest.heading+Math.atan2(Math.sin(turn),Math.cos(turn))*k
@@ -275,7 +318,12 @@ export function huntDriver(){
    guest??={last:-9,id:0,history:new Map(),events:[]}
    // Several packets can arrive between two animation frames.
    if(world.events)for(const event of world.events)if(guest.events.length<64)guest.events.push(event)
-   if(!world.effectsOnly){guest.snap=world;guest.fresh=true}
+   if(world.effectsOnly)return
+   // A lightweight position sample can overtake a full world between
+   // renders. Apply both without ticking the same horde snapshot twice.
+   if(!world.motionOnly)guest.pending=world
+   else if(!guest.snap)return
+   guest.snap=world;guest.fresh=true
   },
   get debug(){return{host,guest,figure,ally,bound}}
  }

@@ -45,8 +45,12 @@ function validLaunch(launch){
   Number.isInteger(s?.lord)&&!!lords[s.lord]&&Array.isArray(s.required)&&s.required.length<=4&&
   s.required.every(r=>typeof r==='string'&&Object.hasOwn(rites,r))
 }
+function validMotion(w){
+ return numbers(w?.h,4)&&numbers(w.s2,4)&&stance(w.pose)&&
+  (w.ack==null||Number.isSafeInteger(w.ack))&&(!w.travel||numbers(w.travel,2))
+}
 function validWorld(w){
- return w?.aborted===true||numbers(w?.h,4)&&numbers(w.s2,4)&&stance(w.pose)&&actions(w.events,false)&&
+ return w?.aborted===true||validMotion(w)&&actions(w.events,false)&&
   (!w.journey||numbers(w.journey,5)&&Number.isInteger(w.journey[0])&&w.journey[0]>=0&&w.journey[0]<=4&&
    Number.isInteger(w.journey[1])&&w.journey[1]>=0&&w.journey[2]>=0&&bit(w.journey[3])&&bit(w.journey[4]))&&
   (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&
@@ -89,6 +93,12 @@ export function decodePacket(data,host){
     return m
    }
    break
+  case 'motion':
+   if(!host&&validMotion(m.world)&&Number.isFinite(m.world.t)){
+    const {h,s2,pose,ack,travel,t}=m.world
+    return {...m,type:'snapshot',world:{motionOnly:true,h,s2,pose,ack,travel,t}}
+   }
+   break
   case 'effects':
    if(!host&&Array.isArray(m.events)&&actions(m.events,false))return {...m,type:'snapshot',world:{effectsOnly:true,events:m.events}}
    break
@@ -127,17 +137,73 @@ export function openRoom({join,onCode,onConnect,onClose}){
   conn=c
   if(previous)previous.close()
   else timeout(48000)
+  // The default channel remains reliable for actions, outcomes and room
+  // lifecycle. Superseded transforms and complete world samples may expire.
+  // Negotiate a second SCTP stream on the existing connection. Wait for the
+  // other end to opt in so single-stream peers still work.
+  let fast,ready=false,epoch=0,serial=0,latest=0,lastFull=-4
+  const hello='motion-ready-1'
+  function receive(data,motion=false){
+   if(closed||conn!==c)return
+   if(!motion&&data===hello){ready=true;return}
+   const packet=decodePacket(data,host)
+   if(!packet)return
+   if(motion&&packet.type!==(host?'input':'snapshot'))return
+   if((motion||packet.type==='input'&&packet.epoch!=null)&&packet.epoch!==epoch)return
+   if(packet.type==='snapshot'&&!packet.world.effectsOnly){
+    if(motion&&(!Number.isSafeInteger(packet.serial)||packet.serial<=latest))return
+    if(Number.isSafeInteger(packet.serial))latest=packet.serial
+   }
+   if(packet.type==='start')epoch++
+   if(packet.type===(host?'hello':'admit'))clearTimeout(timer)
+   channel.onmessage?.({data:packet})
+  }
+  function setupMotion(){
+   try{
+    fast=c.peerConnection?.createDataChannel('motion',{negotiated:true,id:4,ordered:false,maxRetransmits:0})
+    if(!fast)return
+    fast.onmessage=e=>receive(e.data,true)
+    fast.onopen=()=>{if(!closed&&conn===c&&c.open)c.send(hello)}
+    fast.onclose=()=>{ready=false}
+   }catch{fast=null}
+  }
+  function motion(m){
+   if(!ready||fast?.readyState!=='open')return false
+   // A newer sample follows in a few frames. Don't build a queue of
+   // obsolete positions behind a congested socket.
+   if(fast.bufferedAmount>4096)return true
+   // When a horde update is still queued, leave space for reliable
+   // gameplay actions and keep just the two hunters moving.
+   if(m.type==='snapshot'){
+    // Still send a full update at least every fourth available slot.
+    if(serial-lastFull<4&&(fast.bufferedAmount||c.dataChannel.bufferedAmount)){
+     const {h,s2,pose,ack,travel,t}=m.world
+     m={...m,type:'motion',world:{h,s2,pose,ack,travel,t}}
+    }else lastFull=serial
+   }
+   try{fast.send(JSON.stringify({...m,epoch}));return true}
+   catch{ready=false;return false}
+  }
   const channel={
    onmessage:null,close:()=>close(),
    postMessage(m){
     if(!c.open||closed)return
-    // Keep at most a few world frames in flight. During congestion,
-    // preserve discrete actions without appending another full horde.
+    if(m.type==='start'){epoch++;lastFull=-4}
+    if(m.type==='input'){
+     m.epoch=epoch
+     const {mv,aim,id,pose,pace,fire,shots,events,push,stake,use}=m.i
+     const sent=motion({...m,i:{mv,aim,id,pose,pace}})
+     if(sent&&!fire&&!shots?.length&&!events?.length&&!push&&!stake&&!use)return
+    }
     if(m.type==='snapshot'){
      delete m.roster
-     if(!m.world.result&&!m.world.aborted&&c.dataChannel.bufferedAmount>8192){
-      if(m.world.events?.length)c.send(JSON.stringify({type:'effects',from:m.from,id:m.id,to:m.to,events:m.world.events}))
-      return
+     m.serial=++serial
+     if(!m.world.result&&!m.world.aborted){
+      const {events,...world}=m.world
+      if(motion({...m,world})||c.dataChannel.bufferedAmount>8192){
+       if(events?.length)c.send(JSON.stringify({type:'effects',from:m.from,id:m.id,to:m.to,events}))
+       return
+      }
      }
     }
     c.send(JSON.stringify(m))
@@ -148,18 +214,12 @@ export function openRoom({join,onCode,onConnect,onClose}){
    clearTimeout(retry)
    connected=true
    timeout(12000)
+   setupMotion()
    onConnect(channel,host)
    // Retire the room code immediately. The RTC data channel stays open.
    peer.disconnect()
   })
-  c.on('data',data=>{
-   if(closed||conn!==c)return
-   const packet=decodePacket(data,host)
-   if(packet){
-    if(packet.type===(host?'hello':'admit'))clearTimeout(timer)
-    channel.onmessage?.({data:packet})
-   }
-  })
+  c.on('data',data=>receive(data))
   const failed=()=>{if(conn===c&&connected)close('Your partner disconnected.')}
   c.on('close',failed)
   c.on('error',failed)

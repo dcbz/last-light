@@ -482,6 +482,48 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(G.debug.ally.position.x,24)
  console.log('Prediction, smooth packet gaps, turn wrapping and ordered action playback passed')
 }
+{
+ // Simulate two streams arriving in different orders. An old trigger pull
+ // must still fire, but its stale movement must not turn the hunter around.
+ const {huntDriver}=await import('./docs/coop-hunt.js')
+ const H=huntDriver(),G=huntDriver(),dt=1/60,shots=[],samples=[],applied=[]
+ const moveBy=(p,x,z)=>{p.x+=x;p.z+=z}
+ const scene=new Scene(),stats=()=>({thralls:0}),hero=()=>[0,1.65,0,0]
+ H.linkTo({active:()=>true,host:()=>true,session:()=>({broadcast:w=>samples.push(w)})})
+ const h=H.hook()
+ h.world={scene,moveBy,hero,stats,guestShot(s,rays){shots.push(rays[0][0]);return {landed:true}},
+  snapshot:()=>({h:hero(),rows:[],yaw:0,t:0})}
+ H.start({})
+ H.input(2,{mv:[1,0],aim:0,pace:6,id:15})
+ for(let id=1;id<=12;id++)H.input(2,{mv:[-1,0],aim:1,id,fire:true,shots:[[[id,0,0]]]})
+ for(let i=0;i<42;i++){
+  const last=shots.length
+  H.frame(dt)
+  assert(shots.length-last<=2)
+ }
+ assert.deepEqual(shots,Array.from({length:12},(_,i)=>i+1))
+ assert(samples.every(s=>s.ack===15&&s.s2[2]===0&&s.travel[0]===s.s2[0]))
+ assert(samples[0].s2[0]>0&&samples.at(-1).s2[0]<2)
+ G.linkTo({active:()=>true,host:()=>false,session:()=>({input(){}})})
+ const g=G.hook(),p={x:0,z:0}
+ g.world={scene:new Scene(),moveBy,stats,hero:()=>[p.x,1.65,p.z,0],move:()=>[1,0],
+  setHero(x,z){p.x=x;p.z=z},setHp(){},replica:s=>applied.push(s.t)}
+ const sample=(t,x,sx)=>({t,h:[x,1.65,0,0],s2:[sx,0,0,100]})
+ G.onSnapshot(sample(0,2,0));G.frame(dt)
+ p.x=g.dx=.5
+ G.onSnapshot({...sample(.05,2.2,.2),ack:1,travel:[.2,0]})
+ G.onSnapshot({...sample(.1,2.4,.3),ack:1,travel:[.3,0],motionOnly:true})
+ for(let i=0;i<9;i++)G.frame(dt)
+ assert.deepEqual(applied,[0,.05])
+ assert.equal(p.x,.5,'held input was predicted twice')
+ assert(G.debug.ally.position.x>2.4&&G.debug.ally.position.x<2.9,'missing or unlimited coasting')
+ const before=G.debug.ally.position.x
+ G.onSnapshot({...sample(.72,5.6,3),ack:1,travel:[0,0]});G.frame(dt)
+ assert(Math.abs(G.debug.ally.position.x-before)<=13*dt+.0001)
+ assert(p.x>.5&&p.x<=.5+3.6*dt+.0001)
+ console.log('Reordered motion, burst delivery, held inputs and bounded recovery passed')
+}
+
 
 // The online transport must survive real serialization, reject packets for
 // the wrong role, and keep the room live across a blocking shader upload.
@@ -504,6 +546,11 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.deepEqual(wire({type:'effects',from:1,events:effects},false).world.events,effects)
  assert(!wire({type:'effects',events:effects}))
  assert.equal(wire({type:'snapshot',from:1,world:{rows:[]}},false),undefined)
+ const motion={type:'motion',from:1,world:{t:1,h:[0,1,0,0],s2:[2,0,0,100],travel:[.1,0],ack:8}}
+ assert(wire(motion,false).world.motionOnly)
+ assert(!wire(motion))
+ motion.world.travel=[null,0]
+ assert(!wire(motion,false))
  const contract={contract:{seed:33,building:'vesper',entry:0,sites:[1,2],level:0},
   sealed:{required:['tower','vault','quarry','forge'],lord:0,journey:true},launchId:91}
  const start={type:'start',from:1,contract,roster:[[1,{ready:true}],[2,{ready:true}]]}
