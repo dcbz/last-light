@@ -45,6 +45,7 @@ export function shove({hero,enemies,horde,hunters,moveBy,sound,show}){
     horde.drop(e,'hit',e.chest,offset,1.75)
     return
    }
+   if(e.climb){e.climb.back=true;e.stun=thrallStun;return}
    if(solid){e.down=1.35;e.stun=1.35;e.land=0;e.rise=0}
    else e.stun=Math.max(e.stun,thrallStun)
   }else{

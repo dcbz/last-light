@@ -332,7 +332,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const hearing=acoustics(cam,hunters)
  // The second seat, in one accessor: the horde hunts it and the halls
  // answer it, so a two-head hunt can never disagree with itself.
- const horde=thralls({scene,mobile:touch,replica:huntlink?.replica,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
+ const horde=thralls({scene,mobile:touch,replica:huntlink?.replica,hero,groundCover,open,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
   sound,burst,blood,say,breaches,water:{pools},traps,trigger:triggerTrap,
   // Co-op two-heads: ally/hurtAlly/pressure stay undefined solo (huntlink
   // absent) and the horde behaves exactly as it always has.
@@ -389,7 +389,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
   if(gone.length||added.length){
    for(let i=0;i<total;i++)walkable[i]=+open(cx(i),cz(i),.32)
-   hunters.rebuild()
+   hunters.rebuild();horde.rebuild()
   }
   shade.set(walkable);cell=-1;revision++
   return gone
@@ -1793,9 +1793,15 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   toast:(m,t)=>say(m,t),
   hp:()=>hp,setHp:v=>{hp=v},
   snapshot(){
-   const rows=[]
-   for(const e of horde.crowd)if(e.live)rows.push([e.id,e.g.position.x,e.g.position.z,e.spawnId,e.hp,Math.ceil(e.surge),Math.round((e.down?-e.down:e.swing)*100)])
+   const rows=[],climbs=[],trips=[]
+   for(const e of horde.crowd)if(e.live){
+    rows.push([e.id,e.g.position.x,e.g.position.z,e.spawnId,e.hp,Math.ceil(e.surge),Math.round((e.down?-e.down:e.swing)*100)])
+    const a=e.climb
+    if(e.trip)trips.push([e.id,e.trip*e.brace,+e.spill,e.angle])
+    if(a)climbs.push([e.id,a.t,e.g.position.y-a.base,a.lip,a.height,a.angle])
+   }
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
+    climbs:climbs.length?climbs:undefined,trips:trips.length?trips:undefined,
     journey:mission.journeySnapshot?.(),
     guards:mission.mother?undefined:monsters.slice(0,8).map(hunters.sample),
     holes:shutters.flatMap((a,i)=>a.part.visible?[]:[i]),
@@ -1814,7 +1820,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
       Number(!!mission.state.awakened),...mission.flags()]}
   },
   replica:s=>{
-   horde.mirror(s.rows)
+   horde.mirror(s.rows,s.climbs,s.trips)
    mission.mirrorJourney?.(s.journey)
    for(const i of s.holes||[])if(shutters[i]?.part.visible)breach(shutters[i])
    if(s.guards&&!mission.mother)for(const [i,row] of s.guards.entries()){

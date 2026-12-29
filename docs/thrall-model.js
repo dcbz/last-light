@@ -1,7 +1,7 @@
 import {thrallBatches} from './thrall-batches.js'
 import * as T from './three.js'
 import {staggerPose,staggerFoot,staggerArms} from './stagger.js'
-import {reach as solveLeg} from './motion.js'
+import {reach as solveLimb} from './motion.js'
 import {tex,pool} from './scene.js'
 import {mergeGeometries} from './merge.js'
 
@@ -300,6 +300,7 @@ export function thrallModel(scene,capacity,limit=24){
  // Allocate instance colours before the first draw, even for an empty pack.
  for(const b of [sleeves,pants,shins,boots,arms,biceps,...costumes])b.setColorAt(0,tints[0])
  const footTarget=new T.Vector3(),kneePole=new T.Vector3()
+ const inverseBody=new T.Quaternion()
  const thighPose=new T.Quaternion(),kneePose=new T.Quaternion()
  // Forward pitch, arm drive, heel lift, shoulder roll and lead hand height.
  // The bulkier iron mask plants each step. The penitent bounds forward,
@@ -323,32 +324,48 @@ export function thrallModel(scene,capacity,limit=24){
   const load=ease(t,0,.16)*(1-ease(t,.18,.32))*weight
   const strike=ease(t,.19,.36)*(1-ease(t,.37,.62))*weight
   const attack=load+strike,pace=e.pace*(1-.88*attack)
-  const phase=e.phase+.062*variant*sin(e.phase+.17*e.id)
+  // A short, dragging step on one side and a longer catch step on the
+  // other. The phase stays distance-driven so the feet stop with the body.
+  const limp=e.hitch*e.side
+  const phase=e.phase+limp*sin(e.phase)
+  const snatch=max(0,cos(e.age*e.rhythm+e.offset))**4*pace*(1-attack)
+  const twist=snatch*e.side*(.16+.26*e.flail)
+  const a=e.climb,u=a?.t||0
+  const trip=e.trip?1-e.trip/(e.spill?.88:.43):0
+  const catchStep=ease(trip,0,.32)*(1-ease(trip,.49,1))
+  const fall=e.spill?catchStep:0
+  const vault=ease(u,0,.17)*(1-ease(u,.91,1))
+  const tuck=ease(u,.12,.41)*(1-ease(u,.67,.91))
+  const land=ease(u,.77,.94)*(1-ease(u,.94,1))
   const sway=sin(phase)*pace
   const bank=(e.bank||0)*pace,burst=(e.burst||0)*pace
   const recoil=sin(PI*(e.hurt||0)/.24)
-  const toppled=e.down>0?1-clamp(e.rise,0,1):0
+  const toppled=e.down>0?ease(e.down,0,.45)*(1-ease(e.down,.95,1.35)):0
   const idle=(1-pace)*(1-attack)*(1-rise)
   const breath=e.age*(3.41+variant*.27)+e.id*1.77
   const heave=idle*sin(breath),lurch=idle*sin(.62*breath+variant)
   const twitch=idle*max(0,cos(breath*.81))**7*e.side
   const crouch=(stagger?.bend||0)+.062*load+.04*strike+.17*rise+.046*e.stun
-  const height=.858+.008*heave-.015*idle-pace*(.052+.039*cos(2*phase))-crouch
-  const shift=.035*lurch+.017*sway,lunging=.145*strike-.047*load
+  const height=.858-.15*catchStep-.25*fall-.32*tuck-.14*land-.04*snatch+.008*heave-.015*idle-pace*(.052+.039*cos(2*phase))-crouch
+  const shift=(.035*lurch+.017*sway)*(1-vault),lunging=.145*strike-.047*load
   root.position.set(p.x+shift*cos(e.angle)+lunging*sin(e.angle),p.y+e.size*(height-.95*rise),
    p.z-shift*sin(e.angle)+lunging*cos(e.angle))
   root.rotation.set(0,e.angle,.033*sway-.22*bank,'YXZ')
   root.scale.setScalar(e.size)
   body.rotation.set(.19+.034*heave+.076*idle+(pitch-.19+(e.tilt||0))*pace+.41*burst-.32*recoil+.038*cos(phase*2)*pace+.37*strike-.17*load+.52*rise+.21*e.stun,
    .12*lurch-.18*sway+.26*bank+.19*recoil*e.side+e.side*(.38*load-.43*strike),roll*pace*cos(phase+.48)+e.lean+.11*e.side*load)
+  body.rotation.x+=.15*snatch+.39*vault+.27*tuck+.24*land
+  body.rotation.y-=twist+.14*e.side*tuck
+  body.rotation.z+=limp*.36*pace*sin(phase+.4)+.19*tuck*e.side
+  if(e.trip){
+   body.rotation.x=mix(body.rotation.x,e.spill?1.29:.86,catchStep)
+   body.rotation.z+=e.brace*(.3*catchStep-.21*fall)
+   body.rotation.y+=e.brace*.27*sin(2*PI*trip)
+  }
+  if(a||fall)inverseBody.copy(body.quaternion).invert()
   head.position.set(0,.692,.086)
   head.rotation.set(.14*twitch+.035*heave-body.rotation.x*.83+.055*pace*sin(phase+.23),
    -.81*body.rotation.y-.33*bank+.23*lurch+.21*twitch,.11*twitch+.073*sin(e.age*3+variant)-.58*body.rotation.z)
-  if(toppled){
-   root.position.y+=.3*toppled;root.rotation.x=1.25*toppled
-   body.rotation.x-=.45*toppled;body.rotation.z+=.24*toppled*e.side
-   head.rotation.x-=.5*toppled
-  }
   if(stagger){
    const {x,z,lead,recoil,twist,catch:brace}=stagger
    body.rotation.x+=recoil*(.77*z-.4)+.44*brace
@@ -357,39 +374,89 @@ export function thrallModel(scene,capacity,limit=24){
    head.rotation.x+=-.24*recoil+.25*brace
    head.rotation.z+=.27*lead*recoil
   }
+  // Roll onto the back over the shove's contact beat. Blend out the
+  // upright stagger so it cannot lift a prone body off the paving.
+  if(toppled){
+   root.position.y=mix(root.position.y,p.y+.16*e.size,toppled)
+   root.rotation.x=-1.48*toppled
+   body.rotation.x=mix(body.rotation.x,-.035,toppled)
+   body.rotation.y*=1-toppled
+   body.rotation.z=mix(body.rotation.z,.09*e.side,toppled)
+   head.rotation.x=mix(head.rotation.x,.28,toppled)
+  }
   for(const {s,arm,wrist,hip,knee,boot} of limbs){
    // e.phase follows distance. Support slides backwards one stride in
    // model space, then the heel folds up and the toe swings through.
    const cycle=(phase/(PI*2)+(s>0?.5:0)+1)%1
    const flight=clamp((cycle-.34)/.66,0,1)
    const toe=sin(PI*flight),step=cycle<.34?.318-cycle*2:.318-.68*cos(PI*flight/2)**2
-   const lift=toe*toe*clearance*(1.3-.77*flight)
    const lead=s===e.side
+   const lift=toe*toe*clearance*(1.3-.77*flight)*(lead?1+.39*e.drag:1-.72*e.drag)
    footTarget.set(s*(.117+.028*idle+.037*load),.093+lift*pace-height,
     mix((lead?.085:-.085)+.04*strike,step*(e.stride||1),pace)-lunging)
-   solveLeg(hip,knee,footTarget,kneePole.set(.08*s,0,1),.407,.375)
+   if(a){
+    // First knee drives up beside the chest. Fold the trailing heel late
+    // and reach down with the leading boot as the hips clear the far lip.
+    const fold=lead?ease(u,.12,.37)*(1-ease(u,.39,.49)):ease(u,.28,.53)*(1-ease(u,.69,.81))
+    footTarget.y+=fold*(lead?.26:.17)
+    const plant=clamp((a.lip+.27)/e.size,-.31,.32)
+    footTarget.z=mix(footTarget.z,lead?mix(plant,.31,ease(u,.57,.78)):-.31,vault)
+   }
+   if(e.trip){
+    const brace=s===e.brace
+    footTarget.z=mix(footTarget.z,brace&&!e.spill?.32:brace?-.28:-.54,catchStep)
+    footTarget.x+=s*.1*catchStep
+    footTarget.y+=fall*(brace?.035:.13)
+   }
+   solveLimb(hip,knee,footTarget,kneePole.set(s*(.08+.71*tuck+.38*fall),0,1),.407,.375)
    const grab=strike*(lead?1:variant===4?.94:.52)
    const reach=.12*sin(e.id*4+s*1.2)+.079*cos(e.age*4+s)
-   const pump=cos(2*PI*(cycle-.16))*pace
+   const pump=cos(2*PI*(cycle-.16)+s*(e.flail-.5)*.9)*pace*(lead?1:1-.59*e.drag)
    const raise=lead?guard+(e.reach||0)*.66*pace:0
    const wind=lead?load*(variant===2?-1.3:1.03):-.54*load
    const shoulder=-.45+.18*s*lurch+.11*heave+reach+pump*drive*(e.drive||1)-raise+wind-.41*burst+.23*recoil
    arm.rotation.set(mix(shoulder,-1.98-.15*guard,grab),s*(.14-.21*grab),s*(.24+.18*toe*pace+.41*load-.095*grab))
    wrist.rotation.set(-.38-.14*idle*sin(breath+s)-.49*pace+.31*grab-.37*load+.16*pump,0,s*(-.21+.34*load))
+   arm.rotation.x+=snatch*(lead?-.73:.28)
+   arm.rotation.z+=s*(.28*e.flail*pace+.17*snatch)
+   wrist.rotation.x+=.46*e.drag*pace*(lead?-1:1)
+   if(e.trip){
+    const flare=sin(PI*trip)
+    arm.rotation.z+=s*flare*(s===e.brace?1.15:.68)
+    arm.rotation.x-=.85*flare
+    wrist.rotation.x+=.52*flare
+   }
+   if(a||fall){
+    // Solve in shoulder space against a fixed point just over the lip.
+    // Release one hand first and throw the arms apart for balance.
+    const grip=fall||ease(u,lead?.01:.08,.2)*(1-ease(u,lead?.3:.37,lead?.44:.51))
+    const spread=ease(u,.35,.59)*(1-ease(u,.76,1))
+    arm.rotation.z+=s*spread*(lead?.62:.94)
+    arm.rotation.x+=spread*(lead?-.52:.74)
+    if(grip){
+     thighPose.copy(arm.quaternion);kneePose.copy(wrist.quaternion)
+     if(fall)footTarget.set(s*.32,.05-height,s===e.brace?.79:.56)
+     else footTarget.set(s*.215,(a.base+a.height-p.y+.028)/e.size-height,(a.lip+.09)/e.size)
+     footTarget.applyQuaternion(inverseBody)
+     solveLimb(arm,wrist,footTarget,kneePole.set(s,.1,-.45),.284,.381)
+     arm.quaternion.slerp(thighPose,1-grip);wrist.quaternion.slerp(kneePose,1-grip)
+    }
+   }
    if(stagger){
     staggerArms(stagger,s,arm,wrist)
     thighPose.copy(hip.quaternion);kneePose.copy(knee.quaternion)
     staggerFoot(e,s,footTarget)
     footTarget.y-=height
-    solveLeg(hip,knee,footTarget,kneePole.set(s*.2,0,1),.407,.436)
+    solveLimb(hip,knee,footTarget,kneePole.set(s*.2,0,1),.407,.436)
     hip.quaternion.slerp(thighPose,1-stagger.weight)
     knee.quaternion.slerp(kneePose,1-stagger.weight)
    }
    if(toppled){
-    hip.rotation.x=hip.rotation.x*(1-toppled)+toppled*(.42*s+.18)
-    knee.rotation.x=knee.rotation.x*(1-toppled)+toppled*.3
-    arm.rotation.x=arm.rotation.x*(1-toppled)+toppled*(s>0?-2.05:-1.6)
-    arm.rotation.z+=toppled*s*1.05
+    const bend=s===e.side?.61:.32
+    hip.rotation.set(mix(hip.rotation.x,-bend,toppled),hip.rotation.y*(1-toppled),mix(hip.rotation.z,s*.22,toppled))
+    knee.rotation.set(mix(knee.rotation.x,bend*2,toppled),knee.rotation.y*(1-toppled),knee.rotation.z*(1-toppled))
+    arm.rotation.set(mix(arm.rotation.x,0,toppled),arm.rotation.y*(1-toppled),mix(arm.rotation.z,s*(1.19+.5*e.lean),toppled))
+    wrist.rotation.set(mix(wrist.rotation.x,-.06,toppled),wrist.rotation.y*(1-toppled),mix(wrist.rotation.z,-s*.48,toppled))
    }
    // Keep the sole level during contact, then point it on toe-off.
    boot.quaternion.copy(hip.quaternion).multiply(knee.quaternion).invert()
@@ -427,8 +494,10 @@ export function thrallModel(scene,capacity,limit=24){
    else put(sleeves,arm,tint)
    put(arms,wrist,skin);put(pants,hip,linen);put(shins,knee,tints[2]);put(boots,boot,tints[2])
   }
-  shadow.position.setFromMatrixPosition(body.matrixWorld).setY(e.g.position.y+.021);shadow.rotation.x=-PI/2
-  shadow.scale.set(1.57,1.18,1);shadow.updateMatrixWorld();put(shadows,shadow)
+  if(!e.climb){
+   shadow.position.setFromMatrixPosition(body.matrixWorld).setY(e.g.position.y+.021);shadow.rotation.x=-PI/2
+   shadow.scale.set(1.57,1.18,1);shadow.updateMatrixWorld();put(shadows,shadow)
+  }
   if(!e.live){
    shadow.position.setFromMatrixPosition(head.matrixWorld)
    const width=1.28*clamp(1+e.g.position.y-shadow.position.y,0,1)

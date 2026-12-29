@@ -480,6 +480,72 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
   }
   assert(!q.locked,ground+' ward never broke')
   start();assert(m.state.journey.locked&&game.stats().seals===0)
+  // Cross real scenery in each building, including a below-grade coffin.
+  // Keep the two-dimensional walk mask solid to everyone else.
+  const saved=simulationSeed
+  horde.ambient=false
+  const dt=mobile?1/30:1/60
+  const tests=ground==='vesper'?[['pew',2.18,7.5]]:ground==='abbessberg'?[['bench',26,-3.5]]:
+   [['tomb',8,3],['coffin',6,-26],['headstone',10,5]]
+  for(const [kind,x,z] of tests){
+   const c=game.colliders.find(o=>o.kind===kind&&o.x===x&&o.z===z)
+   const dx=+(c.w<c.d),dz=1-dx,depth=Math.min(c.w,c.d),base=L.floorY(x,z)
+   hero.set(x+dx*(depth+1.5),base+1.65,z+dz*(depth+1.5))
+   horde.reset()
+   const runner=horde.spawn(x-dx*(depth+.7),z-dz*(depth+.7))
+   runner.age=1;runner.surge=5
+   const p=runner.g.position
+   let over=false,hand=false
+   for(let frame=0;frame<2/dt;frame++){
+    horde.tick(dt,{building:'choir'})
+    if(!runner.climb)break
+    assert(!runner.swing)
+    if(!game.open(p.x,p.z,.24)){
+     assert(p.y>=c.h-.001,kind+' penetration')
+     over=true
+    }
+    if(runner.limbs.some(l=>Math.abs(l.hand.y-c.h)<.09&&Math.abs((l.hand.x-x)*dx+(l.hand.z-z)*dz+depth)<.22))hand=true
+   }
+   assert(over&&hand&&!runner.climb&&game.open(p.x,p.z,.3)&&p.y===base&&
+    (p.x-x)*dx+(p.z-z)*dz>depth,kind+' climb failed '+[over,hand,...p.toArray()])
+  }
+  if(ground==='vesper'){
+   // A shove interrupts the crossing without dropping the runner inside the pew.
+   const {shove}=await import('./docs/shove.js')
+   hero.set(2.18,1.65,8.9)
+   horde.reset()
+   const vault=horde.spawn(2.18,6.45)
+   vault.age=2;vault.surge=4
+   for(let i=0;i<.4/dt;i++)horde.tick(dt,{building:'choir'})
+   assert(vault.climb&&vault.g.position.y>.8)
+   const push=shove({hero,horde,hunters:game.hunters,moveBy:game.moveBy,enemies:[],sound(){}})
+   push.start();push.tick(.12)
+   for(let i=0;i<.3/dt;i++)horde.tick(dt,{building:'choir'})
+   assert(!vault.climb&&vault.stun>0&&vault.g.position.z<7&&game.open(vault.g.position.x,vault.g.position.z))
+   // An occupied landing keeps the next runner on the walking field.
+   horde.reset()
+   const guard=horde.spawn(2.18,8.5),waiting=horde.spawn(2.18,6.45)
+   guard.age=waiting.age=2;guard.stun=2;waiting.surge=4
+   horde.tick(dt,{building:'choir'})
+   assert(!waiting.climb)
+   hero.set(0,1.65,12)
+   horde.reset()
+   const front=horde.spawn(0,7),rear=horde.spawn(0,6.34),third=horde.spawn(0,5.49)
+   for(const e of [front,rear,third]){e.age=2;e.surge=4}
+   front.down=front.stun=1
+   rear.pace=1;rear.vz=4
+   let reacted=false,braced=false
+   for(let i=0;i<1.4/dt;i++){
+    horde.tick(dt,{building:'choir'})
+    if(rear.trip){
+     assert(!rear.swing)
+     braced||=rear.limbs.some(l=>l.hand.y<.14)
+    }
+    reacted||=!!third.trip
+   }
+   assert(braced&&reacted&&!rear.trip&&rear.live&&rear.hp===2,'A trip must propagate locally, then recover')
+  }
+  horde.reset();horde.ambient=true;simulationSeed=saved
   game.destroy()
  }
  ;(await import("./docs/layout.js")).useBuilding("vesper")
@@ -1364,6 +1430,7 @@ function pointAt(bone){
  const slid=th.g.position.z
  run(.6)
  assert(th.g.position.z>slid+.35&&th.down>0&&th.rise===0,'the toppled runner must slide and lie flat')
+ assert(th.head.y<.42&&th.chest.y<.3&&th.limbs.every(l=>l.foot.y>-.04&&l.foot.y<.2),'A knocked down thrall must lie on the floor')
  run(.5);assert(th.rise>0&&th.rise<1&&th.live,'missing the struggle up')
  run(.25);assert(!th.down&&th.rise===1&&th.live&&th.pushes===1)
  th.g.position.set(0,0,11.1);th.stun=1 // the hunter closes in and plants the shove
@@ -1793,7 +1860,15 @@ console.log('Traversed nave → cloister → crypt → nave')
  run(.2);assert.equal(h.alive,33)
  run(4);const cap=mobile?56:80
  assert.equal(h.alive,cap)
- assert(h.crowd.every(e=>e.live&&g.open(e.g.position.x,e.g.position.z,.24)))
+ for(const e of h.crowd){
+  assert(e.live)
+  const p=e.g.position
+  if(!g.open(p.x,p.z,.24)){
+   const c=e.climb?.c
+   assert(c&&p.y>=c.h-1e-5,'Crowd clipped through cover')
+   assert(g.colliders.every(o=>o===c||o.base||Math.abs(p.x-o.x)>=o.w+.24||Math.abs(p.z-o.z)>=o.d+.24))
+  }
+ }
  const before=g.params().hp
  run(1.5);assert(g.params().hp<before&&g.params().hp>=before-24)
  assert(h.crowd.some(e=>e.g.position.z>6))
@@ -3304,6 +3379,18 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   for(const e of ga.monsters.slice(0,7)){e.g.position.set(-4,0,-4);e.stun=2}
   ga.hero.set(-1.5,1.65,13);seat2.x=1.5;seat2.z=13
   for(let i=0;i<4;i++)cycle(4)
+  // Verify action packets on the real guest, including a slot that first
+  // becomes visible while already climbing.
+  const climber=ga.horde.spawn(2.18,6.4),fallen=ga.horde.spawn(0,7),chaser=ga.horde.spawn(0,6.34)
+  for(const e of [climber,fallen,chaser]){e.age=2;e.surge=5}
+  fallen.down=fallen.stun=1;chaser.vz=4;chaser.pace=1
+  for(let i=0;i<5;i++)cycle(4)
+  const replica=gb.horde.crowd[climber.id],stumbling=gb.horde.crowd[chaser.id]
+  assert(lastSnap.climbs?.length&&replica.climb&&replica.g.position.y>.55&&replica.head.y>1.45)
+  assert(lastSnap.trips?.length&&stumbling.spill&&stumbling.trip>0&&stumbling.brace===chaser.brace)
+  for(let i=0;i<10;i++)cycle(4)
+  assert(!replica.climb&&replica.g.position.z>8&&!stumbling.trip)
+  ga.horde.reset();gb.horde.reset()
   const received=[[],[]]
   for(const [i,actor] of [HA.debug.figure,HB.debug.ally].entries()){
    const gear=actor.userData.gear,perform=gear.act
@@ -3431,7 +3518,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert(scout?.hp>0&&scout.state==='search',ground+' missing scout')
    const pack=horde.crowd.filter(e=>e.live)
    assert(new Set(pack.map(e=>e.stride)).size>=40)
-   assert(new Set(pack.map(e=>e.rhythm)).size>=40)
+   for(const key of ['rhythm','hitch','drag','flail','space'])assert(new Set(pack.map(e=>e[key])).size>=40)
    hunt.kill(scout,'sun')
    assert(hunt.drops.every(d=>!d.root.visible))
    for(const e of horde.crowd)if(e.live)horde.drop(e,'hit')

@@ -1,15 +1,16 @@
+import {crossings,climbStep} from './thrall-climb.js'
 import {fallRig,bodyPile} from './thrall-fall.js'
 import * as T from './three.js'
 import {annex,floorY,sector,inLight,inTorchlight,graves} from './layout.js'
 import {thrallModel} from './thrall-model.js'
 
-const {sin,cos,atan2,hypot,min,max}=Math
+const {sin,cos,atan2,hypot,min,max,abs}=Math
 const V=T.Vector3
 const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 
 // Vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
-export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,ally,hurtAlly,pressure,
+export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,ally,hurtAlly,pressure,
  sound,burst,blood,say,breaches,water,traps,trigger,onKill}){
  // Co-op pressure (owner ruling): with a second seat the table passes a
  // horde multiplier; solo passes nothing and the cap is exact.
@@ -21,6 +22,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
   limbs:[0,1].map(()=>({shoulder:new V(),elbow:new V(),hand:new V(),knee:new V(),foot:new V()})),
   size:.95+.11*((id*7%13)/12)
  }))
+ const routes=crossings(groundCover,idx,open,walkable,crowd)
  const field=new Int16Array(walkable.length)
  // Two heads, two distance fields: a thrall hunting the second seat has to
  // be able to walk UP, away from the hero, which the hero's own field
@@ -33,10 +35,11 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
  let audioDelay,footDelay
  let drifters=0,roamDelay=1.8,ambient=true
  const pending=[]
+ function rebuild(){cell=allyCell=-1;routes.rebuild()}
  function reset(){
   clear();pile.clear()
   audioDelay=footDelay=0
-  cell=-1;landDelay=alive=serial=damageDelay=allyDelay=callDelay=escapeDelay=tide=events=0
+  cell=allyCell=-1;landDelay=alive=serial=damageDelay=allyDelay=callDelay=escapeDelay=tide=events=0
   near=false;pending.length=0
   drifters=0;roamDelay=1.8
   for(const e of crowd){e.live=false;e.fall=0}
@@ -50,6 +53,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
    dir=push
   }
   collapse(e,dir,point,how,force,groundCover)
+  e.climb=null
   e.hp=0;e.live=false;e.fall=.001;alive--;onKill(e)
   if(e.roaming){e.roaming=false;drifters--}
   burst(point,how==='sun'?3:how==='holy'?2:1,7,1.38)
@@ -112,7 +116,8 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
    side:sample()<.5?-1:1,lean:(sample()-.5)*.19,stride:.88+.25*sample(),
    drive:.66+.69*sample(),reach:sample()-.5,tilt:(sample()-.5)*.22,
    rhythm:1.4+sample()*1.85,offset:sample()*6.28,veer:.12+sample()*.42,
-   burst:0,bank:0})
+   hitch:sample()*.31,drag:sample(),flail:sample(),space:.9+.31*sample(),
+   climb:null,nextClimb:.74,trip:0,nextTrip:1,spill:false,vx:0,vz:0,burst:0,bank:0})
   remember(e,hero,3.1)
   e.head.set(x,p.y+1.53,z);e.chest.set(x,p.y+1.18,z)
   alive++;serial++
@@ -238,6 +243,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
   let facing=atan2(dx,dz)+(close||e.track<=0?1.72*sin(e.age*1.83+e.id):.16*e.side)
   const speed=e.track>0&&!close?e.speed*.81:.21+.24*(1+sin(e.age*2+e.id))
   const x=p.x,z=p.z
+  if(e.track>0&&!close&&routes.start(e,e.trail))return
   const routing=e.track>0&&!close&&(annex(p.x,p.z)||annex(e.trail.x,e.trail.z))
   if(routing){
    navigate(p,e.trail,dt*speed,e)
@@ -249,10 +255,33 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
   e.pace+=(min(1,moved/max(.0001,dt*e.speed))-e.pace)*min(1,dt*10)
   e.phase+=moved*3.13/e.stride+dt*.51
  }
+ // Use relative closing speed, not just density. Two shoulder-to-shoulder
+ // runners at the same speed can stay together without tripping.
+ function stumble(e,dx,dz,impact,low){
+  e.spill=low||impact>4.15+e.drag*1.35
+  e.trip=e.spill?.88:.43
+  e.nextTrip=e.age+4.1+e.flail*3.3
+  e.brace=dx*cos(e.angle)-dz*sin(e.angle)>0?1:-1
+  e.wait=max(e.wait,.24);e.pace*=.7
+ }
+ function recover(e,dt){
+  const before=e.trip,duration=e.spill?.88:.43
+  e.trip=max(0,before-dt)
+  const t=1-e.trip/duration
+  const advance=max(0,1-3*t),side=e.brace*sin(Math.PI*t)
+  const length=dt*e.speed*(e.spill?.68:.92)
+  const x=sin(e.angle),z=cos(e.angle)
+  moveBy(e.g.position,length*(advance*x+.29*side*z),length*(advance*z-.29*side*x),.245)
+  e.phase+=dt*(advance*10+2);e.pace*=max(0,1-dt*7)
+  if(e.spill&&before>.59&&e.trip<=.59&&landDelay<=0&&distance(e.g.position,hero)<10){
+   sound('thud',e);landDelay=.21
+  }
+ }
  function pursue(e,dt,d){
   const p=e.g.position,at=idx(p.x,p.z)
   let x=e.tg.x-p.x,z=e.tg.z-p.z
   const grid=e.allyRun?allyField:field
+  if(d>1.75&&routes.start(e,e.tg,grid))return
   if(d>1.42||!visible(e.chest,e.tg)){
    let best=Infinity,to=at
    for(let j=0;j<dirs.length;j++){
@@ -271,26 +300,48 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
   }
   const length=hypot(x,z)||1,force=d<.82?-.5:d<1.06?0:1
   let vx=force*x/length,vz=force*z/length
+  // Let the crowd fan out on open ground. Blend out the pull towards
+  // cell centres only where a straight step actually descends the field.
+  const forwardX=(e.tg.x-p.x)/max(.01,d),forwardZ=(e.tg.z-p.z)/max(.01,d)
+  const ahead=idx(p.x+forwardX,p.z+forwardZ)
+  const room=Number(d>2&&walkable[ahead]&&grid[ahead]<grid[at]&&walkable[idx(p.x+.5*forwardX,p.z+.5*forwardZ)])
+  if(room){
+   vx=.34*vx+.66*forwardX;vz=.34*vz+.66*forwardZ
+  }
   let blocked=0
-  for(const f of crowd)if(f!==e&&f.live){
-   const dx=p.x-f.g.position.x,dz=p.z-f.g.position.z,r2=dx*dx+dz*dz
-   if(r2>=.7*.7||!r2)continue
+  const space=.73+room*(e.space-.73)*min(1,(d-2)*.65)
+  const range2=max(.83**2,space*space)
+  const charging=d>2.15&&e.age>=e.nextTrip&&!e.stagger&&e.pace>.52
+  for(const f of crowd)if(f!==e&&(f.live||charging&&f.fall>.12&&f.fall<.94)){
+   const q=f.live?f.g.position:f.chest
+   const dx=p.x-q.x,dz=p.z-q.z,r2=dx*dx+dz*dz
+   if(!r2||f.climb||r2>=range2)continue
+   const r=Math.sqrt(r2)
+   if(charging&&r2<.83**2&&abs(p.y-q.y)<.78){
+    const low=!f.live||f.down>.22||f.spill&&f.trip>.18&&f.trip<.72
+    const closing=-(dx*e.vx+dz*e.vz),impact=(closing+(f.live?dx*f.vx+dz*f.vz:0))/r
+    if(closing>1.25*r&&impact>(low?1.5:2.65+1.25*e.drag)&&(low||r2<.68**2)){
+     stumble(e,dx,dz,impact,low)
+     return
+    }
+   }
+   if(!f.live||r2>=space*space)continue
    if(dx*x+dz*z<0)blocked=max(blocked,min(1,(.49-r2)*4))
-   const repel=2.3*(1/Math.sqrt(r2)-1/.7)
+   const repel=2.3*max(0,1/r-1/.73)+.86*(1/max(.73,r)-1/space)
    vx+=dx*repel;vz+=dz*repel
   }
   vx-=blocked*force*x/length;vz-=blocked*force*z/length
   // Runners in the second rank slip towards a shoulder instead of
   // running in place. Near the hunter, keep circling between swipes.
-  if(d<3.6&&(blocked||e.wait>0)){
-   const slip=(blocked*.59+(e.wait>0?.46:0))*e.side/max(.01,d)
+  if(blocked||d<3.6&&e.wait>0){
+   const slip=(blocked*(.59+.22*room)+(e.wait>0?.46:0))*e.side/max(.01,d)
    vx+=(e.tg.z-p.z)*slip;vz-=(e.tg.x-p.x)*slip
   }
   // Vary the line and speed continuously. Ease out of the weave near
   // contact and in a crush so the field can pull runners through doors.
   const beat=e.age*e.rhythm+e.offset
   const sway=sin(beat)+.48*sin(beat*1.71+e.bias)
-  const weave=e.veer*sway*min(1,max(0,(d-1.45)*.55))*(1-blocked)
+  const weave=e.veer*(sway+room*.8*e.bias)*min(1,max(0,(d-1.45)*.55))*(1-blocked)
   vx+=weave*z/length;vz-=weave*x/length
   e.bank+=(weave-e.bank)*min(1,dt*6)
   e.burst=.16*sin(beat*.71)+.09*sin(beat*1.68+e.offset)
@@ -325,6 +376,14 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
    visible(origin.copy(t.g.position).setY(t.g.position.y+.28),e.chest)){
    trigger(t,e)
    if(!e.live)return
+  }
+  if(e.climb){
+   if(climbStep(e,dt)&&footDelay<=0&&hd<9){sound('runnerStep',p);footDelay=.079}
+   return
+  }
+  if(e.trip){
+   if(e.down||e.stagger||e.stun)e.trip=0
+   else return recover(e,dt)
   }
   if(e.down>0){
    // Flattened by a solid shove. The stagger engine slides them while
@@ -390,8 +449,8 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
   let x=0,z=0
   for(const f of crowd)if(f!==e&&f.live){
    const dx=p.x-f.g.position.x,dz=p.z-f.g.position.z,r2=dx*dx+dz*dz
-   if(r2>=.58*.58||!r2)continue
-   const push=.42*(.58/Math.sqrt(r2)-1)
+   if(r2>=.61*.61||!r2||f.climb)continue
+   const push=.42*(.61/Math.sqrt(r2)-1)
    x+=dx*push;z+=dz*push
   }
   const dx=p.x+x-hero.x,dz=p.z+z-hero.z,d=hypot(dx,dz)
@@ -408,14 +467,22 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
   if(!p)return
   const x=p.x,z=p.z
   p.lerp(target,p.distanceToSquared(target)>4?1:1-Math.exp(-dt*26))
-  p.y=floorY(p.x,p.z)
+  if(!e.climb)p.y=floorY(p.x,p.z)
   const moved=hypot(p.x-x,p.z-z)
-  if(moved>.002){
+  if(e.trip)e.trip=max(0,e.trip-dt)
+  if(e.climb)e.angle=e.climb.angle
+  else if(e.trip)e.angle=e.tripAngle
+  else if(!e.down&&moved>.002){
    const turn=atan2(p.x-x,p.z-z)-e.angle
    e.angle+=atan2(sin(turn),cos(turn))*min(1,dt*15)
   }
-  e.pace+=(min(1,moved/max(.001,dt*e.speed))-e.pace)*min(1,dt*12)
-  e.phase+=moved*3.13/e.stride+dt*.71
+  if(e.climb||e.trip){
+   e.age=max(e.age,.75)
+   e.pace*=max(0,1-dt*9)
+  }else{
+   e.pace+=(min(1,moved/max(.001,dt*e.speed))-e.pace)*min(1,dt*12)
+   e.phase+=moved*3.13/e.stride+dt*.71
+  }
   e.age+=dt;e.hurt=max(0,e.hurt-dt)
   e.swing=max(0,e.swing-dt);e.down=max(0,e.down-dt)
   e.rise=1-min(1,e.down/.45)
@@ -435,7 +502,14 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
   footDelay-=dt;audioDelay-=dt
   damageDelay-=dt;allyDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
   for(const e of crowd){
-   if(e.live){if(replica)follow(e,dt);else step(e,dt,lure)}
+   if(e.live){
+    if(replica)follow(e,dt)
+    else{
+     const p=e.g.position
+     e.lastX=p.x;e.lastZ=p.z
+     step(e,dt,lure)
+    }
+   }
    else if(e.fall>0){
     e.fall+=dt
     if(e.rag.advance(dt)&&landDelay<=0&&distance(e.chest,hero)<9){
@@ -445,7 +519,13 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
     if(e.fall>=1.36){settle(e,e.rag.rest());e.fall=0}
    }
   }
-  if(!replica)for(const e of crowd)if(e.live){separate(e);const p=e.g.position;p.y=floorY(p.x,p.z)}
+  // Publish velocities together after steering so the contact test sees
+  // the same frame of movement for the front and rear ranks.
+  if(!replica)for(const e of crowd)if(e.live){
+   const p=e.g.position
+   e.vx=dt?(p.x-e.lastX)/dt:0;e.vz=dt?(p.z-e.lastZ)/dt:0
+   if(!e.climb){separate(e);p.y=floorY(p.x,p.z)}
+  }
   if(audioDelay<=0){
    audioDelay=.12
    // Build pressure from actual moving feet. A shove clears a pocket of
@@ -513,7 +593,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
  }
  // A recycled host slot may carry a different costume and pose. Initialize
  // every new arrival even when the replica never spawned that slot locally.
- function mirror(rows){
+ function mirror(rows,climbs,trips){
   const live=new Set(rows.map(r=>r[0]))
   for(const e of crowd)if(e.live&&!live.has(e.id)){
    // A nearby enemy removed by the host should fall on both screens.
@@ -521,7 +601,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
     collapse(e,push.subVectors(e.chest,hero).setY(0).normalize(),e.chest,'hit',2.3,groundCover)
     e.fall=.001
    }
-   e.live=e.roaming=false
+   e.climb=null;e.live=e.roaming=false
   }
   for(const [id,x,z,generation,hp=2,rush,action=0] of rows){
    const e=crowd[id]
@@ -533,13 +613,25 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,walkable,id
    if(e.hp>hp)e.hurt=.24
    e.hp=hp;e.surge=rush||0
    e.swing=max(0,action/100);e.down=max(0,-action/100)
+   e.climb=null;e.trip=0
    e.g.position.set(x,floorY(x,z),z)
+  }
+  if(trips)for(const [id,time,spill,angle] of trips){
+   const e=crowd[id]
+   if(!e?.live)continue
+   e.trip=abs(time);e.brace=Math.sign(time);e.spill=!!spill;e.tripAngle=angle
+  }
+  if(climbs)for(const [id,t,y,lip,height,angle] of climbs){
+   const e=crowd[id]
+   if(!e?.live)continue
+   e.climb={t,lip,height,angle,base:e.g.position.y}
+   e.g.position.y+=y
   }
   alive=drifters=0
   for(const e of crowd)if(e.live){alive++;if(e.roaming)drifters++}
  }
  reset()
- return {crowd,reset,mirror,tick,brood,hear,drop,shoot,purge,toll,trace,jab,stride,spawn,
+ return {crowd,reset,rebuild,mirror,tick,brood,hear,drop,shoot,purge,toll,trace,jab,stride,spawn,
   get bodies(){return pile.count},get bodyLimit(){return pile.limit},
   get near(){return near},get alive(){return alive},
   get ambient(){return ambient},set ambient(v){ambient=!!v},
