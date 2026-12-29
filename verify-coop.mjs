@@ -694,23 +694,26 @@ function flush(){ // drain reply waves too: an admit is a second hop
   staff.animate(2,viewer,id,.07)
   const near=count()
   assert(near>far*2&&near>200000)
-  if(id==='training'){
-   // Stay inside the original dialogue portrait's visible geometry budget.
-   let meshes=0
-   actor.root.traverseVisible(o=>{
-    if(!o.isMesh)return
-    meshes++
-    const g=o.geometry,n=g.attributes.position.count
-    if(o.userData.near){
-     const indices=g.index.array
-     assert.equal(indices.length%3,0)
-     assert(indices.every(i=>i<n))
-     assert.equal(g.drawRange.count,o.userData.near)
-    }
-   })
-   assert(near<=432666&&meshes<=38)
-   console.log('Iona detail levels',{far,near,meshes})
-  }
+  // Keep the room within the original combined portrait budget. The
+  // two masks spend part of the geometry saved by the uncovered faces.
+  let meshes=0
+  actor.root.traverseVisible(o=>{
+   if(!o.isMesh)return
+   meshes++
+   const g=o.geometry,n=g.attributes.position.count
+   if(o.material.vertexColors)assert(g.attributes.color)
+   if(o.userData.near){
+    const indices=g.index.array
+    assert.equal(indices.length%3,0)
+    assert(indices.every(i=>i<n))
+    assert.equal(g.drawRange.count,o.userData.near)
+    assert(g.attributes.normal.array.every(Number.isFinite))
+   }
+  })
+  assert(near<=432666&&meshes<=38)
+  console.log(id,'detail levels',{far,near,meshes})
+  assert.equal(Boolean(actor.helmet),id==='gate'||id==='storage')
+  assert.equal(Boolean(actor.face),!actor.helmet)
   const pitch=actor.hood.rotation.x
   staff.animate(2.4,viewer,id,.47)
   assert.notEqual(actor.hood.rotation.x,pitch)
@@ -720,40 +723,26 @@ function flush(){ // drain reply waves too: an admit is a second hop
    actor.root.traverse(o=>{
     const g=o.geometry
     if(!o.material?.normalMap||!g.morphAttributes.position)return
-    const iona=o.name==='Iona · facial skin'
-    if(!iona&&!o.material.map?.isDataTexture)return
+    assert.equal(o.name,id+' · facial skin')
     levels++
     assert.deepEqual(o.morphTargetInfluences,[.2,1])
-    if(!iona){
-     const pixels=o.material.map.image.data
-     for(let i=0;i<pixels.length;i+=4)assert(pixels[i]>40,'dark wraparound in skin pigment')
-    }
     const poses=[g.attributes.position,...g.morphAttributes.position]
     const normals=[g.attributes.normal,...g.morphAttributes.normal]
     for(const attr of [...poses,...normals])assert(attr.array.every(Number.isFinite))
-    if(iona){
-     assert.equal(o.material.map.userData.path,'assets/iona.webp')
-     assert(Math.abs(actor.chest.position.y+540)<=3)
-     assert.equal(poses.length,3)
-     // Blink and speech must not pull the opposite features. Cheek
-     // strips are continuous, sharing an index on both sides of a join.
-     let blinks=0,words=0
-     const [rest,voice,blink]=poses
-     for(let i=0;i<rest.count;i++){
-      const dy=Math.abs(rest.getY(i)-blink.getY(i))
-      if(dy>1){blinks++;assert(Math.abs(rest.getY(i))<20)}
-      if(rest.getY(i)-voice.getY(i)>3){words++;assert(rest.getY(i)<-44)}
-     }
-     assert(blinks>20&&words>20)
-     assert.equal(new Set(Array.from(g.index.array)).size,rest.count)
-     return
+    assert.equal(o.material.map.userData.path,id==='training'?'assets/iona.webp':'assets/keepers.webp')
+    assert(Math.abs(actor.chest.position.y+540)<=3)
+    assert.equal(poses.length,3)
+    // Blink and speech must not pull the opposite features. Cheek
+    // strips are continuous, sharing an index on both sides of a join.
+    let blinks=0,words=0
+    const [rest,voice,blink]=poses
+    for(let i=0;i<rest.count;i++){
+     const dy=Math.abs(rest.getY(i)-blink.getY(i))
+     if(dy>1){blinks++;assert(Math.abs(rest.getY(i))<20)}
+     if(rest.getY(i)-voice.getY(i)>3){words++;assert(rest.getY(i)<-44)}
     }
-    // Joined cheek vertices must keep the same normals under speech.
-    const high=g.attributes.position.count>10000,w=high?216:84,h=high?73:24
-    for(const pose of normals)for(const i of [1,2,w-2,w-1]){
-     const a=h*(w+1)+i,b=a+w+1
-     assert.deepEqual(pose.array.slice(a*3,a*3+3),pose.array.slice(b*3,b*3+3))
-    }
+    assert(blinks>20&&words>20)
+    assert.equal(new Set(Array.from(g.index.array)).size,rest.count)
    })
    assert.equal(levels,2)
   }

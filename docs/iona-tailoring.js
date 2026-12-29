@@ -84,7 +84,7 @@ function palette(){
 }
 // Strands share a mipmapped grain field. Gaps at the edge break up the
 // silhouette. Root-to-tip UVs supply the anisotropy tangent.
-function argent(){
+function argent(color=0xc3bfc6){
  const w=256,h=512,pixels=new Uint8Array(w*h*4)
  let seed=642
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -99,7 +99,7 @@ function argent(){
  const map=new T.DataTexture(pixels,w,h)
  map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
  map.magFilter=T.LinearFilter;map.needsUpdate=true
- return new T.MeshPhysicalMaterial({map,color:0xc3bfc6,alphaTest:.39,side:T.DoubleSide,roughness:.67,specularIntensity:.42,anisotropy:.56,anisotropyRotation:PI/2})
+ return new T.MeshPhysicalMaterial({map,color,alphaTest:.39,side:T.DoubleSide,roughness:.67,specularIntensity:.42,anisotropy:.56,anisotropyRotation:PI/2})
 }
 function tresses(g){
  const silver=argent(),under=std(0x74666a,0,.82)
@@ -268,3 +268,5 @@ export function mantle(chest){
   return 1-pin-overlap-chin-.28*fall((abs(x)-73)/27)*fall((y+252)/55)
  })
 }
+
+export {cloth,path,bind,finish,stitches,argent,fall}

@@ -1,165 +1,229 @@
+// Shared portrait topology. The eyes and lips have moving boundaries.
+// Each sitter has her own measured depth field and diffuse registration.
 import * as T from './three.js'
-import {group,mesh,oval,cyl,std,tex,compact,PI} from './scene.js'
-import {keeperFace} from './den-face.js'
+import {group,mesh,tex,std,PI} from './scene.js'
+import {depth} from './iona-depth.js'
+import {plan,shop} from './keeper-depth.js'
 import {scatterSkin} from './skin-light.js'
+import {handheld} from './touch.js'
+const {sin,cos,abs,sqrt,exp,min,max,pow}=Math
+const lerp=(a,b,t)=>a+(b-a)*t
+const bell=x=>exp(-x*x)
+function cubic(a,b,c,d,t){
+ return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+}
+function sample(depth,x,y){
+ const u=(x-190)/20,v=(y-40)/20,i=Math.floor(u),j=Math.floor(v)
+ const read=(q,r)=>depth[45*max(0,min(59,r))+max(0,min(44,q))]
+ function row(k){return cubic(read(i-1,k),read(i,k),read(i+1,k),read(i+2,k),u-i)}
+ return cubic(row(j-1),row(j),row(j+1),row(j+2),v-j)
+}
+// Lateral silhouette of the brow, zygoma and mandibular angle.
+const width=[154,263,324,363,381,393,395,389,386,378,365,350,339,314,232,149,0]
+function span(y){
+ if(y>1060)return 246*sqrt(max(.0001,1-((y-980)/204)**2))
+ const u=max(0,min(15.999,(y-64)/70)),i=u|0
+ return cubic(width[max(0,i-1)],width[i],width[i+1],width[min(16,i+2)],u-i)
+}
+function centre(y){return 631+12*T.MathUtils.smoothstep(y,480,1020)}
+// Registration pixels, outer and inner canthi and iris centres. The
+// absolute atlas offsets match the offline landmark measurements.
+const profiles={
+ training:{depth,eyes:[[369,535,451,514],[728,895,813,513]],
+  file:'iona.webp',uv:(x,y)=>[x/1254,1-y/1254],iris:[.137,.137]},
+ plan:{depth:plan,eyes:[[378,537,453,515],[740,897,819,515]],
+  file:'keepers.webp',uv:(x,y)=>[(446+.88*(x-635))/1774,1-(330+.835*(y-520))/887],iris:[.084,.16]},
+ shop:{depth:shop,eyes:[[376,538,453,515],[738,902,820,515]],
+  file:'keepers.webp',uv:(x,y)=>[(1340+.88*(x-635))/1774,1-(330+.81*(y-520))/887],iris:[.084,.155]}
+}
+export function portraitHead(anchor,id,dress){
+ const profile=profiles[id],{eyes}=profile
+ const iona=id==='training'
 
-const features={
- plan:{jaw:-.55,nose:-.014,skin:0xe0a186,lip:0xb15b56,iris:[64,141,132],brow:0x683429,hair:0x511c0e,shine:0x9b512b},
- shop:{jaw:1,nose:-.031,skin:0xb57553,lip:0x833638,iris:[93,48,18],brow:0x2c1412,hair:0x1c1317,shine:0x523636},
- training:{jaw:.24,nose:.008,skin:0xcca087,lip:0x925252,iris:[93,130,171],brow:0x65443c,hair:0x928886,shine:0xc4b8a7}
-}
-// Bake fine pigment along the sculpt's UVs, including the lid crease,
-// under-eye shadow, sun spots and the capillary flush across the nose.
-function complexion(id){
- const n=512,pixels=new Uint8ClampedArray(n*n*4)
- let seed=id==='shop'?411:id==='plan'?203:782
- const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
- const fall=d=>Math.exp(-d*d)
- for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-  const x=Math.abs(i/n-.5)*2,y=j/n-.447,age=id==='training'?1:.27
-  const cheek=fall((x-.176)/.106)*fall((y+.085)/.06)
-  const socket=fall((x-.133)/.083)*fall((y+.003)/.048)
-  const crease=fall((y+.043-.004*Math.sin(x*40))/.003)*fall((x-.14)/.064)
-  const nose=fall(x/.06)*fall((y+.12)/.05)
-  const spot=random()<.057?random()*(id==='plan'?145:70)*cheek:0
-  const warmth=cheek*21+nose*25
-  const shade=248+random()*7-spot-socket*47-age*crease*43-age*4*fall((y-.16)/.062)*Math.sin(y*340+Math.sin(x*30))
-  pixels.set([shade,shade-warmth-socket*14,shade-warmth*.77,255],(j*n+i)*4)
+ function aperture(e,u,lower){
+  const [x0,x1]=eyes[e],t=e?1-u:u
+  const arch=sin(PI*t)**.83
+  const y=lerp(iona?518:524,iona?536:544,t)+(lower?19:-36)*arch-6*arch*sin(PI*t*2)
+  return [lerp(x0,x1,u),y]
  }
- const map=new T.DataTexture(new Uint8Array(pixels.buffer),n,n)
- map.colorSpace=T.SRGBColorSpace
- map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
- map.needsUpdate=true
- return map
-}
-function skin(id,f){
- const m=std(f.skin,0,.86)
- m.map=complexion(id)
- m.normalMap=tex('hunter-skin-n.webp',false)
- m.normalScale.setScalar(id==='training'?.73:.44)
- m.roughnessMap=tex('hunter-skin-orm.webp',false)
- m.customProgramCacheKey=()=>'keeper-'+id
- m.onBeforeCompile=shader=>{
-  scatterSkin(shader,'.77')
-  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
-   #include <color_fragment>
-   vec2 face=vec2(abs(vNormalMapUv.x-.5)*2.,vNormalMapUv.y-.447);
-   vec2 cheek=(face-vec2(.19,-.086))*vec2(9.,13.);
-   vec2 orbit=(face-vec2(.133,.009))*vec2(11.,24.);
-   float grain=texture2D(normalMap,vNormalMapUv*1.9).r;
-   diffuseColor.rgb*=vec3(1.,.79,.77)+.21*vec3(0.,1.,1.)*(1.-exp(-dot(cheek,cheek)));
-   diffuseColor.rgb*=1.-.23*exp(-dot(orbit,orbit));
-   diffuseColor.rgb*=.90+.19*grain;
-   diffuseColor.rgb*=1.-${id==='plan'?'0.39':'0.12'}*smoothstep(.58,.67,grain)*exp(-dot(cheek,cheek));
-   diffuseColor.rgb*=.76+.24*smoothstep(-.4,-.18,face.y);
-  `)
+ function depthAt(x,y){
+  const cheek=abs(x-centre(y)),nose=cheek-65
+  const nasolabial=bell((nose-26-.46*(y-786))/14)*bell((y-861)/78)
+  const lip=bell((y-918)/17)+1.33*bell((y-963)/21)
+  const smooth=T.MathUtils.smoothstep(cheek,208,357)
+  const side=74-.139*sample(profile.depth,x,y)
+  const contour=77-50*pow(cheek/385,2.7)-18*bell((y-960)/222)-6*bell((y-460)/87)
+  return lerp(side,contour,smooth)-1.24*nasolabial+2.05*lip*bell(cheek/108)
+   -1.2*bell((y-942)/6)*bell(cheek/123)-1.4*bell((y-784)/8)*bell((nose+17)/13)
  }
- return m
-}
-function hair(g,id,f){
- const locks=group(g),strands=group(g),base=std(f.hair,0,.68),shine=std(f.shine,0,.55)
- base.normalMap=tex('weave-n.webp',false);base.normalScale.setScalar(.13)
- base.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
-   #include <color_fragment>
-   float strand=vNormalMapUv.y+.021*sin(7.*vNormalMapUv.x+12.*vNormalMapUv.y);
-   float variation=texture2D(normalMap,vec2(strand*1.7,vNormalMapUv.x*.013)).r;
-   diffuseColor.rgb*=.48+.7*variation+.19*sin(strand*198.)+.08*cos(strand*472.);
-   diffuseColor.rgb*=.7+.3*smoothstep(.01,.46,vNormalMapUv.x);
-  `)
+ function skin(){
+  const m=std(0xfff4ee,0,.87)
+  m.map=tex(profile.file)
+  m.normalMap=tex('hunter-skin-n.webp',false)
+  m.normalScale.set(iona?.48:.37,.48)
+  m.roughnessMap=tex('hunter-skin-orm.webp',false)
+  m.vertexColors=true
+  const [lipU,lipV]=profile.uv(643,942)
+  m.customProgramCacheKey=()=>'keeper-skin'
+  m.onBeforeCompile=shader=>{
+   scatterSkin(shader,'.64')
+   shader.uniforms.lipRegion={value:new T.Vector4(lipU,lipV,1.1/profile.iris[0],3/profile.iris[1])}
+   shader.fragmentShader='uniform vec4 lipRegion;\n'+shader.fragmentShader
+   shader.fragmentShader=shader.fragmentShader
+    .replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replaceAll('vNormalMapUv','(vNormalMapUv*2.4)'))
+    .replace('#include <roughnessmap_fragment>',T.ShaderChunk.roughnessmap_fragment+`
+     float mouth=length((vMapUv-lipRegion.xy)*lipRegion.zw);
+     roughnessFactor=clamp(.88*roughnessFactor+.05+.15*smoothstep(.38,1.,mouth),.37,.88);`)
+  }
+  return m
  }
- // Sweep tapered locks from a parting, with finer strands following the
- // same arc at different offsets. Batch the filaments into two draws.
- function lock(points,r){
-  const path=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)))
-  const length=32,{normals,binormals}=path.computeFrenetFrames(length,false)
-  const spine=path.getSpacedPoints(length)
-  for(let i=0;i<=(r<2?0:4);i++){
-   const sides=i?3:16,geo=new T.TubeGeometry(path,length,i?.47:r,sides)
-   const p=geo.attributes.position,delta=new T.Vector3()
-   for(let k=0;k<p.count;k++){
-    const j=Math.floor(k/(sides+1)),t=j/length,a=i*2.4+.4*Math.sin(4*t+i)
-    const spread=i?r*1.04:0
-    delta.fromBufferAttribute(p,k).sub(spine[j])
-     .addScaledVector(normals[j],Math.cos(a)*spread)
-     .addScaledVector(binormals[j],Math.sin(a)*spread)
-     .multiplyScalar((.84+.23*Math.sin(t*PI))*(1-.97*t**5)).add(spine[j])
-    p.setXYZ(k,delta.x,delta.y,delta.z)
+ function surface(parent,m,pos,uv,indices){
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  return mesh(parent,geo,m)
+ }
+ function buildFace(parent,m,n){
+  const pos=[],uv=[],ix=[],color=[],jaw=[],blink=[],rows=[]
+  const w=n*8
+  // Each annular edge can move independently at its opening. Elsewhere
+  // the row index is shared so the cheek has one continuous normal field.
+  function contour(k,t,lower){
+   const a=t*8
+   if(k===1){
+    const e=a>=4?1:0,start=1+4*e,u=(a-start)/2
+    if(u>=0&&u<=1)return aperture(e,u,lower)
+    const L=u<0,R=L?0:1,[cx,cy]=aperture(e,R,lower)
+    const end=L?(e?4:0):(e?8:4),fraction=(a-start-R*2)/(end-start-R*2)
+    return [lerp(cx,end===4?634:centre(521)+Math.sign(end-4)*span(521),fraction),lerp(cy,521,fraction)]
    }
-   geo.computeVertexNormals()
-   // UVs wrap at the parting. The first and last vertex on each tube
-   // must share their normal even when the lock is bending or tapering.
-   const normalsOut=geo.attributes.normal,v=new T.Vector3()
-   for(let j=0;j<=length;j++){
-    const a=j*(sides+1),b=a+sides
-    delta.fromBufferAttribute(normalsOut,a).add(v.fromBufferAttribute(normalsOut,b)).normalize()
-    for(const q of [a,b])normalsOut.setXYZ(q,delta.x,delta.y,delta.z)
+   if(k===2){
+    const u=(a-2)/4,x=lerp(493,793,u)
+    const y=iona?944-6*sin(PI*u)+2*sin(u*PI*3):947-4*u+2*cos(u*PI*4)
+    if(u>=0&&u<=1)return [x,y+(lower?1:-1)*sin(PI*u)]
+    const s=u<0?-1:1
+    return [lerp(643+s*150,centre(944)+s*span(944),abs(a-4)*.5-1),944]
    }
-   mesh(i?strands:locks,geo,i%3===1?shine:base)
+   const y=k===0?64:1183
+   return [centre(y)+(2*t-1)*span(y),y]
+  }
+  for(let k=0;k<3;k++){
+   const count=[n*3,n*3,n*2][k]
+   for(let j=0;j<=count;j++){
+    const row=[],v=j/count
+    for(let i=0;i<=w;i++){
+     const t=i/w,a=t*8
+     const split=k===1?(a>1&&a<3||a>5&&a<7):a>2&&a<6
+     if(k&&j===0&&!split){row.push(rows.at(-1)[i]);continue}
+     const [x0,y0]=contour(k,t,true),[x1,y1]=contour(k+1,t,false)
+     const f=k===0?1-(1-v)**1.32:k===2?v**1.2:v
+     const y=lerp(y0,y1,f)
+     const x=centre(y)+span(y)*lerp((x0-centre(y0))/span(y0),(x1-centre(y1))/span(y1),f)
+     const z=depthAt(x,y),Y=(520-y)*.15
+     const taper=iona?1:1-.077*bell((y-944)/135)*T.MathUtils.smoothstep(abs(x-635),150,324)
+     const X=(x-635)*.148*taper
+     const q=abs(x-centre(y)),shade=1-.45*T.MathUtils.smoothstep(abs(2*t-1),.71,1)-.52*bell((y-146)/161)-.13*bell((y-1120)/85)
+     row.push(pos.length/3)
+     pos.push(X,Y,z);uv.push(...profile.uv(x,y))
+     color.push(shade,shade,shade)
+     const lower=k===2?1:0
+     const weight=lerp(lower,T.MathUtils.smoothstep(y,841,1106),T.MathUtils.smoothstep(q,99,150))
+     jaw.push(X,Y-22*weight,z-weight*5)
+     const e=x<634?0:1,[l,r]=eyes[e],u=(x-l)/(r-l)
+     let drop=0
+     if(u>0&&u<1&&k<2){
+      const upper=aperture(e,u,false)[1],bottom=aperture(e,u,true)[1]
+      const close=lerp(upper,bottom,.78)
+      const edge=k?bottom:upper
+      drop=(edge-close)*.15*bell((y-edge)/(k?48:64))
+     }
+     blink.push(X,Y+drop,z+.063*abs(drop))
+    }
+    if(j){
+     const prev=rows.at(-1)
+     for(let i=0;i<w;i++)ix.push(prev[i],row[i],prev[i+1],row[i],row[i+1],prev[i+1])
+    }
+    rows.push(row)
+   }
+  }
+  const object=surface(parent,m,pos,uv,ix),geo=object.geometry
+  object.name=id+' · facial skin'
+  geo.setAttribute('color',new T.Float32BufferAttribute(color,3))
+  geo.morphAttributes.position=[];geo.morphAttributes.normal=[]
+  for(const coords of [jaw,blink]){
+   const g=new T.BufferGeometry()
+   g.setIndex(geo.index);g.setAttribute('position',new T.Float32BufferAttribute(coords,3));g.computeVertexNormals()
+   geo.morphAttributes.position.push(g.attributes.position);geo.morphAttributes.normal.push(g.attributes.normal)
+  }
+  object.updateMorphTargets()
+  return object
+ }
+ function eyeSocket(g,e){
+  const [,,c,cy]=eyes[e],p=[],uv=[],ix=[],closed=[]
+  // A convex corneal cap extends under the lids. Iris coordinates travel
+  // independently over the sclera while each eye converges on the viewer.
+  // Keep one compiled program for all six eyes. The iris moves inside
+  // its atlas cell, independently of the opening and tear duct.
+  const [u,v]=profile.uv(c,cy)
+  const m=std(iona?0xf4f4f6:0xe5e1df,0,.25),gaze=new T.Vector2()
+  m.map=tex(profile.file)
+  m.onBeforeCompile=shader=>{
+   shader.uniforms.gaze={value:gaze}
+   shader.uniforms.irisRegion={value:new T.Vector4(u,v,...profile.iris)}
+   shader.uniforms.nasalSide={value:e}
+   shader.fragmentShader='uniform vec2 gaze; uniform vec4 irisRegion; uniform float nasalSide;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    vec2 pt=vMapUv-.5-gaze;
+    float radius=length(pt);
+    vec2 iris=irisRegion.xy+pt*irisRegion.zw;
+    vec3 pigment=texture2D(map,iris).rgb;
+    vec3 white=vec3(.355,.307,.28)*(1.-.65*smoothstep(.24,.52,abs(vMapUv.x-.5)));
+    float inner=mix(vMapUv.x,1.-vMapUv.x,nasalSide);
+    vec3 caruncle=mix(white,vec3(.42,.154,.116),smoothstep(.814,.958,inner));
+    diffuseColor.rgb*=mix(pigment*.78,caruncle,smoothstep(.189,.219,radius));
+    diffuseColor.rgb*=1.-.28*smoothstep(.55,.655,vMapUv.y);
+   `)
+  }
+  m.customProgramCacheKey=()=>'keeper-eye'
+  for(let j=0;j<=12;j++)for(let i=0;i<=40;i++){
+   const t=i/40,v=j/12,[x,y0]=aperture(e,t,false),y=lerp(y0,aperture(e,t,true)[1],v)
+   const z=depthAt(x,y)+.11+1.16*sin(v*PI)*sin(t*PI)
+   const shutY=lerp(y0,aperture(e,t,true)[1],.78)
+   closed.push((x-635)*.148,(520-shutY)*.15,depthAt(x,shutY))
+   p.push((x-635)*.148,(520-y)*.15,z);uv.push(.5+(x-c)/170,.5+(cy-y)/170)
+   const k=j*41+i
+   if(i*j)ix.push(k-42,k-1,k-41,k-1,k,k-41)
+  }
+  const cap=surface(g,m,p,uv,ix)
+  cap.name=id+' · cornea'
+  cap.geometry.morphAttributes.position=[new T.Float32BufferAttribute(closed,3)]
+  cap.updateMorphTargets()
+  return (shut,x,y)=>{
+   gaze.set(x+(e?-.009:.009),y)
+   cap.morphTargetInfluences[0]=shut
+   cap.visible=shut<.94
   }
  }
- mesh(locks,new T.SphereGeometry(1,40,24),base,0,24,-35).scale.set(82,98,66)
- const parted=id==='plan'?-27:0
- for(const s of [-1,1]){
-  for(let i=0;i<10;i++){
-   const z=81-10*i+3*Math.cos(i*5)
-   lock([[parted-s*14,73+i*4+3*Math.sin(i*3+s),z-7],[s*34,72+i*5,z+2],[s*(65+i),42+i*3,z-7],
-    [s*(73+i),14,z-29],[s*(70+i),-36,z-43],[s*52,-99,z-59]],15)
+
+ const g=group(anchor,0,100,22),m=skin()
+ if(!iona)g.scale.set(id==='shop'?1.08:1.02,id==='shop'?1.01:.98,1)
+ const detail=dress(g,id)
+ const low=buildFace(g,m,8),high=buildFace(g,m,handheld?14:iona?21:19)
+ const sockets=[eyeSocket(g,0),eyeSocket(g,1)]
+ const p=[],uv=[],ix=[]
+ for(let j=0;j<2;j++)for(let i=0;i<=40;i++){
+  const x=493+i*7.5,y=940+j*56
+  p.push((x-635)*.148,(520-y)*.15,depthAt(x,940)-(iona?2.8:10))
+  uv.push(i/40,j)
+  if(i&&j)ix.push(i-1,i+40,i,i,i+40,i+41)
+ }
+ surface(g,std(0x280f13),p,uv,ix)
+ return (near,blink,speech,time=0,look=0)=>{
+  high.visible=near;low.visible=!near;detail(near)
+  for(const face of [low,high]){
+   face.morphTargetInfluences[0]=speech
+   face.morphTargetInfluences[1]=blink
   }
-  for(let i=0;i<5;i++){
-   const x=s*(71+i*3)
-   lock([[x*.75,40,62-i*9],[x,-13,52-i*7],[x*.93,-62,61-i*6],[x*1.06,-105,51-i*7],[x*.84,-138,68-i*11]],7)
-  }
-  lock([[s*61,44,67],[s*65,1,72],[s*60,-39,79],[s*67,-64,88],[s*62,-92,94]],3)
+  for(const move of sockets)move(blink,.012*sin(time*1.62)+look,-.026+.01*cos(time*.95))
  }
- // Short flyaways soften the cut edge without a transparent hair card.
- for(const s of [-1,1])for(let j=0;j<6;j++){
-  const h=Math.sin(j*2.66)*6
-  lock([[parted,85,85],[s*32,65+h,85],[s*57,50+h,65],[s*(65+h),8+h,69-j*2],[s*(71+h),-26-j*7,77-j*3]],1.3)
- }
- if(id==='plan'){
-  for(let i=0;i<6;i++)lock([[-49,69+i*3,53],[-7,58+i*5,98],[37,48+i*5,93],[66,27+i*3,68],[78,-9,44]],9)
- }else if(id==='training'){
-  mesh(locks,new T.SphereGeometry(57,30,18),base,0,94,-53)
- }else{
-  for(let i=0;i<13;i++)lock([[i*10-60,77,68],[i*10-60,60,88],[i*10-52,28+Math.sin(i*2)*6,88]],8)
- }
- if(id==='plan'){
-  // A loose three-strand plait falls across the left collar.
-  for(let j=0;j<3;j++){
-   const points=Array.from({length:15},(_,i)=>{
-    const a=i*1.05+j*2*PI/3
-    return [80+10*Math.sin(a),-35-13*i,54+7*Math.cos(a)+i*5.5]
-   })
-   lock(points,12)
-  }
-  cyl(g,std(0xd69f58,.67,.42),80,-187,112,14,12,15)
- }
- compact(locks);compact(strands)
- return strands
-}
-export function uncovered(hood,id,gold,iron){
- const f=features[id]
- if(!f)return
- const g=group(hood,0,100,22)
- const skull=group(g)
- skull.scale.set(id==='shop'?214:203,id==='training'?202:196,201)
- const animate=keeperFace(skull,skin(id,f),f)
- cyl(g,std(f.skin),0,-97,-9,46,49,80,36)
- const strands=hair(g,id,f)
- for(const s of [-1,1]){
-  oval(g,std(f.skin),s*65,-14,-2,11,24,13)
-  mesh(g,new T.TorusGeometry(13,1.8,7,24),gold,s*72,-46,27)
- }
- if(id==='shop'){
-  for(const s of [-1,1]){
-   mesh(g,new T.TorusGeometry(23,1.6,8,40),gold,s*30,0,87)
-   cyl(g,gold,s*62,0,52,1.5,1.5,76).rotation.set(PI/2,0,s*.28)
-  }
-  cyl(g,gold,0,3,88,1.5,1.5,16).rotation.z=PI/2
-  cyl(g,iron,0,81,-6,149,151,7,64).scale.z=1.08
-  cyl(g,iron,0,122,-7,80,94,62,48).scale.z=1.18
-  cyl(g,gold,0,94,-7,93,96,8,48).scale.z=1.19
- }
- return (near,blink,speech)=>{strands.visible=near;animate(near,blink,speech)}
 }

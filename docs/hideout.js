@@ -54,10 +54,10 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
    portrait.fov=narrow?54:34
    portrait.setViewOffset(w,h,narrow?0:w*.23,narrow?h*.235:0,w,h)
    keyLight.position.set(x+Math.sin(yaw-.83),eye+.46,z+Math.cos(yaw-.83))
-   const iona=speaker.id==='training'
-   room.portrait(iona)
-   keyLight.color.setHex(iona?0xffebd6:0xffe0bb)
-   keyLight.intensity=iona?1.46:.78
+   const {id}=speaker
+   room.portrait(id)
+   keyLight.color.setHex(id==='training'?0xffebd6:0xffedda)
+   keyLight.intensity={training:1.46,shop:2.24,plan:1.75,storage:1.24,gate:1.54}[id]
   }else if(!live)armory.resize()
   pad?.resize()
  }
@@ -67,7 +67,7 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
  }
  function stop(){
   if(speaker){
-   speaker=null;keyLight.intensity=0;room.portrait(false)
+   speaker=null;keyLight.intensity=0;room.portrait(null)
    dialogue.close();hud.hidden=false
   }
   live=locked=latched=false;cancelAnimationFrame(frame);keys.clear();pad?.reset()

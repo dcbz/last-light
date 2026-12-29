@@ -2,7 +2,7 @@ import * as T from './three.js'
 import {V,PI,group,mesh,box,oval,cyl,line,std,lit,compact,pool,glow,tex,prop,hardware,surface as tiled} from './scene.js'
 import {archivolt,pier} from './masonry.js'
 import {weapon} from './models.js'
-import {stations,piers,shelves} from './refuge-plan.js'
+import {stations,piers,shelves,posts} from './refuge-plan.js'
 import {chart,print,carpet,glass} from './refuge-art.js'
 import {handheld} from './touch.js'
 
@@ -315,13 +315,19 @@ export function chapterHouse(){
  }
  // Reuse the shelf light for a cool rim, with the hemisphere as
  // fill. Keep the same light count so conversations use warm shaders.
- function portrait(on){
-  if(on){
+ function portrait(id){
+  if(id==='training'){
    edge.position.set(4.83,2.12,-3.38);edge.color.setHex(0xbfd7ff)
    edge.intensity=2.6;lectern.intensity=3.65
   }else{
    edge.position.set(4.24,2.43,2.03);edge.color.setHex(0xffd4a0)
    edge.intensity=4.3;lectern.intensity=6.8
+   if(id){
+    // Backlight opposite the key, just above the active keeper.
+    const {x,z,yaw}=posts[id]
+    edge.position.set(x-.82*Math.sin(yaw-1),2.13,z-.82*Math.cos(yaw-1))
+    edge.color.setHex(0xaacfff);edge.intensity=id==='shop'?1.55:2.25
+   }
   }
  }
  return {scene,rack,animate,portrait,update:atlas.update,refresh(){spot.shadow.needsUpdate=true}}
