@@ -1,7 +1,8 @@
 import * as T from './three.js'
 import {group,box,oval,cyl,line,mesh,compact,std,lit,glow,soft,tex,PI,limestone,hardware,prop} from './scene.js'
 import {pier,archivolt} from './masonry.js'
-import {heights,sector} from './abbessberg.js'
+import {vaultWorks} from './vault-works.js'
+import {heights,sector,floorY} from './abbessberg.js'
 
 export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cover,portals,sconces}){
  const g=group(scene),fixtures=group(scene),cold=0x64d9ff,amber=0xffaa52
@@ -161,7 +162,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  for(const z of [-13.5,-3.5])lights(19.61,z,-PI/2,4.4,3.94)
  for(const z of [-13.5,-5])chandelier(11,6.71,z,10,1.32)
  // A dry causeway runs to the altar. Thin gaps show the water underneath.
- for(let i=0;i<21;i++){
+ for(const i of [0,1,2,3,19,20]){
   for(const s of [-1,1])solid(g,blocks,11+.985*s,-.032,1.06-i*1.2,1.95,.104,1.18)
   if(i%3===1)box(g,brass,11,.023,1.06-i*1.2,.24,.009,.24).rotation.y=PI/4
  }
@@ -174,7 +175,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  }
  // The tide mill and its sluice channels.
  for(const x of [22,28,34])arch(g,x,4.1,-13.64,x,1.65,3.07,.23)
- for(const x of [28,34])lights(x,1.61,PI,.94,4.55)
+ for(const x of [25.2,35.15])lights(x,1.61,PI,1.15,4.22)
  lights(33,-13.61,0,1.5,4.47)
  // A grated race beneath the wheel, crossed by a short timber bridge.
  for(const x of [22.65,25.35])solid(g,blocks,x,.024,-5.5,.24,.072,14.32)
@@ -273,7 +274,8 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  const foot=new T.PlaneGeometry()
  for(const c of cover){
   const {x,z,w,d,h,kind}=c
-  const blot=mesh(g,foot,shadow,x,.014,z)
+  const deck=floorY(x,z)
+  const blot=mesh(g,foot,shadow,x,deck+.014,z)
   blot.scale.set(4*w+1.6,4*d+1.6,1);blot.rotation.x=-PI/2
   if(kind==='mill'||kind==='anvil'||kind==='lift'||kind==='weir')continue
   if(kind==='pier'){
@@ -281,7 +283,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
    for(const y of [.61,3.85,4.45])cyl(g,brass,x,y,z,.39,.39,.082,12)
    continue
   }
-  const p=group(g,x,0,z),a=Math.max(w,d),b=Math.min(w,d)
+  const p=group(g,x,deck,z),a=Math.max(w,d),b=Math.min(w,d)
   if(d>w)p.rotation.y=PI/2
   if(kind==='bench'&&sector(x,z)===4){
    solid(p,wood,0,.45,0,2*a,.9,2*b)
@@ -296,8 +298,43 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
     const q=mesh(p,new T.OctahedronGeometry(1),salt,Math.cos(i*7)*a*.84,.93,Math.sin(i*2.4)*b*.71)
     q.scale.set(r,.14+(i%5)*.13,r);q.rotation.z=Math.sin(i*19)*.72
    }
+  }else if(kind==='bench'&&sector(x,z)===2){
+   // These low pontoons double as cover and climbable cargo in Tide Hall.
+   for(let j=0;j<8;j++)solid(p,wood,0,.11,b*((j+.5)/4-1),2*a,.2,b*.236)
+   for(const s of [-1,1]){
+    const u=s*(a-.109)
+    for(const v of [-b+.09,b-.09]){
+     cyl(p,wood,u,.54,v,.076,.092,1.08,8)
+     for(const y of [.72,.8])cyl(p,brass,u,y,v,.089,.089,.056,8)
+    }
+    const crate=group(p,s*.48,.21,-.08*s)
+    crate.rotation.y=s*.09
+    solid(crate,wood,0,.335,0,.84,.67,.75)
+    for(const f of [-1,1]){
+     box(crate,iron,f*.31,.345,0,.076,.7,.785)
+     for(const y of [.06,.61])box(crate,wood,0,y,f*.381,.86,.081,.047)
+     box(crate,wood,0,.34,f*.393,.894,.078,.043).rotation.z=s*.593
+    }
+   }
+   if(x!==35){
+    const o=group(p,-1,.22,.21)
+    cyl(o,iron,0,.205,0,.095,.106,.38,8)
+    cyl(o,flame,0,.39,0,.082,.082,.26,8)
+    cyl(o,brass,0,.55,0,.025,.13,.12,8)
+    light(x-1,1.19,z+.21,4.5,4,amber)
+   }
   }else if(kind==='bench'){
-   for(const s of [-1,1])solid(p,wood,s*(a-.17),.28,0,.16,.56,2*b)
+   for(const s of [-1,1]){
+    solid(p,wood,s*(a-.13),.46,0,.18,.92,2*b)
+    solid(p,wood,s*(a-.13),1,-b+.09,.18,.32,.18)
+    cyl(p,brass,s*(a-.13),1.17,-b+.09,.045,.127,.118,6)
+    box(p,brass,s*(a-.13),.31,0,.2,.054,2*b+.026)
+   }
+   for(const u of [-.91,0,.91]){
+    box(p,slates,u,.793,-b-.011,.762,.38,.052)
+    box(p,brass,u,.793,-b-.046,.044,.29,.023)
+    box(p,brass,u,.85,-b-.046,.203,.042,.023)
+   }
    solid(p,wood,0,.52,0,2*a,.12,2*b)
    solid(p,wood,0,.78,-b+.06,2*a,.57,.12)
    box(p,brass,0,1.05,-b+.06,2*a,.06,.15)
@@ -333,6 +370,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
    }
   }
  }
+ vaultWorks(scene,g,{solid,wood,blocks,dark,brass,iron,slates,gilt,velvet,flame,salt,tombstone,arch,light,ring,candle,votives})
  // Batch by room so that looking down one aisle doesn't draw the entire abbey.
  const batches=heights.map(()=>group(scene))
  for(const o of [...g.children,...fixtures.children])batches[sector(o.position.x,o.position.z)].add(o)

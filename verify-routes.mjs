@@ -121,6 +121,33 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  const {vault}=await import('./docs/vault.js')
  const gallery=new T.Scene()
  const built=vault(gallery)
+ // A navigable grid can still conceal a window across an opening.
+ // Trace the rendered stonework and fixtures from ankle to head height.
+ const meshes=[],ray=new T.Raycaster()
+ gallery.updateMatrixWorld(true)
+ gallery.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent)meshes.push(o)})
+ for(const {x,z,across,width} of H.portals){
+  if(x===-2.2&&z===-2)continue // iron exit grate
+  const axis=new T.Vector3(+!across,0,+across)
+  ray.far=1.8
+  for(let u=-width/2+.28;u<width/2-.24;u+=.24)for(const h of [.35,1,1.7,2.15]){
+   const center=new T.Vector3(x+(across?u:0),h,z+(across?0:u))
+   ray.set(center.addScaledVector(axis,-.9),axis)
+   const hit=ray.intersectObjects(meshes,false)[0]
+   assert(!hit,'Blocked vault passage at '+[x,z]+': '+hit?.point.toArray())
+  }
+ }
+ for(const {x,z,w,d,n,run,rise} of H.terraces){
+  assert(H.floorY(x,z)>.85&&H.heightAboveFloor({x,y:n*rise,z})===0)
+  assert(seen[index(x,z)],'High walk is unreachable at '+[x,z])
+  for(let k=0;k<n;k++){
+   const h=(k+1)*rise
+   for(const [a,b] of [[x-w+run*(k+.5),z],[x,z-d+run*(k+.5)]]){
+    assert(Math.abs(H.floorY(a,b)-h)<.001,'Wrong tread height at '+[a,b])
+   }
+  }
+ }
+
  assert(built.colliders.length===H.walls.length+H.cover.length,'props missing from the collider list')
  assert.equal(built.configureRoutes(),false)
  assert.equal(built.weather(),0,'rain indoors')

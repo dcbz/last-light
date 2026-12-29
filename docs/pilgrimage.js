@@ -4,7 +4,7 @@ import * as T from './three.js'
 import {V,PI,mesh,cyl,box,group,lit,hardware,glow,pool,compact} from './scene.js'
 import {sixKnocks} from './six-knocks.js'
 import {witchlight} from './witchlight.js'
-import {sector} from './layout.js'
+import {sector,floorY} from './layout.js'
 
 const paths={
  vesper:{title:'The blind astronomer',cache:[83,5],stages:[
@@ -38,6 +38,7 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
  function site(kind,[x,z],id){
   const shoot=kind==='lens'||kind==='fire'
   const g=group(scene,x,shoot?2.65:kind==='circle'||kind==='hunt'?.08:1.24,z)
+  if(building==='abbessberg')g.position.y+=floorY(x,z)
   const art=group(g),p=g.position
   const color=shoot?0xff361b:kind==='bonus'?0xffac2a:0x6ceaff
   if(shoot){
@@ -105,6 +106,7 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
   draw(0)
  }
  function draw(t){
+  scene.userData.choirBell?.(active&&stage===2,t)
   quest.locked=active&&stage<stages.length
   bonus.g.visible=active&&!found
   bonus.art.rotation.y=t*1.65
@@ -130,7 +132,7 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
   }
  }
  function wave(room,n){
-  horde.brood(room,n+state.level*3);sound('hordeAlarm')
+  horde.brood(room,n+state.level,0,6+state.level)
  }
  function finish(o){
   if(!quest.locked||!o.g.visible)return
@@ -143,12 +145,12 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
     sound('bless');horde.purge(o.p,5)
     say(path.title+'  ·  Ward broken',2)
    }else{
-    wave(sector(o.p.x,o.p.z),9)
+    wave(sector(o.p.x,o.p.z),4)
     say(stages[stage].label,2)
    }
   }else{
    progress=s.kind==='lens'?progress:0
-   wave(sector(o.p.x,o.p.z),6)
+   wave(sector(o.p.x,o.p.z),3)
   }
   draw(stats().time)
  }
@@ -175,7 +177,9 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
    }
   }else if(s.kind==='hunt'){
    if(progress>=10+state.level*3)finish(first)
-   else if((reinforce-=dt)<=0){wave(7,13);reinforce=8}
+   else if((reinforce-=dt)<=0&&[hero,ally?.()].some(h=>h&&!h.down&&sector(h.x,h.z)===7)){
+    wave(7,5);reinforce=9
+   }
   }else if(s.kind==='lens')progress+=dt
   else if(s.kind!=='fire'){
    const o=s.sites.find(a=>a.g.visible&&near(a.p,1.93))

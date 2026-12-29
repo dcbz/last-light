@@ -1,5 +1,5 @@
-// Abbessberg Vault, the flooded cloister below the nunnery. The eight rooms
-// share a walkable waterline. Their vaults rise to different heights.
+// Abbessberg Vault, the flooded cloister below the nunnery. The high walks
+// and choir sanctuary stay dry above the flooded lower aisles.
 export const name='Abbessberg Vault', id='abbessberg', playable=true
 export const entries=[[-2.2,-.6],[3.2,-28],[42.4,-9.2],[11,-2.6]]
 export const entryNames=['South grate','Flood stair','Bell-cote stair','Great aisle']
@@ -8,9 +8,24 @@ export const names=['Vestibule','Great vault','Tide hall','Undercroft','Salt cel
 export const heights=[5,10,7.5,4.8,7.5,10,7.5,10]
 // Look through the arch on arrival, including both west entrances.
 export const entryYaw=[-1.65,-Math.PI/2,.035,0]
-export const floorY=()=>0
+// Half-extents at the waterline. Walking follows the pitch line through
+// the middle of each tread so the camera does not jump at every riser.
+// The visible nosings and bullet impacts use the same steps.
+export const terraces=[
+ {x:11,z:-12,w:3.12,d:8.6,n:7,run:.28,rise:.15},
+ {x:29,z:-22,w:5.15,d:5.15,n:6,run:.35,rise:.15},
+ {x:29.75,z:27.8,w:6.55,d:8.6,n:8,run:.32,rise:.16},
+ {x:48,z:28.4,w:7.45,d:4.84,n:6,run:.36,rise:.15}
+]
+export const treads=terraces.flatMap(({x,z,w,d,n,run,rise})=>
+ Array.from({length:n},(_,i)=>({x,z,w:w-i*run,d:d-i*run,h:(i+1)*rise,rise})))
+export function floorY(x,z){
+ const a=terraces[z<2?x<20?0:1:x<38?2:3]
+ const inset=Math.min(a.w-Math.abs(x-a.x),a.d-Math.abs(z-a.z))
+ return inset<=-a.run*.5?0:Math.min(a.n,inset/a.run+.5)*a.rise
+}
 export const annex=()=>null
-export const heightAboveFloor=p=>p.y
+export const heightAboveFloor=p=>p.y-floorY(p.x,p.z)
 export const sectors=8
 export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
 export const sector=(x,z)=>z>2?(x<20?6:7):x>=38&&z<-8&&z>-30?5:x>20?z<-14?4:2:x>=2?z<-24?3:1:0
@@ -57,7 +72,7 @@ strip(20,-32,20,-29.4,salt);gate(20,-29.4,20,-26.6,salt);strip(20,-26.6,20,-24,s
 strip(20,-32,38,-32,salt);strip(38,-32,38,-30,salt)
 strip(38,-30,38,-22.4,tower);gate(38,-22.4,38,-19.6,tower);strip(38,-19.6,38,-14,tower)
 strip(38,-8,46,-8,tower);strip(46,-30,46,-8,tower);strip(38,-30,46,-30,tower)
-function add(kind,x,z,w,d,h){cover.push({kind,x,z,w:w/2,d:d/2,h})}
+function add(kind,x,z,w,d,h){cover.push({kind,x,z,w:w/2,d:d/2,h:h+floorY(x,z)})}
 for(const x of [7,15])for(const z of [-21,-16,-11,-6,-1])add('pier',x,z,.85,.85,5.1)
 add('shrine',11,-.4,2.8,1.4,2.9)
 add('screen',5.95,-13,.9,4.4,3.8)
@@ -67,7 +82,7 @@ add('bench',32,-3.5,2.8,1.1,1.05)
 add('bench',35,-10,1.1,2.8,1.05)
 add('bench',22.5,-27.5,2.2,1.2,1.2)
 add('bench',22.5,-16.5,2.2,1.2,1.2)
-add('bench',33,-21,1.4,3.4,1.2)
+add('bench',34.7,-21,1.4,3.4,1.2)
 add('bench',29,-28.5,3,1.2,1.2)
 add('bench',36.5,-28.5,1.2,2.4,1.2)
 add('grave',11,-30.8,2.6,1.2,1.4)
@@ -77,7 +92,7 @@ for(const z of [8,23]){
  for(const x of [6,16,25,34])add('pier',x,z,1.28,1.28,x<20?7.5:10)
  add('mill',11,z,4.6,1.12,5.4)
 }
-for(const z of [6,10,20,24])for(const x of [27.5,32])add('bench',x,z,3,1,1.2)
+for(const z of [6,10,18,24])for(const x of [27.5,32])add('bench',x,z,3,1,1.2)
 // The fixed grate and guide rails occupy the full shaft, even as the
 // cradle rises. The paired overflow races are bounded by chest-high weirs.
 add('lift',48,14,4.4,4.4,10)
@@ -94,10 +109,10 @@ export const spawns=[[10,-14],[-6,1],[30,-7],[14,-29],[26,-22],[44,-20],[16,-2]]
 export const courtX=[],courtBays=[],cryptX=[],cryptZ=[],ossuaryX=[],ossuaryZ=[]
 export const extensions=[],vaultPiers=[],boundaries=[]
 export const sconces=[
- [-4.4,-1.47,0,1],[1.25,1.47,0,-1],
- [2.5,-10,1,0],[4.5,1.5,0,-1],[17.5,1.5,0,-1],[19.5,-8,-1,0],
+ [-4.4,-1.47,0,1],[.4,1.47,0,-1],
+ [2.5,-10,1,0],[3.25,1.5,0,-1],[17.5,1.5,0,-1],[19.5,-8,-1,0],
  [8.8,-23.5,0,1],[14.4,-23.5,0,1],
- [24,1.5,0,-1],[34,1.5,0,-1],[20.5,-10,1,0],[37.5,-6,-1,0],
+ [22.4,1.5,0,-1],[32.87,1.5,0,-1],[20.5,-10,1,0],[37.5,-6,-1,0],
  [4.5,-24.5,0,-1],[16,-24.5,0,-1],[11,-31.5,0,1],
  [20.5,-25,1,0],[37.5,-26,-1,0],[26,-14.5,0,-1],[30,-31.5,0,1],
  [42,-8.5,0,-1],[45.5,-13,-1,0],[45.5,-25,-1,0],[38.5,-18,1,0],

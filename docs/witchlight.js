@@ -110,7 +110,7 @@ export function witchlight({scene,building,hero,ally,guest,horde,hunters,stats,s
    refill()
    say(stats().seals===3?'Witchlight  ·  Extract for a named weapon':'Witchlight  ·  Gold seal and supplies',2)
   }else{
-   sound(stage===1?'hordeAlarm':'glass')
+   sound(stage===1?'bell':'glass')
    if(stage===1)say('Charge each circle and shoot the lantern',2)
   }
  }
@@ -124,7 +124,7 @@ export function witchlight({scene,building,hero,ally,guest,horde,hunters,stats,s
   if(stage===4){
    collectSeal()
    horde.purge(p,7)
-  }else horde.brood(room,5+stage+state.level*2,12)
+  }else horde.brood(room,3+stage+state.level,12,8+state.level)
   effects();draw(stats().time)
  }
  function tick(dt,t){

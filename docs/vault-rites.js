@@ -3,7 +3,7 @@ import * as T from './three.js'
 import {V,PI,mesh,cyl,line,box,group,lit,std,hardware,limestone,glow,pool,compact} from './scene.js'
 import {lords,huntStage} from './contracts.js'
 import {sector} from './layout.js'
-import {openShaft} from './abbessberg.js'
+import {openShaft,floorY} from './abbessberg.js'
 
 // The Abbessberg mission: three sealed orders under a drowned nunnery.
 // The sluice wheel tolls and stuns, the canoness rides home to the
@@ -70,7 +70,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  const shaftLight=mesh(scene,new T.CylinderGeometry(.62,.95,5.6,24,1,true),
   new T.MeshBasicMaterial({color:0xfff0c4,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide}),42,2.6,-16)
  // Her crown of drowned candles ring the cellar arena, lit only for the duel.
- const candles=group(scene,29,0,-22),halos=[],wick=lit(0x8fffe2)
+ const candles=group(scene,29,floorY(29,-22),-22),halos=[],wick=lit(0x8fffe2)
  for(let i=0;i<9;i++){
   const a=i*PI*2/9,x=2.1*Math.sin(a),z=2.1*Math.cos(a)
   cyl(candles,stone,x,.42,z,.07,.09,.84,7)
@@ -93,7 +93,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
   return {id:'shaft',g:s,halo:glow(s,0,0,.12,0xff230f,2.7,2.7,.54),seal:true}
  })
  // Inlaid brass compass beneath the nine candles, just above the water.
- const dress=group(scene,29,0,-22)
+ const dress=group(scene,29,floorY(29,-22),-22)
  for(const r of [.69,2.1,2.83,2.99])mesh(dress,new T.TorusGeometry(r,.034,5,90),brass,0,.022,0).rotation.x=PI/2
  for(let i=0;i<9;i++){
   const ray=group(dress);ray.rotation.y=i*PI*2/9
@@ -108,7 +108,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  function reset(contract){
   hunt=huntStage('abbessberg',contract.level)
   const [x,z]=hunt.exit
-  gate.set(x,1.3,z);arena.set(hunt.boss[0],1.25,hunt.boss[1])
+  gate.set(x,1.3,z);arena.set(hunt.boss[0],1.25+floorY(...hunt.boss),hunt.boss[1])
   dress.visible=hunt.room===4
   casket.position.copy(plinth);casket.rotation.y=0;carriedBy=0
   g.rotation.z=0;beam.material.opacity=0
@@ -187,7 +187,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
    if(state.carrying){
     const c=carriedBy&&ally&&ally()||hero
     casket.visible=c!==hero
-    casket.position.set(c.x,.78+.05*Math.sin(time*2.8),c.z)
+    casket.position.set(c.x,floorY(c.x,c.z)+.78+.05*Math.sin(time*2.8),c.z)
     casket.rotation.y=Math.sin(time)*.12
     if(nearSeat(home,1.8)){
      state.carrying=false;casket.visible=false

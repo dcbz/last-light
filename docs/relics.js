@@ -125,7 +125,7 @@ export function relics({scene,hero,enemies,horde,shutters,stats,burst,sound,say,
     if(!level){
      chalice.visible=false;complete('tithe',cup,'The blood tithe is paid')
     }else if((reinforce-=dt)<=0){
-     horde.brood(sector(hero.x,hero.z),state.paid?5:8);reinforce=9
+     horde.brood(sector(hero.x,hero.z),state.paid?3:6,0,8);reinforce=9
     }
    }
   }

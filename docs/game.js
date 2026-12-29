@@ -27,7 +27,7 @@ import {annex,floorY,heightAboveFloor,inside,spawns,entries,sector,names,lightPa
 import {track,disposeWorld} from './gl.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
-import {entryYaw as vaultYaw,greatAisle} from './abbessberg.js'
+import {entryYaw as vaultYaw,greatAisle,treads} from './abbessberg.js'
 import {readMirror} from './coop-hunt.js'
 import {effects} from './ballistics.js'
 import {handling} from './handling.js'
@@ -825,6 +825,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    best=origin.distanceTo(pt);target=part=null;normal.copy(columnNormal);surface='stone'
   }
  }
+ if(builtAs==='abbessberg')for(const c of treads)test(c.x,c.h/2,c.z,c.w,c.h/2,c.d,null,'stone')
  const b=mission.bell
  if(b)test(b.x,b.y,b.z,.78,.78,.79,mission)
  for(const t of mission.targets)if(t.g.visible){
@@ -881,7 +882,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
      best=t;target=part=null;normal.set(0,1,-.5).normalize();surface='stone'
     }
    }
-  }else for(const [slope,start,low,minZ,maxZ] of [[.525,19,0,9.3,13.7],[.45,18,-4.5,-34,-30]]){
+  }else if(builtAs==='vesper')for(const [slope,start,low,minZ,maxZ] of [[.525,19,0,9.3,13.7],[.45,18,-4.5,-34,-30]]){
    const t=(origin.y-low-(origin.x-start)*slope)/(aimDir.x*slope-aimDir.y)
    if(!(t>0&&t<best))continue
    ray.at(t,pt)

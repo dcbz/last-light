@@ -100,7 +100,7 @@ export function sixKnocks({scene,building,hero,ally,horde,hunters,state,guest,sa
    say(story.title+'  ·  Gold seal and supplies',2.45)
   }else if(step===1){
    say(story.intro,2.6)
-   sound('hordeAlarm')
+   sound('bell')
   }else if(!bells)sound(street?'thud':'liftCatch',p)
  }
  function advance(){
@@ -114,7 +114,7 @@ export function sixKnocks({scene,building,hero,ally,horde,hunters,state,guest,sa
    horde.purge(p,8)
    collectSeal()
   }else if(lock||step===1||bells&&step===5&&!help){
-   horde.brood(sector(p.x,p.z),(lock?8:12)+state.level*3,12)
+   horde.brood(sector(p.x,p.z),(lock?4:7)+state.level,12,8+state.level)
   }
   effects()
  }

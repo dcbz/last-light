@@ -1,25 +1,26 @@
 import {Vector3 as V} from './three.js'
-import {floorY,sector} from './layout.js'
+import {floorY} from './layout.js'
 
-// Only the host chooses entrances. Small hunting parties keep moving
-// between alarms. A flood feeds several routes over a few seconds.
+// Only the host chooses entrances. Scouts and small packs occupy the
+// quiet stretches. Difficulty affects flood size, not time between alarms.
+const interval=()=>114+Math.random()*12
+const surgeDuration=22,recovery=22
 export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,idx,cx,cz,flood,sun,
  reinforce,sound,say,pressure=1}){
  const field=new Int16Array(walkable.length),cells=new Int32Array(field.length)
  const look=new V(),eye=new V(),guestEye=new V()
- let scout,wave,number,rest,previous,alarm,pending,follow,room,noise,lastWave,age,cell,count
+ let scout,wave,number,rest,previous,alarm,pending,follow,noise,elapsed,cell,count
  const distance=(p,x,z)=>Math.hypot(p.x-x,p.z-z)
  function reset(grace=0){
-  scout=10;wave=14;rest=grace;follow=4;cell=-1
-  number=previous=alarm=pending=noise=age=0
-  lastWave=-99;room=sector(hero.x,hero.z)
+  scout=10;wave=120;rest=grace;follow=5;cell=-1
+  number=previous=alarm=pending=noise=elapsed=0
  }
  function heard(radius){
-  if(radius>8)noise=Math.min(8,noise+(radius>18?1:.45))
+  if(radius>8)noise=Math.min(4,noise+(radius>18?1:.45))
  }
  // Cache the reachable ring until the hunter changes cells. Partially
  // shuffle it for each pack so the same doorway doesn't always win.
- function arrivals(n,vampire,vr,loud=false){
+ function arrivals(n,vampire,vr,rush=false,loud=false){
   const partner=ally(),start=idx(hero.x,hero.z)
   if(start!==cell){
    cell=start;count=0;flood(start,walkable,field)
@@ -47,7 +48,7 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
    if(vampire)return reinforce(x,z)
    const e=horde.spawn(x,z)
    if(!e)break
-   e.surge=14
+   e.surge=rush?14:4
    leader??=e
    if(++spawned>=n)break
   }
@@ -57,37 +58,45 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
  function tick(dt,ms,hp,blocked,vr){
   // The Ninth Choir is a dedicated boss encounter with its own summons.
   if(!horde.ambient||ms.escape||ms.awakened||blocked)return
-  age+=dt
-  const level=ms.level||0,here=sector(hero.x,hero.z)
-  if(here!==room){room=here;wave-=1.5}
+  const level=ms.level||0
+  // Crossing a doorway or completing an objective must never fast-forward
+  // the next flood. Let an announced assault play out uninterrupted.
+  wave-=dt
   if(ms.count>previous){
-   previous=ms.count;rest=Math.max(rest,6);wave-=3
-   pending=alarm=0
+   previous=ms.count
+   if(!pending&&!alarm)rest=Math.max(rest,6)
   }
   if(rest>0){rest-=dt;return}
   const target=Math.min(horde.crowd.length,Math.round((60+4*level)*pressure))
-  const pace=(1+.08*level)*(hp<=35?.64:1)
-  scout-=dt*pace;wave-=dt*pace;follow-=dt
+  follow-=dt
   if(alarm>0){
-   alarm-=dt
-   if(alarm>0)return
-   // Budget a little more than the live target to replace early losses.
-   horde.rally()
-   pending=Math.round(target*(hp<=35?.45:1.24))
-   number++;lastWave=age;wave=29+Math.random()*6;noise=follow=0
+   alarm=Math.max(0,alarm-dt)
+   if(alarm)return
+   horde.rally(surgeDuration+recovery)
+   pending=Math.round(target*(hp<=35?.45:1.6))
+   number++;wave=interval();elapsed=noise=follow=0
   }
   if(pending){
-   const space=target-horde.alive
-   if(space<=0||age-lastWave>10||hp<=25){pending=0;follow=3;return}
-   if(follow<=0){
-    const n=arrivals(Math.min(space,pending,8+Math.floor(Math.random()*4)),false,vr,age-lastWave<.5)
-    pending-=n
-    follow=.58+Math.random()*.36
+   elapsed+=dt
+   // Keep a finite reserve even when the opening rush fills every
+   // slot. Fill losses more slowly, then taper out over the last 6s.
+   if(elapsed<surgeDuration&&hp>25){
+    const peak=Math.min(1,(surgeDuration-elapsed)/6)
+    const space=Math.ceil(target*peak)-horde.alive
+    if(space>0&&follow<=0){
+     const n=elapsed<7?8+Math.floor(Math.random()*4):4
+     pending-=arrivals(Math.min(space,pending,n),false,vr,true,elapsed<.5)
+     follow=elapsed<7?.58+Math.random()*.36:1.6+Math.random()*.75
+    }
+    if(pending)return
    }
+   pending=0;rest=recovery;follow=2
    return
   }
   if(hp<=25)return
-  if(wave<=noise&&age-lastWave>19&&horde.alive<target*.72){
+  scout-=dt*(1+.08*level)
+  const quietCap=horde.quietCap
+  if(wave<=noise&&horde.alive<target*.5){
    alarm=2.6
    say('Horde incoming  ·  Ready your defenses',2.5)
    sound('hordeAlarm')
@@ -97,9 +106,10 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
     scout=21+Math.random()*9
     say('A vampire is tracking you',1.7)
    }else scout=6
-  }else if(follow<=0&&horde.alive<Math.round(14*pressure)){
-   arrivals(hp<=35?2:3+Math.floor(Math.random()*3),false,vr)
-   follow=3+Math.random()*2
+  }else if(follow<=0&&wave-noise>3&&quietCap-horde.alive>=2){
+   const n=hp<=35?2:2+Math.floor(Math.random()*2)
+   arrivals(Math.min(quietCap-horde.alive,n),false,vr)
+   follow=15+Math.random()*7
   }
  }
  return {reset,tick,heard,get waves(){return number},get warning(){return alarm>0}}

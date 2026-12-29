@@ -435,7 +435,7 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
   const tick=(n=1)=>{for(let i=0;i<n;i++)m.tick(.05,i*.05)}
   function stand(x,z){
    assert(game.open(x,z,.34)&&game.field[game.idx(x,z)]<9999,'Unreachable '+ground+' site '+[x,z])
-   hero.set(x,1.65,z)
+   hero.set(x,1.65+L.floorY(x,z),z)
   }
   const q=m.state.journey
   assert(q?.locked&&L.names.length===8)
@@ -480,8 +480,13 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
    assert.equal(q.markers.length,2)
    stand(11,26);tick(81)
    assert.equal(q.markers.length,1)
-   stand(11,5);tick(81);stand(30,27);tick()
+   stand(11,5);tick(81)
+   assert(q.markers[0].p.y>1.3,'Choir bell is buried under the sanctuary')
+   stand(30,27);tick()
    assert.equal(q.markers[0].map,'Hunt')
+   tick(560)
+   assert(horde.crowd.filter(e=>e.live&&L.sector(e.g.position.x,e.g.position.z)===7).length<=6,
+    'Repeated hunt summons should only top up a small local pack')
    for(let i=0;i<10;i++){
     const e=horde.spawn(30,13)
     assert(e);horde.drop(e,'hit')
@@ -567,6 +572,21 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
     (p.x-x)*dx+(p.z-z)*dz>depth,kind+' climb failed '+[over,hand,...p.toArray()])
   }
   if(ground==='vesper'){
+   // A runner that reached melee can still fall behind. The host cannot
+   // silently retire it while the other seat has a clear sightline.
+   horde.reset()
+   hero.set(0,1.65,10)
+   const survivor=horde.spawn(0,9)
+   survivor.age=1;survivor.surge=.1
+   for(let i=0;i<12;i++)horde.tick(.05,{building:'choir'})
+   assert(!survivor.surge&&survivor.live)
+   partner={x:0,y:1.65,z:10,hp:100}
+   hero.set(70,1.65,-1)
+   for(let i=0;i<180;i++)horde.tick(.05,{building:'choir'})
+   assert(survivor.live)
+   partner=null
+   for(let i=0;i<200;i++)horde.tick(.05,{building:'choir'})
+   assert(!survivor.live&&!survivor.fall,'Lost runners must retire without kill credit or a corpse')
    // Place the exact same rig on a real nave wall, a pew and open paving.
    hero.set(16,1.65,3)
    horde.reset()
@@ -2906,6 +2926,12 @@ fourRites(g,'vesper',['bell','font','supplied','tower'],0,11,-20)
  g2.start([-2.2,-.6],{...makeKit(0),tool:2,bonuses:{},contract:{seed:7,level:0,building:'abbessberg',required:['wheel','casket','shaft'],lord:5}},[])
  const ms=g2.mission.state
  assert.equal(ms.building,'abbessberg')
+ for(const [x,z] of [[11,-8],[29,-22],[30,27],[48,27]]){
+  const y=L.floorY(x,z)
+  g2.cam.position.set(x,y+1.65,z)
+  g2.aim(x+.14,y,z)
+  assert(Math.abs(g2.aimHit(0,g2.cam.position).point.y-y)<.001,'Bullet passed through vault landing at '+[x,z])
+ }
  assert.equal(g2.horde.alive,0)
  tick2(.05)
  g2.hero.set(21.5,1.65,-6);tick2(.05);g2.mission.ring();tick2(.05)
@@ -2936,7 +2962,7 @@ fourRites(g,'vesper',['bell','font','supplied','tower'],0,11,-20)
  g2.mission.tick(ms.chant+.01,13.6)
  assert.equal(g2.params().hp,beforeFlood-24,'the flood hit a hunter outside the ring')
  assert(g2.mission.dress.visible&&g2.mission.dress.children.length,'the cellar was never dressed for her office')
- assert.deepEqual(g2.mission.dress.position.toArray(),[29,0,-22],'cellar seal is off the summoning site')
+ assert.deepEqual(g2.mission.dress.position.toArray(),[29,L.floorY(29,-22),-22],'cellar seal is off the summoning site')
  g2.mission.escaped()
  g2.hero.set(-2.2,1.65,-1.3);g2.mission.tick(.01,10)
  assert(g2.mission.atExit(),'the grate did not open')
@@ -3697,8 +3723,16 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    }
    advance(8)
    assert(horde.crowd.some(e=>e.live&&e.surge)&&!warned)
-   advance(22)
-   console.log(ground,{peak,near})
+   // Even sustained gunfire must leave long gaps between full hordes.
+   for(let i=0;i<50;i++)waves.heard(24)
+   advance(100)
+   assert(!warned&&peak<=7&&peak>=2,'Oversized or missing patrols in '+ground)
+   let first=108
+   while(!waves.warning&&first<127){advance(1);first++}
+   assert(first>=110&&first<=127&&waves.warning)
+   steps=pressure=0
+   advance(17)
+   console.log(ground,{peak,near,first})
    assert(peak>=50&&near>=50,ground+' flood did not converge')
    assert(warned&&waves.waves===1,ground+' missing horde')
    assert.equal(alarms,1)
@@ -3713,9 +3747,16 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    for(const key of ['rhythm','hitch','drag','flail','space'])assert(new Set(pack.map(e=>e[key])).size>=40)
    hunt.kill(scout,'sun')
    assert(hunt.drops.every(d=>!d.root.visible))
-   for(const e of horde.crowd)if(e.live)horde.drop(e,'hit')
-   peak=0;advance(34)
-   assert(waves.waves>=2&&alarms>=2&&peak>=50,ground+' second flood '+peak)
+   const clear=()=>{for(const e of horde.crowd)if(e.live)horde.drop(e,'hit')}
+   clear();advance(4)
+   assert(horde.alive>0,'Rush should replenish early losses')
+   advance(5);clear()
+   peak=0;advance(18)
+   assert.equal(peak,0,'Missing recovery after the horde')
+   advance(64)
+   assert(alarms===1&&peak<=7,'Only small groups between floods')
+   advance(40)
+   assert(waves.waves===2&&alarms===2&&peak>=50,ground+' second flood '+peak)
    start()
    assert.equal(monsters.length,8);assert.equal(horde.alive,0);assert.equal(waves.waves,0)
    const runner=horde.spawn(hero.x,hero.z-6)

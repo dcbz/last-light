@@ -36,6 +36,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  let landDelay,cell,alive,serial,damageDelay,allyDelay,callDelay,escapeDelay,tide,events,near
  let audioDelay,footDelay
  let drifters=0,roamDelay=1.8,ambient=true
+ const quietCap=Math.round(7*(pressure||1))
  const pending=[]
  function rebuild(){cell=allyCell=-1;routes.rebuild()}
  function reset(){
@@ -155,7 +156,14 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   if(leader)sound('horde',leader)
  }
- function brood(room,n,rush=0){
+ // Repeatable quest encounters top up a local group, so lingering at
+ // an objective cannot accidentally summon a full ambient flood.
+ function brood(room,n,rush=0,limit=Infinity){
+  if(limit!==Infinity){
+   for(const e of crowd)if(e.live&&sector(e.g.position.x,e.g.position.z)===room)limit--
+   n=min(n,limit)
+   if(n<=0)return
+  }
   flood(idx(hero.x,hero.z),walkable,field)
   cell=idx(hero.x,hero.z)
   pack(room,n,3.5,rush)
@@ -164,8 +172,8 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  // they melt back into the crypt: no corpse, no credit, slot released.
  function despawn(e){
   if(!e.live)return
+  if(e.roaming)drifters--
   e.live=false;e.roaming=false;e.fade=0;alive--
-  if(drifters)drifters--
   roar(e);burst(e.chest,4,6,.7)
  }
  function wander(count){
@@ -200,8 +208,8 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  }
  // The alarm recruits existing drifters before the director fills the
  // remaining slots. Leave the halls quiet until that rush has passed.
- function rally(){
-  roamDelay=max(roamDelay,14)
+ function rally(pause=14){
+  roamDelay=max(roamDelay,pause)
   for(const e of crowd)if(e.live&&e.roaming){
    e.roaming=false;drifters--;e.surge=max(e.surge,14)
   }
@@ -239,11 +247,10 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    pack(next.room,next.count)
    if(!next.second)say(next.count===4?'Thralls rising  ·  Two hits or one headshot':'Thralls rising  ·  Use holy water',2)
   }
-  // Between alarms the wings stay busy. The first pair arrives within two
-  // seconds of entry, then every 6.4 s, with more running deeper hunts.
-  if(ambient&&!tide&&!ms.escape&&(roamDelay-=dt)<=0){
-   roamDelay=6.4
-   if(drifters<4+(ms.level||0)*2)wander(2+(ms.level?2:0))
+  // Patrols and hunting parties share the same quiet population budget.
+  if(ambient&&!tide&&!ms.awakened&&(roamDelay-=dt)<=0){
+   roamDelay=10
+   if(drifters<=2&&alive<=quietCap-2)wander(2)
   }
  }
  function hear(point,radius){
@@ -425,13 +432,6 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   e.rise=1
   if(e.stun>0){if(e.rest)rest(e,dt,false);e.stun=max(0,e.stun-dt);e.pace=0;return}
-  // Drifters stay while they haunt the hunter's thoughts; once the hunt
-  // is loud they are ordinary runners.
-  if(e.roaming&&!tide){
-   if(d>24)return despawn(e)
-   if(visible(e.chest,tg))e.fade=6
-   else if((e.fade-=dt)<=0)return despawn(e)
-  }
   if(lure&&!e.swing&&d>1.7&&distance(lure,p)<12&&sector(lure.x,lure.z)===sector(p.x,p.z)&&
     visible(e.chest,origin.copy(lure).setY(lure.y+.45))){
    e.trail.copy(lure);e.track=.45
@@ -442,16 +442,20 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   // reaches the hunters. Losing sight works normally after the rush.
   if(e.surge>0){
    e.surge=max(0,e.surge-dt)
-   // A lost pack must not permanently fill the director's population cap.
-   if(!e.surge&&!tide&&!visible(e.chest,tg)){
-    e.roaming=true;e.fade=8;drifters++
-   }
+   if(!e.surge)e.fade=8
   }
   if(!tide&&!e.surge){
    e.track=max(0,e.track-dt)
    const room=sector(tg.x,tg.z)
    const reach=room!==sector(p.x,p.z)?4:room===3&&!inTorchlight(tg.x,tg.z)?5.5:11
-   if(d<reach&&visible(e.chest,tg)){
+   // A survivor can be shaken off after the rush. Keep it while either
+   // player can see it, reusing the attack check for the primary target.
+   const seen=(d<reach||e.fade>0)&&visible(e.chest,tg)
+   if(e.fade>0){
+    if(seen||a&&visible(e.chest,tg===a?hero:a))e.fade=e.roaming?6:8
+    else if((e.fade-=dt)<=0)return despawn(e)
+   }
+   if(d<reach&&seen){
     if(e.roaming){e.roaming=false;if(drifters)drifters--;roar(e)}
     remember(e,tg,2.6)
    }
@@ -682,7 +686,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  reset()
  return {crowd,reset,rebuild,mirror,tick,brood,rally,hear,drop,shoot,purge,toll,trace,jab,stride,spawn,
   get bodies(){return pile.count},get bodyLimit(){return pile.limit},
-  get near(){return near},get alive(){return alive},
+  quietCap,get near(){return near},get alive(){return alive},
   get ambient(){return ambient},set ambient(v){ambient=!!v},
   // Probes for the harness: the second field exists only in a two-head hunt.
   get allyCell(){return allyCell}}
