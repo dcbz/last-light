@@ -263,6 +263,7 @@ function verifySurfaces(scene,expected){
  part.userData.silhouette=[part]
  world.userData.partner=part
  const render=renderer.render
+ let exposed
  renderer.render=(o,c)=>{
   if(o.isScene&&o!==world&&o!==rig){
    assert.notEqual(target.depthTexture,worldDepth)
@@ -272,6 +273,7 @@ function verifySurfaces(scene,expected){
   }else if(o.material?.uniforms?.body){
    assert.equal(o.material.uniforms.walls.value,worldDepth)
    assert.notEqual(o.material.uniforms.body.value,worldDepth)
+   exposed=o.material.uniforms.exposed.value
    order.push('outline')
   }else render(o,c)
  }
@@ -280,6 +282,22 @@ function verifySurfaces(scene,expected){
   part.visible=visible;part.position.set(x,0,-7);part.updateMatrixWorld()
   lens.render(world,eye,rig,eye,14)
   assert.deepEqual(order,['world','mist',...(visible&&!x?['clear','partner','outline']:[]),'clear','weapon'])
+ }
+ // A clear view up close leaves only a hint. Range restores the
+ // original rim even with bloom off. The mask still runs behind cover.
+ for(const quality of [1,.75]){
+  pref.quality=quality
+  const strength=(x,z)=>{
+   exposed=undefined
+   part.position.set(x,0,z);part.updateMatrixWorld()
+   lens.render(world,eye,rig,eye,14)
+   return exposed
+  }
+  const close=strength(0,-2),middle=strength(0,-8)
+  assert(close>0&&close<.03)
+  assert(middle>close&&middle<1)
+  assert(Math.abs(strength(4,-Math.sqrt(48))-middle)<1e-6)
+  assert.equal(strength(0,-15),1)
  }
  simulationSeed=beforeOutline
  console.log('Shadowed mist, bloom, camera depth, co-op outline, weapon separation and quality changes passed')
