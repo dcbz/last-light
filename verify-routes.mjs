@@ -118,9 +118,8 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  assert.equal(H.sector(...H.entries[H.greatAisle]),1)
  const L=await import('./docs/layout.js')
  assert(L.useBuilding('abbessberg'))
- const {vault}=await import('./docs/vault.js')
  const gallery=new T.Scene()
- const built=vault(gallery)
+ const built=cathedral(gallery)
  // A navigable grid can still conceal a window across an opening.
  // Trace the rendered stonework and fixtures from ankle to head height.
  const meshes=[],ray=new T.Raycaster()

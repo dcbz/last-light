@@ -185,7 +185,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  for(const x of [21.5,26.5])for(const y of [1,4.9])votives(g,x,y,-13.16)
  for(const x of [21.5,26.5])for(const y of [1,4.9])box(g,brass,x,y-.061,-13.18,.72,.12,.47)
  for(const z of [-9,-3])chandelier(31,3.8,z,7.5,1.09)
- for(const z of [-8.6,-3.4])banner(37.54,5.85,z,-PI/2)
+ for(const z of [-8.6,.51])banner(37.54,5.85,z,-PI/2)
  const mill=group(scene,24,2.68,-13.1)
  for(const d of [-.345,.345]){
   ring(mill,wood,0,0,d,2.11,.138)

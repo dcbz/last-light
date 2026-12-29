@@ -13,6 +13,7 @@ import {cemetery} from './cemetery.js'
 import {vault} from './vault.js'
 import {currentMap} from './layout.js'
 import {ground} from './ground.js'
+import {architecture} from './architecture.js'
 import {wings,braziers} from './wings.js'
 import * as T from './three.js'
 import {handheld} from './touch.js'
@@ -76,7 +77,10 @@ function dampMap(){
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
   const k=(x+y*n)*4
   const wet=T.MathUtils.smoothstep(.59*at(x,y)+.27*at(y*3,x*3)+.14*at(11*x,11*y),.28,.73)
+  // The other channels carry broad weathering and fine mineral runs.
+  pixels[k]=data[x+y*n]
   pixels[k+1]=Math.round(246-137*wet)
+  pixels[k+2]=Math.round(255*(.73*at(x*4,y)+.27*at(x*13,3*y)))
   pixels[k+3]=255
  }
  damp=new T.DataTexture(pixels,n,n)
@@ -91,12 +95,33 @@ export function surface(file,color,size,roughness=.85){
  mat.map=tex(file+'.jpg');mat.normalMap=tex(file+'-n.jpg',false)
  mat.normalScale.setScalar(.78);mat.userData.tile=size
  mat.roughnessMap=dampMap()
+ const masonry=file!=='wood_table_001',flooded=currentMap()==='abbessberg'
+ mat.customProgramCacheKey=()=>masonry?'weathered-stone-'+flooded:'weathered-wood'
  mat.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    // Porous joints stay matte. Smooth wet faces darken and catch the lamps.
    float pore=1.-smoothstep(.009,.095,dot(diffuseColor.rgb,vec3(.24,.67,.09)));
    roughnessFactor=mix(roughnessFactor,.91,pore*.65);
    diffuseColor.rgb*=.78+.24*texelRoughness.g;`)
+  if(!masonry)return
+  // Sample by world position so rain streaks cross the seams of adjacent
+  // wall pieces. Use the existing packed map, including on small devices.
+  shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   vec3 masonryPos=cameraPosition-vViewPosition*mat3(viewMatrix);
+   vec2 wallUV=vec2(masonryPos.x+.93*masonryPos.z,masonryPos.y+.028*masonryPos.z);
+   vec3 age=texture2D(roughnessMap,wallUV*vec2(.065,.048)).rgb;
+   float streak=smoothstep(.52,.86,age.b*.58+age.r*.42+.11*texelRoughness.r);
+   float stain=smoothstep(.28,.78,age.r*.84+texelRoughness.b*.16);
+   diffuseColor.rgb*=mix(vec3(1.18,1.12,1.04),vec3(.62,.68,.66),stain);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.56,.47),streak);
+   roughnessFactor=mix(roughnessFactor,.38,.5*streak);
+   ${flooded?`
+   float lineHeight=masonryPos.y-.83-.18*age.r-.06*age.b;
+   float tide=1.-smoothstep(-.44,.09,lineHeight);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.58,.48),tide);
+   diffuseColor.rgb+=vec3(.095,.103,.077)*(1.-smoothstep(.0,.076,abs(lineHeight)))*age.b;
+   roughnessFactor=mix(roughnessFactor,.29,.79*tide);`:''}`)
+
  }
  return mat
 }
@@ -198,6 +223,7 @@ export function setPanel(panel,visible){
 export function cathedral(scene){
  const world=buildWorld(scene)
  ground(scene,world.colliders,{tex,hardware})
+ architecture(scene,{surface,hardware})
  return world
 }
 function buildWorld(scene){

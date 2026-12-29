@@ -3200,19 +3200,20 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert(L4.useBuilding(['vesper','abbessberg','graveyard','choir'][i%4]),'swap '+i+' ground missing')
    const gs=swapped({display:gl,controls,pref:settings,sound(){},finish(){},onPause(){}})
    assert(gs.scene.userData.lightField,'swap '+i+' shipped without a light field')
-   if(i<4){
-    const detail=gs.scene.getObjectByName('Ground detail')
-    assert(detail?.children.length&&detail.children.length<=24,'Ground scatter must stay batched')
+   if(i<4)for(const [name,limit] of [['Ground detail',mobile?60000:85000],['Architecture',mobile?75000:105000]]){
+    const detail=gs.scene.getObjectByName(name)
+    assert(detail?.children.length&&detail.children.length<=24,name+' must stay batched')
     let triangles=0
     for(const part of detail.children){
      assert(!part.castShadow&&part.frustumCulled)
      const geo=part.geometry
      assert(Number.isFinite(geo.boundingSphere.radius)&&geo.index.count%3===0)
      assert.equal(geo.attributes.position.count,geo.attributes.color.count)
+     if(name==='Architecture')assert.equal(geo.attributes.position.count,geo.attributes.uv.count)
      triangles+=geo.index.count/3
     }
-    assert(triangles>1000&&triangles<(mobile?60000:85000),currentMap()+' ground budget '+triangles)
-    console.log(currentMap()+' ground detail',triangles,'triangles in',detail.children.length,'batches')
+    assert(triangles>1000&&triangles<limit,currentMap()+' '+name+' budget '+triangles)
+    console.log(currentMap()+' '+name,triangles,'triangles in',detail.children.length,'batches')
    }
    {let lamps=0;gs.scene.traverse(o=>{if(o.isPointLight)lamps++})
     assert(lamps>=10,'swap '+i+' shipped under the fixed lamp budget: '+lamps)}
