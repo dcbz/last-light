@@ -728,7 +728,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
  const probes=staff.cast.map(({rig,root,id})=>{
   const soles=[]
   root.traverse(m=>{
-   if(!m.isSkinnedMesh)return
+   if(!m.isSkinnedMesh||m.skeleton!==rig.skeleton)return
    const {position:p,skinIndex}=m.geometry.attributes
    for(let i=0;i<p.count;i++){
     if(p.getY(i)>-1448)continue
@@ -756,8 +756,8 @@ function flush(){ // drain reply waves too: an admit is a second hop
    }
    assert(floor>-.001&&floor<.002,id+' grounded sole '+floor)
    for(const [j,{thigh,shin,foot}] of rig.legs.entries()){
-    assert(Math.abs(thigh.position.distanceTo(shin.position)-295)<.001)
-    assert(Math.abs(shin.position.distanceTo(foot.position)-381)<.001)
+    assert(Math.abs(thigh.position.distanceTo(shin.position)-324)<.001)
+    assert(Math.abs(shin.position.distanceTo(foot.position)-308)<.001)
     if(frame)bend[j]=Math.max(bend[j],shin.position.distanceTo(knee[j]))
     knee[j].copy(shin.position)
    }
@@ -807,9 +807,23 @@ function flush(){ // drain reply waves too: an admit is a second hop
   console.log(id,'detail levels',{far,near,meshes})
   assert.equal(Boolean(actor.helmet),id==='gate'||id==='storage')
   assert.equal(Boolean(actor.face),!actor.helmet)
+  const {working,forearm,wrist}=actor.arms
+  const armPose=[working,forearm,wrist].map(b=>b.quaternion.clone())
   const pitch=actor.hood.rotation.x
   staff.animate(2.4,viewer,id,.47)
   assert.notEqual(actor.hood.rotation.x,pitch)
+  for(const [j,bone] of [working,forearm,wrist].entries())
+   assert(bone.quaternion.angleTo(armPose[j])>1e-5,id+' frozen arm joint '+bone.name)
+  assert(actor.arms.elbow.parent===working)
+  actor.root.traverse(o=>{
+   if(!o.isSkinnedMesh)return
+   const {normal,skinWeight}=o.geometry.attributes
+   for(let i=0;i<normal.count;i++){
+    const n=normal.getX(i)**2+normal.getY(i)**2+normal.getZ(i)**2
+    assert(Number.isFinite(n),id+' invalid fitted normal')
+    assert(Math.abs(skinWeight.getX(i)+skinWeight.getY(i)-1)<1e-6)
+   }
+  })
   if(actor.face){
    actor.face(true,1,.2)
    let levels=0

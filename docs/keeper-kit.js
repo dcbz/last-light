@@ -1,3 +1,4 @@
+import {fitPattern} from './keeper-fit.js'
 import * as T from './three.js'
 import {group,mesh,box,cyl,line,oval,PI} from './scene.js'
 import {cloth,bind,finish,stitches,path,fall} from './iona-tailoring.js'
@@ -57,7 +58,7 @@ export function kit(chest,id,light,metals){
  hide.side=fabric.side=T.DoubleSide
  cape(g,id,smith?hide:fabric,hide,gold)
  if(id==='plan'||id==='gate'){
-  const pin=group(g,-86,244,170)
+  const pin=group(g,-86,244,166)
   pin.rotation.y=-.24
   // A doubled leather loop passes through the ring and is riveted
   // above the clasp. The hidden end beds into the shoulder strap.
@@ -66,7 +67,7 @@ export function kit(chest,id,light,metals){
   if(id==='gate')keys(pin,metals)
   else compass(pin,metals,light)
  }else{
-  const rack=group(g,-74,231,170)
+  const rack=group(g,-74,231,157)
   rack.rotation.y=-.19
   const step=doctor?28:19,n=doctor?3:5
   function strap(u,v){
@@ -91,6 +92,8 @@ export function kit(chest,id,light,metals){
    oval(holder,gold,0,0,r+1.5,1.6,1.6,1.35)
   }
  }
- return finish(g,(x,y,z,m)=>m===fabric||m===hide?
+ const detail=finish(g,(x,y,z,m)=>m===fabric||m===hide?
   1-.55*fall((x+84)/49)*fall((y-235)/50)-.45*fall(x/88)*fall((y-293)/32):1)
+ fitPattern(g,'coat',!smith&&id!=='gate',540)
+ return detail
 }

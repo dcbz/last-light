@@ -1,3 +1,4 @@
+import {fitPattern} from './keeper-fit.js'
 // Cut patterns in hunter units. Each panel has its own grain direction and
 // the bound edges follow the same splines as the cloth beneath them.
 import * as T from './three.js'
@@ -261,12 +262,14 @@ export function mantle(chest){
  })
  for(const radius of [27,32])mesh(badge,new T.TorusGeometry(radius,1.7,8,48),thread,0,0,8)
  for(const x of [-26,26])oval(badge,thread,x,0,8,3,3,3)
- return finish(g,(x,y,z,m)=>{
+ const detail=finish(g,(x,y,z,m)=>{
   const pin=m===velvet?.71*fall((x+81)/40)*fall((y+313)/38):0
   const overlap=m===steel?.49*fall((y+265+abs(x)*.12)/21):0
   const chin=.66*fall(x/78)*fall((y+219)/58)
   return 1-pin-overlap-chin-.28*fall((abs(x)-73)/27)*fall((y+252)/55)
  })
+ fitPattern(g,'coat',true)
+ return detail
 }
 
 export {cloth,path,bind,finish,stitches,argent,fall}

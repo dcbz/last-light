@@ -11,14 +11,15 @@ import {kit} from './keeper-kit.js'
 import {mask} from './keeper-masks.js'
 import {hair} from './keeper-hair.js'
 import {houseUniform} from './hunter-model.js'
+import {hipY,reach} from './keeper-fit.js'
 import {posts} from './refuge-plan.js'
 
 const uniforms={
  plan:[0x245768,1,.96,0x9ff7fa],
- storage:[0x8c3321,1.04,1.19,0xff8025],
+ storage:[0x8c3321,1.04,1.065,0xff8025],
  shop:[0x336244,.94,.91,0x98f9ac],
  training:[0x725282,.99,.95,0xffd68c],
- gate:[0x393d51,1.085,1.16,0xbcd7ff]
+ gate:[0x393d51,1.085,1.07,0xbcd7ff]
 }
 function ring(g,m,x,y,z,r,t=2){
  return mesh(g,new T.TorusGeometry(r,t,8,40),m,x,y,z)
@@ -36,7 +37,7 @@ function preceptor(parent,gold){
 // The closed glove on the articulated forearm has a grip through the
 // curled fingers, 264 pattern units below the elbow. Tools move with it.
 function handTool(elbow,id,{iron,gold,bone},light){
- const g=group(elbow,-44,-266,51)
+ const g=group(elbow,-44,-275,58)
  if(id==='plan'){
   line(g,gold,[0,0,-97],[0,0,99],1,5)
   for(let i=0;i<14;i++){
@@ -149,9 +150,9 @@ function settle(o,t,u,shift,workLean){
   leg.x=s*(width+(moving?step*out:0))
   leg.z=moving?step*stride:-12
   const dx=leg.x-s*84-x,dz=leg.z-z
-  drop=Math.max(drop,676-Math.sqrt(674**2-dx*dx-dz*dz)+s*84*sin(roll))
+  drop=Math.max(drop,reach-Math.sqrt((reach-2)**2-dx*dx-dz*dz)+s*84*sin(roll))
  }
- pelvis.position.set(x-664*sin(roll),-drop-664*(1-cos(roll)),z)
+ pelvis.position.set(x-hipY*sin(roll),-drop-hipY*(1-cos(roll)),z)
  pelvis.rotation.z=roll
  hem.position.set(x*.75,-585-drop,z)
  hem.rotation.set(-.016-.022*rising,.0007*x,.00061*x+.014*sin(t*1.56+o.index))
@@ -181,14 +182,14 @@ export function keepers(scene){
   const root=group(scene,x,0,z)
   root.name='Keeper · '+id
   root.rotation.y=yaw;root.scale.set(width,height,1)
-  const {rig,hood,chest,elbow,detail}=uniform(root,color,id!=='storage'&&id!=='gate',id==='training')
+  const {rig,arms,hood,chest,elbow,detail}=uniform(root,color,id)
   handTool(elbow,id,metals,light)
   const helmet=id==='storage'||id==='gate'?mask(hood,id,light):null
   const face=helmet?null:id==='training'?preceptor(hood,halo):portraitHead(hood,id,hair)
   const cover=id==='training'?mantle(chest):kit(chest,id,light,metals)
   detail(false);cover(false);helmet?.detail(false);face?.(false,0,0)
   if(!handheld)denLight(root)
-  return {id,x,z,yaw,face,helmet,root,rig,hood,chest,elbow,cover,detail,index,attention:0,near:false,eye:height*1.67}
+  return {id,x,z,yaw,face,helmet,root,rig,arms,hood,chest,elbow,cover,detail,index,attention:0,near:false,eye:height*1.67}
  })
  let last=0
  const v={}
@@ -224,6 +225,15 @@ export function keepers(scene){
    chest.rotation.x=.01*sin(a)+.015+idle*v.lean
    chest.rotation.y=.032*shift+.04*cos(i*4)+idle*v.turn*.26
    chest.rotation.z=.02*shift+idle*v.sweep*.048-roll*.83
+   const {working,free,forearm,wrist}=o.arms
+   // Lead with the shoulder when bringing a tool into view. Let the
+   // unoccupied arm counter the lean and settle in front of the hip.
+   working.rotation.x=-.09*idle*v.lift-.06*beat
+   working.rotation.z=-.035-.08*idle*v.lift
+   free.rotation.x=.125-chest.rotation.x*.74+.05*shift
+   free.rotation.z=.036+.02*breath-roll
+   forearm.rotation.set(-.22-.066*cos(a*.53)-.1*idle*v.lean,.16+.06*shift,-.093)
+   wrist.rotation.set(.065+.04*breath,.13+.05*shift,-.085)
    const [rest,inward,lift]=poses[id]
    o.helmet?.animate(t,Math.max(beat,vocal))
    elbow.rotation.set(-rest+.033*sin(a)-beat*lift-idle*v.lift,

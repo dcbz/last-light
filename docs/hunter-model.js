@@ -6,6 +6,7 @@ import {RoundedBoxGeometry} from './rounded.js'
 import {partnerRig} from './partner.js'
 import {materials} from './hunter-surfaces.js'
 import {denLight} from './den-light.js'
+import {fitPattern,hipY,kneeY,ankleY,femur,shinLength} from './keeper-fit.js'
 import {handheld} from './touch.js'
 
 const {sin,cos,abs,exp,pow}=Math,unit=.00126,scale=handheld?.62:1
@@ -413,18 +414,44 @@ function coat(p,m,side,armed,{mantle=false}={}){
   form(g,m.strap,[[-9,0,0,7,7],[12,0,0,7,7]],0,16)
  }
 }
-function waist(p,m){
- form(p,m.black,[[526,0,-7,126,100],[581,0,-8,142,102],[663,0,-4,145,97],[698,0,-6,98,74],[712,0,-8,38,49]],4,44)
- for(const side of [-1,1]){
+// The two skirts overlap behind the buckle, ease over the upper thigh
+// and open at the inseam. Weight each hem with the leg on that side.
+function skirtFront(p,m,s){
+ function panel(u,v){
+  const opening=T.MathUtils.smoothstep(v,.65,1)
+  const x=-10+u*(164+11*v)+opening*(32*(1-u)+3)
+  const y=520+v*193+(28*sin(u*2.57)+5*u-18+6*s)*v**3-11*s*u
+  const seam=3.5*bell(u-.17,.12)-4.5*bell(u-.35,.086)+3.8*bell(u-.56,.14)
+  const z=104+29*T.MathUtils.smoothstep(v,.15,.89)+seam*v-73*(x/170)**3
+    -6*bell(v-.23,.1)+2*s
+  return [s*x,y,z,u*s,-v*1.1,1-.37*bell(v-.14,.12)-.18*bell(u-.35,.09)]
+ }
+ surface(p,m.coat,28,27,panel)
+ const edge=t=>t<.5?panel(0,2*t):panel(2*t-1,1)
+ cord(p,m.edge,path(edge,50),2.1,50)
+ cord(p,m.strap,path(t=>panel(t,.96),24),1.22,24)
+ for(const v of [.28,.51,.74]){
+  const [x,y,z]=panel(.12,v)
+  sphere(p,m.brass,x,y,z+1,3.4,3.4,3.4,10)
+ }
+}
+function waist(p,m,keeper=false){
+ if(keeper){
+  // A shaped seat with a saddle seam tucked between the inner thighs.
+  form(p,m.black,[[510,0,-7,118,93],[570,0,-5,135,100],[618,0,-9,146,106],
+   [645,0,-10,145,98],[661,0,-11,103,78],[669,0,-8,60,54],[670,0,-7,1,1]],2,54,
+   (pt,a)=>{pt[2]-=3.5*bell(pt[0],5)*cos(a)},32)
+ }else form(p,m.black,[[526,0,-7,126,100],[581,0,-8,142,102],[663,0,-4,145,97],[698,0,-6,98,74],[712,0,-8,38,49]],4,44)
+ if(!keeper)for(const side of [-1,1]){
   const flap=form(p,m.coat,[[553,side*45,88,55,8],[604,side*50,100,52,12],[679,side*68,86,46,10]],1.2,24,
    (pt,a,t)=>{pt[1]+=side*sin(a)*18*t})
   cord(p,m.edge,path(t=>flap(t,1)),2)
   for(let j=0;j<2;j++)sphere(p,m.brass,side*(25+j*9),595+j*43,111-j*4,4,4,3)
  }
- band(p,m,0,525,-6,160,125,48,-19)
- buckle(p,m,55,537,116,47,41,.13)
+ band(p,m,0,525,-6,keeper?166:160,keeper?138:125,48,-19)
+ buckle(p,m,55,537,keeper?129:116,47,41,.13)
  for(const s of [-1,1]){
-  const g=group(p,116*s,-579,88)
+  const g=group(p,116*s,-579,keeper?106:88)
   g.rotation.y=s*.72;g.rotation.z=s*.11
   form(g,m.strap,[[-45,0,0,26,9],[-38,0,0,33,16],[-12,0,0,35,19],[29,0,0,35,22],[42,0,0,32,17],[46,0,0,17,7],[46,0,0,1,1]],1.3,32)
   const lid=form(g,m.coat,[[-48,0,1,25,7],[-43,0,8,35,16],[-30,0,14,36,14],[-9,0,17,36,9],[0,0,19,33,5]],.85,32,
@@ -559,7 +586,7 @@ function arm(p,m,s,armed,{plates=true}={}){
  }
  band(p,m,s*187,390,0,64,62,21,10*s,4*s)
 }
-function gauntlet(p,m,s,armed){
+function gauntlet(p,m,s,armed,relaxed=false){
  const x=s*248
  form(p,m.coat,[[445,s*198,0,34,35],[464,s*204,4,53,52],[480,s*207,5,56,55],[518,s*217,9,54,53],[553,s*225,17,47,49],
  [607,s*238,28,41,42],[637,s*242,32,43,44],[668,x,37,36,35]],1.9,44,compression(s,cuff),48)
@@ -568,6 +595,22 @@ function gauntlet(p,m,s,armed){
   for(const dx of [-21,0,21])sphere(p,m.brass,c*s+dx,y+11+dx*s*.15,z+w,3,3,3,9)
  }
  form(p,m.black,[[640,x,34,38,41],[672,x,40,34,39],[700,x,50,38,47],[727,x,50,32,42],[742,x,50,21,32]],2,32)
+ if(relaxed){
+  // Stagger the knuckles and curl the little finger farther into the palm.
+  for(let i=0;i<4;i++){
+   const z=20+i*19,y=722+3*sin(i),r=i===0?8.4:9.4
+   const bend=34-i*5,len=[42,54,60,54][i]
+   const tip=[x+6-bend,y+len,z+(i-1)*2]
+   const knuckle=[x+11,y,z]
+   cord(p,m.black,[[x+16,698,z],knuckle,[x+13,y+len*.46,z],[x+7-bend*.36,y+len*.81,z],tip],r,18,10)
+   sphere(p,m.black,...tip,r,r,r,12)
+   sphere(p,m.black,...knuckle,r+1,r+3,r+1,12)
+   cord(p,m.strap,[[x+21,677,z],[x+37-abs(i-1.5)*3,701,z],[x+27,721,z]],.96,7,5)
+  }
+  cord(p,m.black,[[x-11,683,60],[x-22,697,83],[x-25,714,94],[x-32,733,89]],11,16,10)
+  sphere(p,m.black,x-32,733,89,11,11,11,12)
+  return
+ }
  // Individually bent fingers curl around the carved ironwood stake.
  for(let i=0;i<4;i++){
   const z=20+19*i,y=718-abs(i-2)*3,grip=s<0
@@ -794,7 +837,7 @@ export function hunterModel(scene,refuge=false,arsenal){
 // Weight the tailoring pieces before batching. The coat and the boots
 // overlap in pattern space, so they need different weights at the same Y.
 // Joint order is pelvis, hem, then thigh / shin / foot on each side.
-function weightUniform(part,base){
+function weightUniform(part,base,arm=0){
  const smooth=T.MathUtils.smoothstep,p=new V()
  part.updateWorldMatrix(true,true)
  part.traverse(o=>{
@@ -804,10 +847,14 @@ function weightUniform(part,base){
   for(let i=0;i<pos.count;i++){
    const y=-p.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld).y
    let a=0,b=0,w=0
-   if(base===1){b=1;w=smooth(y,585,1110)}
-   if(base>=2){
-    if(y<800){b=base;w=smooth(y,628,730)}
-    else if(y<1150){a=base;b=a+1;w=smooth(y,912,1006)}
+   if(arm){
+    if(y<490||arm<0){b=arm<0?1:2;w=smooth(y,282,422)}
+    else if(y<655){a=2;b=3;w=smooth(y,492,570)}
+    else{a=3;b=4;w=smooth(y,702,755)}
+   }else if(base===1){b=1;w=smooth(y,638,1110)}
+   else if(base>=2){
+    if(y<880){b=base;w=smooth(y,673,786)*smooth(abs(p.x)+Math.max(0,y-740),0,45)}
+    else if(y<1180){a=base;b=a+1;w=smooth(y,kneeY-48,kneeY+47)}
     else{a=base+1;b=a+1;w=smooth(y,1285,1370)}
    }
    const k=i*4
@@ -818,6 +865,26 @@ function weightUniform(part,base){
   g.setAttribute('skinWeight',new T.BufferAttribute(weight,4,true))
  })
 }
+// Keep the working elbow and tool in the same shoulder chain. The other
+// hand hangs independently of the ribcage as the keeper leans and turns.
+function keeperArms(g){
+ const bones=[]
+ function bone(parent,name,x,y,z){
+  const b=new T.Bone()
+  b.name=name;b.position.set(x,y,z)
+  parent.add(b);bones.push(b)
+  return b
+ }
+ const spine=bone(g,'Chest',0,0,0)
+ const working=bone(spine,'Shoulder.R',-151,-330,0)
+ const free=bone(spine,'Shoulder.L',151,-330,0)
+ const forearm=bone(free,'Elbow.L',39,-205,-10)
+ const wrist=bone(forearm,'Wrist.L',42,-200,40)
+ const elbow=group(working,-39,-205,-10)
+ g.updateWorldMatrix(true,true)
+ return {working,free,forearm,wrist,elbow,skeleton:new T.Skeleton(bones)}
+}
+
 function keeperRig(body){
  const bones=[]
  function bone(name,x,y){
@@ -828,7 +895,7 @@ function keeperRig(body){
  const pelvis=bone('Pelvis',0,0),hem=bone('Coattails',0,-585)
  const legs=[-1,1].map(s=>{
   const side=s<0?'.R':'.L',x=s*84
-  return {s,thigh:bone('Thigh'+side,x,-664),shin:bone('Shin'+side,x,-959),foot:bone('Foot'+side,x,-1340)}
+  return {s,thigh:bone('Thigh'+side,x,-hipY),shin:bone('Shin'+side,x,-kneeY),foot:bone('Foot'+side,x,-ankleY)}
  })
  body.updateWorldMatrix(true,true)
  const skeleton=new T.Skeleton(bones)
@@ -837,16 +904,16 @@ function keeperRig(body){
  // keeper doesn't stretch the bones or change the ground contact.
  function plant(leg,x,z,lift,yaw,rock){
   const {s,thigh,shin,foot}=leg
-  foot.position.set(x,-1340+lift,z)
+  foot.position.set(x,-ankleY+lift,z)
   foot.rotation.set(rock,yaw,0,'YXZ')
-  thigh.position.set(s*84,-664,0).applyQuaternion(pelvis.quaternion).add(pelvis.position)
+  thigh.position.set(s*84,-hipY,0).applyQuaternion(pelvis.quaternion).add(pelvis.position)
   axis.subVectors(foot.position,thigh.position)
-  const d=axis.length(),along=(295**2-381**2+d*d)/(2*d)
+  const d=axis.length(),along=(femur**2-shinLength**2+d*d)/(2*d)
   axis.divideScalar(d)
   pole.set(sin(yaw),0,cos(yaw))
   pole.addScaledVector(axis,-pole.dot(axis)).normalize()
   shin.position.copy(thigh.position).addScaledVector(axis,along)
-   .addScaledVector(pole,Math.sqrt(Math.max(0,295**2-along**2)))
+   .addScaledVector(pole,Math.sqrt(Math.max(0,femur**2-along**2)))
   twist.setFromAxisAngle(up,yaw*.73)
   thigh.quaternion.setFromUnitVectors(down,pole.subVectors(shin.position,thigh.position).normalize()).multiply(twist)
   shin.quaternion.setFromUnitVectors(down,pole.subVectors(foot.position,shin.position).normalize()).multiply(twist)
@@ -858,6 +925,9 @@ function keeperRig(body){
 // weights and all other vertex data are shared by all five uniforms.
 export function houseUniform(){
  const m=materials()
+ const wool=m.lining.clone()
+ wool.onBeforeCompile=m.lining.onBeforeCompile;wool.customProgramCacheKey=m.lining.customProgramCacheKey
+ wool.vertexColors=true;wool.color.setHex(0x353339)
  for(const mat of [m.coat,m.black,m.scale,m.lining])mat.vertexColors=true
  const parts=[]
  function pattern(build){
@@ -875,19 +945,37 @@ export function houseUniform(){
  }
  pattern(g=>{
   const belt=group(g),coat=group(g)
-  waist(belt,m);tails(coat,m)
+  waist(belt,m,true);tails(coat,m)
+  fitPattern(belt,'belt');fitPattern(coat,'tails')
   weightUniform(belt,0);weightUniform(coat,1)
   for(const s of [-1,1]){
-   const side=group(g)
-   leg(side,m,s);boot(side,m,s)
-   weightUniform(side,s<0?2:5)
+   const side=group(g),panel=group(g)
+   skirtFront(panel,m,s)
+   fitPattern(panel,'belt');weightUniform(panel,s<0?2:5)
+   leg(side,m,s);boot(side,{...m,coat:m.strap},s)
+   fitPattern(side,'legs');weightUniform(side,s<0?2:5)
   }
  })
- pattern(g=>{coat(g,m);arm(g,m,1);gauntlet(g,m,1,true);arm(g,m,-1)})
- pattern(g=>gauntlet(g,m,-1,true))
+ function jacket(g,slender,mantle=false){
+  const tunic=group(g)
+  coat(tunic,m,0,false,{mantle})
+  // Bridge the moving hood and the fixed collar over the nape.
+  form(tunic,m.lining,[[152,0,-26,53,54],[186,0,-22,65,65],[224,0,-19,79,75],[250,0,-19,96,77],[278,0,-20,109,69]],1.8,48)
+  fitPattern(tunic,'coat',slender);weightUniform(tunic,0)
+  for(const s of [-1,1]){
+   const sleeve=group(g)
+   arm(sleeve,m,s,false,{plates:!mantle})
+   if(s===1)gauntlet(sleeve,m,s,true,true)
+   fitPattern(sleeve,'sleeve');weightUniform(sleeve,0,s)
+  }
+ }
+ pattern(g=>jacket(g,false))
+ pattern(g=>{gauntlet(g,m,-1,true);fitPattern(g,'sleeve')})
  pattern(g=>cowl(g,m))
- pattern(g=>{coat(g,m,0,false,{mantle:true});arm(g,m,1,false,{plates:false});gauntlet(g,m,1,true);arm(g,m,-1,false,{plates:false})})
- return (parent,color,tailored,habit=false)=>{
+ pattern(g=>jacket(g,true,true))
+ pattern(g=>jacket(g,true))
+ return (parent,color,id)=>{
+  const tailored=id!=='storage'&&id!=='gate',habit=id==='training'
   const cloth=m.coat.clone(),ranges=[]
   cloth.color.setHex(color)
   cloth.onBeforeCompile=m.coat.onBeforeCompile
@@ -895,20 +983,22 @@ export function houseUniform(){
   const body=group(parent,0,1449*unit,0)
   body.scale.setScalar(unit)
   const rig=keeperRig(body)
-  const chest=group(rig.pelvis,0,-540),elbow=group(chest,-204,78,1),hood=group(chest,0,318)
-  if(tailored){
-   chest.scale.set(.89,1,.95)
-   hood.scale.set(1/.89,1,1/.95)
-  }
-  for(const [i,anchor] of [body,chest,elbow,hood].entries()){
+  const chest=group(rig.pelvis,0,-540),hood=group(chest,0,322,6)
+  const width={plan:.878,shop:.927,training:.887,gate:1,storage:1.015}[id]
+  chest.scale.set(width,1,{plan:.95,training:.958,shop:1.012,storage:1.052,gate:1}[id])
+  hood.scale.set(1/width,1,1/chest.scale.z)
+  const jacketRoot=group(chest,0,540)
+  const arms=keeperArms(jacketRoot),{elbow}=arms
+  for(const [i,anchor] of [body,jacketRoot,elbow,hood].entries()){
    if(i===3&&tailored)continue
-   const origin=[[0,0,0],[0,540,0],[204,462,-1],[0,222,0]][i]
+   const origin=[[0,0,0],[0,0,0],[190,535,10],[0,222,0]][i]
    const g=group(anchor,...origin)
-   for(const part of parts[habit&&i===1?4:i]){
-    const mat=part.material===m.coat?cloth:part.material
-    const o=i===0?new T.SkinnedMesh(part.far,mat):mesh(g,part.far,mat)
-    if(i===0){
-     g.add(o);o.bind(rig.skeleton,body.matrixWorld)
+   const pattern=i===1&&tailored?(habit?4:5):i
+   for(const part of parts[pattern]){
+    const mat=part.material===m.coat?cloth:i===0&&part.material===m.black?wool:part.material
+    const o=i<2?new T.SkinnedMesh(part.far,mat):mesh(g,part.far,mat)
+    if(i<2){
+     g.add(o);o.bind(i?arms.skeleton:rig.skeleton,anchor.matrixWorld)
      if(!part.far.boundingSphere)part.far.computeBoundingSphere()
      o.boundingSphere=part.far.boundingSphere.clone()
      o.boundingSphere.radius+=200
@@ -918,7 +1008,7 @@ export function houseUniform(){
    }
   }
   pool(parent,0,0,1.32,.93,0,.86,.015)
-  return {rig,chest,elbow,hood,detail(near){
+  return {rig,arms,chest,elbow,hood,detail(near){
    for(const {o,part} of ranges)o.geometry=near?part.geometry:part.far
   }}
  }
