@@ -189,7 +189,8 @@ export function huntDriver(){
     // Let the rescued hunter clear the pack before another swipe lands.
     s.grace=Math.max(0,(s.grace||0)-dt)
     host.age=(host.age||0)+dt
-    const mv=s.down||host.age>.32?[0,0]:(host.rx?.mv||[0,0])
+    const pinned=w.latched?.(2)
+    const mv=pinned||s.down||host.age>.32?[0,0]:(host.rx?.mv||[0,0])
     if(host.rx?.aim!=null){
      s.yaw=host.rx.aim
      const turn=s.yaw-(host.heading??s.yaw)
@@ -215,6 +216,10 @@ export function huntDriver(){
     const distance=Math.hypot(viewer[0]-s.x,viewer[2]-s.z)
     figure.visible=distance>.48
     figure.position.set(s.x,floorY(s.x,s.z),s.z);figure.userData.pose(dt,(host.heading??s.yaw)+Math.PI,s.down,distance,host.rx?.pose)
+    if(pinned){
+     host.shots.length=0
+     if(host.rx)host.rx.use=host.rx.fire=host.rx.push=host.rx.stake=0
+    }
     for(const event of host.events.splice(0))w.remote?.(figure,event,s)
     if(host.rx?.push)figure.userData.gear?.act('push')
     if(w.guestPush){
@@ -279,7 +284,7 @@ export function huntDriver(){
       rests:snap.rests?.map(r=>r.map(q2)),
       climbs:snap.climbs?.map(r=>r.map(q2)),trips:snap.trips?.map(r=>r.map(q2)),
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5],r[6]??0]),scouts:snap.scouts,alarm:snap.alarm,
-      casts:snap.casts,wake:snap.wake,den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
+      casts:snap.casts,wake:snap.wake,flier:snap.flier,den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
       stats:snap.stats,drops:snap.drops,ms:snap.ms,cred:host.cred,result:snap.result},t)
     }
    }else{

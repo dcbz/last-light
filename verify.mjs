@@ -427,7 +427,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
- .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},partnerGear,tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},flier,partnerGear,tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 // main.js deployed through the same stub renderer: its game.js imports resolve
 // to the test module, optionally through the GPU-failure injector below.
@@ -1036,7 +1036,41 @@ function solo(id=0,weapon=0){
   assert.equal(button.hidden,false)
   return e
  }
+ // A late sidestep beats the locked dive at low and high frame rates.
+ for(const hz of [10,30,60,120]){
+  const {fledgling}=await import('./docs/fledgling.js')
+  const eye=new V(0,1.65,0)
+  const f=fledgling({targets:()=>[eye,null],open:()=>true,visible:()=>true,
+   floorY:()=>0,sun:g.sun,onState(){},drain(){assert.fail('dodged dive landed')}})
+  assert(f.spawn(0,-3))
+  for(let i=0;i<3*hz&&f.state!=='dive';i++)f.tick(1/hz)
+  assert.equal(f.state,'dive')
+  eye.x=2
+  for(let i=0;i<hz;i++)f.tick(1/hz)
+  assert.equal(f.state,'reel')
+ }
+ // The new aerial attack uses the ordinary movement controls and the
+ // same HUD slot as a grapple. An escape must leave both usable.
+ solo(-1)
+ assert(g.flier.spawn(0,10))
+ run(3.05)
+ assert(g.flier.attached&&!button.hidden&&g.params().hp<100)
+ assert.equal(elements['#struggle strong'].textContent,'Shake off')
+ const life=g.params().hp
+ press();run(1.55);release()
+ assert.equal(g.flier.state,'reel');assert(button.hidden)
+ assert(g.params().hp<life)
+ const after=g.params().hp
+ run(.5)
+ assert.equal(g.params().hp,after)
+ g.aim(...g.flier.g.position.toArray());g.fire()
+ assert.equal(g.flier.hp,0)
+ assert(g.flier.spawn(0,10));run(.1)
+ g.splash(g.flier.g.position.clone())
+ assert.equal(g.flier.hp,0)
+ console.log('Fledgling drain, sustained escape, headshot and holy water passed')
  const e=takeHold()
+ assert.equal(elements['#struggle strong'].textContent,'Struggle')
  g.damage(g.monsters[3],21);assert.equal(g.params().hp,94)
  press();run(.18);g.pause();const before=g.grip.effort
  g.resume();run(.62);assert.equal(g.grip.effort,before);assert.equal(g.params().hp,88)
@@ -2256,6 +2290,16 @@ const visited=new Set(),walker={}
 for(let attempt=0;attempt<1000&&!result;attempt++){
  const room=sector(g.hero.x,g.hero.z),ms=g.mission.state
  visited.add(room)
+ if(g.flier.attached){
+  if(mobile){
+   const button=elements['#struggle']
+   button.pointer('down',43,22,33);button.pointer('up',43,22,33)
+  }else{events.keydown({code:'Space'});events.keyup({code:'Space'})}
+  run(.15);continue
+ }
+ if(g.flier.hp&&g.hunters.visible(g.hero,g.flier.g.position)){
+  g.aim(...g.flier.g.position.toArray());g.fire()
+ }
  if(ms.awakened&&g.params().hp<=65&&!g.gear.left)g.useGear()
  let live=g.monsters.filter(e=>e.hp>0).sort((a,b)=>a.g.position.distanceTo(g.hero)-b.g.position.distanceTo(g.hero))
  const down=live.find(e=>e.state==='down'&&e.clock<=0&&e.g.position.distanceTo(g.hero)<12)
@@ -3879,6 +3923,29 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert.equal(ga.params().hp,100);assert.equal(gb.params().hp,100)
    assert.equal(horde.spawn(0,10).hp,2)
    assert.equal(horde.packSize(10),10)
+   restart(5,0);advance(3)
+   ga.hero.x=3
+   const seat=HA.debug.host.s2
+   assert(ga.flier.spawn(seat.x,seat.z-3))
+   advance(47)
+   assert(gb.flier.attached&&ga.flier.latched(2)&&!ga.flier.attached)
+   assert(gb.params().hp<100&&ga.params().hp===100)
+   const shakes=Array.from({length:4},()=>[['shake',1],['shake',0]]).flat()
+   SB.input({mv:[0,0],aim:0,events:shakes});cf();advance(3)
+   assert.equal(ga.flier.state,'reel');assert.equal(gb.flier.state,'reel')
+   restart(5,0);advance(3)
+   ga.hero.x=3
+   assert(ga.flier.spawn(0,10));advance(46)
+   assert(gb.flier.attached)
+   ga.aim(...ga.flier.g.position.toArray());ga.fire();advance(4)
+   assert(!gb.flier.attached&&!ga.flier.hp&&!gb.flier.hp)
+   restart(5,0);advance(3)
+   HA.debug.host.s2.x=3
+   assert(ga.flier.spawn(0,10));advance(46)
+   assert(ga.flier.attached&&gb.flier.latched(1))
+   gb.aim(...gb.flier.g.position.toArray());gb.fire();advance(5)
+   assert(!ga.flier.attached&&!ga.flier.hp&&!gb.flier.hp)
+   console.log('Fledgling guest latch, shake input and both partner rescues passed')
    simulationSeed=before
    console.log('Seeded Nightmare curses, three-hit thralls, shared death warnings, evasion and reset passed')
   }
@@ -3941,6 +4008,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    // Even sustained gunfire must leave long gaps between full hordes.
    for(let i=0;i<50;i++)waves.heard(24)
    advance(100)
+   assert(hunt.flier.hp>0,ground+' missing Fledgling')
    assert(!warned&&peak<=7&&peak>=2,'Oversized or missing patrols in '+ground)
    let first=108
    while(!waves.warning&&first<127){advance(1);first++}

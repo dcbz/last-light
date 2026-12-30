@@ -25,6 +25,7 @@ function actions(list,host){
   if(!Array.isArray(e))return false
   const [kind,...args]=e
   switch(kind){
+   case 'shake':return host&&args.length===1&&bit(args[0])
    case 'trap':return numbers(args,3)&&bit(args[0])
    case 'tool':return [0,1,2,3].includes(args[0])&&direction(args.slice(1))
    case 'water':return direction(args)||args.length===4&&direction(args.slice(0,3))&&Number.isFinite(args[3])&&args[3]>=.55&&args[3]<=1.85
@@ -41,7 +42,7 @@ function actions(list,host){
     Number.isSafeInteger(args[1])&&args[1]>=-1&&[-2,-1,0,1,4,7,8,11,12].includes(args[2])&&Math.abs(args[3])<=3.15
    case 'trigger':return !host&&numbers(args,4)&&bit(args[0])
    case 'shot':return !host&&gun(args[0])&&typeof args[1]==='boolean'&&Array.isArray(args[2])&&
-    args[2].length<=5&&args[2].every(p=>numbers(p,4)&&[0,1,4,5].includes(p[3]))
+    args[2].length<=5&&args[2].every(p=>numbers(p,4)&&[0,1,3,4,5].includes(p[3]))
    default:return false
   }
  })
@@ -67,6 +68,8 @@ function validWorld(w){
    unit(w.echo[1])&&bit(w.echo[2])&&bit(w.echo[3]))&&
   (w.trial==null||numbers(w.trial,4)&&Number.isInteger(w.trial[0])&&w.trial[0]>=1&&w.trial[0]<=5&&
    w.trial[1]>=0&&w.trial[1]<=36&&w.trial[2]>=0&&w.trial[2]<=1.6&&[0,1,2].includes(w.trial[3]))&&
+  (w.flier==null||Array.isArray(w.flier)&&['fly','wind','dive','latch','reel'].includes(w.flier[0])&&
+   numbers(w.flier.slice(1),8)&&[1,2].includes(w.flier[5])&&unit(w.flier[6])&&unit(w.flier[7])&&w.flier[8]>0&&w.flier[8]<=100)&&
   (w.wake==null||rows(w.wake,r=>numbers(r,4)&&Number.isSafeInteger(r[0])&&r[3]>=-3&&r[3]<=.5)&&w.wake.length<=12)&&
   (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&
   (!w.holes||rows(w.holes,Number.isInteger))&&

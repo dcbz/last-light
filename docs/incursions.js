@@ -6,13 +6,13 @@ import {floorY} from './layout.js'
 const interval=()=>114+Math.random()*12
 const surgeDuration=22,recovery=22
 export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,idx,cx,cz,flood,sun,
- reinforce,sound,say,pressure=1}){
+ reinforce,flier,sound,say,pressure=1}){
  const field=new Int16Array(walkable.length),cells=new Int32Array(field.length)
  const look=new V(),eye=new V(),guestEye=new V()
- let scout,wave,number,rest,previous,alarm,pending,follow,noise,elapsed,cell,count
+ let scout,hatch,wave,number,rest,previous,alarm,pending,follow,noise,elapsed,cell,count
  const distance=(p,x,z)=>Math.hypot(p.x-x,p.z-z)
  function reset(grace=0){
-  scout=10;wave=120;rest=grace;follow=5;cell=-1
+  scout=10;hatch=28;wave=120;rest=grace;follow=5;cell=-1
   number=previous=alarm=pending=noise=elapsed=0
  }
  function heard(radius){
@@ -45,7 +45,7 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
     const behind=(x-partner.x)*Math.sin(partner.yaw)+(z-partner.z)*Math.cos(partner.yaw)>.8
     if(!behind&&exposed(guestEye))continue
    }
-   if(vampire)return reinforce(x,z)
+   if(vampire)return vampire==='fledgling'?flier.spawn(x,z):reinforce(x,z)
    const e=horde.spawn(x,z)
    if(!e)break
    e.surge=rush?14:4
@@ -95,12 +95,15 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
    return
   }
   if(hp<=25)return
+  if(flier&&!flier.hp)hatch-=dt*(nightmare?1.3:1)
   scout-=dt*(nightmare?1.55:1+.08*level)
   const quietCap=horde.quietCap
   if(wave<=noise&&horde.alive<target*.5){
    alarm=2.6
    say('Horde incoming  ·  Ready your defenses',2.5)
    sound('hordeAlarm')
+  }else if(flier&&hatch<=0&&wave-noise>12&&hp>40){
+   hatch=arrivals(1,'fledgling',vr)?62:5
   }else if(scout<=0&&wave-noise>3){
    const scouts=monsters.filter(e=>e.id>7&&e.hp>0).length
    if(scouts<2&&hp>35&&arrivals(1,true,vr)){
