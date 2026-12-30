@@ -205,6 +205,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   const glance=clamp((e.glance||0)+scan*(1-busy)*(1-.74*moving)*(.31*Math.tanh(2.9*sin(.84*breathing))+.112*sin(1.8*breathing))+
    .24*curlSide*inspect+.15*shift+.18*climb*idle*sin(.71*breathing),-1.12,1.12)
   const recoil=impact?impulse*sin(PI*pow01(1-impact/.31,.58)):0
+  const searing=e.scorchTime>0&&!falling?sin(PI*e.scorchTime/.33):0
   const shock=stun*.26+recoil
   const wind=state==='strike'?clamp(1-e.clock/e.duration,0,1):0
   const striking=state==='strike'||finishing>0
@@ -256,7 +257,7 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
    torso.rotation.y+=twist*gather;head.rotation.y-=twist*gather*.82
    torso.rotation.x+=lean*gather;head.rotation.x-=lean*gather*.72
   }
-  const jaw=clamp((stagger?.recoil||0)*.58+(e.speech||0)+.192*lift+.23*scent+.171*prayer+.052+.051*breath+roar*.83+chanting*.63+attack*.91+shock*.42,0,1)
+  const jaw=clamp(.83*searing+(stagger?.recoil||0)*.58+(e.speech||0)+.192*lift+.23*scent+.171*prayer+.052+.051*breath+roar*.83+chanting*.63+attack*.91+shock*.42,0,1)
   const snarl=clamp(.08+.19*lift+.36*scent+.074*breath+.93*attack+.92*roar+.35*shock+.38*chanting,0,1)
   face.expression(jaw,snarl)
   // Eyes lead the idle head turn. Strikes interrupt blinking; impacts
@@ -505,10 +506,20 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
     pole.set(s*.66,-1,-.24)
     palm.set(examine?-1.96:-1.46,s*(examine?.63+.35*breath:1.06),s*(examine?.62:1.33),'YXZ')
    }
+   if(searing){
+    b.rotation.x-=searing*(s===side?1.13:.72)
+    b.rotation.z+=s*.86*searing
+    el.rotation.x-=1.16*searing
+   }
    if(pin>0)placeHand(arm,pin)
    if(stagger)staggerArms(stagger,s,b,el,wrist)
    const curl=clamp(.28*inspect*sin(breathing*2.9+s)+.19*free*sin(breathing*1.24+s)-.21*prayer+.44+.12*sin(.64*t+s)+.23*walk-.359*attack-.32*climb-.22*brace-.12*plunge-.27*shield-.16*drive-.23*chanting+.19*shock,0,1)
    for(const o of flex)o.morphTargetInfluences[0]=curl
+  }
+  if(searing&&e.repel&&!onWall&&!airborne){
+   const hop=.174*searing
+   torso.position.y+=hop
+   for(const {a} of legs)a.position.y+=hop
   }
   if(stagger&&stagger.time<.072)e.blendFromPose(ease(stagger.time,0,.072))
  }

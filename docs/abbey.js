@@ -180,8 +180,9 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  // A grated race beneath the wheel, crossed by a short timber bridge.
  for(const x of [22.65,25.35])solid(g,blocks,x,.024,-5.5,.24,.072,14.32)
  for(let i=0;i<68;i++)box(g,iron,24,.022,1.54-.21*i,2.52,.027,.052)
- for(let i=0;i<12;i++)solid(g,wood,22.63+i*.25,.053,-5.67,.236,.044,2.25)
- for(const z of [-7,-4.35])box(g,brass,24,.05,z,2.91,.031,.095)
+ const deck=floorY(24,-5.67)
+ for(let i=0;i<12;i++)solid(g,wood,22.53+i*.25,deck+.016,-5.67,.236,.044,2.58)
+ for(const z of [-7,-4.35])box(g,brass,23.91,deck+.03,z,3,.05,.095)
  for(const x of [21.5,26.5])for(const y of [1,4.9])votives(g,x,y,-13.16)
  for(const x of [21.5,26.5])for(const y of [1,4.9])box(g,brass,x,y-.061,-13.18,.72,.12,.47)
  for(const z of [-9,-3])chandelier(31,3.8,z,7.5,1.09)
@@ -243,6 +244,28 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  oval(bell,gilt,0,-.13,0,.18,.29,.18)
  light(42,5.63,-14.1,25,9,0xffb056)
  for(const x of [39.9,44.1])line(g,brass,[x,5.41,-16],[x,8.2,-16],.037)
+ // Bell stair bypass. Copper penstocks run from the dry inspection
+ // gallery towards the blue of the hoist. Split timber cradles support them.
+ for(const [i,x] of [43.86,44.5,45.14].entries()){
+  const h=4.62+(i%2)*.27
+  cyl(g,brass,x,h,-3,.214,.214,9.79,14).rotation.x=PI/2
+  for(const z of [-6.5,-4.1,-1.9,.5]){
+   cyl(g,iron,x,h,z,.27,.27,.13,14).rotation.x=PI/2
+  }
+ }
+ for(const z of [-6.52,.52]){
+  solid(g,wood,44.5,4.28,z,2.67,.23,.32)
+  for(const side of [-1,1])cyl(g,iron,44.5+side*1.16,5.31,z,.05,.05,2.42,6)
+ }
+ for(const [x,z] of [[42,-7.4],[48,1.4]]){
+  light(x,2.86,z,16,7,0x58cdf2,true)
+  for(const s of [-1,1]){
+   const a=x+s*(z<0?1.62:2.08)
+   ring(g,gilt,a,2.92,z,.28,.034)
+   cyl(g,jade,a,2.9,z,.108,.108,.38,7)
+   glow(scene,a,2.9,z,0x45cfff,1.08,1.36,.31)
+  }
+ }
  // Salt cellar: wooden roof trusses above the mine's mineral seams.
  for(const z of [-29,-23,-17]){
   solid(g,wood,29,5.4,z,17.55,.34,.36)
@@ -285,6 +308,35 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
   }
   const p=group(g,x,deck,z),a=Math.max(w,d),b=Math.min(w,d)
   if(d>w)p.rotation.y=PI/2
+  if(kind==='governor'){
+   // A brass pressure vessel gives the stairs a purpose and breaks
+   // sight from the bell approach to the stores on the far side.
+   cyl(p,slates,0,.18,0,.59,.6,.36,12)
+   cyl(p,brass,0,1.22,0,.49,.52,1.88,20)
+   oval(p,brass,0,2.13,0,.49,.27,.49)
+   for(const y of [.4,.83,1.77,2.1]){
+    cyl(p,iron,0,y,0,.54,.54,.096,18)
+    for(let j=0;j<12;j++){
+     const a=j*PI/6
+     oval(p,gilt,.535*Math.cos(a),y,.535*Math.sin(a),.035,.034,.035)
+    }
+   }
+   cyl(p,iron,0,2.65,0,.14,.14,.72,12)
+   line(p,iron,[0,3,0],[.42,3,0],.143)
+   for(const side of [-1,1]){
+    const face=group(p,0,1.34,side*.49);face.rotation.y=side<0?PI:0
+    ring(face,gilt,0,0,0,.29,.058)
+    cyl(face,cap,0,0,0,.29,.29,.054,24).rotation.x=PI/2
+    for(let i=-5;i<=5;i++){
+     const a=i*.41
+     const tick=box(face,iron,.236*Math.sin(a),.236*Math.cos(a),.034,.017,.059,.015)
+     tick.rotation.z=-a
+    }
+    line(face,iron,[0,-.06,.052],[.124,.139,.052],.025,.008)
+   }
+   light(x+.48,3.35,z+.61,8,5,amber)
+   continue
+  }
   if(kind==='bench'&&sector(x,z)===4){
    solid(p,wood,0,.45,0,2*a,.9,2*b)
    for(const s of [-1,1]){

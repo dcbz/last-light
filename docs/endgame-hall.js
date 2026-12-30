@@ -1,7 +1,7 @@
 import * as T from './three.js'
 import {std,surface,tex,hardware,group,mesh,cyl,oval,line,compact,glow,lit,pool} from './scene.js'
 import {illumination,lampCount} from './illumination.js'
-import {walls,cover,sconces} from './endgame-arena.js'
+import {walls,cover,sconces,mouths} from './endgame-arena.js'
 import {weather} from './atmosphere.js'
 import {handheld} from './touch.js'
 import {solidBox} from './solids.js'
@@ -216,6 +216,31 @@ export function choir(scene){
   line(g,dark,[x,1.8,z],[x+dx*.8,2.69,z+dz*.8],.17,.11)
   brazier(g,x+dx*.8,z+dz*.8,3.3)
  }
+ // Dark stone graves below floor level, edged by iron bars. The
+ // warning light lies behind them so it can't be mistaken for an altar.
+ const vents=mouths.map(([x,z])=>{
+  solid(g,slates,x,.017,z,3.36,.022,1.54)
+  for(const side of [-1,1]){
+   solid(g,brass,x+side*1.61,.04,z,.116,.046,1.54)
+   solid(g,brass,x,.04,z+side*.72,3.16,.046,.08)
+  }
+  for(let j=-7;j<=7;j++)solid(g,dark,x+j*.21,.053,z,.079,.058,1.46)
+  const warn=group(scene,x,0,z)
+  const flares=lit(0xff2e0a)
+  solid(warn,flares,0,.034,0,3.08,.008,1.26)
+  for(const s of [-1,1])solid(warn,flares,0,.084,s*.68,3.11,.019,.053)
+  const vapor=glow(warn,0,.38,0,0xf32413,4.8,2.55,.68)
+  warn.visible=false
+  return {warn,vapor,flares}
+ })
+ scene.userData.broodWarning=(mask,amount)=>{
+  for(const [i,{warn,vapor,flares}] of vents.entries()){
+   warn.visible=!!(mask&(1<<i))
+   if(!warn.visible)continue
+   flares.color.setRGB(1.5+amount*4,.135,.024)
+   vapor.scale.y=1.24+amount*2.72
+  }
+ }
  for(const c of cover){
   const {kind,x,z,w,d,h}=c
   if(kind==='pier'){
@@ -240,6 +265,47 @@ export function choir(scene){
    // extinguish with the stone and shine down from above the cover.
    l.pier=p;l.flame=null;l.visible=()=>1
    pool(p,x,z,5,5,0,.95)
+  }else if(kind==='organ'){
+   pool(scene,x,z,6,11,0,.86)
+   solid(g,wood,x,.56,z,1.28,1.12,d*2)
+   // Broken flues and two tall end towers frame the surviving ranks.
+   // The central carved panel remains solid cover for the supply case.
+   solid(g,wood,x,1.74,z,1.09,3.46,2*d)
+   for(const end of [-1,1]){
+    solid(g,wood,x,3.89,z+end*2.86,1.08,1.08,1.28)
+    for(const side of [-1,1])
+     line(g,brass,[x+side*.6,3.46,z+end*1.92],[x+side*.6,4.45,z+end*2.44],.07)
+   }
+   for(const s of [-1,1]){
+    const face=x+s*.63
+    for(let j=-11;j<=11;j++){
+     const length=1.17+1.98*Math.pow(Math.abs(j)/11,1.8)+.13*Math.cos(j*2.4)
+     cyl(g,j%3?brass:dark,face,.99+length*.5,z+j*.29,.122,.122,length,9)
+     cyl(g,dark,face,1.17,z+j*.29,.133,.133,.094,9)
+     cyl(g,dark,face,.998+length,z+j*.29,.102,.102,.024,9)
+     solid(g,dark,face+s*.114,1.36,z+j*.29,.038,.105,.108)
+    }
+    for(const y of [.31,.88,3.41])solid(g,blocks,face,y,z,.27,.18,d*2)
+    const crown=group(g,face+s*.1,0,z);crown.rotation.y=s*PI/2
+    arch(crown,brass,0,2.42,0,.65,.91,.048)
+    ring(crown,brass,0,2.77,0,.24,.045)
+   }
+   for(const s of [-1,1])solid(g,brass,x,2.27,z+s*(d-.1),1.46,4.54,.18)
+   solid(g,blocks,x,3.94,z,1.04,.98,1.21)
+   solid(g,brass,x,4.43,z,1.34,.16,1.49)
+   brazier(g,x-.04,z,5.24)
+  }else if(kind==='stalls'){
+   pool(scene,x,z,w*3,4,0,.83)
+   solid(g,blocks,x,.18,z,2*w,.36,2*d)
+   solid(g,wood,x,h*.57,z-.39,2*w,h*.83,.24)
+   solid(g,brass,x,h-.037,z-.39,2*w,.074,.26)
+   solid(g,wood,x,.48,z+.06,w*2,.23,.84)
+   const count=Math.round(w*1.6)
+   for(let j=0;j<=count;j++){
+    const u=x+(w-.086)*(j*2/count-1)
+    solid(g,wood,u,.53,z,.154,.62,d*1.92)
+    solid(g,brass,u,.84,z,.159,.064,d*1.94)
+   }
   }else if(kind==='dais'){
    pool(scene,x,z,17,9,0,.96)
    solid(g,blocks,x,h/2,z,w*2,h,d*2)

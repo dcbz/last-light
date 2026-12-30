@@ -30,6 +30,8 @@ function actions(list,host){
    case 'stake':return !args.length
    case 'reload':return args.length===1&&gun(args[0])
    case 'refund':case 'push':return !host&&!args.length
+   case 'trauma':return !host&&numbers(args,4)&&Number.isInteger(args[0])&&args[0]>=0&&args[0]<160&&
+    Number.isSafeInteger(args[1])&&args[1]>=-1&&[-2,-1,0,1,4,7,8,11,12].includes(args[2])&&Math.abs(args[3])<=3.15
    case 'trigger':return !host&&numbers(args,4)&&bit(args[0])
    case 'shot':return !host&&gun(args[0])&&typeof args[1]==='boolean'&&Array.isArray(args[2])&&
     args[2].length<=5&&args[2].every(p=>numbers(p,4)&&[0,1,4,5].includes(p[3]))

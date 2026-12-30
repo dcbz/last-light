@@ -395,15 +395,24 @@ function auditGround(scene,name){
  assert.equal(rubbleMeshes(),0)
  assert(targets.every(t=>t.g.visible))
  assert(boss.ward&&mother.root.visible)
- // At a corner much of a summon ring is outside the playable floor.
+ // The first wave must visibly telegraph its entry before a cornered
+ // hunter is beset. Hold position to test the entire warning interval.
  g.start(entries[0],choirKit,[])
  g.hero.set(-27,1.65,-21)
- for(let i=0;i<201;i++)g.mission.tick(.1)
+ for(let i=0;i<110;i++)g.mission.tick(.1)
+ const vents=g.mission.snapshot()[11]
+ assert.equal(vents.length,1)
+ const [vx,vz]=arena.mouths[vents[0]]
+ assert(Math.hypot(vx-g.hero.x,vz-g.hero.z)>=6)
+ assert(!g.horde.crowd.some(e=>e.live))
+ for(let i=110;i<201;i++)g.mission.tick(.1)
+ assert.equal(g.mission.snapshot()[11].length,0)
  const wave=g.horde.crowd.filter(e=>e.live)
  assert.equal(wave.length,3,'a blocked spawn cost the lord a runner')
  for(const e of wave){
   const {x,z}=e.g.position
   assert(g.open(x,z,.32),'summon appeared outside the floor or in cover')
+  assert(Math.hypot(x-vx,z-vz)<1.5,'brood bypassed its warning')
  }
  g.destroy()
  globalThis.requestAnimationFrame=raf

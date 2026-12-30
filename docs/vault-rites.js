@@ -3,7 +3,7 @@ import * as T from './three.js'
 import {V,PI,mesh,cyl,line,box,group,lit,std,hardware,limestone,glow,pool,compact} from './scene.js'
 import {lords,huntStage} from './contracts.js'
 import {sector} from './layout.js'
-import {openShaft,floorY} from './abbessberg.js'
+import {openShaft,floorY,floodLevel,inShaft} from './abbessberg.js'
 
 // The Abbessberg mission: three sealed orders under a drowned nunnery.
 // The sluice wheel tolls and stuns, the canoness rides home to the
@@ -20,7 +20,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  let carriedBy=0 // which seat lifted the canoness; hero if the seat is lost
  let hunt=huntStage('abbessberg',0)
  const gate=new V(),arena=new V(),wheel=new V(22.9,1.68,-6)
- const plinth=new V(11.5,1.01,-21.9),home=new V(-3.4,1.5,1),chest=new V(36,.03,-16.5)
+ const plinth=new V(11.5,1.01,-21.9),home=new V(-3.4,1.5,1),chest=new V(36,floodLevel+.08,-16.5)
  const state={},stone=limestone(0xb2bdc6),iron=hardware(0x54484c),brass=hardware(0xe39b52),gold=lit(0xffdf80),ruby=lit(0xff3034)
  const stand=group(scene,wheel.x,0,wheel.z-.24)
  cyl(stand,iron,0,.83,0,.11,.19,1.66)
@@ -58,6 +58,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  line(brand,gold,[-.134,0,0],[.134,0,0],.025)
  compact(brand);glow(brand,0,.1,0,0xff5126,1.12,.73,.42)
  const crate=group(scene,chest.x,chest.y,chest.z)
+ box(crate,iron,0,-.24,0,1.08,.48,.72)
  box(crate,iron,0,.172,0,.95,.344,.57)
  for(const s of [-1,1])box(crate,brass,.383*s,.178,0,.07,.36,.59)
  box(crate,brass,0,.31,0,.99,.042,.601)
@@ -204,11 +205,9 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
    state.waypoints.quarry=p
    if(state.marked.hp<=0&&!state.quarry)complete('quarry',p,'The marked warden is dead')
   }
-  if(state.shaft)for(const e of horde.crowd)if(e.live&&Math.abs(e.g.position.x-42)<1.2&&Math.abs(e.g.position.z+16)<1.2){
+  if(state.shaft)for(const e of horde.crowd)if(e.live&&inShaft(e.g.position)){
    horde.drop(e,'sun')
   }
-  if(state.shaft)for(const f of enemies)if(f.hp>0&&Math.abs(f.g.position.x-42)<1.2&&Math.abs(f.g.position.z+16)<1.2&&f.state!=='swarm')
-   f.burning=Math.max(f.burning||0,.34)
   const done=id=>id==='casket'?state.casketDone:state[id]
   const count=state.required.reduce((n,key)=>n+Number(done(key)),0)
   const previous=state.guards,completePack=count===state.required.length

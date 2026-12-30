@@ -27,7 +27,7 @@ import {annex,floorY,heightAboveFloor,inside,spawns,entries,sector,names,lightPa
 import {track,disposeWorld} from './gl.js'
 import {daylight} from './daylight.js'
 import {hunt} from './hunt.js'
-import {entryYaw as vaultYaw,greatAisle,treads} from './abbessberg.js'
+import {entryYaw as vaultYaw,greatAisle,treads,inShaft} from './abbessberg.js'
 import {readMirror} from './coop-hunt.js'
 import {effects} from './ballistics.js'
 import {handling} from './handling.js'
@@ -334,7 +334,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // The second seat, in one accessor: the horde hunts it and the halls
  // answer it, so a two-head hunt can never disagree with itself.
  const horde=thralls({scene,mobile:touch,replica:huntlink?.replica,hero,groundCover,open,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
-  sound,burst,blood,say,breaches,water:{pools},traps,trigger:triggerTrap,
+  sound,burst,blood,say,breaches,water:{pools},feedback:trauma,traps,trigger:triggerTrap,
   // Co-op two-heads: ally/hurtAlly/pressure stay undefined solo (huntlink
   // absent) and the horde behaves exactly as it always has.
   ally,
@@ -894,6 +894,41 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(runner){target=runner.target;best=runner.best;zone=runner.zone;part=null}
  return {target,part,zone,bone,normal,surface,point:ray.at(best,new V())}
  }
+ // Small, host-only effects. No coordinates or hit claims from a guest
+ // decide damage. Slot generations keep stale effects off new arrivals.
+ function trauma(e,code,dir){
+  if(huntlink&&!huntlink.replica&&huntlink.events?.length<16)
+   emit('trauma',e.id,e.thrall?e.spawnId:-1,code,Math.round(Math.atan2(dir.x,dir.z)*100)/100)
+ }
+ function flesh(e,bone,point,zone,dir,force){
+  blood.hit(point,dir,force)
+  e.ash.wound(bone,point,dir,force)
+  e.react(point,zone,Math.min(1.45,force*(zone==='head'?1.12:.85)))
+  sound(zone==='head'?'rend':'flesh',point)
+  trauma(e,zone==='head'?4:0,dir)
+ }
+ const repulse=new V()
+ function scorch(e,source,sunlight=false){
+  if(!e.ash||e.ward||e.hp<=0||e.state==='swarm')return
+  const heat=e.ash.char
+  const p=e.g.position
+  if(!sunlight&&heat.y>.32)return
+  heat.x=Math.min(1,heat.x+(sunlight?.95:.64));heat.y=1
+  if(source)repulse.subVectors(p,source).setY(0)
+  else repulse.set(0,0,-1).applyQuaternion(e.g.quaternion).setY(0)
+  if(repulse.lengthSq()<.01)repulse.set(0,0,-1).applyQuaternion(e.g.quaternion).setY(0)
+  repulse.normalize()
+  e.jumpX=repulse.x;e.jumpZ=repulse.z
+  e.scorchTime=.33
+  e.repel=e.id!==7&&!e.anchor&&e.state!=='down'&&Math.abs(heightAboveFloor(p))<.06
+  e.react(source,'body',1.22)
+  const point=e.torso.getWorldPosition(new V())
+  burst(point,3,16,1.2)
+  fx.smoke(point,1.28,0x615659,.43)
+  sound('scald',e)
+  if(!sunlight)sound('sear',e)
+  trauma(e,sunlight?-2:-1,repulse)
+ }
  function wound(e,amount,stun){
   if(e.hp<=0||e.ward||e.state==='down')return
   if(mission.mother)return mission.hit(amount)
@@ -965,6 +1000,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(e.id===7&&!mission.fight.soak(e))continue
    if(e.state==='swarm')hunters.reform(e,vTarget)
    if(e.id!==7)e.wet=5
+   scorch(e,p)
    wound(e,24,.53);caught++
   }
   if(swept)say('Holy water  ·  '+swept+' thralls slain')
@@ -997,6 +1033,17 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  function remote(actor,[kind,a,b,c,d],seat){
   const at=seat?new V(seat.x,floorY(seat.x,seat.z)+1.65,seat.z):actor.position.clone().add(new V(0,1.65,0))
+  if(kind==='trauma'&&!seat){
+   if(b!==-1)return horde.reaction(a,b,c,d)
+   const e=monsters[a]
+   if(!e?.hp||mission.mother)return
+   const dir=new V(Math.sin(d),0,Math.cos(d))
+   if(c<0)return scorch(e,e.g.position.clone().sub(dir),c===-2)
+   const bone=c===4?e.head:e.torso
+   const point=bone.localToWorld(new V(0,c===4?0:.36,0)).addScaledVector(dir,c===4?-.09:-.16)
+   flesh(e,bone,point,c===4?'head':'body',dir,1)
+   return
+  }
   if(kind==='shot'&&!seat)return remoteShot(actor,a,b,c)
   if(kind==='trigger'&&!seat){
    const p=new V(b,c,d)
@@ -1096,11 +1143,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
   if(!(reactions&(1<<e.id))){
    const force=pump?1.48:zone==='head'?1.24:bow?.85:1
-   blood.hit(point,aimDir,force)
-   if(!mission.mother){
-    e.ash.wound(bone,point,aimDir,force)
-    e.react(point,zone,pump?1:bow?.78:.48)
-   }else burst(point,zone==='head'?2:1,7,1.4)
+   if(!mission.mother)flesh(e,bone,point,zone,aimDir,force)
+   else{blood.hit(point,aimDir,force);burst(point,zone==='head'?2:1,7,1.4)}
    reactions|=1<<e.id
   }
   const soaked=e.wet>0?(e.id===7?1.25:1.6)*(1+(traits.douse||0)/100):1
@@ -1217,6 +1261,16 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(e.death<=0){e.g.visible=false;fx.smoke(p,1.95,0x50454a,.87);burst(p,4,22,1.4)}
    return
   }
+  const heat=e.ash.char
+  heat.y=Math.max(0,heat.y-dt*1.27)
+  if(e.scorchTime>0){
+   const step=Math.min(dt,e.scorchTime)
+   if(e.repel&&!huntlink?.replica&&e.state!=='down'&&!e.anchor&&e.state!=='swarm'&&Math.abs(heightAboveFloor(p))<.06){
+    const kick=step*e.scorchTime*9.3
+    moveHunter(p,e.jumpX*kick,e.jumpZ*kick,.28)
+   }
+   e.scorchTime-=step
+  }
   if(huntlink?.replica&&e.network){hunters.playback(e,dt,stats.time);return}
   e.wet=Math.max(0,e.wet-dt);e.pin=Math.max(0,e.pin-dt)
   if(e.anchor?.panel&&!e.anchor.panel.part.visible)e.pin=0
@@ -1225,6 +1279,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    const height=heightAboveFloor(p)
    if(e.id!==7&&height<.55)for(const a of pools){
     if(a.life>0&&dist(a.g.position,p)<2.3&&hunters.visible(vTarget.copy(a.g.position).setY(a.g.position.y+.35),e.torso.getWorldPosition(pt))){
+     if(!e.wet)scorch(e,a.g.position)
      e.wet=Math.max(e.wet,1.6)
     }
    }
@@ -1235,9 +1290,14 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     return
    }
    const center=e.torso.getWorldPosition(pt)
-   const burning=breaches.some(a=>inLight(a,center))
-   e.burn.visible=burning
+   // The cistern's vertical shaft is opened by sigils, not window shots.
+   // Apply the same exposure time, escape impulse and scorch as a breach.
+   const shaft=builtAs==='abbessberg'&&mission.state.shaft&&e.id!==7&&inShaft(p)
+   const burning=shaft||breaches.some(a=>inLight(a,center))
+   e.burn.visible=burning||heat.y>.53
    if(burning){
+    if(!e.burning||!heat.x)scorch(e,null,true)
+    e.pose(e.anim,0,0,1,e.crouch,e.air,0,0,dt)
     if(e.cast)e.cast.interrupted=true
     e.burning+=dt;e.stun=.15;pt.y+=rand(-.4,.72);burst(pt,3,4)
     if(e.burning>.26){kill(e,'sun');return}
@@ -1760,7 +1820,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   guestShot(seat,rays,weapon,actor){
    const points=[],gun=Number.isInteger(weapon?.[0])&&catalog[weapon[0]]?weapon[0]:0
    const eye=new V(seat.x,floorY(seat.x,seat.z)+1.65,seat.z)
-   let landed=false,head=false
+   let landed=false,head=false,reactions=0
    const mod=weapon?.[1]===2?2:weapon?.[1]===true
    const quiet=mod===true&&(gun===0||gun===4)
    if(gun!==1){
@@ -1769,7 +1829,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    }
    for(const dir of rays.slice(0,10)){
     if(!Array.isArray(dir)||dir.length!==3||!dir.every(Number.isFinite))continue
-    const {target,zone,point,surface,part}=aimHit(0,eye,dir)
+    const {target,zone,point,surface,part,bone}=aimHit(0,eye,dir)
     if(points.length<5)points.push(shotPoint(point,target,surface))
     if(part){breach(part);landed=true;continue}
     if(target===mission){mission.ring();landed=true;continue}
@@ -1777,6 +1837,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     if(target?.hp>0&&!target.thrall){
      landed=true
      if(target.ward||target.state==='down')continue
+     if(!mission.mother&&!(reactions&(1<<target.id))){
+      flesh(target,bone,point,zone,aimDir,gun===2?1.48:zone==='head'?1.24:gun===1?.85:1)
+      reactions|=1<<target.id
+     }
      const soak=target.wet>0?(target.id===7?1.25:1.6):1
      wound(target,damageFor(gun,zone,point.distanceTo(eye),mod)*soak,gun===1?.42:gun===2?.25:.084)
      if(zone==='head'){

@@ -7,7 +7,7 @@ import {bellCourt} from './bell-garden.js'
 import {nest} from './nest.js'
 import {bats} from './bats.js'
 import {moonrise} from './moonrise.js'
-import {walls,portals,stairs,cover,floors,sconces,ceilings,floorY} from './graveyard.js'
+import {walls,portals,stairs,chute,halfSpan,cover,floors,sconces,ceilings,floorY} from './graveyard.js'
 
 export function cemetery(scene){
  const kit=masonry(scene,walls,cover)
@@ -43,25 +43,51 @@ export function cemetery(scene){
  // The inclined roof follows the stairs. Each step stays within ten
  // centimetres of the continuous grade used for movement and aiming.
  for(const x of stairs){
+  const r=halfSpan(x),width=2*r
+  if(x===chute){
+   // The coffin slide is open at its head, with timber retaining walls
+   // and a set of iron runners following the grade down into the hill.
+   for(const s of [-1,1]){
+    const u=x+s*r
+    solid(steps,stone,u,-2.07,-12,.64,6.21,10)
+    solid(steps,blocks,u,1.05,-12,.69,.18,10)
+    for(let i=0;i<6;i++){
+     const z=-7.47-i*1.8,y=floorY(x,z),h=1.21-y
+     solid(steps,kit.wood,u-s*.35,y+h*.5,z,.21,h,.24)
+    }
+    for(const a of [.49,.59])line(steps,dark,[x+s*a,.05,-7],[x+s*a,-4.95,-17],.04)
+   }
+   // The last few steps disappear into the osseous vault.
+   for(const z of [-13.9,-16.8]){
+    const y=floorY(x,z)
+    for(const s of [-1,1])solid(steps,blocks,x+(r-.27)*s,y+1.29,z,.29,2.72,.43)
+    archivolt(steps,blocks,x-r+.27,y+2.47,z,x+r-.27,z,1.19,.15)
+   }
+   solid(steps,slates,x,-.19,-15.34,width+.64,.42,3.89)
+   light(x,-1.83,-15.67,13,6,0x5baea0,true)
+   light(x,.32,-9.7,9,6,0x84c7f7,true)
+  }
   for(let i=0;i<25;i++){
    const z=-7.2-i*.4,y=floorY(x,z)
-   solid(steps,blocks,x,y-.18,z,5,.36,.4)
-   solid(steps,slates,x,y-.064,z+.193,4.62,.125,.063)
+   solid(steps,blocks,x,y-.18,z,width,.36,.4)
+   solid(steps,slates,x,y-.064,z+.193,width-.38,.125,.063)
   }
-  for(const s of [-1,1]){
-   const a=x+s*2.5
-   solid(steps,stone,a,-.52,-12,.64,4.75,11.18).rotation.x=-Math.atan(.5)
-   line(steps,brass,[a-s*.46,.89,-7],[a-s*.46,-4.11,-17],.048)
-   for(let j=0;j<=4;j++)cyl(steps,dark,a-s*.46,.44-1.25*j,-7-2.5*j,.04,.074,.91,8)
+  if(x!==chute){
+   for(const s of [-1,1]){
+    const a=x+s*2.5
+    solid(steps,stone,a,-.52,-12,.64,4.75,11.18).rotation.x=-Math.atan(.5)
+    line(steps,brass,[a-s*.46,.89,-7],[a-s*.46,-4.11,-17],.048)
+    for(let j=0;j<=4;j++)cyl(steps,dark,a-s*.46,.44-1.25*j,-7-2.5*j,.04,.074,.91,8)
+   }
+   solid(steps,slates,x,1.56,-12,5.62,.41,11.24).rotation.x=-Math.atan(.5)
+   for(const z of [-8,-11,-14,-17]){
+    const y=floorY(x,z)
+    for(const s of [-1,1])solid(steps,blocks,x+2.13*s,y+1.19,z,.32,2.73,.44)
+    archivolt(steps,blocks,x-2.13,y+2.48,z,x+2.13,z,1.29,.14)
+   }
   }
-  solid(steps,slates,x,1.56,-12,5.62,.41,11.24).rotation.x=-Math.atan(.5)
-  for(const z of [-8,-11,-14,-17]){
-   const y=floorY(x,z)
-   for(const s of [-1,1])solid(steps,blocks,x+2.13*s,y+1.19,z,.32,2.73,.44)
-   archivolt(steps,blocks,x-2.13,y+2.48,z,x+2.13,z,1.29,.14)
-  }
-  const h=x===16?-.5:2.5
-  solid(steps,stone,x,(h-1.21)/2,-17,5,h+1.21,.64)
+  const h=x===34?2.5:-.5
+  solid(steps,stone,x,(h-1.21)/2,-17,width,h+1.21,.64)
  }
  compact(steps)
  // Hooded amber lamps mark the path. Low lights on the steps carry it

@@ -85,7 +85,7 @@ export function clockmakersRow({scene,block,lights,stone,rock,wood,brass,iron,fl
  for(const x of [57.9,62.94,77.06,82.1])shop(x,-36.72,0,5.01,x%1<.5?7.37:8.5,x<70?1:-1)
  // A double row of hanging lanterns under sagging telegraph wires.
  for(const s of [-1,1]){
-  for(const z of [-33.41,-27.59])shop(70+s*14.69,z,-s*PI/2,5.76,z<-31?7.72:8.9,s)
+  for(const z of (s<0?[-33.41]:[-33.41,-27.59]))shop(70+s*14.69,z,-s*PI/2,5.76,z<-31?7.72:8.9,s)
   const x=70+s*12
   for(const z of [-23.24,-24.76]){
    archivolt(row,rock,x-2,4.4,z,x+2,z,1.74,.16)

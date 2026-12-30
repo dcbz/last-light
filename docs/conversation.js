@@ -1,3 +1,4 @@
+import {voiceLine} from './keeper-voice.js'
 import {guns} from './gear.js'
 import {huntStage} from './contracts.js'
 
@@ -140,7 +141,7 @@ export function conversation(service,leave,reply){
     return button
    }))
    get('exchange').scrollTop=0
-   reply(bell,Math.min(6,line.length/19))
+   reply(bell,Math.min(6,line.length/19),voiceLine(id,branch,plan,keeperJournal(plan.kitKey).has('bell')))
   }
   show('home')
   panel.showModal()

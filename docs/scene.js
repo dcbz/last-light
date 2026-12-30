@@ -11,6 +11,7 @@ import {ossuary} from './ossuary.js'
 import {buildAnnexes} from './annex.js'
 import {cemetery} from './cemetery.js'
 import {vault} from './vault.js'
+import {floodLevel} from './abbessberg.js'
 import {currentMap} from './layout.js'
 import {ground} from './ground.js'
 import {architecture} from './architecture.js'
@@ -116,7 +117,7 @@ export function surface(file,color,size,roughness=.85){
    diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.56,.47),streak);
    roughnessFactor=mix(roughnessFactor,.38,.5*streak);
    ${flooded?`
-   float lineHeight=masonryPos.y-.83-.18*age.r-.06*age.b;
+   float lineHeight=masonryPos.y-${floodLevel}-.07*age.r-.04*age.b;
    float tide=1.-smoothstep(-.44,.09,lineHeight);
    diffuseColor.rgb*=mix(vec3(1.),vec3(.39,.58,.48),tide);
    diffuseColor.rgb+=vec3(.095,.103,.077)*(1.-smoothstep(.0,.076,abs(lineHeight)))*age.b;

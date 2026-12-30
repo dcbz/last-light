@@ -1,4 +1,5 @@
-import {floorY} from './layout.js'
+import {floorY,currentMap} from './layout.js'
+import {floodLevel} from './abbessberg.js'
 
 const duration=.68,coast=.18,runSpeed=6.5
 export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
@@ -105,7 +106,8 @@ export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
   if(moving&&!sliding&&input>.1){
    bob+=dt*(low?6:sprint?13:9)
    if((foot-=dt)<=0){
-    sound(low?'softStep':'step')
+    const wet=currentMap()==='abbessberg'&&floorY(hero.x,hero.z)<floodLevel
+    sound(wet?(low?'wadeSoft':'wade'):(low?'softStep':'step'))
     noise(low?1.2:sprint?8:3.5)
     foot=low?.61:sprint?.29:.43
    }

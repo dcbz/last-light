@@ -1,3 +1,4 @@
+import {scorch} from './scorch.js'
 import {scatterSkin} from './skin-light.js'
 import {portraitShader} from './portrait.js'
 import * as T from './three.js'
@@ -478,8 +479,8 @@ function ashEffect(root){
  const marks=Array.from({length:3},()=>new T.Vector4(0,0,0,0))
  const sites=marks.map(()=>({bone:null,p:new V()})),point=new V()
  let next=0
- const materials=new Map(),front={value:-100,
-  clear(){for(const m of marks)m.w=0;next=0},
+ const materials=new Map(),char=new T.Vector2(),front={value:-100,char,
+  clear(){char.set(0,0);for(const m of marks)m.w=0;next=0},
   wound(bone,p,dir,force){
    const i=next++%sites.length,site=sites[i]
    site.bone=bone;site.p.copy(p).addScaledVector(dir,.048)
@@ -503,11 +504,12 @@ function ashEffect(root){
    m.onBeforeCompile=(shader,renderer)=>{
     base.onBeforeCompile(shader,renderer)
     shader.uniforms.ashLine=front
+    shader.uniforms.burnState={value:char}
     shader.uniforms.wounds={value:marks}
     const varying='varying vec3 emberPos,clothPos;\n'
     shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',
      '#include <project_vertex>\n emberPos=(modelMatrix*vec4(transformed,1.)).xyz;clothPos=position;')
-    shader.fragmentShader=varying+'uniform float ashLine;uniform vec4 wounds[3];\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader=varying+scorch+'uniform vec2 burnState;uniform float ashLine;uniform vec4 wounds[3];\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      if(wounds[0].w>0.){
       float wet=-1.;
       for(int i=0;i<3;i++){
@@ -524,6 +526,7 @@ function ashEffect(root){
        outgoingLight=mix(outgoingLight,red*(.8+.4*fray),stain);
       }
      }
+     outgoingLight=singe(outgoingLight,clothPos,burnState);
      if(ashLine>-100.){
       vec3 p=emberPos*36.;
       float breakUp=sin(p.x+cos(p.y*1.7))*cos(p.z*1.1)+.5*sin(dot(p,vec3(3.7,2.1,-1.7)));

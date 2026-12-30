@@ -1,3 +1,4 @@
+import {stairs} from './graveyard.js'
 import {routeWalls} from './routes.js'
 import {rites,lords,huntStage} from './contracts.js'
 import {boundaries,vaultPiers,cover,entries,entryNames,floors,lightPath,names,sector,spots,walls,sconces,currentMap,extent} from './layout.js'
@@ -30,6 +31,10 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   }
   m+=rect(0,-12.3,6,2,'#88795e')
  }
+ if(currentMap()==='abbessberg'){
+  for(let i=0;i<5;i++)for(const s of [-1,1])
+   m+=rect(44.5,-3+s*(3.8-i*.58),8.9-i*1.16,.135,'#bbaa8b')
+ }
  for(const c of [...cover,...vaultPiers]){
   if(mission?.anchors&&c.kind==='pier'&&((c.z===-6&&mission.phase>=2)||(c.z===6&&mission.phase===3)))continue
   if(vesper&&c.kind==='tree'){m+=circle(c.x,c.z,17,'#675949')+circle(c.x,c.z,12,'#272527')+circle(c.x,c.z,5,'#948574');continue}
@@ -41,7 +46,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   if(!hero)m+='<path stroke="#f6ac59" stroke-opacity=".68" stroke-dasharray="3 3" d="M'+X(-9.7)+' '+Z(z)+'H'+X(beam.end)+'"/>'
  }
  if(graveyard){
-  for(const [l,t,r,b] of floors.slice(names.length,names.length+2))
+  for(const [l,t,r,b] of floors.slice(names.length,names.length+stairs.length))
    for(let z=t+1;z<b;z++)m+=rect((l+r)/2,z,r-l-1,.2,'#c6bfa9')
  }
  for(const [x,z] of sconces)m+=circle(x,z,2.35,'#ff9038')
@@ -69,7 +74,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   m+=rect(x,z-.55,w,1.74,'#111418d9')+label(x,z,text,hero&&!count?'#99d9b3':'#fff3de')
  }
  m+='<path fill="#caaf88" d="M39 46l6-19 6 19-6-3z"/>'+label((45-ox)/scale,(61-oz)/scale,'N')
- if(vesper)m+=label(70,-36,'CLOCKMAKERS’ ROW')
+ if(vesper)m+=label(70,-36,'CLOCKMAKERS’ ROW')+label(44.5,-36,'CASTING YARD')
  if(graveyard)m+=label(-24,33,'KNELL COURT')
  if(currentMap()==='abbessberg')m+=label(48,26,'MERCY LOCK')
  const markers=[]

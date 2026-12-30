@@ -66,7 +66,7 @@ export function masonry(scene,walls,cover){
      lamp.color.setHex(l.color);lamp.distance=l.r
      lamp.intensity=l.power*smoothstep(cutoff-l.range,0,1.55)
     }
-    afterLights?.(t)
+    afterLights?.(t,eye,actors)
     lighting.project(actors,lamps)
     return darkness
    }}

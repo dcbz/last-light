@@ -107,10 +107,20 @@ export function loadAttacks(context){
 
 // All cue scheduling, including the no-delay climb, uses numeric times.
 export function makeSoundBank(ac,mix,noise){
+ let nextStrike=0,nextSear=0
  const armory=loadArmory(ac),rifle=loadReports(ac),attacks=loadAttacks(ac)
  play.ready=armory.ready
  return play
  function play(type,location){
+  // Share a short mix budget between simultaneous pellets and wave kills.
+  if(type==='rend'||type==='flesh'){
+   if(ac.currentTime<nextStrike&&type==='flesh')return
+   nextStrike=ac.currentTime+.047
+  }
+  if(type==='scald'){
+   if(ac.currentTime<nextSear)return
+   nextSear=ac.currentTime+.16
+  }
   let master=mix
   if(location&&Number.isFinite(location.pan)){
    const step=type==='paceL'||type==='paceR'
@@ -139,6 +149,24 @@ export function makeSoundBank(ac,mix,noise){
   }
   // Keep the wave type in the sixth argument, even with no delay.
   const hiss=(f,to,d,v,delay=0)=>tone(f,to,d,v,delay,'noise')
+  if(type==='flesh'||type==='rend'){
+   const torn=type==='rend'
+   tone(torn?205:152,46,.16,.31,.024)
+   hiss(1760,165,.17,.59,.027)
+   hiss(torn?8100:4250,570,.089,torn?.57:.32,.041)
+   if(torn){
+    tone(576,108,.067,.17,.052,'triangle')
+    hiss(3500,220,.22,.35,.091)
+   }
+   return
+  }
+  if(type==='scald'){
+   hiss(8200,950,.74,.52)
+   hiss(4200,6700,.54,.29,.12)
+   tone(438,163,.41,.085,.024,'triangle')
+   for(let i=0;i<5;i++)hiss(7400-i*470,870,.049,.22,.066+i*.081)
+   return
+  }
   if(type==='span'){hiss(1800,4800,.48,.13);return}
   if(type==='click'||type==='latch'||type==='rack'){
    hiss(type==='click'?7700:4600,730,.1,.26)
@@ -296,6 +324,15 @@ export function makeSoundBank(ac,mix,noise){
   if(type==='slide'){
    tone(107,41,.23,.15);hiss(830,110,.41,.34)
    hiss(3600,510,.68,.21,.028);hiss(1580,195,.45,.13,.22)
+  }
+  if(type==='wade'||type==='wadeSoft'){
+   const gain=type==='wadeSoft'?.34:1
+   hiss(620,96,.24,gain*.29)
+   hiss(3100,580,.29,gain*.21,.035)
+   for(let i=0;i<3;i++){
+    const f=330+Math.random()*390
+    tone(f,f*1.68,.067,.042*gain,.045+i*.044+Math.random()*.032)
+   }
   }
   if(type==='step')hiss(470,80,.19,.29,0)
  }

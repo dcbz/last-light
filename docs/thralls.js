@@ -12,7 +12,7 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 // Vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
 export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,ally,hurtAlly,pressure,
- sound,burst,blood,say,breaches,water,traps,trigger,onKill}){
+ sound,burst,blood,feedback,say,breaches,water,traps,trigger,onKill}){
  // Co-op pressure (owner ruling): with a second seat the table passes a
  // horde multiplier; solo passes nothing and the cap is exact.
  const capacity=Math.round((mobile?56:80)*(pressure||1)),pile=bodyPile(mobile),{draw,drop:collapse,settle,clear}=thrallModel(scene,capacity,pile.limit)
@@ -34,14 +34,14 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  let allyCell=-1
  const push=new V(),origin=new V(),hit=new V(),sphere=new T.Sphere(),box=new T.Box3()
  let landDelay,cell,alive,serial,damageDelay,allyDelay,callDelay,escapeDelay,tide,events,near
- let audioDelay,footDelay
+ let audioDelay,footDelay,searDelay
  let drifters=0,roamDelay=1.8,ambient=true
  const quietCap=Math.round(7*(pressure||1))
  const pending=[]
  function rebuild(){cell=allyCell=-1;routes.rebuild()}
  function reset(){
   clear();pile.clear()
-  audioDelay=footDelay=0
+  audioDelay=footDelay=searDelay=0
   cell=allyCell=-1;landDelay=alive=serial=damageDelay=allyDelay=callDelay=escapeDelay=tide=events=0
   near=false;pending.length=0
   drifters=0;roamDelay=1.8
@@ -52,33 +52,101 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   if(!e.live)return
   if(!dir){
    push.subVectors(e.chest,hero).setY(0).normalize()
-   if(how==='sun')push.set(.4,-.68,e.side*.34)
+   if(how==='sun'||how==='holy')push.set(-sin(e.angle),.12,-cos(e.angle))
    dir=push
+  }
+  const burn=how==='holy'||how==='sun'
+  if(burn){
+   ignite(e,point)
+   feedback?.(e,how==='sun'?-2:-1,dir)
   }
   collapse(e,dir,point,how,force,groundCover)
   e.climb=e.rest=null
-  e.hp=0;e.live=false;e.fall=.001;alive--;onKill(e)
+  e.predicted=replica;e.hp=0;e.live=false;e.fall=.001;alive--;onKill(e)
   if(e.roaming){e.roaming=false;drifters--}
-  burst(point,how==='sun'?3:how==='holy'?2:1,7,1.38)
+  burst(point,burn?3:1,burn?14:7,1.38)
   if(how==='hit'||how==='stake'){
    blood.hit(point,dir,force>4?1.65:1.28)
    sound('thrallHit',e)
   }
  }
- // A pellet, bullet or bolt is one hit. Keep environmental kills,
- // melee finishers and holy damage on the direct drop path.
+ function ignite(e,point){
+  e.charred=true
+  // A mine may catch an entire wave. Share the hiss, but let every
+  // body char and shed embers independently.
+  if(searDelay<=0&&distance(point,hero)<19){
+   sound('scald',point);sound('sear',e);searDelay=.17
+  }
+ }
+ function flinch(e,point,dir,force,leg){
+  const x=cos(e.angle),z=-sin(e.angle)
+  e.hitSide=Math.sign((point.x-e.chest.x)*x+(point.z-e.chest.z)*z)||e.side
+  e.across=dir.x*x+dir.z*z
+  e.back=dir.z*x-dir.x*z
+  e.shock=min(1.26,force/3.4)
+  e.hitLeg=leg;e.hurt=.28
+ }
+ // Resolve a visible limb against the animated hit rig. The endpoint
+ // identifies the matching constraint in fallRig, not a random body part.
+ function limbAt(e,point){
+  let closest=Infinity,part=0
+  for(let i=0;i<2;i++){
+   const l=e.limbs[i]
+   const arm=min(point.distanceToSquared(l.elbow),point.distanceToSquared(l.hand),point.distanceToSquared(l.shoulder))
+   const leg=min(point.distanceToSquared(l.knee),point.distanceToSquared(l.foot))
+   if(arm<closest){closest=arm;part=7+i}
+   if(leg<closest){closest=leg;part=11+i}
+  }
+  return part
+ }
+ // A pellet, bullet or bolt is one hit. Only a lethal projectile may
+ // sever a limb. Shoves and stakes use the intact collapse path.
  function shoot(e,zone,point=e.chest,dir=null,force=2.85){
   if(!e.live)return false
+  dir??=push.subVectors(e.chest,hero).normalize()
+  const limb=zone==='limb'||zone==='body'&&point.y<e.g.position.y+.57
+  const cut=zone==='head'?4:limb?limbAt(e,point):0
   if(zone==='head'||e.hp===1){
+   e.cut=cut
+   feedback?.(e,cut||1,dir)
+   sound(cut?'rend':'flesh',point)
    drop(e,'hit',point,dir,force)
+   if(cut)burst(point,1,15,2)
    return true
   }
-  e.hp=1;e.hurt=.24;e.swing=0;e.wait=max(e.wait,.32)
-  e.stun=max(e.stun,.105)
+  feedback?.(e,0,dir)
+  flinch(e,point,dir,force,cut>8)
+  e.hp=1;e.swing=0;e.wait=max(e.wait,.32)
+  e.stun=max(e.stun,.15)
   if(e.rest&&!e.track)remember(e,e.tg||hero,3.1)
-  blood.hit(point,dir||push.subVectors(e.chest,hero).normalize(),.8)
-  sound('thrallHit',e)
+  blood.hit(point,dir,.8)
+  sound('flesh',point);sound('thrallHit',e)
   return false
+ }
+ // A reliable effect can arrive before or just after a world snapshot.
+ // Never apply host damage twice, or attach it to a recycled slot.
+ function reaction(id,generation,code,yaw){
+  const e=crowd[id]
+  if(!e||generation!==e.spawnId||!e.live&&(!e.fall||e.fall>.24))return
+  push.set(sin(yaw),0,cos(yaw))
+  if(code===0){
+   if(e.live&&e.hurt<.1){flinch(e,e.chest,push,3.45,false);sound('flesh',e.chest)}
+   return
+  }
+  if(!e.live&&(e.cut||e.charred||e.predicted))return
+  e.cut=code>1?code:0
+  e.impulse=yaw
+  if(code<0)ignite(e,e.chest)
+  else sound(e.cut?'rend':'flesh',e.chest)
+  if(!e.live)fallRemote(e)
+ }
+ function fallRemote(e){
+  const point=e.cut===4?e.head:e.chest
+  if(e.impulse!=null)push.set(sin(e.impulse),0,cos(e.impulse))
+  else push.subVectors(e.chest,hero).setY(0).normalize()
+  collapse(e,push,point,e.charred?'holy':'hit',e.cut?3.45:2.3,groundCover)
+  burst(point,e.charred?3:1,10,1.4)
+  e.fall=.001
  }
  function purge(point,radius,how='holy'){
   let count=0
@@ -113,7 +181,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   if(!e)return
   const p=e.g.position
   p.set(x,floorY(x,z),z)
-  Object.assign(e,{live:true,fall:0,surge:0,hp:2,hurt:0,spawnId:generation,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,
+  Object.assign(e,{live:true,fall:0,surge:0,hp:2,hurt:0,cut:0,charred:false,predicted:false,impulse:null,spawnId:generation,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,
    down:0,rise:1,land:0,pushes:0,roaming:false,fade:0,
    angle:atan2(hero.x-x,hero.z-z),
    phase:sample()*6.28,speed:2.92+sample()*1.37,bias:sample()*2-1,
@@ -403,7 +471,10 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   if(e.age<.54)return
   if(p.x< -3&&breaches.some(a=>inLight(a,e.chest)))return drop(e,'sun')
   for(const pool of water.pools)if(pool.life>0&&distance(p,pool.g.position)<2.3&&
-   visible(origin.copy(pool.g.position).setY(pool.g.position.y+.34),e.chest))return drop(e,'holy')
+   visible(origin.copy(pool.g.position).setY(pool.g.position.y+.34),e.chest)){
+   push.subVectors(e.chest,origin).setY(0).normalize()
+   return drop(e,'holy',e.chest,push)
+  }
   for(const t of traps)if(t.active&&distance(p,t.g.position)<1.32&&
    visible(origin.copy(t.g.position).setY(t.g.position.y+.28),e.chest)){
    trigger(t,e)
@@ -540,7 +611,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    if(ac>=0&&ac!==allyCell){allyCell=ac;flood(ac,walkable,allyField)}
   }
   if(!replica&&ms.building!=='choir')director(dt,ms)
-  footDelay-=dt;audioDelay-=dt
+  footDelay-=dt;audioDelay-=dt;searDelay-=dt
   damageDelay-=dt;allyDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
   for(const e of crowd){
    if(e.live){
@@ -552,7 +623,10 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
     }
    }
    else if(e.fall>0){
+    const before=e.fall
     e.fall+=dt
+    if(e.charred&&e.fall<.69&&distance(e.chest,hero)<12&&Math.floor(e.fall*11)!==Math.floor(before*11))
+     burst(e.rag.joints[e.fall<.28?4:2],3,2,.62)
     if(e.rag.advance(dt)&&landDelay<=0&&distance(e.chest,hero)<9){
      sound('thud',e);landDelay=.16
      burst(e.rag.joints[0],4,4,.45)
@@ -647,8 +721,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   for(const e of crowd)if(e.live&&!live.has(e.id)){
    // A nearby enemy removed by the host should fall on both screens.
    if(e.age>.5&&distance(e.g.position,hero)<14){
-    collapse(e,push.subVectors(e.chest,hero).setY(0).normalize(),e.chest,'hit',2.3,groundCover)
-    e.fall=.001
+    fallRemote(e)
    }
    e.climb=null;e.live=e.roaming=false
   }
@@ -659,7 +732,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
     spawn(x,z,e,generation??id)
     e.shown=e.g.position.clone()
    }
-   if(e.hp>hp)e.hurt=.24
+   if(e.hp>hp&&e.hurt<=0)e.hurt=.24
    e.hp=hp;e.surge=rush||0
    e.swing=max(0,action/100);e.down=max(0,-action/100)
    e.climb=e.rest=null;e.trip=0
@@ -684,7 +757,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   for(const e of crowd)if(e.live){alive++;if(e.roaming)drifters++}
  }
  reset()
- return {crowd,reset,rebuild,mirror,tick,brood,rally,hear,drop,shoot,purge,toll,trace,jab,stride,spawn,
+ return {crowd,reset,rebuild,mirror,reaction,tick,brood,rally,hear,drop,shoot,purge,toll,trace,jab,stride,spawn,
   get bodies(){return pile.count},get bodyLimit(){return pile.limit},
   quietCap,get near(){return near},get alive(){return alive},
   get ambient(){return ambient},set ambient(v){ambient=!!v},

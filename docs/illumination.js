@@ -19,7 +19,11 @@ export function skylight(x,z){
  const outside=1-.58*crypt
  const sky=lerp(outside,.009+.15*s(x,40,46),roof)
  const cellar=1-s(z,-27,-24.6)
- return lerp(lerp(sky,1,south),.009+.039*(1-s(x,14,24)),cellar)
+ // The casting yard opens to the sky between the crypt stair and
+ // Clockmakers’ Row. Shade the gallery on its north side.
+ const yard=s(x,31.9,37.2)*s(-z,23.6,27.6)
+ return lerp(lerp(lerp(sky,1,south),.009+.039*(1-s(x,14,24)),cellar),
+  .72-.37*s(-z,31.7,34.2),yard)
 }
 
 // Store a soft visibility mask per wall lamp. Sample the actual wall, pier

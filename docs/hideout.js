@@ -8,12 +8,13 @@ import {film} from './film.js'
 import {hunts} from './contracts.js'
 import {entryNames,listBuildings} from './layout.js'
 import {track} from './gl.js'
+import {keeperVoice} from './keeper-voice.js'
 import {keepers} from './keepers.js'
 import {conversation,keeperName} from './conversation.js'
 import {coop} from './coop-hideout.js'
 
 const $=s=>document.querySelector(s),clamp=T.MathUtils.clamp
-export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
+export function hideout({pref,display,controls,sound,voiceOutput,visit,pause,fullscreen}){
  // The hunt and the chapter house never render simultaneously. Sharing
  // the canvas also keeps the WebGL context and film buffers on phones.
  const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canvas,antialias:!handheld,powerPreference:'high-performance'}))
@@ -30,8 +31,11 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
  const p=cam.position,move={x:0,z:0},keys=new Set(),k=controls.keys
  const hud=$('#refuge'),use=$('#interact'),guide=$('#guide'),labels=$('#places')
  let live=false,frame,last,yaw,pitch,slot,locked=false,pad,latched,t=0,step=0,bob=0,lost=false
- let current,speaker,spoken=0,duration=0
- const dialogue=conversation(()=>finish(true),()=>finish(false),(bell,seconds)=>{
+ const voice=keeperVoice(voiceOutput)
+ let current,speaker,spoken=0,duration=0,voiced=false
+ const dialogue=conversation(()=>finish(true),()=>finish(false),(bell,seconds,clip)=>{
+  voiced=!!clip
+  voice.play(clip)
   spoken=t;duration=seconds
   if(bell)sound('bell')
  })
@@ -67,6 +71,7 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
  }
  function stop(){
   if(speaker){
+   voice.stop()
    speaker=null;keyLight.intensity=0;room.portrait(null)
    dialogue.close();hud.hidden=false
   }
@@ -91,7 +96,7 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
   if(!live&&!speaker)return
   const dt=Math.min(.06,(now-last)/1000);last=now;t+=dt
   if(speaker){
-   staff.animate(t,portrait.position,speaker.id,t-spoken,duration)
+   staff.animate(t,portrait.position,speaker.id,t-spoken,duration,voiced?voice.amplitude():undefined)
    room.animate(t);lens.render(room.scene,portrait,empty,portrait,t,.25)
    frame=requestAnimationFrame(tick)
    return
@@ -175,7 +180,7 @@ export function hideout({pref,display,controls,sound,visit,pause,fullscreen}){
   else if(locked)pause()
  })
  addEventListener('blur',()=>{if(live)pause()})
- document.addEventListener('visibilitychange',()=>{if(live&&document.hidden)pause()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){voice.stop();if(live)pause()}})
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;if(speaker)finish(false);else if(live)pause()})
  canvas.addEventListener('webglcontextrestored',()=>{lost=false;room.refresh()})
  addEventListener('resize',resize);globalThis.visualViewport?.addEventListener('resize',resize)

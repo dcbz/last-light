@@ -257,7 +257,7 @@ async function enterHouse(){
   game?.stop()
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
   if(!house){
-   house=(await import('./hideout.js')).hideout({display,pref,controls,sound,visit,pause:houseMenu,fullscreen})
+   house=(await import('./hideout.js')).hideout({display,pref,controls,sound,voiceOutput:()=>master,visit,pause:houseMenu,fullscreen})
    await house.prepare(progress)
   }
   returnToHouse(true)
@@ -353,10 +353,10 @@ function draw(){
   entry=routes[i].entry;selected=new Set(routes[i].sites)
  })
  $('#sectorCode').textContent=contract.seed.toString(36).padStart(6,'0').toUpperCase()
- $('#strategy').textContent=building==='graveyard'?'Guide the mourner beyond the south gates. The central stairs lead to the crypt, the eastern stairs to the nest.':building==='abbessberg'?[
+ $('#strategy').textContent=building==='graveyard'?'West stairs lead to the ossuary, central stairs to the crypt, east stairs to the nest.':building==='abbessberg'?[
   'Follow the south passage to the pumps. Bring the canoness back to the cross by the grate.',
   'Pass the burial niches to reach the salt cellar under cover.',
-  'Look up for the bell-cote sigils. The western arch leads to the sluice wheel.',
+  'Look up for the sigils. Go west to the sluice or follow blue lamps south to Mercy Lock.',
   'Follow the raised aisle to the altar. Turn right before the altar for a shortcut to the salt cellar.'
  ][entry]:building==='choir'?'Break her reliquaries, bait her strikes into altars, then reflect her gaze.':'Search the library east of the foundry for two star charts.'
  choices('entry',entryNames,entry,i=>entry=i)

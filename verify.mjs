@@ -304,14 +304,19 @@ function verifySurfaces(scene,expected){
 }
 {
  const {floodwater,reflectedView}=await import('./docs/floodwater.js')
+ const {floodLevel,floorY,lockPlates,floors}=await import('./docs/abbessberg.js')
+ assert(floodLevel>.32&&floodLevel<.46)
+ for(const [x,z] of [[24,-5.67],...lockPlates,[11,-12],[44.5,-3]])assert(floorY(x,z)>floodLevel+.08)
+ assert(floorY(10.4,-28)>0&&floorY(10.4,-28)<floodLevel)
+ assert(floorY(49.9,-3)===0&&floorY(44.5,-3)>1.5)
  const {Scene,PerspectiveCamera,PointLight,ShaderLib}=await import('./docs/three.js')
  const {film}=await import('./docs/film.js')
  const cam=new PerspectiveCamera(71,1.8,.04,65),mirror=new PerspectiveCamera()
  cam.position.set(10,1.65,1);cam.rotation.set(-.29,-.17,.036,'YXZ')
  assert(reflectedView(cam,mirror))
- assert(Math.abs(mirror.position.y+1.632)<1e-6)
+ assert(Math.abs(mirror.position.y+cam.position.y-2*floodLevel)<1e-6)
  for(const x of [9,11,13]){
-  const point=new V(x,.009,-4),a=point.clone().project(cam),b=point.clone().project(mirror)
+  const point=new V(x,floodLevel,-4),a=point.clone().project(cam),b=point.clone().project(mirror)
   assert(Math.abs(a.x-b.x)<1e-6&&Math.abs(a.y+b.y)<1e-6)
   assert(Math.abs(b.z+1)<1e-6)
   assert(point.clone().setY(-.1).project(mirror).z< -1)
@@ -320,6 +325,17 @@ function verifySurfaces(scene,expected){
  const world=new Scene(),rig=new Scene(),pref={quality:1}
  const renderer=makeRenderer(),lamps=[new PointLight()]
  const tick=floodwater(world,lamps),water=world.children[0].material
+ assert.equal(world.children.length,floors.length)
+ for(const plane of world.children){
+  assert.equal(plane.position.y,floodLevel)
+  const {basin,position}=plane.geometry.attributes
+  assert(basin.count===position.count&&basin.count>50)
+ }
+ const foot=new V(5,1.65,-7),rings=water.uniforms.rings.value
+ tick(0,foot);foot.x++;tick(.2,foot)
+ assert(rings.some(v=>v.z===.2&&v.x===6))
+ foot.set(11,2.7,-12);tick(.3,foot);foot.z++;tick(.5,foot)
+ assert(!rings.some(v=>v.z>=.3),'dry landing made a wake')
  world.userData.flooded=true
  let captures=0,target,buffer
  renderer.extensions={has:()=>true}
@@ -411,7 +427,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
- .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 // main.js deployed through the same stub renderer: its game.js imports resolve
 // to the test module, optionally through the GPU-failure injector below.
@@ -2926,7 +2942,7 @@ fourRites(g,'vesper',['bell','font','supplied','tower'],0,11,-20)
  g2.start([-2.2,-.6],{...makeKit(0),tool:2,bonuses:{},contract:{seed:7,level:0,building:'abbessberg',required:['wheel','casket','shaft'],lord:5}},[])
  const ms=g2.mission.state
  assert.equal(ms.building,'abbessberg')
- for(const [x,z] of [[11,-8],[29,-22],[30,27],[48,27]]){
+ for(const [x,z] of [[11,-8],[29,-22],[30,27],[48,27],[44.5,-3],[48,7],[48,21],[54,14]]){
   const y=L.floorY(x,z)
   g2.cam.position.set(x,y+1.65,z)
   g2.aim(x+.14,y,z)
@@ -2944,7 +2960,13 @@ fourRites(g,'vesper',['bell','font','supplied','tower'],0,11,-20)
  g2.mission.shatter(g2.mission.targets[1]);tick2(.05)
  assert(ms.shaft&&ms.count===3,'three orders did not close')
  const drowned=g2.horde.spawn(42,-16)
- g2.mission.tick(.01,9);assert(!drowned.live,'the shaft missed a thrall in the well')
+ g2.mission.tick(.01,9);assert(!drowned.live&&drowned.charred,'the shaft missed a thrall in the well')
+ const exposed=g2.monsters[5]
+ exposed.g.position.set(42,0,-16);exposed.g.updateMatrixWorld(true)
+ g2.tickEnemy(exposed,.02)
+ assert(exposed.scorchTime>0&&exposed.ash.char.x>.8&&exposed.burn.visible)
+ for(let j=0;j<16;j++)g2.tickEnemy(exposed,.02)
+ assert(!exposed.hp,'prolonged cistern exposure did not burn the guard')
  g2.hero.set(29,1.65,-22);g2.mission.tick(.01,9);assert(ms.awakened,'the Abbess slept through the completion')
  assert.equal(g2.monsters[7].kind,'The Abbess')
  // Isolate the cast from unrelated warden hits. The opening chant lasts

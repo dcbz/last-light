@@ -1,4 +1,5 @@
 import {choirBoss,scaling} from './endgame-boss.js'
+import {mouths} from './endgame-arena.js'
 import {huntStage} from './contracts.js'
 import {V,box,group,std} from './scene.js'
 import {handheld} from './touch.js'
@@ -38,21 +39,45 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,o
   if(debris.length)reshape(null,debris)
   sound('thud')
  }
+ // Light one approach first, then threaten a second flank as each
+ // ward falls. Lock the warning in place so hunters can vacate or trap it.
+ let lanes=[],lastLane=-1
+ function forecast(){
+  const other=ally(),posts=other?.hp>0?[hero,other]:[hero]
+  const selected=[]
+  for(let i=0;i<Math.max(s.phase,posts.length);i++){
+   const p=posts[i%posts.length]
+   let best=Infinity,index=-1
+   for(const [j,[x,z]] of mouths.entries()){
+    if(selected.includes(j)||posts.some(a=>Math.hypot(a.x-x,a.z-z)<6))continue
+    const score=Math.hypot(p.x-x,p.z-z)+(lastLane===j?9:0)
+    if(score<best){best=score;index=j}
+   }
+   if(index>=0)selected.push(index)
+  }
+  lanes=selected
+  lastLane=lanes[0]
+  sound('broodCall')
+ }
  function summon(n){
   const partner=ally(),posts=partner?.hp>0?[hero,partner]:[hero]
+  if(!lanes.length)forecast()
   for(let i=0;i<n;i++){
-   const p=posts[i%posts.length]
-   for(let j=0;j<24;j++){
-    const angle=i*6.28/n+j*2.4+s.cast,x=p.x+Math.sin(angle)*7,z=p.z+Math.cos(angle)*6
-    if(!open(x,z,.32)||posts.some(a=>range(a,{x,z})<4)||horde.crowd.some(e=>e.live&&range(e.g.position,{x,z})<.67))continue
+   for(let j=0;j<lanes.length*9;j++){
+    const [a,b]=mouths[lanes[(i+Math.floor(j/9))%lanes.length]]
+    const x=a+(j%3-1)*.95,z=b+(Math.floor(j%9/3)-1)*.77
+    if(!open(x,z,.32)||posts.some(p=>range(p,{x,z})<4)||horde.crowd.some(e=>e.live&&range(e.g.position,{x,z})<.67))continue
     const thrall=horde.spawn(x,z)
     if(thrall)thrall.surge=10
     break
    }
   }
-  sound('broodCall')
+  lanes=[]
  }
  function sync(dt){
+  if(state.phase<s.phase||s.dead)lanes=[]
+  const mask=lanes.reduce((m,i)=>m|1<<i,0)
+  scene.userData.broodWarning?.(mask,1-s.waveIn/1.6)
   if(state.phase<s.phase){
    for(let phase=state.phase+1;phase<=s.phase;phase++)collapse(phase===2?-6:6)
    say(s.phase===2?'II  ·  Lure her strikes into the gold circles':'III  ·  Face her and push when the beam turns blue',3)
@@ -128,6 +153,7 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,o
    if(fallen.length)reshape(c=>fallen.includes(c),standing.splice(0))
    fallen.length=0
    for(const o of piers)o.visible=true
+   lanes=[];lastLane=-1
    rubble.clear();points.length=0;art.reset();sync(0)
   },
   tick(dt){
@@ -142,6 +168,7 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,o
     }
     if(x.e==='impact')impact()
    }
+   if(!replica()&&!s.dead&&s.waveIn<=1.6&&!lanes.length)forecast()
    if(s.beam&&s.chant&&!replica()){
     points[0]?.copy(hero)
     const p=ally()
@@ -165,9 +192,14 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,o
    if(range(p,t.g.position)>6)return say('Move within 6 m of the reliquary',1.5)
    smash(t,1)
   },
-  snapshot:()=>[s.phase,s.ward,s.mask,s.returns,s.chant,s.duration,s.beam,s.cast,points.map(p=>[p.x,p.z]),mother.root.rotation.y],
+  snapshot:()=>[s.phase,s.ward,s.mask,s.returns,s.chant,s.duration,s.beam,s.cast,points.map(p=>[p.x,p.z]),mother.root.rotation.y,s.waveIn,lanes.slice()],
   mirror(row){
-   const [phase,ward,mask,returns,chant,duration,beam,cast,marks,yaw]=row
+   const [phase,ward,mask,returns,chant,duration,beam,cast,marks,yaw,waveIn,warning]=row
+   if(Number.isFinite(waveIn)&&Array.isArray(warning)){
+    s.waveIn=waveIn
+    if(!lanes.length&&warning.length)sound('broodCall')
+    lanes=warning.slice(0,3).filter(i=>Number.isInteger(i)&&i>=0&&i<mouths.length)
+   }
    mother.root.rotation.y=yaw
    if(cast!==s.cast)sound(beam?'stormCall':'growl',boss)
    if(!chant&&s.chant)art.flash(returns>s.returns)

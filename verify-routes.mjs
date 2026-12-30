@@ -86,7 +86,9 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
 // and patrol beats all connect on one walkable grid.
 {
  const H=await import('./docs/abbessberg.js')
- assert.equal(H.floors.length,H.names.length)
+ assert.equal(H.floors.length,H.names.length+1,'Cistern bypass shares the bell sector')
+ assert.equal(H.heights.length,H.floors.length)
+ assert.equal(H.sector(44.5,-3),5)
  assert.equal(H.graves.length,H.names.length)
  assert.equal(H.patrols.length,8)
  const [x0,z0,x1,z1]=H.extent,s=.5,cols=Math.round((x1-x0)*2),rows=Math.round((z1-z0)*2),cells=cols*rows
@@ -103,6 +105,20 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
    if(j>=0&&j<cells&&!seen[j]&&walk(j)){seen[j]=1;q.push(j)}}}
  for(const [x,z] of [[20,-18.3],[38,-11]])for(const dx of [-1,-.5,0,.5,1])
   assert(seen[index(x+dx,z)],'blocked shortcut at '+[x,z])
+ // Exercise both approaches without allowing the search to backtrack
+ // through Tide Hall, and keep both sides of the high walk traversable.
+ for(const flank of [false,true]){
+  const start=index(42,-9.5),path=[start],visited=new Set(path)
+  for(const i of path)for(const j of [i+1,i-1,i+cols,i-cols]){
+   const x=px(j),z=pz(j)
+   if(x<38||z< -10||z>4||visited.has(j)||!walk(j))continue
+   if(flank?H.floorY(x,z)>H.floodLevel:x>49||x<40)continue
+   if(Math.abs(H.floorY(x,z)-H.floorY(px(i),pz(i)))>.33)continue
+   visited.add(j);path.push(j)
+  }
+  assert(visited.has(index(48,3.5)),'Blocked bell stair '+(flank?'flank':'crossing'))
+  if(!flank)assert(visited.has(index(44.5,-3)),'No supply overlook')
+ }
  for(const p of H.spawns)assert(seen[index(...p)],'spawn cut off at '+p)
  for(const p of H.spots)assert(walk(index(...p))&&seen[index(...p)],'trap site unusable at '+p)
  for(const room of H.graves)for(const m of room)assert(walk(index(m.x,m.z))&&seen[index(m.x,m.z)],'grave cut off at '+[m.x,m.z])
@@ -163,7 +179,7 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  const {data,width}=gallery.userData.lightField.image
  for(const [i,[l,t,r,b]] of H.floors.entries()){
   const u=Math.floor(((l+r)/2+16)*4),v=Math.floor(((t+b)/2+40)*4)
-  assert(data[4*(v*width+u)]>0,H.names[i]+' lost its ambient light')
+  assert(data[4*(v*width+u)]>0,(H.names[i]||"Bell stair")+' lost its ambient light')
  }
  assert(built.lamps.some(l=>l.intensity>0&&l.color.r>l.color.b),'no warm lamp reached the tide hall')
  assert(built.lamps.some(l=>l.intensity>0&&l.color.b>l.color.r),'no window light reached the tide hall')
@@ -171,7 +187,7 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  console.log('Abbessberg vault geometry passed: eight connected rooms, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
 }
 
-// Blackthorn has two routes beneath the hill. Block each stair in turn
+// Blackthorn has three routes beneath the hill. Leave one stair open at a time
 // and make sure a hunter on the other side can still finish and extract.
 {
  const H=await import('./docs/graveyard.js'),L=await import('./docs/layout.js')
@@ -190,10 +206,10 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
   for(let z=-7;z>=-17;z-=.25)assert(open(x,z)&&H.floorY(x,z)===(z+7)/2)
   const queue=[index(...H.entries[1])],seen=new Set(queue)
   for(const i of queue)for(const j of [i-1,i+1,i-w,i+w]){
-   if(!walk[j]||seen.has(j)||Math.abs(px(j)-x)<3&&Math.abs(pz(j)+12)<1)continue
+   if(!walk[j]||seen.has(j)||pz(j)< -11&&pz(j)> -13&&H.stairs.some(a=>a!==x&&Math.abs(px(j)-a)<3))continue
    seen.add(j);queue.push(j)
   }
-  for(const p of points)if(p[1]<=-17||p[1]>=-7)assert(open(...p)&&seen.has(index(...p)),'unreachable site '+p+' without stair '+x)
+  for(const p of points)if(p[1]<=-17||p[1]>=-7)assert(open(...p)&&seen.has(index(...p)),'unreachable site '+p+' via stair '+x)
  }
  for(const [i,[l,t,r,b]] of H.floors.slice(0,H.names.length).entries()){
   const x=(l+r)/2,z=(t+b)/2
@@ -203,5 +219,79 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
   assert(built.lamps.some(l=>l.intensity>0))
  }
  L.useBuilding('vesper')
- console.log('Blackthorn paths passed with either stair blocked, including all objectives and escapes.')
+ console.log('Blackthorn paths passed via each of the three stairs alone, including all objectives and escapes.')
 }
+
+// Walk the new routes in both directions using real stride and collision
+// footprints, then check their portals against the visible mesh.
+const L=await import('./docs/layout.js')
+const {movement}=await import('./docs/movement.js')
+const {patrol,resetPatrol}=await import('./docs/patrol.js')
+for(const name of ['vesper','graveyard','abbessberg']){
+ L.useBuilding(name)
+ const scene=new T.Scene()
+ scene.fog=new T.FogExp2(0x000000,.03)
+ const {colliders,configureRoutes,animate}=cathedral(scene)
+ configureRoutes(22)
+ const open=(x,z,r)=>L.inside(x,z)&&!colliders.some(c=>!c.base&&Math.abs(x-c.x)<c.w+r&&Math.abs(z-c.z)<c.d+r)
+ const moveBy=(p,x,z,r)=>{if(open(p.x+x,p.z,r))p.x+=x;if(open(p.x,p.z+z,r))p.z+=z}
+ const hero=new T.Vector3()
+ const stride=movement({hero,moveBy,gear:{},horde:{hear(){},stride(){return 1}},hunters:{hear(){}},sound(){}})
+ const routes=name==='vesper'?
+ [[[31.7,-24],[31.7,-31.3],[38,-31.3],[40.87,-31.46],[41,-32.7],[46.45,-32.7],[46.45,-27.69],[58,-27.69]],
+ [[31.7,-31.3],[36,-31.3],[41.02,-29.18],[41.02,-26.35],[46,-26.35],[49.7,-26.35],[49.7,-18]]]:
+ name==='abbessberg'?
+ [[[42,-10],[42,-5],[44.8,-4.65],[45.25,-3],[48,.5],[48,5]],
+  [[42,-10],[42,-7.17],[50.14,-7.17],[50.14,.9],[48,.9],[48,5]]]:
+ [[[1,2],[1,-18.6],[3.1,-19.8],[3.1,-25],[1,-26]]]
+ for(const points of routes){
+  for(const path of [points,points.slice().reverse()]){
+   const [x,z]=path[0]
+   hero.set(x,1.65+L.floorY(x,z),z)
+   stride.reset()
+   for(const [a,b] of path.slice(1)){
+    const target=new T.Vector3(a,L.floorY(a,b)+1.65,b)
+    for(let i=0;i<480&&Math.hypot(hero.x-a,hero.z-b)>.075;i++){
+     const yaw=Math.atan2(hero.x-a,hero.z-b)
+     stride.tick(1/60,0,-1,yaw,false,false,false)
+     assert(Math.abs(hero.y-1.65-L.floorY(hero.x,hero.z))<.15)
+    }
+    assert(hero.distanceTo(target)<.15,name+' blocked on approach to '+[a,b]+' at '+hero.toArray())
+   }
+  }
+ }
+ if(name==='abbessberg')continue // Both doorways were ray tested above.
+ const id=3,e={g:new T.Group(),id,side:1,anim:0}
+ const [x,z]=L.spawns[id]
+ e.g.position.set(x,L.floorY(x,z),z)
+ resetPatrol(e)
+ let turns=0
+ let last=0
+ for(let i=0;i<11000&&!e.lap;i++){
+  e.anim+=1/60
+  patrol(e,1/60,(p,goal,step)=>{
+   const dx=goal.x-p.x,dz=goal.z-p.z,k=step/Math.hypot(dx,dz)
+   moveBy(p,dx*k,dz*k,.28)
+  },{unsafe(){return false}})
+  if(e.patrol!==last){
+   let at=e.g.position,u=L.patrols[id][last]
+   if(Math.hypot(at.x-u.x,at.z-u.z)>.56)turns++
+   last=e.patrol
+  }
+ }
+ assert.equal(turns,0,name+' patrol skipped a turn')
+ assert(e.lap)
+ const openings=name==='vesper'?[[34,-31.36,1,0],[49.68,-24,0,1],[55,-27.72,1,0]]:[[1,-7,0,1],[1,-17,0,1]]
+ for(const [x,z,u,v] of openings){
+  animate(1,false,.016,hero.set(x,L.floorY(x,z)+1.65,z))
+  scene.updateMatrixWorld(true)
+  const meshes=[]
+  scene.traverseVisible(m=>{if(m.isMesh&&!m.material.transparent)meshes.push(m)})
+  for(const side of [-.69,0,.69])for(const y of [.89,1.65,2.04]){
+   const ray=new T.Raycaster(new T.Vector3(x-u*.7+v*side,L.floorY(x,z)+y,z-v*.7+u*side),new T.Vector3(u,0,v),0,1.4)
+   assert(!ray.intersectObjects(meshes,false).length,'obstruction '+[x,z,side,y])
+  }
+ }
+ console.log(name,'rendered clearance OK')
+}
+L.useBuilding('vesper')

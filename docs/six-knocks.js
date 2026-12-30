@@ -5,6 +5,7 @@ import {V,PI,lit,mesh,group,glow,pool} from './scene.js'
 import {sector} from './layout.js'
 import {keeperJournal} from './conversation.js'
 import {streetSites,streetEvent} from './vesper-street.js'
+import {floorY as vaultFloor,floodLevel} from './abbessberg.js'
 import {drainSites,drainEvent} from './drain.js'
 import {bellSites,bellStart,bellEvent,peal} from './bell-garden.js'
 
@@ -25,7 +26,7 @@ export const fieldName=(building,x,z)=>{
 
 // One moving indicator per level. The lit arc is a countdown on the
 // street and a pressure gauge in the lock. Bells have their own light.
-function indicator(scene,street){
+function indicator(scene,street,lock){
  const root=group(scene),gold=lit(amber),ice=lit(green),red=lit(0xff3522)
  for(const m of [gold,ice,red])m.color.multiplyScalar(2.6)
  const ring=mesh(root,new T.RingGeometry(1.75,1.8,72),ice,0,.064)
@@ -43,7 +44,7 @@ function indicator(scene,street){
   root.visible=!!p
   if(trail)trail.visible=!!(prev&&p)
   if(!p)return
-  root.position.set(p.x,0,p.z)
+  root.position.set(p.x,lock?Math.max(floodLevel,vaultFloor(p.x,p.z)):0,p.z)
   lamp.position.y=.64+.14*Math.sin(3*t)
   ring.material=blocked?red:ice
   dial.geometry.setDrawRange(0,6*Math.ceil(72*value))
@@ -60,7 +61,7 @@ export function sixKnocks({scene,building,hero,ally,horde,hunters,state,guest,sa
  const story=stories[building],street=building==='vesper',lock=building==='abbessberg'
  const bells=!street&&!lock,end=bells?7:4
  const sites=story.points.map(([x,z],i)=>new V(x,bells&&i?2.5:1.15,z))
- const animate=story.animate(scene),mark=indicator(scene,street)
+ const animate=story.animate(scene),mark=indicator(scene,street,lock)
  const targets=bells?sites.slice(1).map((p,id)=>{
   const g=group(scene,...p.toArray())
   g.name='Answer bell '+id

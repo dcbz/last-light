@@ -50,6 +50,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.quaternion.slerp(facing,1-Math.exp(-dt*12))
  }
  function reset(e){
+  e.scorchTime=0;e.repel=false
   e.network=null;e.attackPose=0;e.cast=null;e.specialWait=.55+.12*(e.id%4)
   e.speech=e.hush=e.rethink=0;e.ignoreLure=0;e.investigate=false;e.settle=0;e.connected=false;e.lastBeam=null;e.glareSide=-1;e.glance=0
   e.fear=e.fearDelay=e.awayX=e.awayZ=e.drive=0

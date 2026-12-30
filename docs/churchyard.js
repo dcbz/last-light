@@ -2,6 +2,7 @@ import {barkGeometry} from './bark.js'
 import * as T from './three.js'
 import {PI,V,group,mesh,box,cyl,line,compact,std,lit,glow,tex,soft,prop,hardware,limestone as hewn} from './scene.js'
 import {archivolt} from './masonry.js'
+import {stairs,chute,halfSpan} from './graveyard.js'
 import {handheld} from './touch.js'
 
 const {sin,cos,abs,min,max}=Math
@@ -15,7 +16,8 @@ function path(x,z){
  const main=abs(x-16-.8*sin((z+7)*.32))-1.28
  const aisle=abs(z-3-.8*sin(x*.35))-1
  const east=abs(x-34-.84*sin((z+7)*.33))-.98
- return min(main,aisle,max(east,z-3))
+ const west=abs(x-chute-.5*sin((z+7)*.32))-.69
+ return min(main,aisle,max(east,z-3),max(west,z-3))
 }
 
 // Generate the colour and surface data together. In the linear texture R
@@ -159,7 +161,7 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
    }
   }
  }
- for(const [x,z,h] of [[-9,1,11],[-10,12,8],[-3,-9,10],[2,-11,7],[23,-10,12],[28,-9,8],
+ for(const [x,z,h] of [[-9,1,11],[-10,12,8],[-3,-9,10],[4,-11,7],[23,-10,12],[28,-9,8],
   [41,-6,10],[43,6,13],[40,37,8],[24,36,9],[7,37,12],[-5,37,7]])tree(x,z,.52,h,true)
  // The low stones are worn round at the shoulders. In alternate plots the
  // carved cross has survived, standing alone in a socket in the pedestal.
@@ -396,6 +398,34 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
   halo.push(glow(yard,x,3.44*scale,-7.33,0xff8934,5.82,5.53,.25))
  }
  chapel(16,true);chapel(34,false)
+ // An exposed coffin hoist marks the small west stair. Its double
+ // runners and lanterns lead from the gravekeeper's lamp to the seal.
+ const frame=group(g,chute,0,-7.2),r=halfSpan(chute)
+ const wick=lit(0x7efed6)
+ wick.color.multiplyScalar(2.6)
+ for(const side of sides){
+  const a=side*r
+  solid(frame,blocks,a,.64,0,.67,1.28,.68)
+  solid(frame,dark,a,2.68,0,.43,3.46,.45)
+  for(const h of [1.25,1.58,3.41,4.23])solid(frame,brass,a,h,0,.49,.13,.54)
+  line(frame,iron,[a,3.13,0],[a-side*.93,4.09,0],.111)
+  solid(frame,dark,a+side*.43,2.96,0,1.09,.13,.14)
+  const u=a+side*.81
+  line(frame,iron,[u,2.95,0],[u,2.44,0],.039)
+  cyl(frame,wick,u,2.15,0,.19,.15,.51,8)
+  for(const k of [-1,1])cyl(frame,brass,u,2.15+k*.28,0,.21,.24,.091,8)
+  shadow(chute+a,-6.72,2.14,2.14)
+  light(chute+u,2.11,-6.72,12,6,0x68f7cc,true)
+ }
+ solid(frame,dark,0,4.21,0,4.67,.35,.59)
+ for(const a of [-.41,.41]){
+  ring(frame,iron,a,4.21,.33,.28,.063)
+  cyl(frame,brass,a,4.21,.33,.115,.115,.28,9).rotation.x=PI/2
+  line(frame,iron,[a,4.21,.33],[a,3.31,.33],.041)
+ }
+ solid(frame,iron,0,3.17,.37,1.49,.34,.14)
+ for(const a of [-.51,0,.51])solid(frame,wick,a,3.17,.449,.081,.23,.023)
+ for(const a of [-.55,.55])line(frame,iron,[a,3.01,.37],[a,2.85,.37],.028)
  // A broken arcade along the south boundary, overlooking the pyres.
  for(const x of [-6,0,6,12,18,24,30,36]){
   const h=x===12||x===30?2.65:4.85
@@ -426,9 +456,8 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
  trees.name='Blackthorn yews'
  trees.castShadow=trees.receiveShadow=true
  return (t,eye)=>{
-  // Underground the only view out is through a 5m wide, 10m long stair.
-  // Keep the yard in view while looking up either flight from the crypt.
-  yard.visible=!eye||eye.z>=-17||min(abs(eye.x-16),abs(eye.x-34))<3+(-17-eye.z)*.5
+  // Keep the yard visible through each opening from below.
+  yard.visible=!eye||eye.z>=-17||stairs.some(x=>abs(eye.x-x)<halfSpan(x)+.5+(-17-eye.z)*.5)
   for(const [i,s] of halo.entries())s.material.opacity=.23+.017*sin(7*t+i)+.012*cos(11*t-i)
  }
 }

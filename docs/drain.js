@@ -4,7 +4,9 @@ import * as T from './three.js'
 import {group,box,oval,line,cyl,mesh,compact,lit,glow,PI} from './scene.js'
 import {archivolt} from './masonry.js'
 
-export const drainSites=[[43,14],[48,7],[54,14],[48,21]]
+import {floorY,lockPlates} from './abbessberg.js'
+
+export const drainSites=[[43,14],...lockPlates]
 
 // The vault owns the moving parts. The quest can seek to any frame,
 // including a late co-op join, without queuing incremental animations.
@@ -74,7 +76,7 @@ export function mercyLock(scene,{solid,light,blocks,slates,wood,dark,brass}){
  // Three cast pressure plates. The six-knocks objective adds a
  // lit ring beyond this recessed tread only while its pad is live.
  for(const [x,z] of drainSites.slice(1)){
-  const pad=group(structure,x,0,z)
+  const pad=group(structure,x,floorY(x,z),z)
   cyl(pad,dark,0,.022,0,1.52,1.52,.028,36)
   for(const r of [.51,1.25,1.52])hoop(pad,brass,.043,r,.022)
   for(let i=0;i<18;i++){
@@ -109,6 +111,16 @@ export function mercyLock(scene,{solid,light,blocks,slates,wood,dark,brass}){
   solid(structure,brass,56.12,1.09,z,.43,.083,4.7)
   for(const s of [-1,1])solid(structure,blocks,56.93,.57,z+s*2.18,1.62,1.14,.34)
   spillway(structure,57.39,z,water)
+  // The catchment overflows through three broken sections of the lip.
+  for(const [offset,width] of [[-1.31,.48],[-.21,1.29],[1.18,.71]]){
+   const lip=new T.PlaneGeometry(width,1,8,8)
+   const {position,uv}=lip.attributes
+   for(let i=0;i<position.count;i++){
+    const v=1-uv.getY(i),u=uv.getX(i)-.5
+    position.setXYZ(i,56.22-.65*Math.sqrt(v),1.225-.96*v*v,z+offset+width*u*(1+v*.19))
+   }
+   mesh(structure,lip,water)
+  }
   glow(scene,55.96,1.4,z,0x70eaff,5,2.1,.61)
   light(55.14,3.44,z,58,10,0x4ce1ff,true)
  }

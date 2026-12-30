@@ -66,6 +66,14 @@ cover.push({kind:'dais',x:0,z:-19,w:4,d:2,h:.85,floor:true})
 // just over three deep, so the aisle grave fields beside them stay open ground.
 for(const[x,z] of [[-20,-18],[20,-18],[-20,6],[20,6]])cover.push({kind:'confessional',x,z,w:1.1,d:1.6,h:3.2})
 for(const[x,z] of [[-17,2],[17,2],[-6,19],[6,19]])cover.push({kind:'crate',x,z,w:1.2,d:.9,h:1.7})
+// Keep the central turn and the three ritual circles clear. The organ
+// shelters a west reload but cuts off sight of the Mother. The east stalls
+// are broken low enough to shoot over, leaving the exposed diagonal open.
+cover.push({kind:'organ',x:-17.6,z:-7,w:.74,d:3.55,h:4.55},
+ {kind:'stalls',x:16.95,z:-12.5,w:2.3,d:.64,h:1.21},
+ {kind:'stalls',x:21.6,z:-4.1,w:2.55,d:.64,h:1.02})
+// Open tomb mouths, in pairs by transept, crossing and sanctuary.
+export const mouths=[[-14,12],[14,12],[-23.8,-1.5],[23.8,-1.5],[-11,-17],[11,-17]]
 // Wall torches. The pier braziers leave the light budget when they fall.
 export const sconces=[]
 for(const side of [-1,1]){

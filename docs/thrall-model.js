@@ -1,3 +1,4 @@
+import {scorch} from './scorch.js'
 import {BACK,BRACE,SIT,SPRAWL} from './thrall-rest.js'
 import {thrallBatches} from './thrall-batches.js'
 import * as T from './three.js'
@@ -228,9 +229,18 @@ function vestments(){
  const alloy=tex('arm-steel.webp'),wear=tex('arm-steel-orm.webp',false)
  m.onBeforeCompile=shader=>{
   shader.uniforms.alloy={value:alloy};shader.uniforms.wear={value:wear}
-  shader.vertexShader='attribute float trim; varying float finish; varying vec3 localP;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   finish=trim;localP=position;`)
-  shader.fragmentShader='uniform sampler2D alloy,wear; varying float finish; varying vec3 localP;\n'+shader.fragmentShader
+  shader.vertexShader='attribute float trim; varying float finish,heat; varying vec3 localP;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   finish=trim;localP=position;
+   // The instances already have RGB tint. Values above one in blue
+   // encode the residual heat, including cold char on pooled corpses.
+   heat=-1.;
+   #ifdef USE_INSTANCING_COLOR
+    if(instanceColor.b>=2.){
+     heat=instanceColor.b-2.;
+     vColor.b=.46*color.b;
+    }
+   #endif`)
+  shader.fragmentShader=scorch+'uniform sampler2D alloy,wear; varying float finish,heat; varying vec3 localP;\n'+shader.fragmentShader
    .replace('#include <map_fragment>',`#include <map_fragment>
     vec2 grain=localP.xy*3.+localP.z*vec2(1.7,-1.45);
     vec3 patina=texture2D(wear,grain).rgb;
@@ -241,6 +251,7 @@ function vestments(){
     metalnessFactor=.54*finish;`)
    .replace('#include <opaque_fragment>',`float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
     outgoingLight+=vec3(.13,.17,.24)*rim*(.44+finish);
+    if(heat>=0.)outgoingLight=singe(outgoingLight,localP,vec2(.94,heat));
     #include <opaque_fragment>`)
  }
  return m
@@ -287,6 +298,16 @@ export function thrallModel(scene,capacity,limit=24){
  const pants=batch(form([[.04,.08,.085],[-.077,.109,.11],[-.21,.092,.097],[-.405,.065,.074],[-.448,.06,.065]],3),cloth,2)
  const shins=batch(form([[.056,.058,.061],[0,.062,.076],[-.137,.074,.072,-.012],[-.326,.047,.052],[-.404,.054,.06]],3),cloth,2)
  const boots=batch(form([[.075,.059,.058],[.012,.058,.065],[-.015,.056,.083,.024],[-.064,.068,.143,.077],[-.094,.067,.15,.074]],3),bootLeather,2)
+ const cap=form([[.54,0,0],[.43,.38,.31],[.31,.89,.72],[.16,1,.85],[-.67,.93,.8],[-1,0,0]],0,13,.31)
+ const rim=cap.attributes.position
+ for(let i=0;i<rim.count;i++){
+  const a=(i%14)*2*PI/13
+  rim.setY(i,rim.getY(i)+.18*sin(4*a)+.115*cos(7*a))
+ }
+ cap.computeVertexNormals()
+ const ends=batch(cap,new T.MeshStandardMaterial({side:T.DoubleSide,
+  color:0x620d13,roughness:.37,emissive:0x130101}),2,18)
+ const stump=bone()
  const smear=pool(bone(),0,0,1,1,0,.86)
  const shadows=batch(smear.geometry,smear.material,2)
  const limbs=[-1,1].map(s=>{
@@ -297,9 +318,10 @@ export function thrallModel(scene,capacity,limit=24){
   return {s,arm,wrist,hip,knee,boot}
  })
  const tints=[0xfff3d9,0xffc4b7,0xadb7cd,0xb7bbb5,0xdcdfc4].map(c=>new T.Color(c))
+ const black=new T.Color(0x443738),scald=new T.Color(.49,.36,2),clean=new T.Color(),torn=new T.Color(0x991e26)
  const linen=new T.Color(0x9a897b),skin=new T.Color(0xc3cacc)
  // Allocate instance colours before the first draw, even for an empty pack.
- for(const b of [sleeves,pants,shins,boots,arms,biceps,...costumes])b.setColorAt(0,tints[0])
+ for(const b of [sleeves,pants,shins,boots,arms,biceps,...costumes,...masks])b.setColorAt(0,tints[0])
  const footTarget=new T.Vector3(),kneePole=new T.Vector3()
  const inverseBody=new T.Quaternion()
  const thighPose=new T.Quaternion(),kneePose=new T.Quaternion()
@@ -343,22 +365,25 @@ export function thrallModel(scene,capacity,limit=24){
   const land=ease(u,.77,.94)*(1-ease(u,.94,1))
   const sway=sin(phase)*pace
   const bank=(e.bank||0)*pace,burst=(e.burst||0)*pace
-  const recoil=sin(PI*(e.hurt||0)/.24)
+  // Snap to peak in 55 ms, then carry the blow through the shoulder.
+  const recoil=e.hurt?ease(e.hurt,0,.215)*(1-ease(e.hurt,.212,.28))*(e.shock||1):0
+  const struck=e.hitSide||e.side,back=e.back??-1,across=e.across||0
+  const buckle=e.hitLeg?recoil:0
   const toppled=e.down>0?ease(e.down,0,.45)*(1-ease(e.down,.95,1.35)):0
   const idle=(1-pace)*(1-attack)*(1-rise)
   const breath=e.age*(3.41+variant*.27)+e.id*1.77
   const heave=idle*sin(breath),lurch=idle*sin(.62*breath+variant)
   const twitch=idle*max(0,cos(breath*.81))**7*e.side
   const crouch=(stagger?.bend||0)+.062*load+.04*strike+.17*rise+.046*e.stun
-  let height=.858-.15*catchStep-.25*fall-.32*tuck-.14*land-.04*snatch+.008*heave-.015*idle-pace*(.052+.039*cos(2*phase))-crouch
+  let height=.858-.134*buckle-.15*catchStep-.25*fall-.32*tuck-.14*land-.04*snatch+.008*heave-.015*idle-pace*(.052+.039*cos(2*phase))-crouch
   if(settle)height=mix(height,grounded?.17:kind===BACK?.76:.81,settle)
   const shift=(.035*lurch+.017*sway)*(1-vault)*(1-settle),lunging=.145*strike-.047*load
   root.position.set(p.x+shift*cos(e.angle)+lunging*sin(e.angle),p.y+e.size*(height-.95*rise),
    p.z-shift*sin(e.angle)+lunging*cos(e.angle))
   root.rotation.set(0,e.angle,.033*sway-.22*bank,'YXZ')
   root.scale.setScalar(e.size)
-  body.rotation.set(.19+.034*heave+.076*idle+(pitch-.19+(e.tilt||0))*pace+.41*burst-.32*recoil+.038*cos(phase*2)*pace+.37*strike-.17*load+.52*rise+.21*e.stun,
-   .12*lurch-.18*sway+.26*bank+.19*recoil*e.side+e.side*(.38*load-.43*strike),roll*pace*cos(phase+.48)+e.lean+.11*e.side*load)
+  body.rotation.set(.19+.034*heave+.076*idle+(pitch-.19+(e.tilt||0))*pace+.41*burst+.55*back*recoil+.038*cos(phase*2)*pace+.37*strike-.17*load+.52*rise+.21*e.stun,
+   .12*lurch-.18*sway+.26*bank+.54*recoil*struck+e.side*(.38*load-.43*strike),roll*pace*cos(phase+.48)+e.lean+.11*e.side*load)
   body.rotation.x+=.15*snatch+.39*vault+.27*tuck+.24*land
   body.rotation.y-=twist+.14*e.side*tuck
   body.rotation.z+=limp*.36*pace*sin(phase+.4)+.19*tuck*e.side
@@ -376,9 +401,10 @@ export function thrallModel(scene,capacity,limit=24){
    body.rotation.y=mix(body.rotation.y,e.side*(kind===SPRAWL?.55:.13)+.028*lurch,settle)
    body.rotation.z=mix(body.rotation.z,e.side*(kind===BACK?.12:.06),settle)
   }
+  body.rotation.z-=recoil*(.37*across+.22*struck)
   if(a||fall||settle)inverseBody.copy(body.quaternion).invert()
   head.position.set(0,.692,.086)
-  head.rotation.set(.14*twitch+.035*heave-body.rotation.x*.83+.055*pace*sin(phase+.23),
+  head.rotation.set(.43*back*recoil+.14*twitch+.035*heave-body.rotation.x*.83+.055*pace*sin(phase+.23),
    -.81*body.rotation.y-.33*bank+.23*lurch+.21*twitch,.11*twitch+.073*sin(e.age*3+variant)-.58*body.rotation.z)
   if(settle){
    head.rotation.x=mix(head.rotation.x,(kind===BRACE?-.17:kind===SPRAWL?.23:.78)+.075*lurch,settle)
@@ -491,6 +517,11 @@ export function thrallModel(scene,capacity,limit=24){
     hip.quaternion.slerp(thighPose,1-stagger.weight)
     knee.quaternion.slerp(kneePose,1-stagger.weight)
    }
+   if(recoil&&s===struck&&!a){
+    arm.rotation.x+=.69*recoil
+    arm.rotation.z+=s*.83*recoil
+    wrist.rotation.x-=.54*recoil
+   }
    if(toppled){
     const bend=s===e.side?.61:.32
     hip.rotation.set(mix(hip.rotation.x,-bend,toppled),hip.rotation.y*(1-toppled),mix(hip.rotation.z,s*.22,toppled))
@@ -508,7 +539,20 @@ export function thrallModel(scene,capacity,limit=24){
   const variant=(e.spawnId??e.id)%5,tint=tints[variant]
   if(e.live)running(e)
   else e.rag.apply(body,head,limbs)
-  put(costumes[variant],body,tint);put(masks[variant],head)
+  const burn=e.charred&&!e.live
+  if(burn)scald.b=2+max(0,1-e.fall/1.16)**2
+  put(costumes[variant],body,burn?scald:e.hurt>.17?torn:tint)
+  put(masks[variant],head,burn?scald:clean)
+  if(!e.live&&e.cut){
+   // Close both ends of the detached joint in the same instance pool.
+   const neckHit=e.cut===4
+   stump.scale.setScalar(e.size*(neckHit?.082:e.cut>8?.071:.056))
+   for(const free of [false,true]){
+    if(neckHit)stump.position.set(0,free?-.135:.542,free?0:.045).applyMatrix4(free?head.matrixWorld:body.matrixWorld)
+    else stump.position.copy(free?e.rag.loose:e.rag.joints[e.cut-2])
+    stump.updateMatrixWorld();put(ends,stump)
+   }
+  }
   if(e.live)for(let side=-1;side<=1;side+=2){
    socket.position.set(.053*side,variant===2?.023:.038,eyeDepth[variant])
    socket.rotation.set(0,.21*side,-.17*side)
@@ -530,9 +574,9 @@ export function thrallModel(scene,capacity,limit=24){
     boot.matrixWorld.multiplyMatrices(knee.matrixWorld,boot.matrix)
    }
    segment.foot.set(0,-.061,.074).applyMatrix4(boot.matrixWorld)
-   if(variant===1||variant===4||variant===0&&s===1)put(biceps,arm,skin)
-   else put(sleeves,arm,tint)
-   put(arms,wrist,skin);put(pants,hip,linen);put(shins,knee,tints[2]);put(boots,boot,tints[2])
+   if(variant===1||variant===4||variant===0&&s===1)put(biceps,arm,burn?black:skin)
+   else put(sleeves,arm,burn?black:tint)
+   put(arms,wrist,burn?black:skin);put(pants,hip,burn?black:linen);put(shins,knee,burn?black:tints[2]);put(boots,boot,tints[2])
   }
   if(!e.climb){
    shadow.position.setFromMatrixPosition(body.matrixWorld).setY(e.g.position.y+.021);shadow.rotation.x=-PI/2

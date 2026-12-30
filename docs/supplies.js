@@ -2,6 +2,7 @@ import * as T from './three.js'
 import {group,box,cyl,mesh,hardware,lit,glow,pool,compact,V} from './scene.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {currentMap,sector,floorY,entries} from './layout.js'
+import {floodLevel} from './abbessberg.js'
 import {tools} from './gear.js'
 
 // One landmark per sector, close to a through route but out of the doorway.
@@ -9,7 +10,7 @@ import {tools} from './gear.js'
 // reachable cell with room for a case after the mission has built its walls.
 const landmarks={
  vesper:[[-5.8,4.3],[19.3,3.2],[2.8,-20.8],[32.5,-6.4],[45,-16],[52,3],[64,-20],[72,4]],
- abbessberg:[[-6.6,-.5],[9.5,-8],[29,-9],[16,-29],[25.5,-20],[44,-21],[5,20],[35,13]],
+ abbessberg:[[-6.6,-.5],[9.5,-8],[29,-9],[16,-29],[25.5,-20],[45.25,-3],[5,20],[35,13]],
  graveyard:[[-2,4],[13.5,1.5],[32.5,4],[5,-24],[20,-22],[31,-24],[7,21],[23,31]],
  choir:[[-6,4],[6,-19],[-20,-7],[20,-7],[7,17]]
 }
@@ -60,13 +61,15 @@ function model(){
 }
 
 export function supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible,sound,say}){
+ const flooded=currentMap()==='abbessberg'
  const kit=model(),field=new Int16Array(walkable.length)
  const sites=landmarks[currentMap()].map(([u,v])=>{
   const root=group(scene),stock=kit.stock.clone(),mark=kit.mark.clone()
   root.name='Supply case'
   root.add(kit.chest.clone(),stock,mark)
+  const plinth=flooded?box(root,kit.chest.children[0].material,0,-.24,0,1.01,.48,.64):null
   root.visible=false
-  return {u,v,root,mark,stock,eye:new V(),cool:0}
+  return {u,v,root,mark,stock,plinth,eye:new V(),cool:0}
  })
  let held,ammo,time
  function reset(inventory){
@@ -88,7 +91,9 @@ export function supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible,sound
     const y=floorY(x,z)
     if(floorY(x-.6,z-.6)!==y||floorY(x+.6,z+.6)!==y)continue
     score=d;c.x=x;c.z=z
-    c.root.position.set(x,y,z);c.eye.set(x,y+.52,z)
+    const height=flooded?Math.max(y,floodLevel+.06):y
+    if(c.plinth)c.plinth.visible=height>y
+    c.root.position.set(x,height,z);c.eye.set(x,height+.52,z)
    }
    c.root.visible=Number.isFinite(score)
    c.mark.position.y=1.16

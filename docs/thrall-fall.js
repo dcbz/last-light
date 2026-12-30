@@ -5,7 +5,7 @@ const V=T.Vector3,step=1/60
 const supportHeight=.18
 const v=new V(),axis=new V(),up=new V(),right=new V(),front=new V(),scale=new V()
 const center=new V(),shoulders=new V(),frame=new T.Matrix4(),rotation=new T.Quaternion()
-const radius=[.113,.113,.126,.126,.143,.061,.061,.047,.047,.079,.079,.082,.082]
+const radius=[.113,.113,.126,.126,.143,.061,.061,.047,.047,.079,.079,.082,.082,.059]
 // Left/right hip, shoulder, head, elbows, hands, knees and feet.
 // Diagonals keep the chest rigid. Range constraints let elbows and knees
 // fold without telescoping the bones or letting the head roll free.
@@ -23,6 +23,11 @@ export function fallRig(pile){
  const p=radius.map(()=>new V()),last=radius.map(()=>new V())
  const bind=bones.map(()=>({dir:new V(),q:new T.Quaternion()}))
  const constraints=links.map(([a,b])=>({a,b,share:mass[a]/(mass[a]+mass[b])}))
+ // Damage uses the same solver and lifetime as the parent corpse. A
+ // severed forearm or shin takes a copy of the elbow or knee with it.
+ const loose={a:13,b:0,share:.48}
+ const active=[]
+ let count=13,cut=0
  const barriers=[],initialHead=new T.Quaternion(),initialBody=new T.Quaternion()
  let elapsed=0,accumulator=0,size,landed
  function start(body,head,limbs,e,dir,point,how,force,obstacles){
@@ -43,30 +48,51 @@ export function fallRig(pile){
     node.getWorldQuaternion(bind[k].q)
    }
   }
+  cut=e.cut||0
+  count=13
+  active.length=0
+  if(cut>4){
+   count++
+   p[13].copy(p[cut-2])
+   loose.b=cut
+   loose.min=loose.max=p[13].distanceTo(p[cut])
+   active.push(loose)
+  }
   for(let i=0;i<links.length;i++){
    const [a,b,lo,hi]=links[i],link=constraints[i]
+   if(cut&&(a===cut||b===cut))continue
+   active.push(link)
    link.min=lo?lo*size:p[a].distanceTo(p[b])
    link.max=hi?hi*size:link.min
   }
   barriers.length=0
   for(const c of obstacles)if(Math.abs(c.x-p[4].x)<c.w+3.6&&Math.abs(c.z-p[4].z)<c.d+3.6)barriers.push(c)
-  const fx=Math.sin(e.angle),fz=Math.cos(e.angle),carry=e.pace*e.speed*.56
+  const seared=how==='holy'||how==='sun'
+  const fx=Math.sin(e.angle),fz=Math.cos(e.angle),carry=seared?0:e.pace*e.speed*.56
   const lateral=.36*Math.sin(e.phase*2+e.id)+e.side*.24
-  for(let i=0;i<p.length;i++){
+  for(let i=0;i<count;i++){
    const joint=p[i],upper=i>=2&&i<=8,side=i%2?1:-1
    const strength=force*(.14+1.52*Math.exp(-joint.distanceToSquared(point)*7.8))
    const push=(upper?carry:carry*.48)+(i===9||i===10?1.41:i>=11?-.57:0)
    const spread=upper?lateral+(i>=5?side*.82:0):side*.28
-   const lift=how==='holy'?.87:how==='sun'?-.76:.12
+   const lift=seared?2.28:.12
    v.set(fx*push+fz*spread,upper?lift:-.94,fz*push-fx*spread).addScaledVector(dir,strength)
    if(i>=11)v.multiplyScalar(.39)
+   if(seared){
+    v.set(dir.x*2.72+fz*spread*.5,lift+(upper?.6:-.6),dir.z*2.72-fx*spread*.5)
+    if(i>=5&&i<=8)v.y+=2.4
+   }else if(cut&&(i===cut||i===13)){
+    v.copy(dir).multiplyScalar(Math.min(4,force)*.92)
+    v.y+=i===13?1.05:2.68
+    v.x+=fz*side*1.14;v.z-=fx*side*1.14
+   }
    joint.y=Math.max(joint.y,floorY(joint.x,joint.z)+radius[i]*size)
    last[i].copy(joint).addScaledVector(v,-step)
   }
  }
  function simulate(){
   let impact=false
-  for(let i=0;i<p.length;i++){
+  for(let i=0;i<count;i++){
    const pt=p[i]
    v.subVectors(pt,last[i]).multiplyScalar(.989)
    last[i].copy(pt);pt.add(v);pt.y-=14*step*step
@@ -78,7 +104,7 @@ export function fallRig(pile){
    for(let i=2;i<=4;i++)p[i].addScaledVector(v,5*step*step)
   }
   for(let pass=0;pass<5;pass++){
-   for(const c of constraints){
+   for(const c of active){
     const a=p[c.a],b=p[c.b]
     v.subVectors(b,a)
     const length=v.length()
@@ -86,7 +112,7 @@ export function fallRig(pile){
     v.multiplyScalar(1-(length<c.min?c.min:c.max)/length)
     a.addScaledVector(v,c.share);b.addScaledVector(v,c.share-1)
    }
-   for(let i=0;i<p.length;i++){
+   for(let i=0;i<count;i++){
     const pt=p[i],prev=last[i],r=radius[i]*size
     const ground=floorY(pt.x,pt.z)
     let floor=r+ground
@@ -119,9 +145,10 @@ export function fallRig(pile){
  }
  function segment(node,k){
   const [a,b]=bones[k],base=bind[k]
-  axis.subVectors(p[b],p[a]).normalize()
+  const pivot=b===cut?p[13]:p[a]
+  axis.subVectors(p[b],pivot).normalize()
   rotation.setFromUnitVectors(base.dir,axis).multiply(base.q)
-  node.matrixWorld.compose(p[a],rotation,scale)
+  node.matrixWorld.compose(pivot,rotation,scale)
  }
  function apply(body,head,limbs){
   scale.setScalar(size)
@@ -138,6 +165,10 @@ export function fallRig(pile){
   front.crossVectors(right,up).normalize();right.crossVectors(up,front)
   frame.makeBasis(right,up,front)
   rotation.setFromRotationMatrix(frame).slerp(initialHead,blend)
+  if(cut===4){
+   const t=Math.min(elapsed,.61)
+   rotation.setFromAxisAngle(axis.set(.84,.19,.5).normalize(),t*10.7).multiply(initialHead)
+  }
   head.matrixWorld.compose(p[4],rotation,scale)
   for(let i=0;i<2;i++){
    const l=limbs[i],k=i*4
@@ -147,20 +178,21 @@ export function fallRig(pile){
  function rest(){
   // Several bodies from a single blast can settle on the same tick.
   // Relax the later ones over their neighbours before baking the pose.
-  if(p.some((q,i)=>q.y<pile.top(q.x,q.z)+radius[i]*size-.01)){
-   for(let i=0;i<p.length;i++)last[i].copy(p[i])
+  if(p.some((q,i)=>i<count&&q.y<pile.top(q.x,q.z)+radius[i]*size-.01)){
+   for(let i=0;i<count;i++)last[i].copy(p[i])
    for(let i=0;i<8;i++)simulate()
   }
   center.addVectors(p[0],p[1]).multiplyScalar(.5)
   const slot=pile.begin(center)
-  for(let i=0;i<p.length;i++)pile.stamp(p[i],radius[i]*size)
+  for(let i=0;i<count;i++)pile.stamp(p[i],radius[i]*size)
   for(const [a,b] of supports){
+   if(b===cut)continue
    v.lerpVectors(p[a],p[b],.5)
    pile.stamp(v,(radius[a]+radius[b])*.5*size)
   }
   return slot
  }
- return {start,advance,apply,rest,joints:p}
+ return {start,advance,apply,rest,joints:p.slice(0,13),loose:p[13]}
 }
 
 // A sparse height field lets new ragdolls drape over shoulders and limbs.
