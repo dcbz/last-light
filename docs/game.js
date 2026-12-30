@@ -1240,7 +1240,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(e===flier){
    const r=point.distanceTo(hero)
    if(!huntlink?.replica&&flier.hit(damageFor(weaponId,zone,r,modified)*
-     shotPower(bonuses,weaponId,zone,r,e,ammo[weaponId]===gun.cap-1)))finishHit=true
+     shotPower(bonuses,weaponId,zone,r,e,ammo[weaponId]===gun.cap-1),aimDir))finishHit=true
    continue
   }
   if(e.thrall){
@@ -1970,7 +1970,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     if(target===flier){
      landed=true;head||=zone==='head'
      const r=point.distanceTo(eye)
-     flier.hit(damageFor(gun,zone,r,mod)*shotPower(b,gun,zone,r,target,weapon?.[2]))
+     flier.hit(damageFor(gun,zone,r,mod)*shotPower(b,gun,zone,r,target,weapon?.[2]),aimDir)
      continue
     }
     if(target?.hp>0&&!target.thrall){

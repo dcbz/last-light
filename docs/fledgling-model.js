@@ -211,7 +211,33 @@ export function fledglingModel(scene,mobile=false){
   return root
  }
  const sides=[-1,1].map(s=>({s,...forelimb(s),wing:wing(s)}))
+ // Use the same world-space burn front for the face, shroud, eyes
+ // and wing struts. It is compiled during the normal loading pass.
+ const ashLine={value:-100}
+ for(const m of [skin,fang,ink,velvet,hide,gold,iris,hot,lip,membrane]){
+  const base=m.onBeforeCompile,key=m.customProgramCacheKey()
+  m.customProgramCacheKey=()=>key+'-fledgling-ash'
+  m.onBeforeCompile=function(shader,renderer){
+   base.call(this,shader,renderer)
+   shader.uniforms.ashLine=ashLine
+   const varying='varying vec3 ashPos;\n'
+   shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\n ashPos=(modelMatrix*vec4(transformed,1.)).xyz;')
+   shader.fragmentShader=varying+'uniform float ashLine;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    if(ashLine>-100.){
+     vec3 p=ashPos*52.;
+     float noise=sin(p.x+cos(p.z))*sin(p.y+p.z)+.44*sin(dot(p,vec3(2.1,3.4,-2.8)));
+     float d=ashPos.y+.046*noise-ashLine;
+     if(d<0.)discard;
+     outgoingLight*=smoothstep(.0,.18,d);
+     outgoingLight+=vec3(3.6,.46,.032)*(1.-smoothstep(.0,.042,d));
+    }
+    #include <opaque_fragment>`)
+  }
+ }
  function pose(t,state='fly',progress=0,shake=0){
+  ashLine.value=-100
+  hot.color.setHex(0xffd385).multiplyScalar(2.8)
   const latch=state==='latch',dive=state==='dive',wind=state==='wind',reel=state==='reel'
   const cry=wind?progress:latch?1:dive?.76:0
   const flap=t*(latch?26:18)+sin(t*4)*.55
@@ -234,6 +260,38 @@ export function fledglingModel(scene,mobile=false){
   if(reel)frame.rotation.z+=sin(progress*PI)*.41
   iris.color.setRGB(1.75+cry*1.35,.012,.006)
  }
+ // Capture the actual pose on the fatal hit, including a folded dive
+ // or reaching claws. The last wingbeats lose tension at different rates.
+ function collapse(){
+  const initial=new Map()
+  for(const joint of [head,wrap,...sides.flatMap(a=>[a.wing,a.upper,a.hand])])
+   initial.set(joint,joint.rotation.clone())
+  const roll=frame.rotation.z,lift=head.position.y,light=iris.color.clone()
+  function turn(joint,k,x,y,z){
+   const a=initial.get(joint)
+   joint.rotation.set(mix(a.x,x,k),mix(a.y,y,k),mix(a.z,z,k))
+  }
+  return (t,air,side,ground)=>{
+   const k=T.MathUtils.smoothstep(t,0,.17)
+   const drop=T.MathUtils.smoothstep(t/air,.23,.96)
+   const impact=Math.max(t-air,0),kick=sin(impact*27)*exp(-impact*12)
+   frame.rotation.z=mix(roll,side*(.48*sin(PI*t/air)*(1-drop)+.09*kick),k)
+   head.position.y=lift*(1-k)
+   turn(head,k,.31-.47*drop+.12*kick,.34*side*drop,-.22*side)
+   turn(wrap,k,.34*(1-drop)+.009*drop+.07*kick,0,-.26*side*(1-drop))
+   for(const {wing,upper,hand,s} of sides){
+    const beat=sin(t*22+s*side*.81)*exp(-4*t)*(1-drop)
+    turn(wing,k,.08-.12*drop+.42*beat,s*(.32+.49*beat-.87*drop+.14*kick),
+     s*(.71*beat+.29-.96*drop+.16*s*side+.24*kick))
+    turn(upper,k,.37+.54*drop+.23*beat,s*(.72+.12*drop),s*(.22*beat-.28*drop))
+    turn(hand,k,.63+.29*drop,-s*.15,s*(.31-.87*drop))
+   }
+   const glow=1-T.MathUtils.smoothstep(t,0,.32)
+   iris.color.copy(light).multiplyScalar(glow)
+   hot.color.setHex(0xffd385).multiplyScalar(2.8*glow)
+   ashLine.value=impact>.12?ground-.09+1.24*(impact-.12):-100
+  }
+ }
  pose(0)
- return {g,pose}
+ return {g,pose,collapse}
 }
