@@ -542,11 +542,23 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(!wire({type:'input',i:{...i,shots:[[[0,0,0]]]}}))
  assert(!wire({type:'input',i:{...i,events:[['trigger',1,0,0,0]]}}))
  assert(!wire({type:'input',i:{...i,pose:[77,0,0,0,0]}}))
+ const combat={primary:0,secondary:1,modified:false,tool:3,trap:0,bonuses:{armor:30,startShield:24}}
+ const ack={type:'roster',r:{loaded:42,combat}}
+ assert.deepEqual(wire(ack).r.combat,combat)
+ combat.bonuses.armor=500
+ assert(!wire(ack))
+ assert(wire({type:'input',i:{...i,weapons:[[0,false,true]]}}))
+ assert(!wire({type:'input',i:{...i,weapons:[[0,false,5]]}}))
+ const rewards=[['splash',1,[2,0,3],1,0],['stakeLoot',0,1,1],['rounds',1,3],['flasks',2],['revive'],['supplies',1]]
+ assert.deepEqual(wire({type:'effects',from:1,events:rewards},false).world.events,rewards)
+ for(const e of rewards)assert(!wire({type:'input',i:{...i,events:[e]}}))
  const effects=[['shot',3,false,[[1,2,3,1]]],['trigger',1,0,0,0]]
  assert.deepEqual(wire({type:'effects',from:1,events:effects},false).world.events,effects)
  assert(!wire({type:'effects',events:effects}))
  assert.equal(wire({type:'snapshot',from:1,world:{rows:[]}},false),undefined)
  const motion={type:'motion',from:1,world:{t:1,h:[0,1,0,0],s2:[2,0,0,100],travel:[.1,0],ack:8}}
+ assert.equal(wire({...motion,world:{...motion.world,shield:24}},false).world.shield,24)
+ assert(!wire({...motion,world:{...motion.world,shield:500}},false))
  const world={...motion.world,events:[],rows:[],scouts:[],drops:[],boss:[100,100],stats:{},cred:{}}
  for(const kind of ['maul','pounce']){
   const casts=[[1,kind,0,5,1.14,0,4.32,.71,0,90]]

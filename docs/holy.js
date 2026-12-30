@@ -5,7 +5,7 @@ import {V,group,cyl,box,oval,lit,std,glow,compact} from './scene.js'
 
 // Flasks travel through world space. Sweeping the segment between frames
 // keeps glass from passing through narrow screens on a slow phone.
-export function holyWater(scene,obstacles,splash){
+export function holyWater(scene,obstacles,splash,predict=false){
  const glass=std(0x80c8d6,.27,.16),gold=std(0xc3a45a,.67,.32),water=lit(0x92edff)
  const bottle=group(scene)
  oval(bottle,glass,0,0,0,.078,.098,.066)
@@ -77,9 +77,13 @@ export function holyWater(scene,obstacles,splash){
   p.copy(next);bottle.rotation.z+=dt*14;bottle.rotation.x+=dt*9
   if(p.y>floorY(p.x,p.z)+.09&&p.x> -9.83&&flight>0){streak(p,v,.94-flight);return}
   flight=0;bottle.visible=trail.visible=false
+  // A replica predicts the flying glass only. Use the host contact
+  // for the pool, sound and damage feedback even if our target moved.
+  if(!predict){impact(p);splash(p)}
+ }
+ function impact(p){
   const a=pools[index++%pools.length];a.life=7;a.g.visible=true
   a.g.position.copy(p).setY(floorY(p.x,p.z))
-  splash(p)
  }
- return {pools,bottle,reset,cast,tick}
+ return {pools,bottle,reset,cast,tick,impact}
 }

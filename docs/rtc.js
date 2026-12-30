@@ -1,3 +1,4 @@
+import {combatKit} from './coop-kit.js'
 import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
@@ -26,7 +27,13 @@ function actions(list,host){
   switch(kind){
    case 'trap':return numbers(args,3)&&bit(args[0])
    case 'tool':return [0,1,2,3].includes(args[0])&&direction(args.slice(1))
-   case 'water':return direction(args)
+   case 'water':return direction(args)||args.length===4&&direction(args.slice(0,3))&&Number.isFinite(args[3])&&args[3]>=.55&&args[3]<=1.85
+   case 'splash':return !host&&args.length===4&&bit(args[0])&&numbers(args[1],3)&&args.slice(2).every(n=>Number.isInteger(n)&&n>=0&&n<=160)
+   case 'flasks':return !host&&args.length===1&&[1,2].includes(args[0])
+   case 'supplies':return !host&&args.length===1&&bit(args[0])
+   case 'rounds':return !host&&args.length===2&&gun(args[0])&&[1,2,3,4].includes(args[1])
+   case 'stakeLoot':return !host&&args.length===3&&gun(args[0])&&bit(args[1])&&bit(args[2])
+   case 'revive':return !host&&!args.length
    case 'stake':return !args.length
    case 'reload':return args.length===1&&gun(args[0])
    case 'refund':case 'push':return !host&&!args.length
@@ -49,6 +56,7 @@ function validLaunch(launch){
 }
 function validMotion(w){
  return numbers(w?.h,4)&&numbers(w.s2,4)&&stance(w.pose)&&
+  (w.shield==null||Number.isInteger(w.shield)&&w.shield>=0&&w.shield<=49)&&
   (w.ack==null||Number.isSafeInteger(w.ack))&&(!w.travel||numbers(w.travel,2))
 }
 function validWorld(w){
@@ -80,6 +88,7 @@ export function decodePacket(data,host){
  switch(m.type){
   case 'ping':case 'bye':return m
   case 'roster':
+   if(m.r?.combat!==undefined&&(!host||!m.r.combat||!Number.isFinite(m.r.loaded)||!combatKit(m.r.combat)))return
    if(typeof m.r?.ready==='boolean'||typeof m.r?.loading==='boolean'||Number.isFinite(m.r?.loaded))return m
    break
   case 'hello':if(host)return m;break
@@ -89,7 +98,8 @@ export function decodePacket(data,host){
     (m.i.id==null||Number.isSafeInteger(m.i.id))&&
     (m.i.stake==null||Number.isInteger(m.i.stake)&&m.i.stake>=0&&m.i.stake<=10)&&
     (m.i.pace==null||Number.isFinite(m.i.pace)&&m.i.pace>=0)&&
-    (!m.i.weapons||rows(m.i.weapons,r=>Array.isArray(r)&&gun(r[0])&&[true,false,2].includes(r[1]))&&m.i.weapons.length<=16)&&
+    (!m.i.weapons||rows(m.i.weapons,r=>Array.isArray(r)&&(r.length===2||r.length===3&&typeof r[2]==='boolean')&&
+     gun(r[0])&&[true,false,2].includes(r[1]))&&m.i.weapons.length<=16)&&
     (!m.i.shots||rows(m.i.shots,r=>rows(r,direction)&&r.length<=10)&&m.i.shots.length<=16))return m
    break
   case 'start':
@@ -104,8 +114,8 @@ export function decodePacket(data,host){
    break
   case 'motion':
    if(!host&&validMotion(m.world)&&Number.isFinite(m.world.t)){
-    const {h,s2,pose,ack,travel,t}=m.world
-    return {...m,type:'snapshot',world:{motionOnly:true,h,s2,pose,ack,travel,t}}
+    const {h,s2,shield,pose,ack,travel,t}=m.world
+    return {...m,type:'snapshot',world:{motionOnly:true,h,s2,shield,pose,ack,travel,t}}
    }
    break
   case 'effects':
@@ -186,8 +196,8 @@ export function openRoom({join,onCode,onConnect,onClose}){
    if(m.type==='snapshot'){
     // Still send a full update at least every fourth available slot.
     if(serial-lastFull<4&&(fast.bufferedAmount||c.dataChannel.bufferedAmount)){
-     const {h,s2,pose,ack,travel,t}=m.world
-     m={...m,type:'motion',world:{h,s2,pose,ack,travel,t}}
+     const {h,s2,shield,pose,ack,travel,t}=m.world
+     m={...m,type:'motion',world:{h,s2,shield,pose,ack,travel,t}}
     }else lastFull=serial
    }
    try{fast.send(JSON.stringify({...m,epoch}));return true}

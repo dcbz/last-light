@@ -48,7 +48,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   for(const e of crowd){e.live=false;e.fall=0}
   draw(crowd)
  }
- function drop(e,how,point=e.chest,dir=null,force=2.85){
+ function drop(e,how,point=e.chest,dir=null,force=2.85,guestPool=false){
   if(!e.live)return
   if(!dir){
    push.subVectors(e.chest,hero).setY(0).normalize()
@@ -62,7 +62,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   collapse(e,dir,point,how,force,groundCover)
   e.climb=e.rest=null
-  e.predicted=replica;e.hp=0;e.live=false;e.fall=.001;alive--;onKill(e)
+  e.predicted=replica;e.hp=0;e.live=false;e.fall=.001;alive--;onKill(e,guestPool)
   if(e.roaming){e.roaming=false;drifters--}
   burst(point,burn?3:1,burn?14:7,1.38)
   if(how==='hit'||how==='stake'){
@@ -473,7 +473,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   for(const pool of water.pools)if(pool.life>0&&distance(p,pool.g.position)<2.3&&
    visible(origin.copy(pool.g.position).setY(pool.g.position.y+.34),e.chest)){
    push.subVectors(e.chest,origin).setY(0).normalize()
-   return drop(e,'holy',e.chest,push)
+   return drop(e,'holy',e.chest,push,2.85,pool.guest)
   }
   for(const t of traps)if(t.active&&distance(p,t.g.position)<1.32&&
    visible(origin.copy(t.g.position).setY(t.g.position.y+.28),e.chest)){

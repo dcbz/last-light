@@ -478,7 +478,7 @@ async function deployHunt(vr){
    progress('Waiting for your partner',5)
    let paired=coop.active()
    if(shared){
-    if(paired)coop.session.publish({loaded:id})
+    if(paired)paired=hunt.loaded(id)
    }else{
     paired=paired&&hunt.announce({...contract,entry,sites:[...selected]},sealed,id)
     const deadline=performance.now()+90000
@@ -486,6 +486,7 @@ async function deployHunt(vr){
      await new Promise(r=>setTimeout(r,80))
      paired=coop.active()&&performance.now()<deadline
     }
+    if(paired)paired=hunt.loaded(id)
    }
    if(!paired){
     hunt.end(true);game.stop();screen('brief');draw()

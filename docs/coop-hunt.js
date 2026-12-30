@@ -1,3 +1,4 @@
+import {combatKit,incoming} from './coop-kit.js'
 import {floorY} from './layout.js'
 import {hunterModel} from './hunter-model.js'
 // The host resolves combat and movement. Guests predict local movement,
@@ -75,17 +76,36 @@ export function huntDriver(){
     host.startX=host.s2.x;host.startZ=host.s2.z
    }
    host.rx={...(stale?last:i),push:i.push||last?.push,fire:i.fire&&!i.shots?.length||last?.fire,
-    use:i.use||last?.use,stake:i.stake||last?.stake}
+    use:i.use||last?.use,stake:i.stake||last?.stake,stakeGun:i.stake?i.pose?.[0]:last?.stakeGun}
   },
   // the session start handshake (both tabs see it)
   announce(c,sealed,launchId){return this.active()&&link.host()&&link.session().deploy({contract:c,sealed,launchId})},
+  // Load once per launch, before combat starts. Later roster heartbeats
+  // and reconnects cannot refill a shield or re-arm Last Rites.
+  loaded(id){
+   if(!link.host()){
+    const combat=combatKit(bound.world.equipment())
+    if(!combat)return false
+    link.session().publish({loaded:id,combat})
+    return true
+   }
+   const r=link.session().roster.get(2)
+   if(!host||r?.loaded!==id||host.launchId!==id)return false
+   const s=host.s2
+   if(s.kit)return true
+   const kit=combatKit(r.combat||{})
+   if(!kit)return false
+   s.kit=kit;s.bonuses=kit.bonuses
+   s.shield=s.bonuses.startShield||0;s.revive=s.bonuses.revive||0
+   return true
+  },
   start(c){
    if(!this.active())return
    this.end()
    if(link.host()){
     // The host has just spawned at a valid entry on the selected ground.
     const [x,,z,yaw]=bound?.world?.hero()??[0,0,0,0]
-    host={rx:null,s2:{x,z,yaw,hp:100,down:false,rev:0,lost:0,seatMsg:0,expelled:0},
+    host={rx:null,launchId:c?.launchId,s2:{x,z,yaw,bonuses:{},shield:0,revive:0,stakes:0,nextDraw:0,hp:100,down:false,rev:0,lost:0,seatMsg:0,expelled:0},
     cd:0,shots:[],events:[],cred:{kills:0,thralls:0,heads:0,sun:0}};this.wire()}
    else if(deployHook){contract=c;deployHook(false)}
   },
@@ -94,7 +114,7 @@ export function huntDriver(){
    if(bound){
     bound.events.length=0;bound.dx=bound.dz=bound.t=0;bound.prediction=1
     bound.shots=bound.weapons=bound.push=bound.stake=undefined
-    bound.heal=bound.credit=bound.ally=bound.hit=bound.partner=bound.cred=undefined}
+    bound.guestBonuses=bound.ward=bound.heal=bound.credit=bound.ally=bound.hit=bound.partner=bound.cred=undefined}
    host=null;guest=null
    if(figure)figure.visible=false,figure=null
    if(ally)ally.visible=false,ally=null},
@@ -105,9 +125,25 @@ export function huntDriver(){
   wire(){if(!bound||!host)return
    bound.credit=host.cred
    bound.heal=n=>{if(!host.s2.down)host.s2.hp=Math.min(100,host.s2.hp+n)}
+   bound.ward=n=>{if(!host.s2.down)host.s2.shield=Math.max(host.s2.shield,n||0)}
+   bound.guestBonuses=()=>host?.s2.bonuses??{}
    bound.ally=()=>({yaw:host.s2.yaw,x:host.s2.x,z:host.s2.z,y:floorY(host.s2.x,host.s2.z)+1.4,
     hp:(host.s2.down||host.s2.lost)?0:host.s2.hp,down:host.s2.down||!!host.s2.lost})
-   bound.hit=n=>{const s=host.s2;if(s.down||s.lost||s.grace>0)return;s.hp=Math.max(0,s.hp-n);if(s.hp<=0){host.rx=null;host.shots.length=host.events.length=0;s.hp=0;s.down=true;s.rev=0;s.downFor=0}}
+   bound.hit=n=>{
+    const s=host.s2
+    if(s.down||s.lost||s.grace>0)return 0
+    const hit=incoming(n,bound.world?.hitScale?.()??1,s.bonuses)
+    const absorbed=Math.min(s.shield,hit),lost=Math.min(s.hp,hit-absorbed)
+    s.shield-=absorbed;s.hp-=lost
+    if(!s.hp&&s.revive){
+     s.hp=s.revive;s.revive=0
+     bound.world?.reward?.('revive')
+    }else if(!s.hp){
+     host.rx=null;host.shots.length=host.events.length=0
+     s.down=true;s.rev=0;s.downFor=0
+    }
+    return lost
+   }
    // The pressure valve in words, per the coordinator's ruling: a downed
    // partner reads as a clock. Both states count — the wait to reach them
    // and the second and a half of hands on the stake — so the line is
@@ -225,7 +261,12 @@ export function huntDriver(){
      host.rx.stake=0
      if(e&&w.finishScout(e,s)){
       host.cred.kills++
-      s.hp=Math.min(100,s.hp+15)
+      const b=s.bonuses
+      // Handled by the authority, never by a predicted stake animation
+      bound.heal(15+(b.heal||0));bound.ward((b.reprisal||0)+(b.strike||0))
+      s.stakes++
+      const id=host.rx.stakeGun??host.rx.pose?.[0]??s.kit?.primary
+      w.reward?.('stakeLoot',id??0,Number(b.signatures?.[id]==='choir'),Number(!!b.recycle&&s.stakes%b.recycle===0))
      }
     }
     if(host.rx?.use){host.rx.use=false;if(w.riteAct)w.riteAct()}
@@ -234,7 +275,7 @@ export function huntDriver(){
      const snap=w.snapshot()
      link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,journey:snap.journey,trial:snap.trial,echo:snap.echo,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       travel:host.rx?.id!=null?[q2(s.x-host.startX),q2(s.z-host.startZ)]:undefined,
-      s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],hp:snap.hp,t:snap.t,
+      s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],shield:s.shield,hp:snap.hp,t:snap.t,
       rests:snap.rests?.map(r=>r.map(q2)),
       climbs:snap.climbs?.map(r=>r.map(q2)),trips:snap.trips?.map(r=>r.map(q2)),
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5],r[6]??0]),scouts:snap.scouts,alarm:snap.alarm,
@@ -277,7 +318,7 @@ export function huntDriver(){
      if(guest.blocked>.35){w.setHero(x,z);guest.error=null;guest.blocked=0}
      else w.setHero(p.x,p.z)
     }
-    w.setHp(hp)
+    w.setHp(hp,snap.shield)
     if(!ally)ally=hunterModel(w.scene)
     const [hx,,hz,heading]=snap.h
     // Coast between samples, easing to a stop after a short outage.

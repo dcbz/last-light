@@ -30,6 +30,13 @@ at 30 Hz, with immediate updates for movement changes and actions. The host
 acknowledges the input it consumed. The guest keeps subsequent local movement
 and gradually corrects small differences against the level colliders.
 
+The guest sends equipped item IDs and bounded combat bonuses with the loading
+acknowledgement. The host applies them once per deployment, calculates damage,
+healing and shield absorption, and sends HP and shield together. The guest
+manages its own ammunition and consumables. Both clients animate flying
+flasks, but the host resolves impacts, pools and kill credit and confirms the
+splash location over the reliable channel.
+
 The host targets 20 world updates per second. Both clients retain action
 events across packets and animate the partner's weapon, aim, hands and stance
 on each render frame. The host tests guest shot directions against the world,

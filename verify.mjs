@@ -427,7 +427,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
- .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},partnerGear,tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 // main.js deployed through the same stub renderer: its game.js imports resolve
 // to the test module, optionally through the GPU-failure injector below.
@@ -3468,7 +3468,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   const {decodePacket}=await import('./docs/rtc.js')
   const cw=n=>n.map(k=>{
    const ch={postMessage:m=>{
-    if(m.type==='snapshot'||m.type==='input'){
+    if(m.type==='snapshot'||m.type==='input'||m.type==='roster'){
      const decoded=decodePacket(JSON.stringify(m),k==='b')
      assert(decoded,'Online transport rejected '+JSON.stringify(m))
      m=decoded
@@ -3748,6 +3748,78 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
   cycle(6)
   assert(aborted===1,'losing the host did not end the hunt for the guest')
   console.log('Co-op hunt proven: host authority, replicated horde, seat-two fire and aggro, down/revive, scaled cap and pack, host-loss abort')
+  ga.stop();gb.stop();HA.end();HB.end();pumps=[];cqueue=[];coopUp=true
+  {
+   // Use two distinct kits and the actual loading acknowledgement. Keep
+   // the host away from the impact so avatar ownership is unambiguous.
+   const bonus={armor:25,startShield:24,revive:21,damage:{0:30},close:12,
+    weapons:{0:{douse:39,harvest:2}},signatures:{0:'vesper'},duration:3,
+    respite:8,mine:3,tithe:8,vigil:14,font:2,heal:12,strike:12,reprisal:17,recycle:1}
+   ga.start([0,13],{...makeKit(0),bonuses:{mine:1},contract},[])
+   gb.start([0,13],{...makeKit(0),tool:3,bonuses:bonus,contract},[])
+   HA.announce(contract,{required:[]},31);cf()
+   assert(HB.loaded(31));cf()
+   assert(!HA.loaded(30)&&HA.loaded(31))
+   for(const g of [ga,gb]){
+    g.horde.ambient=false;g.waves.reset(Infinity)
+    for(const e of g.monsters){e.hp=0;e.g.visible=false}
+   }
+   ga.hero.x=3
+   const e=ga.monsters[0],host=HA.debug.host,seat=host.s2
+   Object.assign(e,{hp:100,stun:8,active:true,state:'rush',clock:20})
+   e.g.visible=true;e.g.position.set(0,0,10)
+   const advance=n=>{for(let i=0;i<n;i++)cycle(3)}
+   advance(5)
+   const {bound}=HA.debug
+   assert.equal(bound.hit(20),0);advance(3)
+   assert.equal(gb.params().hp,100);assert.equal(gb.params().shield,9)
+   assert(HA.loaded(31));assert.equal(seat.shield,9)
+   assert.equal(bound.hit(20),6);advance(3)
+   assert.equal(gb.params().hp,94);assert.equal(gb.params().shield,0)
+   assert.equal(ga.params().shield,0)
+   const first=ga.horde.spawn(.61,10.6);first.stun=4;first.age=2
+   gb.aim(0,1.18,10);gb.cast();advance(8)
+   assert(!first.live&&host.cred.thralls===1)
+   assert.equal(e.hp,76);assert(e.wet>3&&gb.monsters[0].wet>3)
+   assert.equal(gb.params().flasks,3)
+   assert(gb.water.pools.some(a=>a.life>6))
+   const late=ga.horde.spawn(.3,10.7);late.age=2;late.stun=2;advance(3)
+   assert(!late.live&&host.cred.thralls===2&&ga.stats().thralls===0)
+   // One full-magazine rifle hit. Confirmed damage includes First Light,
+   // Consecrated, close range and the guest's own rifle roll.
+   const aim=()=>e.torso.localToWorld(new V(0,.41,.018))
+   gb.aim(...aim().toArray());gb.fire();advance(5)
+   assert(Math.abs(e.hp-(76-12*1.42*1.6*1.39*1.35))<.001,'wrong guest shot '+e.hp)
+   assert.equal(gb.params().ammo[0],29)
+   gb.aim(...aim().toArray());gb.fire();advance(5)
+   assert.equal(e.state,'down')
+   assert.equal(gb.params().ammo[0],30)
+   assert.equal(ga.params().ammo[0],30)
+   // Reliable actions may arrive in one packet after a network stall.
+   SB.input({mv:[0,0],aim:0,events:[['water',0,-1,0],['water',0,-1,0]]});cf();advance(10)
+   assert.equal(gb.water.pools.filter(a=>a.life>0).length,3)
+   bound.hit(80);advance(3)
+   gb.useGear();advance(4)
+   assert.equal(gb.params().hp,77)
+   assert(ga.partnerGear.left>7&&gb.gear.charges===1)
+   const trap=ga.traps.find(t=>t.guest)
+   trap.active=true;trap.spikes.visible=false;trap.g.position.set(0,0,11)
+   e.hp=11;e.state='rush';e.stun=3
+   assert(ga.triggerTrap(trap,e))
+   assert.equal(e.down,8);advance(4)
+   assert.equal(gb.params().hp,85);assert.equal(gb.params().shield,14)
+   assert.equal(gb.params().flasks,4)
+   assert.equal(ga.params().hp,100);assert.equal(ga.params().shield,0)
+   e.clock=0;seat.z=11.4
+   SB.input({mv:[0,0],aim:0,stake:1});cf();advance(4)
+   assert.equal(gb.params().hp,100);assert.equal(gb.params().shield,29)
+   assert.equal(gb.gear.charges,2)
+   bound.hit(200);advance(3)
+   assert.equal(gb.params().hp,21);assert(!seat.down)
+   bound.hit(200);advance(3)
+   assert.equal(gb.params().hp,0);assert(seat.down)
+   console.log('Guest loadout, armor, ward, Last Rites, flasks, pool credit, damage, magazine, gadget, trap and stake rewards passed')
+  }
   ga.stop();ga.destroy();gb.stop();gb.destroy()
   globalThis.requestAnimationFrame=raf
  }
