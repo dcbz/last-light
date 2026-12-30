@@ -25,6 +25,7 @@ export function acoustics(camera,hunters){
   let wallTime=0
   function place(){
    if(e.isVector3)p.copy(e)
+   else if(e.fledgling)p.copy(e.g.position)
    else if(step&&e.legs)e.legs.find(l=>l.s===(type.endsWith('L')?-1:1)).foot.getWorldPosition(p)
    else if(e.state==='swarm'&&e.source)hunters.swarmCenter(e,p)
    else if(type==='land'||type==='thud')p.copy(e.g.position)

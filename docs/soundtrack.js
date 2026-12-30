@@ -26,9 +26,9 @@ export function createSoundtrack(ac,master,initialScreen,level){
   fade(mix.gain,level*.005*(live?1:quiet?.29:.82),.12)
   fade(beat.gain,live?Math.max(drive,pressure*1.72):quiet?.07:.31,.43)
  }
- async function load(name){
+ async function load(name,extension='.mp3'){
   try{
-   const response=await fetch(new URL('./assets/audio/'+name+'.mp3',import.meta.url))
+   const response=await fetch(new URL('./assets/audio/'+name+extension,import.meta.url))
    if(!response.ok)throw Error(response.status)
    return await ac.decodeAudioData(await response.arrayBuffer())
   }catch(error){console.warn('Could not load '+name,error)}
@@ -47,6 +47,8 @@ export function createSoundtrack(ac,master,initialScreen,level){
   }
   balance()
  }).catch(error=>console.warn('Score unavailable',error))
+ let giggle
+ const brood=load('fledgling','.wav').then(buffer=>{giggle=buffer})
  const calls=load('coven').then(buffer=>{bank=buffer})
  // One crowd bed per listener, independent of the number of runners.
  // The sting follows Music. The answering cry and footfalls follow FX.
@@ -140,21 +142,27 @@ export function createSoundtrack(ac,master,initialScreen,level){
    if(drive!==intensity[type]){drive=intensity[type];balance()}
    return playing
   }
-  if(!bank||!Object.hasOwn(voices,type))return false
-  const [first,gain,cooldown,warning]=voices[type],now=ac.currentTime
+  // Share the positional effects bus, crowd budget and occlusion filter.
+  // Leave the warning channels free for dives even during a full brood.
+  const baby=type==='giggle'
+  if(baby&&(!giggle||screen!=='play'||distance>23))return true
+  if(!baby&&(!bank||!Object.hasOwn(voices,type)))return false
+  const [first,gain,cooldown,warning]=baby?[0,.84,.76,false]:voices[type],now=ac.currentTime
   // Reserve two channels for the wind-up of a swipe or a dive.
   if(now<(last.get(type)??0)||active.size>=(warning?7:5))return true
   const source=ac.createBufferSource()
   const variation=take.has(type)?1-take.get(type):Math.floor(Math.random()*2)
-  const offset=(first+variation)*2
-  if(offset+1.95>bank.duration)return false
-  source.buffer=bank
-  source.playbackRate.value=(kind==='The Cantor'?.77:kind==='Ravager'?.88:kind==='Thrall'?1.18:1)*(.95+Math.random()*.1)
+  const offset=baby?0:(first+variation)*2
+  const duration=baby?giggle.duration:1.95
+  source.buffer=baby?giggle:bank
+  if(offset+duration>source.buffer.duration)return false
+  source.playbackRate.value=baby?(.82+variation*.19+Math.random()*.08):
+   (kind==='The Cantor'?.77:kind==='Ravager'?.88:kind==='Thrall'?1.18:1)*(.95+Math.random()*.1)
   const {volume,release}=emitter(ac,master,{...location,pan,distance},
    p=>gain*levelAt(p,warning)/(1+Math.max(0,p.distance-2)*(warning?.086:.16)),.91,2.8)
   source.connect(volume)
   source.onended=()=>{release?.();active.delete(source)}
-  source.start(now,offset,1.95)
+  source.start(now,offset,duration)
   active.add(source);last.set(type,now+cooldown);take.set(type,variation)
   if(warning){
    if(voice)silence()
@@ -164,7 +172,7 @@ export function createSoundtrack(ac,master,initialScreen,level){
   return true
  }
  return {
-  ready:Promise.all([music,calls,whispers,herd]),cue,
+  ready:Promise.all([music,calls,whispers,herd,brood]),cue,
   volume(value){level=value;balance()},
   screen(value){
    if(value!=='play'){

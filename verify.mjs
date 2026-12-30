@@ -1080,6 +1080,49 @@ function solo(id=0,weapon=0){
   for(let i=0;i<hz;i++)f.tick(1/hz)
   assert.equal(f.state,'reel')
  }
+ // A brood may surround one hunter but can never stack grabs or
+ // wind up while the player is pinned. Releasing buys a recovery beat.
+ solo(-1)
+ const brood=g.flier,positions=[{x:0,z:10},{x:1.55,z:11},{x:-1.55,z:11}]
+ assert(brood.spawnPack(positions))
+ assert(!brood.spawnPack(positions))
+ const committed=()=>brood.members.filter(f=>['wind','dive','latch'].includes(f.state))
+ for(let i=0;i<50&&!brood.attached;i++){
+  run(.06)
+  assert(committed().length<=1)
+ }
+ assert(brood.attached)
+ const holder=committed()[0]
+ const sisters=brood.members.filter(f=>f!==holder)
+ assert(sisters.every(f=>f.state==='fly'))
+ assert(sisters[0].g.position.distanceTo(sisters[1].g.position)>.8)
+ const detail=brood.members.map(f=>f.g.getObjectByName('Fledgling face'))
+ assert.equal(detail[0].geometry,detail[1].geometry)
+ assert(holder.g.getObjectByName('Portrait detail').visible)
+ assert(sisters.some(f=>f.g.getObjectByName('Flight detail').visible))
+ assert.notEqual(detail[1].morphTargetInfluences,detail[2].morphTargetInfluences)
+ for(const f of brood.members)f.g.traverse(o=>{
+  if(!o.isMesh)return
+  const geo=o.geometry
+  assert(geo.attributes.position.array.every(Number.isFinite))
+  for(const a of geo.morphAttributes.position||[])assert(a.array.every(Number.isFinite))
+ })
+ for(let i=0;i<4;i++){press();release()}
+ run(.85)
+ assert(!brood.attached&&!committed().length)
+ run(1.85)
+ assert(brood.attached&&committed().length===1&&committed()[0]!==holder)
+ solo(-1)
+ assert(brood.spawnPack(positions))
+ run(.1)
+ g.aim(...brood.members[1].g.position.toArray());g.fire()
+ assert.equal(brood.members[1].state,'fall')
+ assert(brood.members[0].hp&&brood.members[2].hp)
+ solo(-1)
+ assert(brood.spawnPack(positions))
+ g.splash(new V(0,1.65,11))
+ assert(brood.members.every(f=>!f.hp&&f.state==='fall'))
+ console.log('Brood spacing, staggered grabs, recovery, shared sculpt and group splash passed')
  // The new aerial attack uses the ordinary movement controls and the
  // same HUD slot as a grapple. An escape must leave both usable.
  solo(-1)
@@ -1099,7 +1142,7 @@ function solo(id=0,weapon=0){
  assert.equal(g.flier.state,'fall')
  const falling=g.flier.g
  const from=falling.position.clone()
- assert(!g.flier.hit(999)&&!g.flier.trace(null,100))
+ assert(!g.flier.members[0].hit(999)&&!g.flier.trace(null,100))
  run(.32)
  assert(falling.visible&&falling.position.distanceTo(from)>.3&&Math.abs(falling.rotation.x)>.1)
  run(.38)
@@ -3997,6 +4040,31 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    gb.aim(...gb.flier.g.position.toArray());gb.fire();advance(5)
    assert(!ga.flier.attached&&!ga.flier.hp&&!gb.flier.hp)
    assert(ga.flier.state==='fall'&&gb.flier.state==='fall')
+   restart(5,0);advance(3)
+   ga.hero.x=3
+   const points=[{x:3,z:10},{x:0,z:10},{x:-1.6,z:11}]
+   assert(ga.flier.spawnPack(points))
+   advance(4)
+   assert(gb.flier.members.every(f=>f.hp>0))
+   ga.flier.members[1].hit(99)
+   advance(4)
+   assert.equal(gb.flier.members[1].state,'fall')
+   assert(gb.flier.members[0].hp&&gb.flier.members[2].hp)
+   advance(24)
+   assert.equal(gb.flier.members[1].state,'off')
+   assert(gb.flier.members[2].hp)
+   console.log('Brood survives middle-slot death on both peers')
+   restart(5,0);advance(3)
+   // Keep the two hunters in the open aisle, clear of the pews.
+   ga.hero.x=1.2
+   assert(ga.flier.spawnPack([{x:1.2,z:10},{x:-.75,z:10}]))
+   advance(48)
+   assert(ga.flier.attached&&gb.flier.attached)
+   assert(ga.flier.latched(2)&&gb.flier.latched(1))
+   SB.input({mv:[0,0],aim:0,events:shakes});cf();advance(3)
+   assert(ga.flier.attached&&!gb.flier.attached)
+   assert(!ga.flier.latched(2)&&gb.flier.latched(1))
+   console.log('Two simultaneous grabs with independent escape inputs passed')
    console.log('Fledgling guest latch, shake input and both partner rescues passed')
    simulationSeed=before
    console.log('Seeded Nightmare curses, three-hit thralls, shared death warnings, evasion and reset passed')
@@ -4060,7 +4128,9 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    // Even sustained gunfire must leave long gaps between full hordes.
    for(let i=0;i<50;i++)waves.heard(24)
    advance(100)
-   assert(hunt.flier.hp>0,ground+' missing Fledgling')
+   const brood=hunt.flier.members.filter(f=>f.hp)
+   assert(brood.length>=2&&brood.length<=3,ground+' missing brood')
+   for(const f of brood)assert(f.g.position.distanceTo(hero)>8)
    assert(!warned&&peak<=7&&peak>=2,'Oversized or missing patrols in '+ground)
    let first=108
    while(!waves.warning&&first<127){advance(1);first++}

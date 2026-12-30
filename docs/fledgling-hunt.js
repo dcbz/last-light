@@ -7,16 +7,73 @@ import {fledglingModel} from './fledgling-model.js'
 // Height of the head pivot when the folded wings touch the ground.
 const restHeight=.122
 
-// A single airborne hunter per hunt. It has no guard slot, downed body,
-// execution or seal. Only the authority advances flight and awards hits.
-export function fledglingHunt({scene,mobile,replica,open,visible,navigate,sun,targets,drain,
- sound,say,burst,fx,onLatch,health,heading}){
- const {g,pose,collapse}=fledglingModel(scene,mobile)
+// One fixed slot per sister, including during a tumble. Never compact live
+// slots in a snapshot or a surviving sister inherits the dying one's pose.
+export function fledglingHunt(options){
+ const {scene,mobile}=options
+ const recovery=[0,0,0]
+ const pack={
+  agents:[],
+  recover(id){recovery[id]=1.05},
+  ready(id){
+   return !recovery[id]&&!this.agents.some(a=>a.target===id&&
+    (a.state==='wind'||a.state==='dive'||a.state==='latch'))
+  }
+ }
+ const first=fledglingModel(scene,mobile)
+ const members=[0,1,2].map(slot=>member(options,slot,pack,slot?first.copy(scene):first))
+ const local=options.replica?2:1
+ const holding=id=>members.find(f=>f.latched(id))
+ const focus=()=>holding(local)||members.find(f=>f.hp)||members.find(f=>f.state==='fall')||members[0]
+ function reset(){
+  for(const f of members)f.reset()
+  recovery.fill(0)
+ }
+ function spawnPack(points){
+  if(options.replica||members.some(f=>f.hp)||points.length>members.length)return false
+  reset()
+  for(const [i,{x,z}] of points.entries()){
+   if(!members[i].spawn(x,z)){reset();return false}
+  }
+  return true
+ }
+ return {
+  members,reset,spawnPack,spawn:(x,z)=>spawnPack([{x,z}]),
+  tick(dt){
+   for(const id of [1,2])recovery[id]=Math.max(0,recovery[id]-dt)
+   for(const f of members)f.tick(dt)
+  },
+  frame(dt,cam,vr){for(const f of members)f.frame(dt,cam,vr)},
+  shove(eye){for(const f of members)f.shove(eye)},
+  press:(seat=1)=>holding(seat)?.press(seat)??false,
+  release:(seat=1)=>holding(seat)?.release(seat),
+  latched:(seat=local)=>!!holding(seat),
+  get attached(){return !!holding(local)},get shake(){return holding(local)?.shake||0},
+  get hp(){return members[0].hp+members[1].hp+members[2].hp},
+  get state(){return focus().state},get g(){return focus().g},
+  trace(ray,best,shooter){
+   let result
+   for(const f of members){
+    const hit=f.trace(ray,best,shooter)
+    if(hit){best=hit.best;result=hit}
+   }
+   return result
+  },
+  snapshot(){
+   if(members.some(f=>f.state!=='off'))return members.map(f=>f.snapshot()??null)
+  },
+  mirror(rows){members.forEach((f,i)=>f.mirror(rows?.[i]))}
+ }
+}
+
+function member({scene,mobile,replica,open,visible,navigate,sun,targets,drain,
+ sound,say,burst,fx,onLatch,health,heading},slot,pack,model){
+ const {g,pose,collapse}=model
  const shadow=pool(scene,0,0,1,1,0,.6)
  shadow.visible=false
  const seat=replica?2:1,center=new Vector3(),sphere=new Sphere(),pt=new Vector3()
  const remote={state:'off',p:new Vector3()}
- let hp=0,time=0,flutter=0,fall=null
+ let hp=0,time=0,flutter=0,call=.12+.94*slot,fall=null
  g.visible=false
  function cue(state,target,p){
   if(state==='wind'){
@@ -28,11 +85,12 @@ export function fledglingHunt({scene,mobile,replica,open,visible,navigate,sun,ta
   }else if(state==='reel')sound('push',p)
   else if(state==='dive')sound('wings',p)
  }
- const ai=fledgling({open,visible,navigate,floorY,sun,targets,drain,heading,onState:cue})
+ const ai=fledgling({open,visible,navigate,floorY,sun,targets,drain,heading,onState:cue,slot,pack})
+ pack.agents.push(ai)
  const flight=replica?remote:ai
  function latched(id=seat){return flight.state==='latch'&&flight.target===id}
  function reset(){
-  hp=time=flutter=0;g.visible=shadow.visible=false;remote.state='off';ai.reset()
+  hp=time=0;flutter=slot*.36;call=.12+.94*slot;g.visible=shadow.visible=false;remote.state='off';ai.reset()
   fall=null;g.rotation.set(0,0,0);pose(0)
  }
  function spawn(x,z){
@@ -40,6 +98,7 @@ export function fledglingHunt({scene,mobile,replica,open,visible,navigate,sun,ta
   if(fall)reset()
   if(!ai.spawn(x,z))return false
   hp=health()
+  g.position.copy(ai.p)
   return true
  }
  function tick(dt){
@@ -58,7 +117,7 @@ export function fledglingHunt({scene,mobile,replica,open,visible,navigate,sun,ta
   if(fall){fall.age+=dt;drawFall();return}
   g.visible=hp>0
   if(!hp)return
-  time+=dt
+  time+=dt*(1+.036*slot)
   const {state,p,yaw,progress,shake}=flight
   if(latched()){
    g.position.set(0,.016,vr?-.79:-.46).applyQuaternion(cam.quaternion).add(cam.position)
@@ -71,9 +130,22 @@ export function fledglingHunt({scene,mobile,replica,open,visible,navigate,sun,ta
    g.rotation.set(0,yaw,0)
   }
   if(state==='fly'&&(flutter-=dt)<=0){
-   sound('wings',p);flutter=1.28
+   sound('wings',api);flutter=1.28
   }
-  pose(time,state,progress,shake)
+  if(state==='fly'&&(call-=dt)<=0){
+   sound('giggle',api)
+   call=5.4+.57*slot+.71*Math.sin(time*1.61)
+  }
+  // Look up from a low bank or down from an overhead approach.
+  const eye=flight.target===seat?cam.position:targets()[1]
+  const distance=g.position.distanceTo(cam.position)
+  const pitch=eye&&!latched()?MathUtils.clamp(Math.atan2(g.position.y-eye.y,
+   Math.hypot(g.position.x-eye.x,g.position.z-eye.z)),-.52,.52):0
+  pose(time+.413*slot,state,progress,shake,distance,pitch)
+  const y=floorY(g.position.x,g.position.z)
+  shadow.visible=distance<9&&!latched()
+  shadow.position.set(g.position.x,y+.019,g.position.z)
+  shadow.material.opacity=.42*(1-MathUtils.smoothstep(g.position.y-y,.2,2.8))
  }
  // Resolve a short knockback once on the host. The same two endpoints
  // drive the tumble on both screens, even after missed world samples.
@@ -188,7 +260,7 @@ export function fledglingHunt({scene,mobile,replica,open,visible,navigate,sun,ta
   hp=life;Object.assign(remote,{state,yaw,target,progress,shake})
   if(changed)cue(state,target,remote.p)
  }
- const api={g,spawn,reset,tick,frame,hit,trace,shove,snapshot,mirror,latched,
+ const api={fledgling:true,g,spawn,reset,tick,frame,hit,trace,shove,snapshot,mirror,latched,
   press:ai.press,release:ai.release,get hp(){return hp},get attached(){return latched()},
   get state(){return fall?'fall':flight.state},get shake(){return flight.shake}}
  return api

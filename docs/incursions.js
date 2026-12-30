@@ -29,6 +29,7 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
   cam.getWorldDirection(look).setY(0).normalize()
   if(partner)guestEye.copy(partner)
   let leader=null,spawned=0
+  const nest=[]
   for(let j=0;j<Math.min(count,640);j++){
    const k=j+Math.floor(Math.random()*(count-j)),i=cells[k]
    cells[k]=cells[j];cells[j]=i
@@ -45,13 +46,23 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
     const behind=(x-partner.x)*Math.sin(partner.yaw)+(z-partner.z)*Math.cos(partner.yaw)>.8
     if(!behind&&exposed(guestEye))continue
    }
-   if(vampire)return vampire==='fledgling'?flier.spawn(x,z):reinforce(x,z)
+   if(vampire==='fledgling'){
+    // Test every perch against both players, sunlight and the flood field.
+    // Commit together so a cramped entrance never produces a lone attacker.
+    if(nest.some(p=>distance(p,x,z)<1.55))continue
+    if(nest.length&&distance(nest[0],x,z)>7)continue
+    nest.push({x,z})
+    if(nest.length===n)break
+    continue
+   }
+   if(vampire)return reinforce(x,z)
    const e=horde.spawn(x,z)
    if(!e)break
    e.surge=rush?14:4
    leader??=e
    if(++spawned>=n)break
   }
+  if(nest.length>=2)return flier.spawnPack(nest)
   if(leader&&loud)sound('horde',leader)
   return spawned
  }
@@ -103,7 +114,7 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
    say('Horde incoming  ·  Ready your defenses',2.5)
    sound('hordeAlarm')
   }else if(flier&&hatch<=0&&wave-noise>12&&hp>40){
-   hatch=arrivals(1,'fledgling',vr)?62:5
+   hatch=arrivals(level||ally()?3:2,'fledgling',vr)?62:5
   }else if(scout<=0&&wave-noise>3){
    const scouts=monsters.filter(e=>e.id>7&&e.hp>0).length
    if(scouts<2&&hp>35&&arrivals(1,true,vr)){

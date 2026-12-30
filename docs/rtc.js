@@ -3,7 +3,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v4-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v5-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -60,6 +60,10 @@ function validMotion(w){
   (w.shield==null||Number.isInteger(w.shield)&&w.shield>=0&&w.shield<=49)&&
   (w.ack==null||Number.isSafeInteger(w.ack))&&(!w.travel||numbers(w.travel,2))
 }
+const flight=row=>(row==null||Array.isArray(row)&&numbers(row.slice(1),8)&&
+   (row[0]==='fall'?row[8]>=0&&row[8]<=3:
+    ['fly','wind','dive','latch','reel'].includes(row[0])&&[1,2].includes(row[5])&&
+    unit(row[6])&&unit(row[7])&&row[8]>0&&row[8]<=100))
 function validWorld(w){
  return w?.aborted===true||validMotion(w)&&actions(w.events,false)&&
   (!w.journey||numbers(w.journey,5)&&Number.isInteger(w.journey[0])&&w.journey[0]>=0&&w.journey[0]<=4&&
@@ -68,10 +72,7 @@ function validWorld(w){
    unit(w.echo[1])&&bit(w.echo[2])&&bit(w.echo[3]))&&
   (w.trial==null||numbers(w.trial,4)&&Number.isInteger(w.trial[0])&&w.trial[0]>=1&&w.trial[0]<=5&&
    w.trial[1]>=0&&w.trial[1]<=36&&w.trial[2]>=0&&w.trial[2]<=1.6&&[0,1,2].includes(w.trial[3]))&&
-  (w.flier==null||Array.isArray(w.flier)&&numbers(w.flier.slice(1),8)&&
-   (w.flier[0]==='fall'?w.flier[8]>=0&&w.flier[8]<=3:
-    ['fly','wind','dive','latch','reel'].includes(w.flier[0])&&[1,2].includes(w.flier[5])&&
-    unit(w.flier[6])&&unit(w.flier[7])&&w.flier[8]>0&&w.flier[8]<=100))&&
+  (w.flier==null||Array.isArray(w.flier)&&w.flier.length===3&&w.flier.every(flight))&&
   (w.wake==null||rows(w.wake,r=>numbers(r,4)&&Number.isSafeInteger(r[0])&&r[3]>=-3&&r[3]<=.5)&&w.wake.length<=12)&&
   (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&
   (!w.holes||rows(w.holes,Number.isInteger))&&

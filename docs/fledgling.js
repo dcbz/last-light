@@ -6,16 +6,18 @@ const wind=.72,reel=1.35,body=.28
 
 // Only the host advances a fledgling. Flight shares the vampire navigation
 // grid, but sweeps actual eye-height segments under arches and on stairs.
-export function fledgling({open,visible,navigate,floorY,targets,sun,onState,drain,heading}){
+export function fledgling({open,visible,navigate,floorY,targets,sun,onState,drain,heading,slot=0,pack}){
  const p=new V(),next=new V(),locked=new V(),launch=new V(),route={}
  let state='off',target=1,yaw=0,shake=0,held=false
  let elapsed=0,duration=0,phase=0,cool=0,bite=0,side=1
  function change(name,seconds=0){
+  if(state==='latch')pack?.recover(target)
   if(name==='latch')yaw=heading?.(target)??yaw
   state=name;elapsed=0;duration=seconds;held=false;shake=0
   onState(name,target,p)
  }
  function reset(){
+  if(state==='latch')pack?.recover(target)
   state='off';held=false;shake=elapsed=duration=yaw=0;target=1
   route.routeCell=undefined
  }
@@ -24,9 +26,10 @@ export function fledgling({open,visible,navigate,floorY,targets,sun,onState,drai
   p.set(x,floorY(x,z)+1.72,z)
   phase=x*1.78+z*.93
   side=sin(phase)<0?-1:1
-  cool=1.15
+  cool=1.15+slot*.34
   const [a,b]=targets()
   target=b&&(!a||p.distanceToSquared(b)<p.distanceToSquared(a))?2:1
+  if(slot&&a&&b&&Math.abs(p.distanceTo(a)-p.distanceTo(b))<4)target=slot===1?2:1
   const eye=target===1?a:b
   if(eye)yaw=atan2(eye.x-x,eye.z-z)
   change('fly')
@@ -111,7 +114,7 @@ export function fledgling({open,visible,navigate,floorY,targets,sun,onState,drai
   const dx=eye.x-p.x,dz=eye.z-p.z,d=hypot(dx,dz)
   if(d>.01)yaw=atan2(dx,dz)
   const sight=visible(p,eye)
-  if(cool<=0&&sight&&p.distanceToSquared(eye)<4.3**2&&!sun.unsafe(eye.x,eye.z)){
+  if(cool<=0&&sight&&(!pack||pack.ready(target))&&p.distanceToSquared(eye)<4.3**2&&!sun.unsafe(eye.x,eye.z)){
    locked.copy(eye);change('wind',wind);return
   }
   // Swoop on approach and circle between passes. Route to the hunter
@@ -120,8 +123,18 @@ export function fledgling({open,visible,navigate,floorY,targets,sun,onState,drai
   const forward=clamp((d-2.6)*2.8,-3.3,rush)
   const bank=side*(2.15+sin(phase*3.7))*(d<4.5?1:.68*sin(phase*2.43))
   const sx=sin(yaw),sz=cos(yaw)
+  let vx=forward*sx+bank*sz,vz=forward*sz-bank*sx
+  // Give circling sisters room for their wings. Committed dives stay
+  // ballistic so banking never steers a telegraphed attack into a dodge.
+  if(pack)for(const sibling of pack.agents){
+   if(sibling.p===p||sibling.state==='off')continue
+   const x=p.x-sibling.p.x,z=p.z-sibling.p.z,r=hypot(x,z)
+   if(r>=1.8)continue
+   const push=3.8*(1.8-r)/max(.05,r)
+   vx+=x*push;vz+=z*push
+  }
   const y=floorY(p.x,p.z)+1.86+.66*sin(phase*3.2)+.23*sin(phase*6.4+.9)
-  if(sight&&step(p.x+dt*(forward*sx+bank*sz),p.y,p.z+dt*(forward*sz-bank*sx))){
+  if(sight&&step(p.x+dt*vx,p.y,p.z+dt*vz)){
    lift(y,dt)
   }else{
    next.copy(p)

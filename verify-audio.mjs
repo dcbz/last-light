@@ -53,7 +53,7 @@ const ac={
 }
 const original=globalThis.fetch
 try{
- const durations={'totentanz.mp3':81,'werk.mp3':27+2/3,'coven.mp3':40,'whispers.mp3':84,'alarm.mp3':3.8,'howl.mp3':4.4,'stampede.mp3':8}
+ const durations={'fledgling.wav':1.22,'totentanz.mp3':81,'werk.mp3':27+2/3,'coven.mp3':40,'whispers.mp3':84,'alarm.mp3':3.8,'howl.mp3':4.4,'stampede.mp3':8}
  globalThis.fetch=async url=>{
   const file=url.pathname.split('/').pop()
   assert((await readFile(url)).length>durations[file]*10000)
@@ -81,6 +81,21 @@ try{
  assert.equal(mix.gain.value,0)
  assert.equal(sources.length,2)
  assert.equal(score.cue('shot'),false)
+ const rates=[]
+ for(const pan of [-1,1]){
+  ac.currentTime+=2
+  const count=sources.length
+  score.cue('giggle',{pan,distance:6})
+  score.cue('giggle',{pan:-pan,distance:7})
+  assert.equal(sources.length,count+1)
+  const clip=sources.at(-1)
+  assert.equal(clip.duration,1.22)
+  assert.equal(Math.sign(pans.at(-1).pan.value),pan)
+  rates.push(clip.playbackRate.value)
+  clip.onended()
+ }
+ assert(Math.abs(rates[0]-rates[1])>.1)
+ console.log('Fledgling pitch, stereo placement and overlapping call limit passed')
  const names=['stalk','growl','snarl','flinch','downed','shriek','sear','death','recoil','cantor']
  for(const [i,name] of names.entries()){
   const offsets=[]

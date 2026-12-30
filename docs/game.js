@@ -946,7 +946,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
  }
  const airborne=flier.trace(ray,best,shooter)
- if(airborne){target=flier;best=airborne.best;zone=airborne.zone;part=null}
+ if(airborne){target=airborne.target;best=airborne.best;zone=airborne.zone;part=null}
  const runner=horde.trace(ray,best)
  if(runner){target=runner.target;best=runner.best;zone=runner.zone;part=null}
  return {target,part,zone,bone,normal,surface,point:ray.at(best,new V())}
@@ -1054,8 +1054,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(huntlink?.replica)return
   const swept=horde.purge(p,3.2)
   let caught=0
-  if(flier.hp&&flier.g.position.distanceTo(p)<=3.2&&hunters.visible(p,flier.g.position)){
-   flier.hit(36);caught++
+  for(const f of flier.members)if(f.hp&&f.g.position.distanceTo(p)<=3.2&&hunters.visible(p,f.g.position)){
+   f.hit(36);caught++
   }
   for(const e of monsters){
    if(e.hp<=0||e.state==='down')continue
@@ -1082,7 +1082,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(huntlink?.events?.length<24)huntlink.events.push(event)
  }
  function shotPoint(point,target,surface){
-  return [...point.toArray().map(n=>Math.round(n*100)/100),target===flier?3:target?.hp!=null?1:surface==='wood'?4:surface==='iron'?0:5]
+  return [...point.toArray().map(n=>Math.round(n*100)/100),target?.fledgling?3:target?.hp!=null?1:surface==='wood'?4:surface==='iron'?0:5]
  }
  function remoteShot(actor,id,quiet,points){
   if(!actor||!catalog[id]||!points.length)return
@@ -1237,9 +1237,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(e.state==='down')continue
   if(e.ward){if(!pellet){burst(point,2,7,1.7);sound('impact')}continue}
   hit=true;head||=zone==='head'
-  if(e===flier){
+  if(e.fledgling){
    const r=point.distanceTo(hero)
-   if(!huntlink?.replica&&flier.hit(damageFor(weaponId,zone,r,modified)*
+   if(!huntlink?.replica&&e.hit(damageFor(weaponId,zone,r,modified)*
      shotPower(bonuses,weaponId,zone,r,e,ammo[weaponId]===gun.cap-1),aimDir))finishHit=true
    continue
   }
@@ -1967,10 +1967,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     if(part){breach(part);landed=true;continue}
     if(target===mission){mission.ring();landed=true;continue}
     if(target?.seal){mission.shatter(target,seat);landed=true;continue}
-    if(target===flier){
+    if(target?.fledgling){
      landed=true;head||=zone==='head'
      const r=point.distanceTo(eye)
-     flier.hit(damageFor(gun,zone,r,mod)*shotPower(b,gun,zone,r,target,weapon?.[2]),aimDir)
+     target.hit(damageFor(gun,zone,r,mod)*shotPower(b,gun,zone,r,target,weapon?.[2]),aimDir)
      continue
     }
     if(target?.hp>0&&!target.thrall){
