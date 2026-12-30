@@ -83,7 +83,7 @@ export const hunts=[
   rule:'Each rite draws a pack. Escape up the tower.',
   buildings:{graveyard:burialHunt('Blood moon','Each rite draws a pack. Escape through the east gate.',[36,12.8],'East gate',4),abbessberg:{name:'Salt Matins',rule:'Each rite draws a pack. Escape up the bell-cote stair.',arena:'Cistern',room:5,boss:[42,-19],exit:[42.4,-9],exitName:'Bell-cote stair'},choir:choirStage}},
  {name:'Last Mass',bounty:'stake',goal:5,rank:'Nightmare',arena:'Nave',room:0,boss:[0,-9.7],exit:[9.2,-32],exitName:'Lower crypt',
-  hp:1.32,bossHp:1.7,hit:1.35,tempo:1.28,pay:2,drops:4,points:3,odds:[0,0,0,0,80,20],
+  hp:1.65,bossHp:2.05,hit:1.35,tempo:1.28,pay:2,drops:4,points:3,odds:[0,0,0,0,80,20],
   rule:'Eliminate all seven guards. Expect reinforcements. Escape into the lower crypt.',
   buildings:{graveyard:burialHunt('Last vigil','Kill all seven wardens. Escape along the yew walk.',[-4,12.8],'Yew walk',5),abbessberg:{name:'Drowned Prime',rule:'Eliminate all seven wardens. Expect reinforcements. Escape up the flood stair.',arena:'Great vault',room:1,boss:[11,-13],exit:[3.4,-28],exitName:'Flood stair'},choir:choirStage}}
 ]
@@ -93,6 +93,18 @@ export function huntStage(building,level){
  return over?{...h,...over}:h
 }
 
+// Every deployment has one shared random seed. Reopening the briefing or
+// replaying the same seed cannot reroll the curse on just one client.
+const curses=[
+ {name:'Black tide',hint:'Larger summoned packs',brood:1.55},
+ {name:'Blood fever',hint:'Thralls run 20% faster',speed:1.2},
+ {name:'Blood wake',hint:'Dead vampires explode. Leave the ring',wake:true}
+]
+export function curseFor({level,seed,building}){
+ if(level!==2)return
+ // The Choir has no ordinary vampires for Blood wake to trigger on.
+ return curses[(seed>>>0)%(building==='choir'?2:3)]
+}
 export function bountyText(hunt,stats){
  // Each bounty verb names itself; a boolean stat counts as one when it fires.
  const action={sun:'Sunlight kill',stake:'Hand stakes',bossSlain:'The lord falls'}[hunt.bounty]||'Hand stakes'

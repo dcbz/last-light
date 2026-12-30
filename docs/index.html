@@ -179,6 +179,7 @@
 <div id="invitation" hidden><span id="roomCode"></span><button id="copyCode">Copy code</button></div>
 <p id="lobbyStatus" role="status"></p>
 <button class="primary" id="secondWindow" hidden>Open second window</button>
+<button id="coopHouse" hidden>Enter hideout</button>
 <button class="primary" id="coopPlan" hidden>Plan assault</button>
 <button id="leaveRoom" hidden>Cancel</button>
 <p id="popupError" hidden>Allow pop-ups or open another window and choose Play on one device.</p>
@@ -209,7 +210,7 @@
 <p>Use Loadout to equip gear, choose a preset or modify your primary. Route presets only change your entry and trap sites. The backup stays standard. Walk over gold seals dropped by guards. Each pays $20 on escape and three earn a named weapon.</p>
 </details>
 <details name="guide"><summary>Rites and extraction</summary>
-<p>Check the field map for all your rites. Complete them to find the summoning chamber. Clear Veteran to unlock Nightmare, where all seven guards must die before the lord awakens. When the boss bar turns gold, save your shots. Track the bats at each phase change. When the bar turns red, a fresh holy water hit can interrupt the spell. Dodge the Cantor’s thorns, flee the Widow’s swarm and step across the Warden’s storm path. Hide behind stone to break the Leech’s siphon. Crouch or slide under the Headsman’s blades. Watch for repeat strikes. Stake your target or use sunlight, then follow the marker to your exit.</p>
+<p>Check the field map for all your rites. Complete them to find the summoning chamber. Clear Veteran to unlock Nightmare, where all seven guards must die before the lord awakens. Check the briefing for this hunt’s curse. If Blood wake is active, get outside the ring around a dead vampire before it explodes. When the boss bar turns gold, save your shots. Track the bats at each phase change. When the bar turns red, a fresh holy water hit can interrupt the spell. Dodge the Cantor’s thorns, flee the Widow’s swarm and step across the Warden’s storm path. Hide behind stone to break the Leech’s siphon. Crouch or slide under the Headsman’s blades. Watch for repeat strikes. Stake your target or use sunlight, then follow the marker to your exit.</p>
 <p>Follow the marker through the changing passages. Steal the golden cross in the labyrinth and return it to the nave altar. Approach the blood chalice in the cloister and kill six thralls. Look for a crown above the marked guard. The two sun sigils are on shutters in the west aisle. Shoot their gold centers.</p>
 <p>Ring the bell above the nave shrine with a shot or pull its rope with Stake. Each toll stuns the nave for three seconds. You can ring again after ten seconds.</p>
 <p>Stand beside the dead tree for three seconds or throw holy water at its roots. The font restores health and supplies, and slows the coven. The font, cache and bell also work when they are outside your assignment.</p>
@@ -225,7 +226,7 @@
 </details>
 <details name="guide"><summary>Gear and resupply</summary>
 <p>Lead enemies onto a mine with a blood lure. Shooting a guard breaks the distraction. The Echo Lens tracks vampires on screen and on your field map. A UV lantern protects open ground for seven seconds. Stay clear of the Cantor’s curse. Adrenaline lets you run through a crowd.</p>
-<p>Vampire scouts and small packs of thralls hunt you between rites. A tolling bell and a distant howl warn of a horde. Listen for the pounding footsteps of 50 or more thralls approaching from multiple directions. Loud shots bring the next horde sooner. Scouts carry no gold seals and do not count toward the seven guards on Nightmare. Two body or limb hits or one headshot kill a thrall. Each shotgun pellet counts. Jab to clear up to three at arm’s length. A shove from melee range flattens one until it hauls back up, and the third shove of a runner folds it. Holy water and UV mines clear groups. When the boss dies, the horde keeps coming until you reach the marked exit.</p>
+<p>Vampire scouts and small packs of thralls hunt you between rites. A tolling bell and a distant howl warn of a horde. Listen for the pounding footsteps of 50 or more thralls approaching from multiple directions. Loud shots bring the next horde sooner. Scouts carry no gold seals and do not count toward the seven guards on Nightmare. Thralls fall to one headshot on every difficulty. Body and limb hits take two shots, or three on Nightmare. Each shotgun pellet counts. Jab to clear up to three at arm’s length. A shove from melee range flattens one until it hauls back up, and the third shove of a runner folds it. Holy water and UV mines clear groups. When the boss dies, the horde keeps coming until you reach the marked exit.</p>
 <p>Look for turquoise cartridges on the field map. Walk up to a lit case when low on ammo or water, out of gadget charges, or after a trap fires. Cases restock both weapons, water, a gadget charge and one spent trap. Each hunter can use the same case again after 28 seconds.</p>
 <p>Throw holy water at a pack or a cloud of bats. The splash forces vampires back into flesh. Its glowing pool lasts seven seconds. Soaked guards move slowly, cannot vanish and take 60% more damage. Bosses resist pools and dry quickly.</p>
 <p>Vampires avoid open beams. Wait until one runs alongside the west wall, then shoot the shutters or cracked stone beside it. Sunlight stops at tombs, pillars and screens. Use the blue-lit doors to flank through the cloister, or slip behind the altar to reach the crypt. Pause to check your position.</p>
@@ -331,24 +332,25 @@
     "./bark.js": "./bark.js?v=9cba99c4ef82",
     "./bats.js": "./bats.js?v=8a077f631ccc",
     "./bell-garden.js": "./bell-garden.js?v=0d79e660e9ab",
+    "./blood-wake.js": "./blood-wake.js?v=0a4298f11efe",
     "./blood.js": "./blood.js?v=6077c4b19ce2",
     "./bone-mesh.js": "./bone-mesh.js?v=a4d6f5ef5c18",
     "./bone.js": "./bone.js?v=9a077d3672d3",
     "./boss-magic.js": "./boss-magic.js?v=532cba0fe8d6",
     "./cast-shadows.js": "./cast-shadows.js?v=5e6e6395d3a1",
     "./cemetery.js": "./cemetery.js?v=0ccaee4a7569",
-    "./chapter-house.js": "./chapter-house.js?v=1fcc482f2a92",
+    "./chapter-house.js": "./chapter-house.js?v=dc539220acf7",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
     "./churchyard.js": "./churchyard.js?v=a51b4b3db6e8",
-    "./contracts.js": "./contracts.js?v=709f49de247a",
+    "./contracts.js": "./contracts.js?v=ff7c2bebd0ed",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
     "./conversation.js": "./conversation.js?v=b7efb48997e8",
-    "./coop-hideout.js": "./coop-hideout.js?v=384835c98304",
-    "./coop-hunt.js": "./coop-hunt.js?v=54c0d566914d",
+    "./coop-hideout.js": "./coop-hideout.js?v=698ccfb119f9",
+    "./coop-hunt.js": "./coop-hunt.js?v=aacff99351df",
     "./coop-kit.js": "./coop-kit.js?v=370c49f095a8",
-    "./coop.js": "./coop.js?v=c2142690003f",
+    "./coop.js": "./coop.js?v=1eb785bd7326",
     "./coven-attacks.js": "./coven-attacks.js?v=55d379ff76d7",
-    "./coven-fx.js": "./coven-fx.js?v=e692b69d231f",
+    "./coven-fx.js": "./coven-fx.js?v=3317e22fe1e3",
     "./coven.js": "./coven.js?v=434d40c1945a",
     "./daylight.js": "./daylight.js?v=c3c60efc2136",
     "./den-face.js": "./den-face.js?v=b734246cc02d",
@@ -362,14 +364,14 @@
     "./endgame-arena.js": "./endgame-arena.js?v=677884f29d15",
     "./endgame-boss.js": "./endgame-boss.js?v=059ceb708b0c",
     "./endgame-hall.js": "./endgame-hall.js?v=beaac95c3080",
-    "./endgame-mission.js": "./endgame-mission.js?v=b3a8b6abd51a",
+    "./endgame-mission.js": "./endgame-mission.js?v=e9a041d200e4",
     "./film.js": "./film.js?v=3d5f2a2c821e",
     "./finish-metal.js": "./finish-metal.js?v=35a99dd4cbbd",
     "./finish.js": "./finish.js?v=8e6484a1971c",
     "./floodwater.js": "./floodwater.js?v=a50009aa0f7f",
     "./foundry.js": "./foundry.js?v=76c67e00fe01",
     "./gadgets.js": "./gadgets.js?v=8e48f2ffa4fe",
-    "./game.js": "./game.js?v=408b61827e49",
+    "./game.js": "./game.js?v=886c331923c3",
     "./gear.js": "./gear.js?v=98e63b8be6c3",
     "./gl.js": "./gl.js?v=393e2e7da2bc",
     "./grapple.js": "./grapple.js?v=0c4447f44a44",
@@ -377,14 +379,14 @@
     "./graveyard.js": "./graveyard.js?v=efd113c3c93f",
     "./ground.js": "./ground.js?v=b61a72b14d8e",
     "./handling.js": "./handling.js?v=81e41493f211",
-    "./hideout.js": "./hideout.js?v=b68d8b71035c",
+    "./hideout.js": "./hideout.js?v=efabb91b45ee",
     "./holy.js": "./holy.js?v=0d74a79d7f9d",
     "./hunt.js": "./hunt.js?v=1432664a900e",
     "./hunter-model.js": "./hunter-model.js?v=96612e90860d",
     "./hunter-surfaces.js": "./hunter-surfaces.js?v=04d172f45bae",
     "./hunter.js": "./hunter.js?v=cf2a74ec4797",
     "./illumination.js": "./illumination.js?v=5d6cd36f9bda",
-    "./incursions.js": "./incursions.js?v=810cec5bec7b",
+    "./incursions.js": "./incursions.js?v=b6b201b63bf6",
     "./iona-depth.js": "./iona-depth.js?v=38aed915a802",
     "./iona-tailoring.js": "./iona-tailoring.js?v=ff6f7be92a0f",
     "./iona.js": "./iona.js?v=434312066bda",
@@ -398,7 +400,7 @@
     "./keepers.js": "./keepers.js?v=4fc8c6209e47",
     "./labyrinth.js": "./labyrinth.js?v=e1a8a8dcc82e",
     "./layout.js": "./layout.js?v=76b3e9964eba",
-    "./lobby.js": "./lobby.js?v=a4a33860c63a",
+    "./lobby.js": "./lobby.js?v=3f2eb91fbc30",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=d686d1d37199",
@@ -422,7 +424,7 @@
     "./ritual.js": "./ritual.js?v=4706d825e259",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./routes.js": "./routes.js?v=ab253a7127de",
-    "./rtc.js": "./rtc.js?v=e4d127fdd2ea",
+    "./rtc.js": "./rtc.js?v=af30fdd19a6e",
     "./scene.js": "./scene.js?v=3e256ff63e66",
     "./scenery.js": "./scenery.js?v=3217aff69c87",
     "./scorch.js": "./scorch.js?v=dc22c564602c",
@@ -444,11 +446,11 @@
     "./thrall-fall.js": "./thrall-fall.js?v=fa2c4f239737",
     "./thrall-model.js": "./thrall-model.js?v=b5f2abb5bbcd",
     "./thrall-rest.js": "./thrall-rest.js?v=0c283b93422e",
-    "./thralls.js": "./thralls.js?v=0e6f63bf9b4e",
+    "./thralls.js": "./thralls.js?v=235a01cab38b",
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=87213147ea9a",
     "./vault-rites.js": "./vault-rites.js?v=e27df267fda4",
-    "./vault-works.js": "./vault-works.js?v=862b328e7e7c",
+    "./vault-works.js": "./vault-works.js?v=f7c9685171ae",
     "./vault.js": "./vault.js?v=564a3e70a01f",
     "./vesper-street.js": "./vesper-street.js?v=30a98d0746f7",
     "./vesper.js": "./vesper.js?v=cfe354390fda",
@@ -462,5 +464,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=44f42087cd47"></script>
+<script type="module" src="main.js?v=cc03569e8a97"></script>
 </body></html>

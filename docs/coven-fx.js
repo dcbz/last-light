@@ -137,12 +137,14 @@ function slot(scene){
 
 export function covenFX(scene){
  const slots=[],marker=new T.Vector3()
- function tick(enemies){
+ function tick(enemies,wakes){
   let used=0
   function draw(...a){
    const s=slots[used]??=slot(scene)
    used++;s.draw(...a)
   }
+  if(wakes)for(const {p,radius,beat,fuse} of wakes)
+   draw('rupture',p,0,radius,clamp(1+beat/fuse,0,1),beat,0)
   for(const e of enemies){
    if(e.id===7||!e.hp||!e.g.visible||e.burning)continue
    const p=e.g.position,c=casting(e)

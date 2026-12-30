@@ -408,7 +408,7 @@ function auditGround(scene,name){
  for(let i=110;i<201;i++)g.mission.tick(.1)
  assert.equal(g.mission.snapshot()[11].length,0)
  const wave=g.horde.crowd.filter(e=>e.live)
- assert.equal(wave.length,3,'a blocked spawn cost the lord a runner')
+ assert.equal(wave.length,4,'a blocked spawn cost the Nightmare lord a runner')
  for(const e of wave){
   const {x,z}=e.g.position
   assert(g.open(x,z,.32),'summon appeared outside the floor or in cover')
@@ -457,7 +457,7 @@ function auditGround(scene,name){
  gb.start(entries[0],{...kit(0),bonuses:{},contract},[])
  cycle(4);HA.announce(contract,{required:[]});cycle(30)
  const lord=ga.monsters[7],echo=gb.monsters[7]
- assert.equal(lord.maxHp,Math.round(3400*1.55),'two heads did not scale the lord: '+lord.maxHp)
+ assert.equal(lord.maxHp,Math.round(3400*1.55*1.15),'Nightmare with two heads did not scale the lord: '+lord.maxHp)
  ga.invulnerable=true;gb.invulnerable=true
  // Stage one: hold the lord at full health for a minute and a half and let
  // the hall do the work — waves, grave fields, patrol routes — so the second

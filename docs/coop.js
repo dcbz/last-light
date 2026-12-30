@@ -9,7 +9,7 @@
 // and the headless harness (wired boxes) run the same code path.
 export const MAX_SEATS=2
 export const seatRoll=(seed,seat)=>seed*1000+seat
-export function session({seat,host=false,channel,onInput,onSnapshot,onStart,onReject,onAdmit,timeout=2}){
+export function session({seat,host=false,channel,onInput,onSnapshot,onRefuge,onStart,onReject,onAdmit,timeout=2}){
  let seq=0,time=0
  // Every guest tab asks for seat 2. Address admission to the requesting
  // tab so a third tab can neither steer nor refresh the admitted seat.
@@ -44,6 +44,8 @@ export function session({seat,host=false,channel,onInput,onSnapshot,onStart,onRe
    roster.set(m.from,{...roster.get(m.from),down:true})
   }else if(m.type==='roster'){
    if(known.has(m.from))roster.set(m.from,{...roster.get(m.from),...m.r})
+  }else if(m.type==='refuge'){
+   if(up(m.from))onRefuge?.(m.pose)
   }else if(m.type==='input'){
    // Inputs run only on the host, only for seats that joined and stayed alive.
    if(host&&up(m.from))onInput?.(m.from,m.i,m.seq)
@@ -63,6 +65,7 @@ export function session({seat,host=false,channel,onInput,onSnapshot,onStart,onRe
   leave(){post({type:'bye'})},
   beat(t){post({type:'ping',t})}, // presence heartbeat; rides the snapshot clock
   publish(r,t=0){roster.set(seat,{...roster.get(seat),...r});post({type:'roster',r:{...r},t})},
+  refuge(pose){if(peer)post({type:'refuge',pose})},
   input(i,t=0){
    if(host){onInput?.(seat,i,t);return}
    post({type:'input',i,seq:++seq,t})

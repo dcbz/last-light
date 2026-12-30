@@ -6,7 +6,7 @@ import {entries,entryNames,spots,listBuildings,useBuilding} from './layout.js'
 import {greatAisle} from './abbessberg.js'
 import {guns,snares,kit,plans,tools,modFor} from './gear.js'
 import {grades,slots,inventory,bountyTrait,signatures,choirLock} from './progression.js'
-import {rollContract,hunts,huntStage,bountyText} from './contracts.js'
+import {rollContract,hunts,huntStage,bountyText,curseFor} from './contracts.js'
 import {retireGL} from './gl.js'
 import {coop} from './coop-hideout.js'
 import {hunt} from './coop-hunt.js'
@@ -108,6 +108,7 @@ reflectFullscreen()
 const display={}
 let state='home',game,sub,loading=false,house,fromHouse=false,previous
 function screen(name){
+ if(name!=='hideout'&&name!=='rest'&&(state==='hideout'||state==='rest'))coop.exit()
  state=name;soundtrack?.screen(name);rain?.screen(name);for(let id of ['home','brief','world','hud','utility','art','ash','refuge'])$('#'+id).hidden=!({home:['home','utility','art','ash'],brief:['brief','art'],hideout:['world','refuge'],rest:['world'],play:['world','hud'],paused:['world'],end:['world']}[name].includes(id))
  panel(['paused','end'].includes(name)?name:null)
 }
@@ -194,7 +195,7 @@ coop.configure({choirReady:()=>!refuse(stash.profile(),load),onSeat(seat){
  if(state==='hideout'){house.stop();returnToHouse()}
  else if(state==='brief')draw()
 }})
-const lobby=setupLobby(panel,brief)
+const lobby=setupLobby(panel,brief,enterHouse)
 function save(){
  activatePlan()
  try{localStorage.setItem(kitKey,JSON.stringify({...load,entry,focus,building,sites:[...selected]}))}catch{}
@@ -227,7 +228,8 @@ function visit(id){
  })
  if(id!=='gate')return stash.open(id)
  const hunt=huntStage(building,contract.level)
- $('#ordersBrief').textContent=building==='choir'?hunt.rule:'Sealed orders open on entry. The lord remains unknown until the summoning.'
+ const curse=!coop.lockedOut()&&curseFor(contract)
+ $('#ordersBrief').textContent=curse?curse.name+'  ·  '+curse.hint:building==='choir'?hunt.rule:'Sealed orders open on entry. The lord remains unknown until the summoning.'
  $('#departure h2').textContent=hunt.name
  const pack=[['Grounds',groundsName()],['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Escape',hunt.exitName],['Entry',entryNames[entry]],['Primary',load.modified?modFor(load.primary,load.modified).label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
  $('#packList').innerHTML=pack.map(([label,value])=>'<span>'+label+'</span><b>'+value+'</b>').join('')
@@ -249,8 +251,11 @@ function loadingScreen(name){
  progress('Building the scene',1)
  $('#loading').hidden=false
 }
+let preparingHouse=false,pendingHunt=false
 async function enterHouse(){
  if(loading)return
+ preparingHouse=true
+ if(coop.active())coop.session.publish({loading:true,houseLoading:true})
  loading=true;$('#startError').hidden=true;loadingScreen('Hunter’s hideout')
  $('#enterRefuge span').textContent='Entering…';$('#home').inert=true
  try{
@@ -265,7 +270,10 @@ async function enterHouse(){
   console.error(e);house?.stop();screen('home')
   $('#startError').hidden=false;$('#startError').textContent='Could not open the hideout. Check WebGL 2 or use Plan assault.'
  }finally{
+  preparingHouse=false
+  if(coop.session?.roster.get(coop.seat)?.houseLoading)coop.session.publish({loading:false,houseLoading:false})
   loading=false;$('#loading').hidden=true;$('#home').inert=false;$('#enterRefuge span').textContent='Enter hideout'
+  if(pendingHunt){pendingHunt=false;if(coop.lockedOut())deployHunt(false)}
  }
 }
 $('#benchClose').onclick=()=>returnToHouse()
@@ -335,7 +343,8 @@ function draw(){
  })
  $('#huntName').textContent=hunt.name
  $('#routeSummary').textContent=entryNames[entry]+(spots.length?'  ·  '+selected.size+(selected.size===1?' trap':' traps'):'')
- $('#huntRule').textContent=hunt.rule
+ const curse=!coop.lockedOut()&&curseFor(contract)
+ $('#huntRule').textContent=hunt.rule+(curse?' '+curse.name+'  ·  '+curse.hint+'.':'')
  const drops=building==='choir'?hunt.drops+' random drops + 1 Red':hunt.drops+' drops'
  $('#huntPay').textContent=hunt.pay+'× pay  ·  '+drops+'  ·  '+hunt.points+' PT'
  $('#dropOdds').textContent=hunt.odds.map((n,i)=>n?grades[i]+' '+n+'%':'').filter(Boolean).join(' / ')
@@ -543,7 +552,11 @@ async function deployHunt(vr){
   loading=false;$('#loading').hidden=true;$('#brief').inert=false;$('#deploy span').textContent=coop.lockedOut()?'Waiting for host':'Begin assault'
  }
 }
-hunt.bindDeploy(deployHunt)
+// The host can start while the guest is still warming the hideout shaders.
+hunt.bindDeploy(vr=>{
+ if(preparingHouse){pendingHunt=true;return}
+ return deployHunt(vr)
+})
 // Host left the table: the hunt ends for the guest too (COOP_DESIGN).
 hunt.bindAbort(()=>{hunt.end();contract=null;if(game)useBuilding(game.building());enterHouse()})
 // Test seam: verify.mjs drives deployment through the shipped path — the same

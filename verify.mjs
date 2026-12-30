@@ -2986,6 +2986,18 @@ fourRites(g,'vesper',['bell','font','supplied','tower'],0,11,-20)
  g2.start([-2.2,-.6],{...makeKit(0),tool:2,bonuses:{},contract:{seed:7,level:0,building:'abbessberg',required:['wheel','casket','shaft'],lord:5}},[])
  const ms=g2.mission.state
  assert.equal(ms.building,'abbessberg')
+ // Collision can be correct even when a riser pokes through the cap.
+ // Sample inside each tread, off the quad diagonal and clear of the next step.
+ const {Raycaster}=await import('./docs/three.js')
+ const {treads}=await import('./docs/abbessberg.js')
+ const masonry=[]
+ g2.scene.updateMatrixWorld()
+ g2.scene.traverseVisible(o=>{if(o.isMesh&&o.material.userData.tile)masonry.push(o)})
+ const probe=new Raycaster(new V(),new V(0,-1,0),.049,.051)
+ for(const {x,z,w,h} of treads){
+  probe.ray.origin.set(x+w-.1,h+.05,z+.071)
+  assert.equal(probe.intersectObjects(masonry,false).length,1,'Expected one exposed tread surface at '+[x,h,z])
+ }
  for(const [x,z] of [[11,-8],[29,-22],[30,27],[48,27],[44.5,-3],[48,7],[48,21],[54,14]]){
   const y=L.floorY(x,z)
   g2.cam.position.set(x,y+1.65,z)
@@ -3819,6 +3831,56 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    bound.hit(200);advance(3)
    assert.equal(gb.params().hp,0);assert(seat.down)
    console.log('Guest loadout, armor, ward, Last Rites, flasks, pool credit, damage, magazine, gadget, trap and stake rewards passed')
+  }
+  {
+   // One deployment seed controls the whole lobby. The host resolves a
+   // delayed blast against both seats after the body has disappeared.
+   const before=simulationSeed
+   const {curseFor}=await import('./docs/contracts.js')
+   const restart=(seed,level=2)=>{
+    ga.stop();gb.stop();HA.end();HB.end();pumps=[];cqueue=[]
+    const c={...contract,level,seed}
+    for(const game of [ga,gb]){
+     game.start([0,13],{...makeKit(0),contract:c},[])
+     if(level===2)assert(elements['#notice'].textContent.includes(curseFor(c).name))
+     game.horde.ambient=false;game.waves.reset(Infinity)
+     for(const e of game.monsters)e.stun=20
+    }
+    HA.announce(c,{required:[]},seed);cf()
+    assert(HB.loaded(seed));cf();assert(HA.loaded(seed))
+   }
+   restart(3)
+   const {horde}=ga
+   assert.equal(horde.quietCap,14)
+   assert.equal(horde.packSize(10),16)
+   assert.equal(ga.monsters[0].maxHp,165)
+   const runner=horde.spawn(0,10),baseSpeed=runner.speed
+   assert(!horde.shoot(runner,'body')&&!horde.shoot(runner,'body'))
+   assert(horde.shoot(runner,'body')&&!runner.live)
+   assert(horde.shoot(horde.spawn(0,10),'head'))
+   restart(4)
+   assert.equal(horde.packSize(10),13)
+   assert.equal(horde.spawn(0,10).speed,baseSpeed*1.2)
+   restart(5)
+   const advance=n=>{for(let i=0;i<n;i++)cycle(3)}
+   const ring=g=>g.scene.children.some(o=>o.name==='Vampire attack'&&o.visible)
+   const kill=i=>{
+    const e=ga.monsters[i];e.g.position.set(0,0,11);ga.kill(e,'trap')
+   }
+   kill(0);advance(24)
+   assert(lastSnap.wake[0][3]<0&&ring(ga)&&ring(gb))
+   assert.equal(ga.params().hp,100);assert.equal(gb.params().hp,100)
+   ga.hero.z=5
+   advance(25)
+   assert.equal(ga.params().hp,100);assert.equal(gb.params().hp,68)
+   assert(!lastSnap.wake&&!ring(ga)&&!ring(gb))
+   kill(1);advance(2)
+   restart(5,0);advance(46)
+   assert.equal(ga.params().hp,100);assert.equal(gb.params().hp,100)
+   assert.equal(horde.spawn(0,10).hp,2)
+   assert.equal(horde.packSize(10),10)
+   simulationSeed=before
+   console.log('Seeded Nightmare curses, three-hit thralls, shared death warnings, evasion and reset passed')
   }
   ga.stop();ga.destroy();gb.stop();gb.destroy()
   globalThis.requestAnimationFrame=raf

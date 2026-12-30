@@ -6,6 +6,51 @@ import {stations,piers,shelves,posts} from './refuge-plan.js'
 import {chart,print,carpet,glass} from './refuge-art.js'
 import {handheld} from './touch.js'
 
+// Keep all wick tips in a single batch outside the static furniture.
+// The lower flame stays on the wick while the hot plume bends in the draft.
+function candleFire(scene,wicks){
+ const time={value:0}
+ const mat=new T.ShaderMaterial({
+  transparent:true,blending:T.AdditiveBlending,depthWrite:false,uniforms:{time},
+  vertexShader:`
+   uniform float time;
+   varying vec2 p;
+   varying vec3 flame;
+   void main(){
+    float seed=float(gl_InstanceID)*2.39996;
+    float flutter=sin(time*21.3+seed+sin(time*7.1+seed))+.5*sin(time*39.7-seed*1.7);
+    float draft=sin(time*5.2+instanceMatrix[3].x+sin(time*2.8));
+    float heat=.13*flutter+.1*sin(time*10.8+seed*3.)+.06*draft;
+    flame=vec3(.14*draft+.12*sin(time*12.5+seed),.055*flutter,heat);
+    p=position.xy*4.+vec2(0.,.4);
+    vec4 root=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+    root.xy+=p*vec2(.09,.099+.011*cos(seed)+.067*heat);
+    gl_Position=projectionMatrix*root;
+   }`,
+  fragmentShader:`
+   varying vec2 p;
+   varying vec3 flame;
+   void main(){
+    float y=clamp(p.y,0.,1.);
+    float x=p.x-y*y*flame.x-y*sin(y*6.)*flame.y;
+    float r=.225*sqrt(smoothstep(0.,.26,y))*(1.-y);
+    float aa=max(.012,fwidth(x)*.65);
+    float edge=(1.-smoothstep(r-aa,r+aa,abs(x)))*smoothstep(0.,.08,y)*(1.-smoothstep(.85,1.,y));
+    float core=(1.-smoothstep(.0,r*.8+aa,abs(x)))*(1.-smoothstep(.36,.86,y));
+    vec3 fire=mix(vec3(.035,.14,.84),vec3(2.3,.39,.023),smoothstep(.09,.27,y));
+    fire+=vec3(3.1,2.2,.9)*core*smoothstep(.13,.38,y);
+    vec2 glow=vec2(x,p.y-.36);
+    vec3 haze=vec3(.44,.11,.015)*exp(-3.6*dot(glow,glow));
+    gl_FragColor=vec4((fire*edge+haze)*(1.+flame.z),1.);
+   }`
+ })
+ const batch=new T.InstancedMesh(new T.PlaneGeometry(),mat,wicks.length)
+ const matrix=new T.Matrix4()
+ wicks.forEach((p,i)=>batch.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z)))
+ scene.add(batch)
+ return time
+}
+
 export function chapterHouse(){
  const scene=new T.Scene(),shell=group(scene)
  scene.background=new T.Color(0x101924);scene.fog=new T.FogExp2(0x293344,.032)
@@ -23,10 +68,10 @@ export function chapterHouse(){
  wine.normalMap=tex('leather-n.webp',false)
  const covers=prop('binding',0xffffff,.68,true),leaves=prop('leaves',0xffffff,.57)
  const folio=prop('folio',0xc6bdae,.55,true)
- const wax=prop('wax',0xffefc8,.52),wick=lit(0xffcc78),bulb=lit(0xffda95)
- wick.color.setRGB(4,1.53,.23);bulb.color.setRGB(3.4,2.3,.95)
+ const wax=prop('wax',0xffefc8,.52),bulb=lit(0xffda95)
+ bulb.color.setRGB(3.4,2.3,.95)
  let lectern
- const flames=[],rack=[]
+ const wicks=[],candleLights=[],rack=[]
  function block(m,x,y,z,w,h,d,parent=shell,size=2.5){
   const geo=new T.BoxGeometry(w,h,d),{position:p,normal:n,uv}=geo.attributes
   for(let i=0;i<uv.count;i++){
@@ -42,13 +87,18 @@ export function chapterHouse(){
   const g=group(parent,x,y,z)
   for(let j=0;j<n;j++){
    const X=.18*Math.sin(j*2.4),Z=.125*Math.cos(j*2.4),h=.16+.13*Math.cos(j*7.8)**2+.08*(j%2)
-   cyl(g,brass,X,.019,Z,.067,.079,.038,12);cyl(g,wax,X,h*.5+.036,Z,.045,.051,h,12)
-   cyl(g,iron,X,h+.05,Z,.004,.006,.04,5)
-   for(let i=0;i<3;i++)oval(g,wax,X+.042*Math.sin(i*2.1),h-.011,Z+.042*Math.cos(i*2.1),.008,.052+.041*Math.cos(i+j),.01)
-   oval(g,wick,X,h+.092,Z,.016,.049,.015)
+   cyl(g,brass,X,.019,Z,.067,.079,.038,12)
+   // Recess the wick into a melted lip. Keep the drips below the rim.
+   const rim=[[.051,0],[.046,h-.008],[.042,h],[.038,h],[.028,h-.012],[0,h-.014]]
+   const waxBody=new T.LatheGeometry(rim.map(([r,y])=>new T.Vector2(r,y)),20)
+   mesh(g,waxBody,wax,X,.036,Z)
+   cyl(g,iron,X,h+.037,Z,.002,.003,.031,6)
+   for(let i=0;i<3;i++){
+    const d=.05+.032*Math.cos(i+j)
+    oval(g,wax,X+.044*Math.sin(i*2.1),h+.033-d,Z+.044*Math.cos(i*2.1),.008,d,.008)
+   }
+   wicks.push(g.localToWorld(new V(X,h+.039,Z)))
   }
-  const a=g.localToWorld(new V(0,.34,0))
-  flames.push(glow(scene,a.x,a.y,a.z,0xff8c32,n*.28,n*.34,.41))
  }
  function cross(parent,x,y,z,h,m=gilt){
   box(parent,m,x,y,z,h*.096,h,.029);box(parent,m,x,y+h*.19,z,h*.62,h*.096,.031)
@@ -236,7 +286,10 @@ export function chapterHouse(){
   const g=group(shell,b.x,0,b.z);g.rotation.y=b.x<0?PI/2:-PI/2
   desk(g,3.4,1.31)
   candles(g,1.32,.97,.26,4)
-  const c=point(Math.sign(b.x)*4.48,2.15,b.z,b.id==='storage'?0xffbf78:0xff883c,5.4,4.8)
+  const power=b.id==='training'?6.8:5.4
+  const light=point(Math.sign(b.x)*4.48,2.15,b.z,b.id==='storage'?0xffbf78:0xff883c,power,4.8)
+  const bank={light,power}
+  candleLights.push(bank)
   if(b.id==='storage'){
    for(let j=0;j<12;j++)block(walnut,0,1.093+j*.149,-.46,3.21,.14,.1,g)
    for(const s of [-1,1])box(g,iron,s*1.58,1.94,-.399,.08,1.84,.07)
@@ -269,7 +322,7 @@ export function chapterHouse(){
    }
    for(const s of [-1,1])block(walnut,s*1.56,1.97,-.39,.084,1.99,.31,g)
   }else{
-   lectern=c;c.intensity=6.8
+   lectern=bank
    cross(g,0,2.11,-.48,1.49)
    mesh(g,new T.TorusGeometry(.55,.036,6,48),brass,0,2.39,-.46)
    for(const s of [-1,1]){
@@ -294,6 +347,7 @@ export function chapterHouse(){
   pool(scene,b.x,b.z,2.23,4.4,0,.77,.027)
  }
  compact(shell)
+ const fire=candleFire(scene,wicks)
  for(const m of shell.children)m.receiveShadow=true
  scene.add(new T.HemisphereLight(0xc6d9ff,0x94838a,1.13))
  const fill=new T.DirectionalLight(0xa0c4ff,1.04);fill.position.set(4,6,-5);scene.add(fill)
@@ -309,19 +363,29 @@ export function chapterHouse(){
  flecks.setAttribute('position',new T.BufferAttribute(motes,3))
  const dust=new T.Points(flecks,new T.PointsMaterial({size:.013,color:0xffca8a,opacity:.43,transparent:true,depthWrite:false}))
  scene.add(dust)
+ let talking=false
  function animate(t){
-  for(let i=0;i<flames.length;i++)flames[i].material.opacity=.43+.065*Math.sin(t*9+i*7)+.055*Math.sin(t*27+i)
+  fire.value=t
+  // A bank of candles throws a steadier light than any individual tip.
+  // Reuse the existing keys and damp the pulse for portrait close-ups.
+  for(let i=0;i<candleLights.length;i++){
+   const {light,power}=candleLights[i],phase=i*2.4
+   const pulse=.055*Math.sin(5.2*t+light.position.x+Math.sin(t*2.8))+.03*Math.sin(10.8*t+phase)+.016*Math.sin(21.3*t-phase)
+   light.intensity=power*(1+pulse*(talking?.42:1))
+  }
   dust.position.set(.22*Math.sin(t*.17),.22*Math.sin(t*.24),.38*Math.cos(t*.146))
  }
  // Reuse the shelf light for a cool rim, with the hemisphere as
  // fill. Keep the same light count so conversations use warm shaders.
  function portrait(id){
+  talking=!!id
+  lectern.power=lectern.light.intensity=id==='training'?3.65:6.8
   if(id==='training'){
    edge.position.set(4.83,2.12,-3.38);edge.color.setHex(0xbfd7ff)
-   edge.intensity=2.6;lectern.intensity=3.65
+   edge.intensity=2.6
   }else{
    edge.position.set(4.24,2.43,2.03);edge.color.setHex(0xffd4a0)
-   edge.intensity=4.3;lectern.intensity=6.8
+   edge.intensity=4.3
    if(id){
     // Backlight opposite the key, just above the active keeper.
     const {x,z,yaw}=posts[id]

@@ -7,8 +7,11 @@ export function vaultWorks(scene,g,{solid,wood,blocks,dark,brass,iron,slates,gil
  // Each course has its own projecting lip, with strips of the runner
  // wrapped over both the riser and tread on the dry processional way.
  for(const {x,z,w,d,h,rise} of treads){
-  solid(g,slates,x,h-rise*.5,z,2*w-.062,rise,2*d-.062)
-  solid(g,blocks,x,h-.031,z,2*w,.062,2*d)
+  // Stop the slate riser at the underside of the cap. Only the brick
+  // surface can occupy the walking plane, including in reflections.
+  const cap=.062
+  solid(g,slates,x,h-(rise+cap)*.5,z,2*w-cap,rise-cap,2*d-cap)
+  solid(g,blocks,x,h-cap*.5,z,2*w,cap,2*d)
   if(x===11){
    for(const [u,r,m] of [[0,.78,velvet],[-.72,.025,gilt],[.72,.025,gilt]]){
     box(g,m,x+u,h+(u?.009:.004),z,2*r,.008,2*d+.016)

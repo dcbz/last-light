@@ -79,7 +79,10 @@ export function hideout({pref,display,controls,sound,voiceOutput,visit,pause,ful
   if(document.pointerLockElement===canvas)document.exitPointerLock()
  }
  function enter(plan,fresh){
-  if(fresh){p.set(0,1.65,4.45);yaw=0;pitch=-.09;bob=step=0}
+  if(fresh){
+   const side=coop.active()?(coop.host?-1:1):0
+   p.set(side*1.35,1.65,4.45);yaw=side*(innerWidth<innerHeight?1.18:1.04);pitch=side?-.16:-.09;bob=step=0
+  }
   room.update(plan)
   const grounds=listBuildings().find(b=>b.id===(plan.contract.building||'vesper'))
   current={...plan,grounds:grounds?.name||'St. Vesper'}
@@ -96,6 +99,7 @@ export function hideout({pref,display,controls,sound,voiceOutput,visit,pause,ful
   if(!live&&!speaker)return
   const dt=Math.min(.06,(now-last)/1000);last=now;t+=dt
   if(speaker){
+   coop.animate(dt,p,yaw,pitch,true)
    staff.animate(t,portrait.position,speaker.id,t-spoken,duration,voiced?voice.amplitude():undefined)
    room.animate(t);lens.render(room.scene,portrait,empty,portrait,t,.25)
    frame=requestAnimationFrame(tick)
@@ -125,7 +129,7 @@ export function hideout({pref,display,controls,sound,voiceOutput,visit,pause,ful
     (s.id==='gate'&&p.z>1.5&&Math.abs(p.x)<2.2)
    if(!node.hidden)node.style.transform='translate(-50%,-100%) translate('+((pos.x+1)*innerWidth/2)+'px,'+((1-pos.y)*innerHeight/2)+'px)'
   }
-  staff.animate(t,p);coop.animate(dt,p);room.animate(t);lens.render(room.scene,cam,empty,cam,t,.25)
+  staff.animate(t,p);coop.animate(dt,p,yaw,pitch);room.animate(t);lens.render(room.scene,cam,empty,cam,t,.25)
   frame=requestAnimationFrame(tick)
  }
  function look(dx,dy){

@@ -67,7 +67,8 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
    if(!pending&&!alarm)rest=Math.max(rest,6)
   }
   if(rest>0){rest-=dt;return}
-  const target=Math.min(horde.crowd.length,Math.round((60+4*level)*pressure))
+  const nightmare=level===2
+  const target=Math.min(horde.crowd.length,Math.round((nightmare?78:60+4*level)*pressure))
   follow-=dt
   if(alarm>0){
    alarm=Math.max(0,alarm-dt)
@@ -94,7 +95,7 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
    return
   }
   if(hp<=25)return
-  scout-=dt*(1+.08*level)
+  scout-=dt*(nightmare?1.55:1+.08*level)
   const quietCap=horde.quietCap
   if(wave<=noise&&horde.alive<target*.5){
    alarm=2.6
@@ -107,9 +108,9 @@ export function incursions({hero,cam,monsters,horde,ally,visible,open,walkable,i
     say('A vampire is tracking you',1.7)
    }else scout=6
   }else if(follow<=0&&wave-noise>3&&quietCap-horde.alive>=2){
-   const n=hp<=35?2:2+Math.floor(Math.random()*2)
+   const n=hp<=35?2:(nightmare?3:2)+Math.floor(Math.random()*2)
    arrivals(Math.min(quietCap-horde.alive,n),false,vr)
-   follow=15+Math.random()*7
+   follow=(nightmare?10:15)+Math.random()*7
   }
  }
  return {reset,tick,heard,get waves(){return number},get warning(){return alarm>0}}

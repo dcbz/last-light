@@ -144,7 +144,7 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,o
    boss=enemies[7]
    for(const e of enemies){e.g.visible=false;e.hp=0}
    horde.ambient=false
-   boss.maxHp=scaling(contract.seats).hp
+   boss.maxHp=Math.round(scaling(contract.seats).hp*(contract.level===2?1.15:1))
    machine=choirBoss({seats:contract.seats,max:boss.maxHp});s=machine.state
    boss.g.position.set(hunt.boss[0],1.25,hunt.boss[1])
    boss.ward=true;boss.sealed=false
@@ -158,7 +158,7 @@ export function capstone({scene,hero,enemies,sound,say,burst,damage,horde,ally,o
   },
   tick(dt){
    if(!replica())for(const x of machine.update(dt)){
-    if(x.e==='summon')summon(x.n)
+    if(x.e==='summon')summon(horde.packSize(x.n))
     if(x.e==='mark'){
      points.length=0
      const partner=ally()

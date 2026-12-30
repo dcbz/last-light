@@ -24,6 +24,12 @@ GitHub Pages serves the game. The host browser runs the simulation.
 the partner in the hideout and locks guest deployment. `docs/rtc.js` checks
 incoming messages against the sender's role and the expected packet format.
 
+In the hideout each player sends their walk position and viewing angles as
+they move (up to 20 Hz). An idle refresh covers late arrivals. The remote
+model interpolates the walk camera, including during conversations, and is
+hidden on overlap or when the player leaves the room. Hideout poses never
+set hunt positions. Each hunter still interacts with their own keepers.
+
 `docs/coop-hunt.js` runs the second hunter on the host, using the game's
 collision, gunfire, shove and revive logic. The guest predicts movement locally and sends input
 at 30 Hz, with immediate updates for movement changes and actions. The host

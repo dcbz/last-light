@@ -161,10 +161,10 @@ function flush(){ // drain reply waves too: an admit is a second hop
  const {boundary}=await import('./docs/coop-hideout.js')
  const {coop}=await import('./docs/coop-hideout.js')
  assert.equal(coop.lockedOut(),false,'the shipped singleton must idle solo')
- const hudA={hidden:true},hudB={hidden:true},sceneA=new Scene()
+ const hudA={hidden:true},hudB={hidden:true},sceneA=new Scene(),sceneB=new Scene()
  const A=boundary(),B=boundary(),seats=[]
  A.configure({factory:()=>chA,scene:sceneA,hud:hudA,drive:false})
- B.configure({factory:()=>chB,hud:hudB,drive:false,onSeat:s=>seats.push(s)})
+ B.configure({factory:()=>chB,scene:sceneB,hud:hudB,drive:false,onSeat:s=>seats.push(s)})
  const sleep=ms=>new Promise(r=>setTimeout(r,ms))
  A.start()
  await sleep(320) // A installs host; its claim stays queued unsent
@@ -185,6 +185,28 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(!hudA.hidden&&hudA.innerHTML.includes('Seat 2'),'the panel lost the guest')
  assert(hudB.innerHTML.includes('host holds the table'),'the guest was told nothing')
  assert.equal(sceneA.children.length,1,'the second hero never reached the refuge')
+ const guest=sceneA.children[0],host=sceneB.children[0]
+ assert(!guest.visible&&!host.visible,'a lobby seat spawned a stationary stand-in')
+ const a={x:-1.35,z:4.45},b={x:1.35,z:4.45}
+ function frame(portrait=false){
+  A.animate(.05,a,-.93,-.09,portrait);B.animate(.05,b,.93,.12);flush()
+ }
+ frame();frame()
+ assert(guest.visible&&host.visible)
+ assert.equal(guest.position.x,b.x);assert.equal(host.position.x,a.x)
+ assert(Math.abs(guest.rotation.y-(Math.PI+.93))<.001)
+ b.z-=.35;a.x-=.5;frame();frame()
+ assert(guest.position.z>b.z&&guest.position.z<4.45)
+ assert(host.position.x>a.x&&host.position.x< -1.35)
+ for(let i=0;i<8;i++)frame()
+ assert(Math.abs(guest.position.z-b.z)<.001)
+ assert(Math.abs(host.position.x-a.x)<.001)
+ frame(true);assert(!guest.visible&&host.visible,'partner blocked the dialogue camera')
+ frame();assert(guest.visible)
+ B.exit();flush();assert(!guest.visible)
+ frame();frame();assert(guest.visible)
+ Object.assign(b,a);frame();frame()
+ assert(!guest.visible&&!host.visible,'overlapping hunters occluded the camera')
  assert.equal(B.lockedOut(),true,'a guest tab could still deploy')
  assert.equal(A.lockedOut(),false,'the host got locked out of its own table')
  // A seat that stops beating leaves: panel, figure and lock all unwind.
@@ -533,6 +555,12 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(roomCode(' abcd-23fg '),'ABCD23FG')
  for(const bad of ['','123','<script>','AAAA-0000','ABCDEFGHI'])assert.equal(roomCode(bad),'')
  const wire=({from=2,...m},host=true)=>decodePacket(JSON.stringify({from,id:'abc',...m}),host)
+ for(const receivingHost of [true,false]){
+  const packet={type:'refuge',from:receivingHost?2:1,pose:[1.2,3,-.93,.12]}
+  assert.deepEqual(wire(packet,receivingHost).pose,packet.pose)
+  assert(wire({...packet,pose:null},receivingHost))
+  for(const pose of [[4,2],[12,0,1,0],[0,0,0,90],[null,5,0,0]])assert(!wire({...packet,pose},receivingHost))
+ }
  assert.equal(wire({type:'write'}),undefined)
  assert.equal(wire({type:'start'}),undefined)
  assert.equal(wire({type:'input',i:{mv:[1,2,3],aim:1}}),undefined)

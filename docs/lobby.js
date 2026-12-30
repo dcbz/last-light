@@ -1,7 +1,7 @@
 import {coop} from './coop-hideout.js'
 import {openRoom,roomCode} from './rtc.js'
 
-export function setupLobby(panel,brief){
+export function setupLobby(panel,brief,enterHouse){
  const $=s=>document.querySelector(s)
  let mode='',cancel=null,paired=false
  const status=text=>{
@@ -13,7 +13,7 @@ export function setupLobby(panel,brief){
   mode=''
   coop.stop()
   $('#roomOptions').hidden=false
-  for(const id of ['invitation','secondWindow','popupError','coopPlan','leaveRoom'])$('#'+id).hidden=true
+  for(const id of ['invitation','secondWindow','popupError','coopHouse','coopPlan','leaveRoom'])$('#'+id).hidden=true
   status(message)
   // Same-browser guests have an isolated save slot. Return to the primary
   // profile before starting a solo or online session in that window.
@@ -58,7 +58,8 @@ export function setupLobby(panel,brief){
   onFull(){reset('Both seats are taken.')},
   onUnavailable(){reset('This browser does not support same-device play.')},
   onPresence(live,host,ready){
-   const starting=live&&!host&&coop.session.roster.get(1)?.loading
+   const leader=coop.session?.roster.get(1)
+   const starting=live&&!host&&leader?.loading&&!leader.houseLoading
    const text=starting?'Host is loading the hunt…':live?(host?'Host':'Guest')+' · '+(ready?'2 hunters ready':'Connecting partner…'):''
    if(mode||!coop.session){
     const team=$('#teamStatus')
@@ -70,7 +71,7 @@ export function setupLobby(panel,brief){
     if($('#deploy span').textContent!=='Waiting for host')$('#deploy span').textContent='Waiting for host'
    }
    else if($('#deploy span').textContent==='Waiting for host')$('#deploy span').textContent='Begin assault'
-   $('#coopPlan').hidden=!live||!ready
+   $('#coopHouse').hidden=$('#coopPlan').hidden=!live||!ready
    $('#secondWindow').hidden=mode!=='local'||!host||live
    if(live!==paired){
     paired=live
@@ -115,6 +116,7 @@ export function setupLobby(panel,brief){
   partner?.focus()
  }
  $('#leaveRoom').onclick=()=>reset()
+ $('#coopHouse').onclick=()=>{panel(null);enterHouse()}
  $('#coopPlan').onclick=brief
  if(new URLSearchParams(globalThis.location?.search).get('coop')==='join'){
   panel('lobby');$('#localPlay').onclick()

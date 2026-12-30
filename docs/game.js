@@ -1,5 +1,6 @@
 import {incoming,shotPower} from './coop-kit.js'
 import {shotCue,reloadCues} from './weapon-audio.js'
+import {bloodWake} from './blood-wake.js'
 import {covenFX} from './coven-fx.js'
 import {attacks,casting} from './coven-attacks.js'
 import {headset} from './xr.js'
@@ -9,7 +10,7 @@ import {lines} from './ambush.js'
 import {bloodEffects} from './blood.js'
 import {profile,inputCode,keyName} from './controls.js'
 import {solidBox,hitSolid} from './solids.js'
-import {rollContract,lords,rites,hunts,huntStage,bountyText} from './contracts.js'
+import {rollContract,lords,rites,hunts,huntStage,bountyText,curseFor} from './contracts.js'
 import {movement} from './movement.js'
 import {skillEffects} from './skill-fx.js'
 import {shove} from './shove.js'
@@ -134,7 +135,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const blood=bloodEffects(scene,touch,hero)
  const keys={},move={x:0,z:0},poolFX=group(scene),breaches=[],traps=[],monsters=[],particles=[]
  let stats,playing=false,frame=0,last=0,yaw,pitch,weaponId,hp,ammo,reserve,trapCount,ads=0,fireWait,reload,swapTime,reloadLength,hitTime,damageTime,messageTime,held=false,aiming=false,pad,hadLock=false,cleared,gameOver,baseFov=71,useAct=0
- let operation=hunts[0],shield=0,revive=0,nextDraw=0
+ let operation=hunts[0],curse,shield=0,revive=0,nextDraw=0
  let bonuses={},guns,loadout,flasks,stab,victim,focus,focusTime
  let firstDraw=true,contextLost=false,frameFailures=0
  let hurtAngle=0,muzzle=0,muzzleMax=1,muzzleSide=false,lastSector=-1,crackle=0
@@ -318,6 +319,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   return huntlink?.hit?.(n)||0
  }
  const hunters=hunt({scene,ally,hurtAlly,health:()=>hp,replica:()=>huntlink?.replica,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,grab,warning:e=>{danger=e}})
+ const wake=bloodWake({hero,ally,visible:hunters.visible,damage,hurtAlly,sound,burst,replica:huntlink?.replica})
  const water=holyWater(scene,colliders,splash,huntlink?.replica)
  const waitingFlasks=[]
  const partnerWater=huntlink&&holyWater(scene,colliders,p=>partnerDamage(()=>splash(p,true)),huntlink.replica)
@@ -601,6 +603,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(ms.journey)checklist.push((ms.journey.locked?'◇ ':'✓ ')+ms.journey.title)
   $('#checklist').textContent=[...checklist,ms.awakened?monsters[7].kind:'Lord unknown'].join('   /   ')
   $('#checklist').textContent+='  /  '+operation.rank+' · '+bountyText(operation,stats)+' · Exit via '+operation.exitName
+  if(curse)$('#checklist').textContent+='  /  '+curse.name+' · '+curse.hint
   if(mission.mother)$('#checklist').textContent+='  /  '+mission.goal()[0]
   else $('#checklist').textContent+='  /  Gold seals '+stats.seals+(stats.seals<3?' of 3':' · Named weapon')
   $('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state,gear,drops,supplies:cases.sites});onPause()
@@ -673,6 +676,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  Object.assign(e,{hp:maxHp,maxHp,kind:i===7?lord.name:elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
+ curse=curseFor(contract)
+ wake.reset(curse,builtAs)
  const partnerModel=huntlink?.prepare?.(scene,arsenal)
  const companion=partnerModel?.userData.gear
  if(companion)companion.onReload=(id,before,after)=>{
@@ -685,12 +690,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
  }
  lighting.prepare()
- mission.reset({...contract,kitKey:load.kitKey,level:stats.level,seats:huntlink?2:1});stats.boss='Unknown lord';horde.reset();hunters.quiet()
+ mission.reset({...contract,kitKey:load.kitKey,level:stats.level,seats:huntlink?2:1});stats.boss='Unknown lord';horde.reset(stats.level,curse);hunters.quiet()
  waves.reset()
  cases.reset({guns,loadout,reserve,gear,bonus:bonuses.extraAmmo||0,water:()=>flasks,addWater:n=>flasks+=n,
   trap:()=>trapCount+traps.filter(t=>t.active&&t.guest===!!huntlink?.replica).length,addTrap:()=>trapCount++})
  $('#directives').textContent=contract.required.map((id,i)=>'0'+(i+1)+'   '+rites[id].label).join('\n')
  $('#notice').textContent='';$('#marker').style.opacity='0';$('#hurt').style.opacity=0
+ if(curse)say(curse.name+'  ·  '+curse.hint,4)
  cam.rotation.set(pitch,yaw,0,'YXZ');updateHud()
  const launch=()=>load.xrSession?enterVR(load.xrSession):resume()
  const ready=()=>load.standby?launch:launch()
@@ -728,6 +734,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  function kill(e,how,partner=false){
  if(e.hp<=0)return
+ wake.kill(e.g.position)
  e.hp=0;e.death=1.06;e.savePose();e.burn.visible=how==='sun'
  if(!partner){stats.kills++;stats[how]++}
  if(drops[e.id]&&!huntlink?.replica){
@@ -1494,7 +1501,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  let hint=''
  const tips=pref.fullHud,alert=tips?hunters.alertLevel():0,supplyHint=cases.hint(),trialHint=mission.trial?.hint()
- if(danger?.hp>0)hint=attacks[danger.state]?.hint||'Incoming dive  ·  Sidestep'
+ if(wake.danger())hint='Blood wake  ·  Leave the ring'
+ else if(danger?.hp>0)hint=attacks[danger.state]?.hint||'Incoming dive  ·  Sidestep'
  else if(ready&&!stab&&tips)hint=touch?'Tap Stake to finish':key('stake')+'   Stake  ·  Restore '+(15+(bonuses.heal||0))+' health'
  else if(tips&&ms.chant>0)hint=!ms.required.length?ms.warning:boss.ward?ms.warning+'  ·  Save your flask':ms.warning+' or interrupt with holy water'
  else if(mission.nearCord()&&builtAs==='abbessberg')hint=touch?'Tap Turn to open the sluice':key('stake')+'   Turn the sluice wheel'
@@ -1684,7 +1692,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // line only lends the notice lane, anywhere in the hall, never solo.
  if(huntlink?.partner&&messageTime<=0){const p=huntlink.partner();if(p)say(p,.8)}
  danger=null;for(let e of monsters)if(e!==victim)tickEnemy(e,worldDt)
- hostile.tick(monsters)
+ if(!gameOver)wake.tick(dt)
+ hostile.tick(monsters,wake.active)
  if(!victim)renderCam=struggleTick(dt)
  if(vr)renderCam=cam
  for(let a of particles)if(a.life>0){a.life-=dt;a.v.y-=dt*a.gravity;a.o.position.addScaledVector(a.v,dt);const size=Math.max(.001,a.size*a.life/a.max)
@@ -1973,7 +1982,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
      const c=e.cast
      return [e.id,c.kind,c.origin.x,c.origin.z,c.wind,c.yaw,c.reach,c.elapsed,c.drained,e.hp]
     }),
-    alarm:waves.warning,
+    alarm:waves.warning,wake:wake.snapshot(),
     drops:drops.flatMap(({root},i)=>root.visible?[[i,root.position.x,root.position.z]]:[]),
     stats:{seals:stats.seals,kills:stats.kills,time:stats.time,thralls:stats.thralls,heads:stats.heads,sun:stats.sun},
     den:mission.snapshot?.(),boss:[monsters[7].hp,monsters[7].maxHp],
@@ -1982,6 +1991,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
       Number(!!mission.state.awakened),...mission.flags()]}
   },
   replica:s=>{
+   wake.mirror(s.wake)
    horde.mirror(s.rows,s.climbs,s.trips,s.rests)
    mission.mirrorJourney?.(s.journey)
    for(const i of s.holes||[])if(shutters[i]?.part.visible)breach(shutters[i])

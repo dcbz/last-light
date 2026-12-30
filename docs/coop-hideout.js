@@ -1,3 +1,4 @@
+import {clear} from './refuge-plan.js'
 import {hunt} from './coop-hunt.js'
 import {session} from './coop.js'
 import {hunterModel} from './hunter-model.js'
@@ -7,6 +8,14 @@ export function boundary(){
  let online=false,chan=null,me=null,driver=null,election=null,seat=0,host=false,claim=false
  let cfg={scene:null,hud:null,kit:()=>''}
  let figure=null,lastPublish=-9,lastTick=null,presence=0
+ let local=null,target=null,sent=null,elapsed=0,heading=0
+ const stance=[0,0,0,0,0]
+ function receive(pose){
+  if(pose!==null&&(!Array.isArray(pose)||pose.length!==4||!pose.every(Number.isFinite)||
+     !clear(pose[0],pose[1])||Math.abs(pose[2])>Math.PI||Math.abs(pose[3])>1.5))return
+  target=pose
+  if(!target&&figure)figure.visible=false
+ }
  function install(isHost){
   host=isHost;seat=isHost?1:2
   if(host)cfg.onSeat?.(seat)
@@ -17,7 +26,7 @@ export function boundary(){
   hunt.linkTo({active:()=>active(),host:()=>host,session:()=>me})
   me=session({seat,host:isHost,channel,timeout:online?12:2.5,onAdmit:()=>cfg.onSeat?.(seat),onReject:()=>cfg.onFull?.(),
    onSnapshot:(w,t,roster)=>{if(roster)cfg.roster=roster;hunt.onSnapshot(w,t)},
-   onInput:(s,i,t)=>hunt.input(s,i,t),onStart:c=>hunt.start(c)})
+   onRefuge:receive,onInput:(s,i,t)=>hunt.input(s,i,t),onStart:c=>hunt.start(c)})
   if(!isHost)me.join()
   else if(!online)chan.postMessage({claim:true,from:1})
   sync(performance.now()/1000)
@@ -28,8 +37,7 @@ export function boundary(){
   if(!cfg.scene)return
   if(on&&!figure){
    figure=hunterModel(cfg.scene,true)
-   figure.position.set(1.96,0,1.03)
-   figure.userData.pose(0,-.7)
+   figure.visible=false
   }else if(!on&&figure){
    figure.removeFromParent()
    figure=null
@@ -44,7 +52,7 @@ export function boundary(){
   const live=active()
   cfg.onPresence?.(!!live,host,!!me?.roster.get(peerSeat())?.ready)
   hero(live)
-  if(!live){panel('');return}
+  if(!live){target=sent=null;panel('');return}
   const other=me.roster.get(peerSeat())||{}
   const down=other.down?' · OFFLINE':''
   panel('<b>CO-OP</b><span>Seat '+peerSeat()+' · '+(escapeText(other.name)||'Hunter')+
@@ -69,13 +77,43 @@ export function boundary(){
    // Preserve the role while the live hunt handles losing its partner.
    if(online&&me){clearInterval(driver);me.disconnect(peerSeat());sync()}
   },
-  attach(o){Object.assign(cfg,o);hero(active())},
-  animate(dt,viewer){figure?.userData.pose(dt,-.7,false,viewer.distanceTo(figure.position))},
+  attach(o){
+   if(o.scene&&o.scene!==cfg.scene)hero(false)
+   Object.assign(cfg,o);hero(active())
+  },
+  animate(dt,viewer,yaw,pitch,portrait=false){
+   if(!active())return
+   // This is the walk camera, never the cinematic conversation camera.
+   // Send changes at most 20 times/s. A resting pose rides the next heartbeat.
+   local=[viewer.x,viewer.z,Math.atan2(Math.sin(yaw),Math.cos(yaw)),pitch]
+   elapsed+=dt
+   if(!sent||elapsed>=.05&&local.some((v,i)=>v!==sent[i])){
+    me.refuge(local);sent=local;elapsed=0
+   }
+   if(!figure)return
+   if(!target||portrait){figure.visible=false;return}
+   const [x,z,turn,tilt]=target,p=figure.position
+   const jump=!figure.visible||Math.hypot(x-p.x,z-p.z)>1.6
+   const k=jump?1:1-Math.exp(-dt*21)
+   const nx=p.x+(x-p.x)*k,nz=p.z+(z-p.z)*k
+   if(clear(nx,nz))p.set(nx,0,nz)
+   else p.set(x,0,z)
+   heading+=Math.atan2(Math.sin(turn-heading),Math.cos(turn-heading))*k
+   stance[1]+=(tilt-stance[1])*k
+   const distance=Math.hypot(viewer.x-p.x,viewer.z-p.z)
+   figure.visible=distance>.48
+   figure.userData.pose(dt,heading+Math.PI,false,distance,stance)
+  },
+  exit(){
+   if(local&&active())me.refuge(null)
+   local=sent=null;elapsed=0
+   if(figure)figure.visible=false
+  },
   configure(o){Object.assign(cfg,o)},
   start(){
    if(chan)return
    const factory=cfg.factory||(()=>typeof BroadcastChannel==='function'?
-    new BroadcastChannel('lastlight-hideout'):null)
+    new BroadcastChannel('lastlight-hideout-v4'):null)
    chan=factory()
    if(!chan){cfg.onUnavailable?.();return}
    // A background tab's timer can be throttled well past the election
@@ -96,6 +134,7 @@ export function boundary(){
    me.beat(t);me.tick(presence)
    if(t-lastPublish>1){
     lastPublish=t
+    if(local&&active())me.refuge(local)
     me.publish({name:host?'Host hunter':'Guest hunter',kit:cfg.kit(),ready:true,choirReady:cfg.choirReady?.()},t)
    }
    sync(t)
@@ -108,7 +147,7 @@ export function boundary(){
   refuse(){panel('<b>LOCKED</b><span>The host starts the hunt</span>')},
   stop(){
    clearTimeout(election);clearInterval(driver);lastPublish=-9;lastTick=null;presence=0
-   hunt.end();me?.leave();me=null;seat=0;host=false;online=false
+   api.exit();hunt.end();me?.leave();me=null;seat=0;host=false;online=false
    if(chan){chan.onmessage=null;chan.close?.();chan=null}
    sync()
   }

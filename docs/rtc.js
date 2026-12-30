@@ -3,7 +3,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v3-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v4-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -67,6 +67,7 @@ function validWorld(w){
    unit(w.echo[1])&&bit(w.echo[2])&&bit(w.echo[3]))&&
   (w.trial==null||numbers(w.trial,4)&&Number.isInteger(w.trial[0])&&w.trial[0]>=1&&w.trial[0]<=5&&
    w.trial[1]>=0&&w.trial[1]<=36&&w.trial[2]>=0&&w.trial[2]<=1.6&&[0,1,2].includes(w.trial[3]))&&
+  (w.wake==null||rows(w.wake,r=>numbers(r,4)&&Number.isSafeInteger(r[0])&&r[3]>=-3&&r[3]<=.5)&&w.wake.length<=12)&&
   (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&
   (!w.holes||rows(w.holes,Number.isInteger))&&
   (!w.traps||rows(w.traps,trap)&&w.traps.length<=6)&&rows(w.rows,r=>numbers(r,7))&&
@@ -87,6 +88,10 @@ export function decodePacket(data,host){
  if(m?.from!==(host?2:1)||typeof m.id!=='string'||m.id.length>32)return
  switch(m.type){
   case 'ping':case 'bye':return m
+  case 'refuge':
+   if(m.pose===null||numbers(m.pose,4)&&Math.abs(m.pose[0])<5.65&&Math.abs(m.pose[1])<6.35&&
+      Math.abs(m.pose[2])<=Math.PI&&Math.abs(m.pose[3])<=1.5)return m
+   break
   case 'roster':
    if(m.r?.combat!==undefined&&(!host||!m.r.combat||!Number.isFinite(m.r.loaded)||!combatKit(m.r.combat)))return
    if(typeof m.r?.ready==='boolean'||typeof m.r?.loading==='boolean'||Number.isFinite(m.r?.loaded))return m

@@ -36,10 +36,14 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  let landDelay,cell,alive,serial,damageDelay,allyDelay,callDelay,escapeDelay,tide,events,near
  let audioDelay,footDelay,searDelay
  let drifters=0,roamDelay=1.8,ambient=true
- const quietCap=Math.round(7*(pressure||1))
+ let quietCap,bodyHits,speedScale,packScale
  const pending=[]
  function rebuild(){cell=allyCell=-1;routes.rebuild()}
- function reset(){
+ function reset(level=0,curse){
+  bodyHits=level===2?3:2
+  quietCap=Math.round((level===2?11:7)*(pressure||1))
+  speedScale=curse?.speed||1
+  packScale=curse?.brood||(level===2?1.25:1)
   clear();pile.clear()
   audioDelay=footDelay=searDelay=0
   cell=allyCell=-1;landDelay=alive=serial=damageDelay=allyDelay=callDelay=escapeDelay=tide=events=0
@@ -116,7 +120,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   feedback?.(e,0,dir)
   flinch(e,point,dir,force,cut>8)
-  e.hp=1;e.swing=0;e.wait=max(e.wait,.32)
+  e.hp--;e.swing=0;e.wait=max(e.wait,.32)
   e.stun=max(e.stun,.15)
   if(e.rest&&!e.track)remember(e,e.tg||hero,3.1)
   blood.hit(point,dir,.8)
@@ -181,10 +185,10 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   if(!e)return
   const p=e.g.position
   p.set(x,floorY(x,z),z)
-  Object.assign(e,{live:true,fall:0,surge:0,hp:2,hurt:0,cut:0,charred:false,predicted:false,impulse:null,spawnId:generation,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,
+  Object.assign(e,{live:true,fall:0,surge:0,hp:bodyHits,hurt:0,cut:0,charred:false,predicted:false,impulse:null,spawnId:generation,stagger:null,age:0,pace:0,stun:0,swing:0,wait:0,
    down:0,rise:1,land:0,pushes:0,roaming:false,fade:0,
    angle:atan2(hero.x-x,hero.z-z),
-   phase:sample()*6.28,speed:2.92+sample()*1.37,bias:sample()*2-1,
+   phase:sample()*6.28,speed:(2.92+sample()*1.37)*speedScale,bias:sample()*2-1,
    side:sample()<.5?-1:1,lean:(sample()-.5)*.19,stride:.88+.25*sample(),
    drive:.66+.69*sample(),reach:sample()-.5,tilt:(sample()-.5)*.22,
    rhythm:1.4+sample()*1.85,offset:sample()*6.28,veer:.12+sample()*.42,
@@ -226,7 +230,9 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  }
  // Repeatable quest encounters top up a local group, so lingering at
  // an objective cannot accidentally summon a full ambient flood.
+ function packSize(n){return Math.round(n*packScale)}
  function brood(room,n,rush=0,limit=Infinity){
+  n=packSize(n)
   if(limit!==Infinity){
    for(const e of crowd)if(e.live&&sector(e.g.position.x,e.g.position.z)===room)limit--
    n=min(n,limit)
@@ -312,8 +318,8 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   const next=pending[0]
   if(next&&(next.wait-=dt)<=0){
    pending.shift()
-   pack(next.room,next.count)
-   if(!next.second)say(next.count===4?'Thralls rising  ·  Two hits or one headshot':'Thralls rising  ·  Use holy water',2)
+   pack(next.room,packSize(next.count))
+   if(!next.second)say(next.count===4?'Thralls rising  ·  '+(bodyHits===3?'Three':'Two')+' hits or one headshot':'Thralls rising  ·  Use holy water',2)
   }
   // Patrols and hunting parties share the same quiet population budget.
   if(ambient&&!tide&&!ms.awakened&&(roamDelay-=dt)<=0){
@@ -759,7 +765,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  reset()
  return {crowd,reset,rebuild,mirror,reaction,tick,brood,rally,hear,drop,shoot,purge,toll,trace,jab,stride,spawn,
   get bodies(){return pile.count},get bodyLimit(){return pile.limit},
-  quietCap,get near(){return near},get alive(){return alive},
+  packSize,get quietCap(){return quietCap},get near(){return near},get alive(){return alive},
   get ambient(){return ambient},set ambient(v){ambient=!!v},
   // Probes for the harness: the second field exists only in a two-head hunt.
   get allyCell(){return allyCell}}
