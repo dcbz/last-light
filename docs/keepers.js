@@ -81,6 +81,7 @@ function work(id,t,v){
  v.pitch=.08;v.turn=0;v.lean=0;v.lift=0;v.sweep=0;v.roll=0
  if(id==='plan'){
   const u=t%8.7,read=hold(u,.25,1.22,5,6),trace=hold(u,1.1,4.42,5,6.1)
+  v.phase=u
   v.lean=.149*read;v.pitch+=.34*read
   v.turn=-.23*read+.58*trace
   v.lift=.34*read+.12*trace
@@ -88,12 +89,14 @@ function work(id,t,v){
   v.roll=.09*read*sin(10*u)
  }else if(id==='storage'){
   const u=(t+3.2)%9.3,check=hold(u,1.6,2.6,4.38,5.52)
+  v.phase=u
   v.pitch+=.32*hold(u,1,1.68,4.4,5.4)-.19*check
   v.turn=-.24*check;v.lift=.84*check;v.sweep=-.34*check
   v.roll=.24*check*sin(u*5)
   v.lean=.05*check
  }else if(id==='shop'){
   const u=(t+1.25)%7.8,raise=hold(u,1.34,2.33,4.46,5.48)
+  v.phase=u
   const tip=hold(u,2.44,3.45,3.86,4.32)
   v.pitch+=.33*hold(u,.62,1.29,4.75,5.47)-.23*raise
   v.turn=-.21*raise;v.lift=1.05*raise
@@ -101,6 +104,7 @@ function work(id,t,v){
   v.lean=-.051*raise
  }else if(id==='training'){
   const u=(t+4.72)%10.8,bow=hold(u,1.8,2.92,6.6,7.89)
+  v.phase=u
   const prayer=hold(u,1.38,2.52,6.4,8.08)
   v.pitch+=.26*bow;v.lean=.045*bow;v.lift=.47*prayer
   v.sweep=.08*prayer
@@ -108,11 +112,61 @@ function work(id,t,v){
    for(const beat of [start,start+.32])v.lift-=.075*hold(u,beat,beat+.08,beat+.1,beat+.29)
  }else{
   const u=(t+6.1)%11.5,listen=hold(u,1.1,2.18,4.3,5.81)
+  v.phase=u
   const scan=hold(u,6.6,7.8,8.21,9.76)
   v.turn=-.78*listen+.57*scan;v.pitch-=.15*listen
   v.lift=.56*listen+.16*scan;v.sweep=.32*listen
   v.lean=-.036*scan
  }
+}
+
+// Working foot, stance radius, sideways/forward step and toe turnout.
+// Start moving just before each keeper reaches, lifts or looks around.
+const stances={
+ plan:[1,99,14,89,.13,.46,5.26],
+ storage:[-1,116,22,-72,.21,1.35,4.83],
+ shop:[1,97,16,-66,.17,1.04,4.7],
+ training:[-1,92,8,48,.12,1.18,7.39],
+ gate:[-1,115,37,94,.24,.75,5.02]
+}
+function settle(o,t,u,shift,workLean){
+ const {pelvis,hem,legs,plant}=o.rig
+ const [lead,width,out,stride,turn,start,end]=stances[o.id]
+ const duration=o.id==='training'?.72:.47
+ const step=ease(u,start,start+duration)-ease(u,end,end+duration)
+ const rising=sin(PI*step)
+ const brace=at=>hold(u,at-.38,at+.04,at+duration*.8,at+duration+.49)
+ const support=brace(start)+brace(end)
+ const transfer=hold(u,start+duration,start+duration+1,end-.85,end)
+ const quiet=1-.58*o.attention
+ const x=(lead*(29*transfer-51*support)+13*shift)*quiet
+ const z=quiet*(stride*.29*transfer+62*workLean+4*sin(t*1.32))
+ const roll=x*.00066
+ // Let the pelvis settle enough for the farther ankle to stay in reach.
+ let drop=6+quiet*(5*support+2.4*(1-shift*shift)+15*Math.abs(workLean))
+ for(const leg of legs){
+  const {s}=leg,moving=s===lead
+  leg.x=s*(width+(moving?step*out:0))
+  leg.z=moving?step*stride:-12
+  const dx=leg.x-s*84-x,dz=leg.z-z
+  drop=Math.max(drop,676-Math.sqrt(674**2-dx*dx-dz*dz)+s*84*sin(roll))
+ }
+ pelvis.position.set(x-664*sin(roll),-drop-664*(1-cos(roll)),z)
+ pelvis.rotation.z=roll
+ hem.position.set(x*.75,-585-drop,z)
+ hem.rotation.set(-.016-.022*rising,.0007*x,.00061*x+.014*sin(t*1.56+o.index))
+ for(const leg of legs){
+  const moving=leg.s===lead
+  const lift=moving?rising*(o.id==='training'?21:34):0
+  const yaw=leg.s*(turn+(moving?.096*step:0))
+  // Once weight transfers, rock the trailing heel around the planted toe.
+  const heel=moving?0:quiet*hold(u,start+duration+.62,start+duration+1.35,end-1.2,end-.55)
+  const rock=lift*.003*(1-2*step)*Math.sign(stride)+heel*(o.id==='training'?.052:.105)
+  const toe=moving?0:109*sin(rock)+176*(1-cos(rock))
+  const rise=moving?lift:176*sin(rock)-109*(1-cos(rock))
+  plant(leg,leg.x+toe*sin(yaw),leg.z+toe*cos(yaw),rise,yaw,rock)
+ }
+ return roll
 }
 
 export function keepers(scene){
@@ -127,14 +181,14 @@ export function keepers(scene){
   const root=group(scene,x,0,z)
   root.name='Keeper · '+id
   root.rotation.y=yaw;root.scale.set(width,height,1)
-  const {hood,chest,elbow,detail}=uniform(root,color,id!=='storage'&&id!=='gate',id==='training')
+  const {rig,hood,chest,elbow,detail}=uniform(root,color,id!=='storage'&&id!=='gate',id==='training')
   handTool(elbow,id,metals,light)
   const helmet=id==='storage'||id==='gate'?mask(hood,id,light):null
   const face=helmet?null:id==='training'?preceptor(hood,halo):portraitHead(hood,id,hair)
   const cover=id==='training'?mantle(chest):kit(chest,id,light,metals)
   detail(false);cover(false);helmet?.detail(false);face?.(false,0,0)
   if(!handheld)denLight(root)
-  return {id,x,z,yaw,face,helmet,root,hood,chest,elbow,cover,detail,index,attention:0,near:false,eye:height*1.67}
+  return {id,x,z,yaw,face,helmet,root,rig,hood,chest,elbow,cover,detail,index,attention:0,near:false,eye:height*1.67}
  })
  let last=0
  const v={}
@@ -165,10 +219,11 @@ export function keepers(scene){
     const blink=Math.max(0,1-abs((t+i*.7+.23*sin(.55*t))%(3.1+i*.22)-1.5)*10)
     o.face(near,blink,vocal*.37,t,T.MathUtils.clamp((target-hood.rotation.y)*.35,-.13,.13))
    }
+   const roll=settle(o,t,v.phase,shift,idle*v.lean)
    chest.position.y=-540+3*breath
    chest.rotation.x=.01*sin(a)+.015+idle*v.lean
    chest.rotation.y=.032*shift+.04*cos(i*4)+idle*v.turn*.26
-   chest.rotation.z=.02*shift+idle*v.sweep*.048
+   chest.rotation.z=.02*shift+idle*v.sweep*.048-roll*.83
    const [rest,inward,lift]=poses[id]
    o.helmet?.animate(t,Math.max(beat,vocal))
    elbow.rotation.set(-rest+.033*sin(a)-beat*lift-idle*v.lift,

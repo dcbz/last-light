@@ -791,8 +791,71 @@ export function hunterModel(scene,refuge=false,arsenal){
  return g
 }
 
-// The chapter staff share a tailored uniform. Bake the stationary joints
-// together once. Near and far index ranges share the same vertex buffers.
+// Weight the tailoring pieces before batching. The coat and the boots
+// overlap in pattern space, so they need different weights at the same Y.
+// Joint order is pelvis, hem, then thigh / shin / foot on each side.
+function weightUniform(part,base){
+ const smooth=T.MathUtils.smoothstep,p=new V()
+ part.updateWorldMatrix(true,true)
+ part.traverse(o=>{
+  if(!o.isMesh)return
+  const g=o.geometry,pos=g.attributes.position
+  const index=new Uint8Array(pos.count*4),weight=new Uint8Array(index.length)
+  for(let i=0;i<pos.count;i++){
+   const y=-p.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld).y
+   let a=0,b=0,w=0
+   if(base===1){b=1;w=smooth(y,585,1110)}
+   if(base>=2){
+    if(y<800){b=base;w=smooth(y,628,730)}
+    else if(y<1150){a=base;b=a+1;w=smooth(y,912,1006)}
+    else{a=base+1;b=a+1;w=smooth(y,1285,1370)}
+   }
+   const k=i*4
+   index[k]=a;index[k+1]=b
+   weight[k+1]=Math.round(w*255);weight[k]=255-weight[k+1]
+  }
+  g.setAttribute('skinIndex',new T.BufferAttribute(index,4))
+  g.setAttribute('skinWeight',new T.BufferAttribute(weight,4,true))
+ })
+}
+function keeperRig(body){
+ const bones=[]
+ function bone(name,x,y){
+  const b=new T.Bone()
+  b.name=name;b.position.set(x,y,0);body.add(b);bones.push(b)
+  return b
+ }
+ const pelvis=bone('Pelvis',0,0),hem=bone('Coattails',0,-585)
+ const legs=[-1,1].map(s=>{
+  const side=s<0?'.R':'.L',x=s*84
+  return {s,thigh:bone('Thigh'+side,x,-664),shin:bone('Shin'+side,x,-959),foot:bone('Foot'+side,x,-1340)}
+ })
+ body.updateWorldMatrix(true,true)
+ const skeleton=new T.Skeleton(bones)
+ const down=new V(0,-1,0),up=new V(0,1,0),axis=new V(),pole=new V(),twist=new T.Quaternion()
+ // Solve in the unscaled pattern frame so tailoring a wider or taller
+ // keeper doesn't stretch the bones or change the ground contact.
+ function plant(leg,x,z,lift,yaw,rock){
+  const {s,thigh,shin,foot}=leg
+  foot.position.set(x,-1340+lift,z)
+  foot.rotation.set(rock,yaw,0,'YXZ')
+  thigh.position.set(s*84,-664,0).applyQuaternion(pelvis.quaternion).add(pelvis.position)
+  axis.subVectors(foot.position,thigh.position)
+  const d=axis.length(),along=(295**2-381**2+d*d)/(2*d)
+  axis.divideScalar(d)
+  pole.set(sin(yaw),0,cos(yaw))
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+  shin.position.copy(thigh.position).addScaledVector(axis,along)
+   .addScaledVector(pole,Math.sqrt(Math.max(0,295**2-along**2)))
+  twist.setFromAxisAngle(up,yaw*.73)
+  thigh.quaternion.setFromUnitVectors(down,pole.subVectors(shin.position,thigh.position).normalize()).multiply(twist)
+  shin.quaternion.setFromUnitVectors(down,pole.subVectors(foot.position,shin.position).normalize()).multiply(twist)
+ }
+ return {skeleton,pelvis,hem,legs,plant}
+}
+
+// Each keeper has a separate skeleton. The pair of index ranges, joint
+// weights and all other vertex data are shared by all five uniforms.
 export function houseUniform(){
  const m=materials()
  for(const mat of [m.coat,m.black,m.scale,m.lining])mat.vertexColors=true
@@ -811,8 +874,14 @@ export function houseUniform(){
   parts.push(templates)
  }
  pattern(g=>{
-  waist(g,m);tails(g,m)
-  for(const s of [-1,1]){leg(g,m,s);boot(g,m,s)}
+  const belt=group(g),coat=group(g)
+  waist(belt,m);tails(coat,m)
+  weightUniform(belt,0);weightUniform(coat,1)
+  for(const s of [-1,1]){
+   const side=group(g)
+   leg(side,m,s);boot(side,m,s)
+   weightUniform(side,s<0?2:5)
+  }
  })
  pattern(g=>{coat(g,m);arm(g,m,1);gauntlet(g,m,1,true);arm(g,m,-1)})
  pattern(g=>gauntlet(g,m,-1,true))
@@ -823,9 +892,10 @@ export function houseUniform(){
   cloth.color.setHex(color)
   cloth.onBeforeCompile=m.coat.onBeforeCompile
   cloth.customProgramCacheKey=m.coat.customProgramCacheKey
-  const body=group(parent,0,1445*unit,0)
+  const body=group(parent,0,1449*unit,0)
   body.scale.setScalar(unit)
-  const chest=group(body,0,-540),elbow=group(chest,-204,78,1),hood=group(chest,0,318)
+  const rig=keeperRig(body)
+  const chest=group(rig.pelvis,0,-540),elbow=group(chest,-204,78,1),hood=group(chest,0,318)
   if(tailored){
    chest.scale.set(.89,1,.95)
    hood.scale.set(1/.89,1,1/.95)
@@ -835,13 +905,20 @@ export function houseUniform(){
    const origin=[[0,0,0],[0,540,0],[204,462,-1],[0,222,0]][i]
    const g=group(anchor,...origin)
    for(const part of parts[habit&&i===1?4:i]){
-    const o=mesh(g,part.far,part.material===m.coat?cloth:part.material)
+    const mat=part.material===m.coat?cloth:part.material
+    const o=i===0?new T.SkinnedMesh(part.far,mat):mesh(g,part.far,mat)
+    if(i===0){
+     g.add(o);o.bind(rig.skeleton,body.matrixWorld)
+     if(!part.far.boundingSphere)part.far.computeBoundingSphere()
+     o.boundingSphere=part.far.boundingSphere.clone()
+     o.boundingSphere.radius+=200
+    }
     o.receiveShadow=true
     ranges.push({o,part})
    }
   }
   pool(parent,0,0,1.32,.93,0,.86,.015)
-  return {chest,elbow,hood,detail(near){
+  return {rig,chest,elbow,hood,detail(near){
    for(const {o,part} of ranges)o.geometry=near?part.geometry:part.far
   }}
  }

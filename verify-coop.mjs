@@ -722,6 +722,52 @@ function flush(){ // drain reply waves too: an admit is a second hop
  const gate=()=>exchange('gate',plan).speak
  const ready=ask=>ask('home').choices.some(([,key])=>key==='answer')
  assert(!ready(gate()))
+ // Sample actual skinned soles through a whole work cycle at both detail
+ // levels. Knee flexion and planted feet must survive camera transitions.
+ const {Vector3}=await import('./docs/three.js')
+ const probes=staff.cast.map(({rig,root,id})=>{
+  const soles=[]
+  root.traverse(m=>{
+   if(!m.isSkinnedMesh)return
+   const {position:p,skinIndex}=m.geometry.attributes
+   for(let i=0;i<p.count;i++){
+    if(p.getY(i)>-1448)continue
+    const side=p.getX(i)<0?0:1
+    const toe=p.getZ(i)>80
+    const k=side*2+Number(toe)
+    assert.equal(skinIndex.getY(i),side?7:4)
+    if(!soles[k]||p.getZ(i)*(toe?1:-1)>soles[k].extent)
+     soles[k]={m,i,extent:p.getZ(i)*(toe?1:-1),point:new Vector3()}
+   }
+  })
+  assert.equal(soles.filter(Boolean).length,4)
+  return {rig,id,soles,peak:[0,0],knee:rig.legs.map(l=>l.shin.position.clone()),bend:[0,0]}
+ })
+ for(let frame=0;frame<=360;frame++){
+  const viewer=staff.cast[Math.floor(frame/72)]
+  staff.animate(frame/30,viewer?{x:viewer.x+Math.sin(viewer.yaw),z:viewer.z+Math.cos(viewer.yaw)}:{x:0,z:5})
+  scene.updateMatrixWorld(true)
+  for(const {id,rig,soles,peak,knee,bend} of probes){
+   let floor=Infinity
+   for(const [i,{m,i:index,point}] of soles.entries()){
+    const y=m.localToWorld(m.getVertexPosition(index,point)).y
+    floor=Math.min(y,floor)
+    if(i%2===0)peak[i/2]=Math.max(peak[i/2],y)
+   }
+   assert(floor>-.001&&floor<.002,id+' grounded sole '+floor)
+   for(const [j,{thigh,shin,foot}] of rig.legs.entries()){
+    assert(Math.abs(thigh.position.distanceTo(shin.position)-295)<.001)
+    assert(Math.abs(shin.position.distanceTo(foot.position)-381)<.001)
+    if(frame)bend[j]=Math.max(bend[j],shin.position.distanceTo(knee[j]))
+    knee[j].copy(shin.position)
+   }
+  }
+ }
+ for(const {id,peak,bend} of probes){
+  assert(Math.min(...peak)>.009&&Math.max(...peak)>.023,id+' immobile feet '+peak)
+  assert(Math.min(...bend)>.5&&Math.max(...bend)<30,id+' knee discontinuity '+bend)
+ }
+ console.log('All five keeper stances, weight shifts, heel lifts and skinned boot contacts passed')
  for(const {id} of stations){
   const {x,z,yaw}=posts[id]
   assert(!clear(x,z))
