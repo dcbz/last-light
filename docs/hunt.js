@@ -1,4 +1,4 @@
-import {attacks,casting,chooseAttack,beginAttack,advanceAttack} from './coven-attacks.js'
+import {attacks,casting,chooseAttack,beginAttack,advanceAttack,windSound,hitSound,pounceTravel,flightProgress} from './coven-attacks.js'
 import {ceilings} from './graveyard.js'
 import {ambushes} from './ambush.js'
 import {solidBox,hitSolid} from './solids.js'
@@ -456,8 +456,40 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   }
   e.dodge=.75
  }
- // Only the host selects a cast and resolves hits. Keep a guest's rig
- // planted at the host's origin for the entire telegraph and release.
+ // Reject the entire path before signalling a landing. Eye-height
+ // visibility alone lets a leap cross pews, railings or a sunlit strip.
+ function leapClear(e,d){
+  const p=e.g.position,reach=pounceTravel(d),steps=Math.ceil(reach/.16)
+  for(let i=1;i<=steps;i++){
+   const u=i*reach/(d*steps),x=p.x+(hero.x-p.x)*u,z=p.z+(hero.z-p.z)*u
+   if(!open(x,z,.39)||sun.unsafe(x,z,.44)||Math.abs(floorY(x,z)-p.y)>.075)return false
+   for(const f of enemies){
+    if(f===e||f.hp<=0||f.state==='swarm')continue
+    const a=f.g.position
+    if(Math.abs(a.y-p.y)<.65&&Math.hypot(x-a.x,z-a.z)<.72)return false
+   }
+  }
+  return true
+ }
+ function pounce(e){
+  const c=e.cast,p=e.g.position,u=flightProgress(e.duration-e.clock-c.wind)
+  if(!u||c.pulses)return
+  const x=c.origin.x+Math.sin(c.yaw)*c.reach*u,z=c.origin.z+Math.cos(c.yaw)*c.reach*u
+  // Sweep small steps even when a slow frame spans most of the leap.
+  const n=Math.ceil(Math.hypot(x-p.x,z-p.z)/.12)
+  for(let i=n;i>0;i--){
+   const dx=(x-p.x)/i,dz=(z-p.z)/i
+   if(!open(p.x+dx,p.z+dz,.36)||sun.unsafe(p.x+dx,p.z+dz,.39)){
+    c.interrupted=true;break
+   }
+   moveBy(p,dx,dz,.34)
+  }
+  if(c.interrupted||Math.hypot(p.x-x,p.z-z)>.035){
+   e.landed=false;e.wait=.85;change(e,'recover',.58);sound('recoil',e)
+  }
+ }
+ // Only the host selects attacks and resolves hits. The guest receives
+ // movement via the normal actor snapshots and the locked cast separately.
  function mirrorAttacks(rows){
   for(const e of enemies)if(casting(e)&&!rows.some(r=>r[0]===e.id)){
    e.landed=false;change(e,'recover',.64)
@@ -465,15 +497,18 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   for(const [id,kind,x,z,wind,yaw,reach,elapsed,drained,hp] of rows){
    const e=enemies.find(f=>f.id===id)
    if(!e||id===7||!attacks[kind]||e.state==='down'||e.hp<=0)continue
-   if(!casting(e)){
+   if(!casting(e)||e.state!==kind){
     e.active=true;e.normal=ground;e.flock.cloud.visible=false;e.shadow.visible=true
-    e.g.visible=true;e.g.scale.setScalar(1);e.g.position.set(x,floorY(x,z),z)
+    e.g.visible=true;e.g.scale.setScalar(1)
+    if(kind!=='pounce')e.g.position.set(x,floorY(x,z),z)
     e.g.rotation.set(0,yaw,0);e.anchor=null;e.stun=e.pin=e.wet=0
     e.cast={kind,wind,yaw,reach,elapsed:0,origin:new V(x,e.g.position.y+1.37,z)}
     change(e,kind,wind+attacks[kind].tail)
-    sound(kind==='funnel'?'bloodCall':kind==='sweep'?'rakeWind':'quakeWind',e)
+    sound(windSound(kind),e)
    }
-   if(elapsed>=wind&&e.cast.elapsed<wind)sound(kind==='funnel'?'bloodRush':kind==='sweep'?'guillotine':'thunderclap',e)
+   if(elapsed>=wind&&e.cast.elapsed<wind)sound(hitSound(kind),e)
+   const follow=attacks[kind].follow
+   if(follow&&elapsed>=wind+follow&&e.cast.elapsed<wind+follow)sound(hitSound(kind),e)
    if(drained&&!e.cast.drained)sound('drain',e)
    e.hp=hp;e.clock=e.duration-elapsed
    Object.assign(e.cast,{elapsed,drained,interrupted:false})
@@ -625,13 +660,14 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    const pursuing=e.state==='rush'||e.state==='stalk'||e.state==='withdraw'
    const special=!press&&!e.prowl&&(e.state==='rush'||e.state==='stalk')&&tracking&&sight&&same&&!bound&&!stairs&&!e.stun&&!e.fear&&!replica()&&
      Math.abs(p.y-floorY(hero.x,hero.z))<.42&&chooseAttack(e,d)
-   if(special&&!pressure(e)&&!sun.unsafe(p.x,p.z,.49)){
+   if(special&&!pressure(e)&&!sun.unsafe(p.x,p.z,.49)&&(special!=='pounce'||leapClear(e,d))){
      change(e,special,beginAttack(e,special,hero,obstacles,mobile))
-     sound(special==='funnel'?'bloodCall':special==='sweep'?'rakeWind':'quakeWind',e)
+     sound(windSound(special),e)
    }
+   if(e.state==='pounce'&&!replica())pounce(e)
    if(casting(e)){
     const c=e.cast
-    tmp.copy(c.origin);tmp.x+=Math.sin(c.yaw);tmp.z+=Math.cos(c.yaw)
+    tmp.copy(p);tmp.x+=Math.sin(c.yaw);tmp.z+=Math.cos(c.yaw)
     turn(e,ground,dt,tmp)
    }else if(e.state!=='search'&&(!pursuing||d<1.58||e.sideStep>0||e.stun||e.hidden))turn(e,e.normal,dt,tracking?hero:e.memory)
    if(e.state==='withdraw'){

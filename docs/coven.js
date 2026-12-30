@@ -543,6 +543,71 @@ function ashEffect(root){
  })
  return front
 }
+// The two Ravagers and their reinforcement share the feral face, but
+// the lords wearing that mask retain their human skeleton and regalia.
+const sinew=std(0xf1d1c1,.02,.74)
+sinew.map=fabric.map
+sinew.normalMap=tex('hunter-skin-n.webp',false)
+sinew.normalScale.setScalar(.64)
+sinew.side=T.DoubleSide;sinew.userData.shared=1
+
+// Interpolate rings along each muscle chain. Split the sternum, clavicle
+// and deltoid on the surface itself so there are no overlapping shells.
+function anatomy(parent,rows,relief){
+ const n=handheld?28:44,segments=(rows.length-1)*(handheld?2:3)
+ const body=patch(parent,sinew,n,segments,1,(u,v)=>{
+  const f=v*(rows.length-1),j=min(rows.length-2,Math.floor(f)),t=f-j
+  const section=key=>{
+   const a=rows[max(0,j-1)][key]||0,b=rows[j][key]||0,c=rows[j+1][key]||0,d=rows[min(rows.length-1,j+2)][key]||0
+   return b+.5*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(3*(b-c)+d-a)))
+  }
+  const a=tau*(u-.5),y=section(0),x=sin(a),z=cos(a)
+  const r=relief(x,y,z)
+  return [section(4)+x*(section(1)+r),y,section(3)+z*(section(2)+r),u,v]
+ })
+ const normal=body.geometry.attributes.normal
+ for(let i=0;i<normal.count;i+=n+1){
+  const v=new V().fromBufferAttribute(normal,i).add(new V().fromBufferAttribute(normal,i+n)).normalize()
+  normal.setXYZ(i,v.x,v.y,v.z);normal.setXYZ(i+n,v.x,v.y,v.z)
+ }
+}
+const bulge=(x,w)=>Math.exp(-((x/w)**2))
+function ravagerChest(rig){
+ anatomy(rig,[[.756,.067,.076,.089],[.68,.121,.143,.042],[.618,.199,.196,.008],
+  [.562,.301,.212,-.012],[.493,.344,.213],[.41,.322,.213,.013],
+  [.32,.274,.182],[.21,.207,.149],[.092,.161,.142],[.02,.169,.147]],(x,y,z)=>{
+  const r=abs(x),front=max(0,z),back=max(0,-z)
+  const pec=.067*bulge(r-.48,.36)*bulge(y-.457+.021*r,.084)-.019*bulge(x,.085)-.015*bulge(y-.362-.04*r,.019)
+  const ribs=(.012+.009*cos(89*y+5*r))*bulge(y-.24,.105)
+  const blade=.046*bulge(r-.5,.32)*bulge(y-.49,.13)-.015*bulge(x,.12)
+  return front*(pec+ribs)+back*blade
+ })
+ for(const s of [-1,1]){
+  // The torn harness follows the outside of each pectoral into the belt.
+  const strap=[[.171,.607,.109],[.241,.55,.167],[.267,.47,.183],[.246,.405,.17],[.204,.32,.129],[.165,.231,.108],[.115,.083,.127]]
+  patch(rig,hide,6,strap.length-1,0,(u,v)=>{
+   const [x,y,z]=strap[Math.round(v*(strap.length-1))],d=u-.5
+   return [s*(x+.049*d),y,z-.046*d+.005*sin(PI*u)]
+  })
+  for(const [x,y,z] of strap.slice(1,4))oval(rig,steel,s*x,y,z+.006,.009,.009,.009)
+  // A broken ridge of recurved bone frames the neck from behind.
+  for(let j=0;j<3;j++){
+   const x=.114+.074*j,y=.637-.051*j,k=(1-.21*j)*(s>0?1:.89)
+   sweep(rig,horn,[[s*x,y-.072,-.073,.046],[s*x,y,-.131,.041],
+    [s*(x+.054*k),y+.106*k,-.192,.022],[s*(x+.088*k),y+.146*k,-.287,.0006]],12,9)
+  }
+ }
+}
+function ravagerArm(b,el,s){
+ anatomy(b,[[.138,.012,.016],[.124,.082,.084],[.064,.144,.142,0,s*.012],
+  [-.024,.152,.149,0,s*.019],[-.112,.12,.131],[-.201,.112,.134,.009],
+  [-.286,.096,.106],[-.361,.072,.077],[-.407,.055,.054],[-.434,.009,.008]],
+  (x,y,z)=>.022*bulge(y+.2,.09)*z*z+.012*bulge(y,.096)*x*s-.014*bulge(y+.12+.035*z,.024))
+ anatomy(el,[[.06,.023,.027],[.02,.075,.08],[-.063,.093,.104],[-.14,.093,.088],
+  [-.211,.078,.072],[-.308,.055,.054],[-.376,.05,.045],[-.397,.038,.032]],
+  (x,y,z)=>.009*cos(11*x*s+7*y)*bulge(y+.169,.127)*z*z)
+ sweep(el,horn,[[s*.045,-.122,-.047,.041],[s*.085,-.029,-.076,.032],[s*.113,.043,-.157,.012],[s*.117,.062,-.212,.001]],11,8)
+}
 export function vampire(scene,id,lord=0){
  // The capstone choir lord wears the elder mask (index 6).
  const type=id===7?[3,2,1,0,1,3,3][lord]:[0,1,2,3,2,1,0][id],feral=type===1,widow=type===2,elder=type===3
@@ -552,10 +617,12 @@ export function vampire(scene,id,lord=0){
  const shadow=pool(g,0,0,1.8,1.58,0,.91)
  // The sockets sit level with the clavicles. Size the bones and their
  // collision zones together so the feet still meet the floor.
- const shoulders=feral?.243:widow?.184:.211
+ const beast=feral&&id!==7
+ const shoulders=beast?.308:feral?.243:widow?.184:.211
  const thigh=feral?.47:.48,shin=feral?.455:.466
  const head=group(torso,0,.752,.052)
- head.scale.set(.85,.785,.84)
+ if(beast)head.scale.set(1.06,.96,1.16)
+ else head.scale.set(.85,.785,.84)
  const face=portrait(head,type)
  if(id===0||id===3||id===4)hood(head,tile)
  if(id===7){
@@ -593,8 +660,10 @@ export function vampire(scene,id,lord=0){
   }
  }
  if(feral)train.cloth.scale.set(.72,.58,.66)
- const middle=widow?.124:feral?.15:.142
- loft(rig,fabric,tile,[[.636,.074,.076,.008],[.604,.098,.089],[.577,.144,.109],[.558,shoulders-.015,.116],
+ if(beast)train.cloth.position.z=-.168
+ const middle=beast?.16:widow?.124:feral?.15:.142
+ if(beast)ravagerChest(rig)
+ else loft(rig,fabric,tile,[[.636,.074,.076,.008],[.604,.098,.089],[.577,.144,.109],[.558,shoulders-.015,.116],
   [.542,shoulders+.018,.129],[.51,shoulders+.021,.146],[.453,shoulders-.001,.166,.01],
   [.397,shoulders-.006,.178,.014],[.32,shoulders-.019,.158,.009],
   [.24,middle+.015,.14],[.13,middle,.135],[.07,middle+.012,.14],[-.027,middle+.038,.15],[-.107,middle+.023,.147]],.004,44)
@@ -603,23 +672,27 @@ export function vampire(scene,id,lord=0){
   const a=(u-.5)*(tau-.38-1.02*v),r=middle+.026+v*.117+sin(a*12+v)*.017
   return [r*sin(a),.051-v*(feral?.3:.512)-.091*v**5*cos(a*19),-r*cos(a)*.85-.123*v,u,v]
  })
- const collar=loft(rig,skin,type,[[.764,.055,.062,.049],[.678,.054,.061,.028],[.61,.069,.071,.012],[.557,.117,.087,.006]],.001)
- const uv=collar.geometry.attributes.uv
- for(let i=0;i<uv.count;i++)uv.setXY(i,(type%2)*.5+.022+.131*(uv.getX(i)% .5),1-Math.floor(type/2)*.5-.211-.22*(uv.getY(i)% .5))
+ if(!beast){
+  const collar=loft(rig,skin,type,[[.764,.055,.062,.049],[.678,.054,.061,.028],[.61,.069,.071,.012],[.557,.117,.087,.006]],.001)
+  const uv=collar.geometry.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setXY(i,(type%2)*.5+.022+.131*(uv.getX(i)% .5),1-Math.floor(type/2)*.5-.211-.22*(uv.getY(i)% .5))
+ }
  loft(rig,hide,0,[[.095,middle+.015,.148],[.084,middle+.041,.166],[.053,middle+.047,.174],[-.009,middle+.056,.191],[-.027,middle+.038,.151]],.001)
  for(let i=0;i<11;i++){
   const a=(i-5)*.245
   oval(rig,elder?gold:steel,sin(a)*(middle+.047),.04,.178*cos(a),.006,.006,.006)
  }
- // A high, folded collar closes the join between the coat and neck.
- loft(rig,fabric,3,[[.669,.085,.077,.012],[.655,.089,.078,.012],[.615,.091,.086,.014],[.579,.131,.116,.009]],.002,36)
- for(const s of [-1,1]){
-  sweep(rig,hide,[[s*.07,.663,.07,.008],[s*.053,.605,.116,.012],
-   [s*.042,.52,.156,.011],[s*.031,.404,.199,.009],[s*.024,.21,.157,.005]],16,6)
- }
- for(let j=0;j<5;j++){
-  const y=.512-.081*j,z=.153+.041*sin((.55-y)*9)
-  oval(rig,elder?gold:iron,0,y,z,.009,.009,.006)
+ if(!beast){
+  // A high, folded collar closes the join between the coat and neck.
+  loft(rig,fabric,3,[[.669,.085,.077,.012],[.655,.089,.078,.012],[.615,.091,.086,.014],[.579,.131,.116,.009]],.002,36)
+  for(const s of [-1,1]){
+   sweep(rig,hide,[[s*.07,.663,.07,.008],[s*.053,.605,.116,.012],
+    [s*.042,.52,.156,.011],[s*.031,.404,.199,.009],[s*.024,.21,.157,.005]],16,6)
+  }
+  for(let j=0;j<5;j++){
+   const y=.512-.081*j,z=.153+.041*sin((.55-y)*9)
+   oval(rig,elder?gold:iron,0,y,z,.009,.009,.006)
+  }
  }
  const buckle=mesh(rig,new T.TorusGeometry(.043,.006,7,20),elder?gold:steel,0,.038,.182)
  buckle.scale.x=1.24
@@ -646,25 +719,34 @@ export function vampire(scene,id,lord=0){
    [-.051,.069,.151,.061],[-.073,.067,.149,.061]],.001,24)
   loft(foot,horn,0,[[-.067,.07,.15,.061],[-.076,.072,.154,.062],[-.094,.069,.15,.062]],0,24)
   compact(foot)
-  const b=group(torso,s*shoulders,.486,0),el=group(b,0,-.349,.001),wrist=group(el,0,-.322,.008)
-  loft(b,fabric,feral?1:3,[[.078,.032,.045],[.063,.059,.064],[.028,.082,.085],[-.033,.088,.096],[-.096,.079,.089],[-.177,.073,.079,.008],[-.264,.061,.069],[-.32,.056,.061],[-.37,.052,.055]],.006)
-  loft(el,fabric,3,[[.049,.05,.051],[.003,.06,.062],[-.073,.067,.071],[-.127,.062,.067],[-.218,.048,.057],[-.292,.039,.042],[-.339,.039,.041]],.003)
+  const b=group(torso,s*shoulders,.486,0),el=group(b,0,beast?-.401:-.349,.001),wrist=group(el,0,beast?-.379:-.322,.008)
+  if(beast)ravagerArm(b,el,s)
+  else{
+   loft(b,fabric,feral?1:3,[[.078,.032,.045],[.063,.059,.064],[.028,.082,.085],[-.033,.088,.096],[-.096,.079,.089],[-.177,.073,.079,.008],[-.264,.061,.069],[-.32,.056,.061],[-.37,.052,.055]],.006)
+   loft(el,fabric,3,[[.049,.05,.051],[.003,.06,.062],[-.073,.067,.071],[-.127,.062,.067],[-.218,.048,.057],[-.292,.039,.042],[-.339,.039,.041]],.003)
+  }
   for(let j=0;j<3;j++){
-   const y=-.159-j*.054,r=.063-j*.008
+   const y=beast?-.205-j*.057:-.159-j*.054,r=beast?.086-j*.012:.063-j*.008
    loft(el,j===2&&elder?gold:hide,0,[[y+.009,r-.013,r-.014],[y,r,r+.004],[y-.024,r+.002,r+.004],[y-.044,r-.002,r],[y-.053,r-.016,r-.019]],.002,14)
    for(const a of [-1.42,0,1.42])oval(el,elder?gold:steel,(r+.004)*sin(a),y-.023,(r+.004)*cos(a),.006,.006,.007)
   }
   const flex=talons(wrist,s,type)
+  if(beast)wrist.scale.set(1.51,1.39,1.61)
   for(const [p,child] of [[b,el],[el,wrist],[a,k],[k,foot]]){p.remove(child);compact(p);p.add(child)}
-  for(const trouser of a.children)if(trouser.isMesh)trouser.geometry.scale(.9,thigh/.428,.9)
+  for(const trouser of a.children)if(trouser.isMesh)trouser.geometry.scale(beast?1.15:.9,thigh/.428,beast?1.12:.9)
   for(const boot of k.children)if(boot.isMesh)boot.geometry.scale(.91,shin/.417,.91)
   arms.push({b,el,wrist,flex,s});legs.push({a,k,foot,s,thigh,shin,contact:pool(g,0,0,.48,.71,0,.9)})
   zone(a,0,-thigh*.5,0,.135,'limb');zone(k,0,-shin*.5,-.02,.116,'limb')
-  zone(b,0,-.166,0,.14,'limb');zone(el,0,-.165,0,.114,'limb')
+  if(beast){
+   zone(b,0,-.018,0,.157,'limb');zone(b,0,-.232,0,.14,'limb')
+   zone(el,0,-.141,0,.135,'limb');zone(wrist,0,-.061,0,.12,'limb')
+  }else{zone(b,0,-.166,0,.14,'limb');zone(el,0,-.165,0,.114,'limb')}
  }
  compact(rig)
- zone(head,0,.018,.005,.14,'head')
- zone(torso,0,.41,.018,.227);zone(torso,0,.146,0,.197)
+ zone(head,0,.018,beast?.031:.005,beast?.159:.14,'head')
+ if(beast)for(const s of [-1,1])zone(torso,.123*s,.44,.019,.225)
+ else zone(torso,0,.41,.018,.227)
+ zone(torso,0,.146,0,.197)
  zone(torso,0,-.062,0,.176)
  const burn=glow(torso,0,.24,.14,0xff7e0a,2,2.8,.97);burn.visible=false
  g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true})

@@ -547,6 +547,13 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(!wire({type:'effects',events:effects}))
  assert.equal(wire({type:'snapshot',from:1,world:{rows:[]}},false),undefined)
  const motion={type:'motion',from:1,world:{t:1,h:[0,1,0,0],s2:[2,0,0,100],travel:[.1,0],ack:8}}
+ const world={...motion.world,events:[],rows:[],scouts:[],drops:[],boss:[100,100],stats:{},cred:{}}
+ for(const kind of ['maul','pounce']){
+  const casts=[[1,kind,0,5,1.14,0,4.32,.71,0,90]]
+  assert.deepEqual(wire({type:'snapshot',from:1,world:{...world,casts}},false).world.casts,casts)
+  casts[0][6]=null
+  assert(!wire({type:'snapshot',from:1,world:{...world,casts}},false))
+ }
  assert(wire(motion,false).world.motionOnly)
  assert(!wire(motion))
  motion.world.travel=[null,0]

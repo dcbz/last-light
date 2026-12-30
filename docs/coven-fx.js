@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {attacks,casting} from './coven-attacks.js'
+import {attacks,casting,landing} from './coven-attacks.js'
 import {group,mesh,glow} from './scene.js'
 import {contact} from './choreography.js'
 
@@ -104,12 +104,13 @@ function slot(scene){
  function draw(kind,p,yaw,reach,charge,beat,drinking,hand=1){
   root.visible=true;root.position.copy(p);root.rotation.y=yaw
   const siphon=kind==='funnel',swipe=kind==='strike',dive=kind==='dive'
-  const k={sweep:0,rupture:1,funnel:2,dive:3,strike:4}[kind]
+  const maul=kind==='maul',pounce=kind==='pounce'
+  const k={sweep:0,rupture:1,funnel:2,dive:3,strike:4,maul:0,pounce:3}[kind]
   const u=uniforms
-  u.ink.value.setHex([0xff521b,0xe80344,0xff1038,0xbb62ff,0xff9a51][k])
+  u.ink.value.setHex(pounce?0xff4511:maul?0xff831d:[0xff521b,0xe80344,0xff1038,0xbb62ff,0xff9a51][k])
   u.kind.value=k;u.reach.value=reach;u.angle.value=attacks[kind]?.angle||Math.PI
   u.charge.value=charge;u.drinking.value=drinking?1:0
-  u.beat.value=swipe?(beat+.12)*4:kind==='sweep'?(beat+.13)*3.8:beat
+  u.beat.value=swipe?(beat+.12)*4:k===0?(beat+.13)*3.8:beat
   u.fade.value=1-smoothstep(beat,siphon?.51:.06,siphon?.89:.39)
   floor.visible=!swipe&&beat<.19
   floor.position.set(0,.052,siphon?reach/2:0)
@@ -119,11 +120,11 @@ function slot(scene){
   fan.visible=(k===0||swipe)&&beat>-.135
   fan.scale.setScalar(reach*(swipe?1.38:1)*(.29+.71*opened));fan.scale.y=swipe?.68:1.28
   fan.scale.x*=hand
-  fan.position.y=swipe?1.39:1.29
-  arc.visible=(dive||k===1)&&beat>=0
+  fan.position.y=maul?(hand>0?1.36:1.1):swipe?1.39:1.29
+  arc.visible=(k===3||k===1)&&beat>=0
   const r=reach*(.18+.82*smoothstep(beat,0,.18))
   arc.scale.set(r,1.36,r);arc.position.y=.68
-  spark.visible=!dive&&!swipe
+  spark.visible=!pounce&&!dive&&!swipe&&!maul
   if(spark.visible){
    const size=.3+charge*.58+.41*Math.sin(beat*13)**4+drinking*.42
    spark.position.set(0,siphon?1.37:k===1?1.91-1.32*opened:1.36,.55)
@@ -135,7 +136,7 @@ function slot(scene){
 }
 
 export function covenFX(scene){
- const slots=[]
+ const slots=[],marker=new T.Vector3()
  function tick(enemies){
   let used=0
   function draw(...a){
@@ -146,7 +147,14 @@ export function covenFX(scene){
    if(e.id===7||!e.hp||!e.g.visible||e.burning)continue
    const p=e.g.position,c=casting(e)
    if(c&&!c.interrupted){
-    draw(c.kind,p,c.yaw,c.reach,clamp(c.elapsed/c.wind,0,1),c.elapsed-c.wind,+(c.drained>0))
+    const beat=c.elapsed-c.wind,charge=clamp(c.elapsed/c.wind,0,1)
+    if(c.kind==='pounce'){
+     landing(c,marker);marker.y-=1.37
+     draw(c.kind,marker,c.yaw,attacks.pounce.reach,charge,beat,0)
+    }else if(c.kind==='maul'){
+     const backhand=beat>attacks.maul.follow-.14
+     draw(c.kind,p,c.yaw,c.reach,charge,backhand?beat-attacks.maul.follow:beat,0,backhand?-1:1)
+    }else draw(c.kind,p,c.yaw,c.reach,charge,beat,+(c.drained>0))
    }else if(e.state==='strike'&&e.duration){
     const beat=e.duration*(1-contact)-e.clock
     if(beat>-.135&&beat<.24)draw('strike',p,2*Math.atan2(e.g.quaternion.y,e.g.quaternion.w),1.19,1,beat,0,e.swipeHand)

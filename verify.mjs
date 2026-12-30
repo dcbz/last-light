@@ -1182,12 +1182,19 @@ function solo(id=0,weapon=0){
   e.resetMotion();e.pose(1,0,0,0)
   const headAtRest=e.head.getWorldPosition(new V()).sub(e.g.position)
   const shoulder=e.arms[0].b.getWorldPosition(new V()).sub(e.g.position)
-  assert(headAtRest.y>1.7&&headAtRest.y<1.86&&Math.abs(headAtRest.z)<.18)
-  assert(shoulder.y>1.43&&headAtRest.y-shoulder.y>.22)
+  if(id===1){
+   assert(headAtRest.y>1.4&&headAtRest.y<1.56&&headAtRest.z>.38)
+   assert(shoulder.y>1.29&&headAtRest.y-shoulder.y<.17)
+   assert(e.arms[1].b.position.x-e.arms[0].b.position.x>.6)
+  }else{
+   assert(headAtRest.y>1.7&&headAtRest.y<1.86&&Math.abs(headAtRest.z)<.18)
+   assert(shoulder.y>1.43&&headAtRest.y-shoulder.y>.22)
+  }
   for(const l of e.legs){
    const boot=l.foot.getWorldPosition(new V())
    assert(Math.abs(boot.y-.094)<.003)
-   assert(l.k.quaternion.angleTo(e.g.quaternion)<.55)
+   const angle=l.k.quaternion.angleTo(e.g.quaternion)
+   assert(id===1?angle>.65&&angle<1.09:angle<.55)
   }
   e.state='rush'
   let lo=Infinity,hi=-Infinity
@@ -1280,7 +1287,7 @@ for(const hz of [30,60,120])for(const id of [6,1,2,3]){
  assert(hi-lo<.022&&support>hz*1.65&&steps>=4&&steps<=6,summary)
  for(const {near,far,extended,flexed} of sides){
   assert(extended>hz*.28&&flexed>hz*.18,summary)
-  assert(far-near>.11&&far-near<.30,summary)
+  assert(id===1?far-near>.31&&far-near<.43:far-near>.11&&far-near<.30,summary)
  }
  simulationSeed=seed
 }
@@ -1328,7 +1335,7 @@ for(const hz of [30,60,120]){
   assert(Math.abs(impact.z-e.reachLimit)<.06)
   e.state='recover'
   for(let i=0;i<hz*.5;i++)e.pose(1,0,0,0,.12,0,0,0,dt)
-  assert(e.torso.position.y>.88)
+  assert(e.torso.position.y>.78&&e.torso.position.y<.89&&e.torso.rotation.x>.29)
  }
 }
 console.log('Planted soles, mirrored claw arcs, close reach and recovery at 30, 60 and 120 Hz passed')
@@ -1867,7 +1874,7 @@ console.log('Traversed nave → cloister → crypt → nave')
    assert(step<.08)
    distance+=step;last.copy(p)
    assert.equal(e.crouch,0)
-   assert(e.torso.position.y>.93,'Guard '+e.id+' sank during '+(e.activity||'patrol'))
+   assert(e.torso.position.y>(e.kind==='Ravager'?.78:.93),'Guard '+e.id+' sank during '+(e.activity||'patrol'))
    if(e.gesture>.65)actions.add(e.activity)
    if(e.listen>.6&&Math.abs(e.glance)>.28)scanned=true
    if(Math.max(e.inspect,e.scent)>.84){
@@ -2300,7 +2307,44 @@ assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stat
   assert.equal(g.params().hp,100)
   return e
  }
- let e=windup(1,3.1,'sweep')
+ let e=windup(1,5,'pounce')
+ assert(e.g.position.z>10&&e.g.position.z<12.32)
+ run(.28)
+ assert(Math.abs(e.g.position.z-12.32)<.02)
+ assert.equal(g.params().hp,75)
+ run(.46);assert.equal(g.params().hp,75)
+ e=windup(5,5,'pounce')
+ g.hero.x+=2.1
+ run(.31)
+ assert(Math.abs(e.g.position.x)<.01&&g.params().hp===100,'Leap tracked a dodging hunter')
+ e=windup(1,5,'pounce')
+ // A guest joining mid-leap must keep the interpolated body position
+ // while displaying the same stationary destination as the host.
+ const copy=g.monsters[5],c=e.cast
+ copy.hp=60;copy.g.position.copy(e.g.position)
+ g.hunters.mirrorAttacks([[5,c.kind,c.origin.x,c.origin.z,c.wind,c.yaw,c.reach,c.elapsed,0,60],
+  [1,c.kind,c.origin.x,c.origin.z,c.wind,c.yaw,c.reach,c.elapsed,0,60]])
+ assert(copy.g.position.equals(e.g.position)&&copy.cast.origin.equals(c.origin))
+ assert.equal(copy.state,'pounce')
+ copy.hp=0;copy.g.visible=false
+ e.pin=1;run(.4)
+ assert(!visible()&&g.params().hp===100&&e.g.position.z<12.32,'Pin failed to cancel leap')
+ // A sunbeam in an otherwise visible lane blocks the leap.
+ e=solo(1)
+ e.g.position.set(0,0,8)
+ Object.assign(e,{active:true,state:'rush',clock:3,dodge:2,specialWait:0})
+ const unsafe=g.sun.unsafe
+ g.sun.unsafe=(x,z)=>z>9.6&&z<9.9
+ try{run(.1);assert.equal(e.state,'rush')}finally{g.sun.unsafe=unsafe}
+ e=windup(5,1.9,'maul')
+ run(.23);assert.equal(g.params().hp,87)
+ run(.42);assert.equal(g.params().hp,74)
+ run(.35);assert.equal(g.params().hp,74)
+ e=windup(1,1.85,'maul')
+ run(.24);g.hero.z=e.g.position.z-1
+ run(.5);assert.equal(g.params().hp,87)
+ console.log('Ravager leap, locked landing, pin interrupt and two independent claw hits passed')
+ e=windup(1,3.1,'sweep')
  run(.5);assert.equal(g.params().hp,77)
  e=windup(1,3.1,'sweep')
  g.hero.z=e.g.position.z-2
