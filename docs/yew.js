@@ -1,15 +1,14 @@
 import {barkGeometry} from './bark.js'
 import * as T from './three.js'
-import {V,PI,mesh,box,oval,cyl,line,glow,lit,std,tex,prop} from './scene.js'
+import {V,PI,mesh,box,cyl,std,tex} from './scene.js'
 import {handheld} from './touch.js'
 
 // A fixed silhouette keeps the playable lanes and the altar sightline
 // identical on every assault. Each stem carries its own continuous bark UVs.
-export function yew({env,fx,rock,stone,brass,iron,colliders,lights}){
+export function yew({env,taper,rock,stone,brass,iron,colliders,lights}){
  const x=16.7,z=-2.4,tips=[],tau=2*PI
  const bark=std(0xe0d0bf,.025,.88)
  bark.map=tex('yew.webp');bark.normalMap=tex('yew-n.webp',false);bark.normalScale.setScalar(1.13)
- const wax=prop('wax',0xffe5b8,.52),flame=lit(0xffba64)
  let seed=431
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
  const between=(a,b)=>a+random()*(b-a)
@@ -88,11 +87,9 @@ export function yew({env,fx,rock,stone,brass,iron,colliders,lights}){
   if(i%3)continue
   for(let j=-1;j<=1;j++){
    const h=between(.135,.38),U=x+u*1.655+v*j*.115,W=z+v*1.655-u*j*.115
-   cyl(env,wax,U,1.29+h*.5,W,.043,.053,h,8)
-   oval(env,flame,U,1.333+h,W,.024,.069,.024)
+   taper(U,1.29,W,h)
   }
-  glow(fx,x+u*1.67,1.64,z+v*1.67,0xff7f2b,.93,1.14,.46)
+  lights.push({x:x+u*1.67,y:1.78,z:z+v*1.67,p:1.85,r:3.6,color:0xff9b53,candle:true})
  }
- for(const a of [1.08,3.63,5.45])lights.push({x:x+1.49*Math.cos(a),y:1.89,z:z+1.49*Math.sin(a),p:8.2,r:4.9,color:0xff8b47})
  return tips
 }

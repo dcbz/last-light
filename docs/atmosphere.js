@@ -193,8 +193,17 @@ export const air=`
    }
    return c;
   }
+  // St. Vesper has a raised gallery and a sunken crypt. Measure the
+  // mist from the local stair grade, keeping nearby stone legible.
+  if(!flooded&&!choir){
+   vec3 point=eye+dir*reach;
+   float ground=point.z< -25.?-4.5*clamp((28.-point.x)/10.,0.,1.):
+    point.z>7.?5.04*clamp((point.x-19.)/9.6,0.,1.):0.;
+   h=max(0.,point.y-ground);
+  }
   float floorMist=(1.-smoothstep(.04,1.24+fog*.76,h))*(.12+.88*fog);
   float amount=(1.-exp(-reach*.134))*floorMist;
+  if(!flooded&&!choir)amount*=.79*smoothstep(.6,6.5,reach);
   float court=smoothstep(9.7,13.,sampleAt.x)*(1.-smoothstep(20.,23.,sampleAt.x))*smoothstep(-15.,-11.,sampleAt.z);
   float crypt=1.-smoothstep(-18.,-14.,sampleAt.z);
   vec3 vapor=mix(vec3(.115,.164,.22),vec3(.125,.27,.39),court);

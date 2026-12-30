@@ -8,7 +8,7 @@ import {walls,portals,cover,floors,courtX,courtBays,cryptX,cryptZ} from './layou
 
 export const braziers=[[-4,-18.6],[3.35,-20],[11.7,-20.62],[16,-16.8]]
 
-export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders}){
+export function wings({taper,skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders}){
  const ember=lit(0xff8531),rust=hardware(0x794d36)
  const cap=limestone(0xe7dfce),tombstone=limestone(0xa1a09b)
  for(const [x,z,X,Z] of floors.slice(1,6))block(floor,(x+X)/2,-.13,(z+Z)/2,X-x+.12,.25,Z-z+.12)
@@ -161,7 +161,7 @@ export function wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,b
    for(let s of [-1,1])cyl(env,rock,x+s*w*.62,h+.34,z,.014,.172,.8,8)
   }
  }
- const tips=yew({env,fx,rock,stone,brass,iron,colliders,lights})
+ const tips=yew({env,taper,rock,stone,brass,iron,colliders,lights})
  for(const X of courtX){
   const s=X<16?-1:1
   support(rock,X+s*1.21,6.22,-2.45,3.31,.46,18.96)

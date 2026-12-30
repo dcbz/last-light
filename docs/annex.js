@@ -80,7 +80,7 @@ export function buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floo
  lamp(29,7.4,10.2,0x83c6ff,52)
  for(const [x,z] of [[16.1,12.63],[21.3,10.1],[26,12.94],[30,14.7],[37.7,8.7]]){
   const y=floorY(x,z)
-  candles(x,z,y+.06,7);lamp(x,y+.85,z,0xff9736,12,5)
+  candles(x,z,y+.06,7,4.5,5)
  }
  for(const x of [13.83,18.71]){
   solid(x,13.05,.52,.64,0,2.4)
@@ -105,8 +105,7 @@ export function buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floo
  for(const x of [28.39,33.61])arch(x,2.14,-29.55,x,2.14,-33.52,1.75,.19)
  for(const [x,z] of [[33.22,-27.5],[30.8,-33.18],[25,-30.58],[20.9,-33.37],[17,-29.4],[8,-32]]){
   const y=floorY(x,z)
-  candles(x,z,y+.05,9)
-  lamp(x,y+.84,z,0xff7625,21,6)
+  candles(x,z,y+.05,9,6.8,6)
  }
  // Cross-vaulted burial chamber. Four piers leave two flanking aisles.
  for(const post of vaultPiers){

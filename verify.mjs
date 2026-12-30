@@ -972,7 +972,38 @@ console.log('Geometry',stats)
 g.start([0,13],0,[]);run(.12);assert.equal(g.shutters.length,63);assert.equal(g.monsters.length,8);pointAt(g.monsters[0].torso);g.fire();run(.22);assert.equal(g.stats().kills,0);assert(g.monsters[0].hp<100);assert.equal(g.params().ammo[0],29)
 g.pause();assert(!g.params().playing);assert.equal(pauses,1);g.resume();run(.1)
 g.change(1);run(.42);g.aim(0,1.15,-10.5);g.fire();run(1.5);assert.equal(g.params().ammo[1],1);assert.equal(g.params().reserve[1],22);console.log('Rifle, swap, bolt, reload, pause',g.stats())
-g.start([-8,8],0,[]);run(.1);g.aim(-9.95,1.95,5);assert(g.aimHit().part);g.fire();run(.3);assert.equal(g.breaches.length,1)
+g.start([-8,8],0,[]);run(.05)
+{
+ // Approach the corner from the outer edge of the cell between the
+ // crypt tomb and the pier. This used to oscillate across x=14.
+ const p=new V(13.96235,1.65,-18.25),exit={x:0,z:13.5},path={}
+ for(let i=0;i<650&&Math.hypot(p.x,p.z-exit.z)>1;i++)g.navigate(p,exit,.077,path)
+ assert(Math.hypot(p.x,p.z-exit.z)<=1,'Crypt route stalled at the tomb')
+}
+{
+ const flames=g.scene.getObjectByName('Candle flames')
+ assert(flames.isInstancedMesh&&flames.count>200)
+ const {time}=flames.material.uniforms,previous=time.value
+ const west=g.scene.children.find(l=>l.isPointLight&&l.position.x===-9.1&&l.position.z===9)
+ assert(west&&west.intensity>0)
+ const brightness=west.intensity
+ run(.05)
+ assert(time.value>previous)
+ const next=g.scene.children.find(l=>l.isPointLight&&l.position.x===-9.1&&l.position.z===9)
+ assert.notEqual(next.intensity,brightness)
+ const {ShaderLib}=await import('./docs/three.js')
+ let floor
+ g.scene.traverse(o=>{
+  if(o.material?.map?.userData.path?.endsWith('/flagstone.webp')&&o.material.userData.tile)floor=o.material
+ })
+ assert(floor.map.anisotropy>=(mobile?4:8))
+ const shader={fragmentShader:ShaderLib.standard.fragmentShader,uniforms:{}}
+ floor.onBeforeCompile(shader)
+ assert(shader.uniforms.grainMap.value.generateMipmaps&&shader.uniforms.lightField)
+ assert.match(shader.fragmentShader,/mapN.xy\+=grain/)
+ console.log('St. Vesper wick animation, flickering light and layered floor material passed')
+}
+g.aim(-9.95,1.95,5);assert(g.aimHit().part);g.fire();run(.3);assert.equal(g.breaches.length,1)
 g.monsters[2].g.position.set(-5,0,5);run(.6);assert.equal(g.stats().sun,1);console.log('Sunlight',g.stats())
 g.aim(-9.9,2.05,7.5);assert(g.aimHit().part.stone);g.fire();run(.3);assert.equal(g.breaches.length,2);console.log('Stone breach',g.stats())
 if(mobile){

@@ -1,3 +1,5 @@
+import {dressVesper} from './vesper-surfaces.js'
+import {candleFire} from './candle-fire.js'
 import {archivolt} from './masonry.js'
 import {charnel} from './bone.js'
 import {storm} from './storm.js'
@@ -47,7 +49,10 @@ export function tex(file,col=true){
  const ready=new Promise(resolve=>{done=resolve})
  const t=loader.load(path,()=>done(),undefined,()=>done())
  pending.set(t,ready);t.userData.path=path
- t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=handheld?1:4
+ t.wrapS=t.wrapT=T.RepeatWrapping
+ // Preserve courses on receding walls and flagstones at grazing angles.
+ const building=/^(flagstone|medieval_blocks_03|rough_block_wall|wood_table_001|prop-limestone)/.test(file)
+ t.anisotropy=building?(handheld?4:8):(handheld?1:4)
  if(col)t.colorSpace=T.SRGBColorSpace
  t.userData.shared=1
  textures.set(file,t)
@@ -225,23 +230,33 @@ export function cathedral(scene){
  const world=buildWorld(scene)
  ground(scene,world.colliders,{tex,hardware})
  architecture(scene,{surface,hardware})
+ if(currentMap()==='vesper')dressVesper(scene)
  return world
 }
 function buildWorld(scene){
  if(currentMap()==='graveyard')return cemetery(scene)
  if(currentMap()==='choir')return choir(scene)
  if(currentMap()!=='vesper')return vault(scene)
- let stone=surface('medieval_blocks_03',0xb0a8a0,4),rock=surface('rough_block_wall',0x978e83,3),floor=std(0xc6c9d0,.035,.58),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=hardware(0x544f4b),brass=hardware(0xd69b46),cloth=std(0x671618),flame=lit(0xffedaa),wax=prop('wax',0xffedd0,.52),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
- floor.map=tex('flagstone.webp');floor.normalMap=tex('flagstone-n.webp',false);floor.roughnessMap=tex('flagstone-r.webp',false);floor.userData.tile=4.2;floor.normalScale.set(.66,.66)
+ let stone=surface('medieval_blocks_03',0xb0a8a0,3.2),rock=surface('rough_block_wall',0x978e83,2.45),floor=std(0xc6c9d0,.035,.58),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=hardware(0x544f4b),brass=hardware(0xd69b46),cloth=std(0x671618),wax=prop('wax',0xd8b68b,.61),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
+ floor.map=tex('flagstone.webp');floor.normalMap=tex('flagstone-n.webp',false);floor.roughnessMap=tex('flagstone-r.webp',false);floor.userData.tile=3.32;floor.normalScale.set(.66,.66)
  cloth.normalMap=tex('weave-n.webp',false);cloth.normalScale.setScalar(.47)
  const tapestry=std(0xffffff);tapestry.map=tex('vestment.webp');tapestry.side=T.DoubleSide
  const border=hardware(0xc8a66c)
  const warmGlass=lit(0xffd994);warmGlass.color.multiplyScalar(2.7)
- flame.color.multiplyScalar(3.5)
+ const wicks=[]
  let env=group(scene),colliders=[],shutters=[],lights=[],fx=group(scene)
  function block(m,x,y,z,w,h,d,p=env){
  let o=mesh(p,new T.BoxGeometry(w,h,d),m,x,y,z),a=o.geometry.attributes
- if(m.userData.tile){let du=Math.random(),dv=Math.random();for(let i=0;i<a.uv.count;i++){let nx=Math.abs(a.normal.getX(i)),ny=Math.abs(a.normal.getY(i));a.uv.setXY(i,du+a.uv.getX(i)*(nx?d:w)/m.userData.tile,dv+a.uv.getY(i)*(ny?d:h)/m.userData.tile)}}
+ const tile=m.userData.tile
+ if(tile){
+  const du=Math.random(),dv=Math.random()
+  for(let i=0;i<a.uv.count;i++){
+   const nx=Math.abs(a.normal.getX(i)),ny=Math.abs(a.normal.getY(i))
+   // All room slabs, thresholds and stair treads use the same grid.
+   if(m===floor&&ny)a.uv.setXY(i,(x+a.position.getX(i))/tile,-(z+a.position.getZ(i))/tile)
+   else a.uv.setXY(i,du+a.uv.getX(i)*(nx?d:w)/tile,dv+a.uv.getY(i)*(ny?d:h)/tile)
+  }
+ }
  return o}
  // Capture the solid roof sections and west masonry before batching.
  // Empty space between rafters and broken panels cannot hold a bolt.
@@ -290,7 +305,13 @@ function buildWorld(scene){
  for(let [y,a,b,h] of [[.14,.85,.88,.28],[.37,.66,.8,.2],[.53,.61,.66,.13],[3.4,.49,.55,5.8],[6.3,.65,.54,.32],[6.55,.79,.67,.21],[6.73,.8,.8,.15],[10,.44,.5,6.4]]){
  let o=cyl(env,rock,x,y,z,a,b,h,12),uv=o.geometry.attributes.uv;for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*a*2.5,uv.getY(j)*h/2.5)
  }
- for(let a=0;a<8;a++){let t=a*PI/4;cyl(env,stone,x+.5*Math.cos(t),3.41,z+.5*Math.sin(t),.1,.14,5.76,8)}
+ // Unwrap the long attached shafts by circumference and height.
+ for(let a=0;a<8;a++){
+  const t=a*PI/4,shaft=cyl(env,stone,x+.5*Math.cos(t),3.41,z+.5*Math.sin(t),.1,.14,5.76,8)
+  const {uv,normal}=shaft.geometry.attributes
+  for(let i=0;i<uv.count;i++)if(Math.abs(normal.getY(i))<.5)
+   uv.setXY(i,a*.127+uv.getX(i)*.24*PI/stone.userData.tile,uv.getY(i)*5.76/stone.userData.tile)
+ }
  for(let y of [.65,3.85,6.1,6.85])cyl(env,rock,x,y,z,.68,.68,.105)
  furnishings.add(...env.children.slice(pillarStart))
  if(z<12.5){
@@ -309,7 +330,7 @@ function buildWorld(scene){
  line(env,brass,[x-.91,6.46,z+.81],[x+.91,6.46,z+.81],.033)
  for(let k of [-1,1])oval(env,brass,x+k*.94,6.46,z+.81,.066,.066,.066)
  }
- candles(x-s*.84,z+.43,0,4)
+ candles(x-s*.92,z+.74,0,4)
  }
  for(let z of [-10,-5,0,5,10]){
  if(s<0){
@@ -323,7 +344,7 @@ function buildWorld(scene){
  }
  for(let u of [-1,1])support(rock,-9.87,1.93,z+u*1.59,.42,2.96,.25)
  block(rock,-9.87,.54,z,.48,.14,3.48);block(rock,-9.87,3.4,z,.48,.18,3.48)
- glow(fx,-9.62,1.8,z,0xff7e21,4,3,.26);pool(fx,-8.75,z,5,4,0xff962c,.43)
+ glow(fx,-9.62,1.8,z,0xff8a3a,3.7,2.6,.105)
  }else if(Math.abs(z)!==5){
  block(wood,9.615,1.7,z,.2,3.4,2.6)
  for(let k=-4;k<=4;k++)block(iron,9.47,1.7,z+k*.3,.08,3.4,.042)
@@ -386,9 +407,24 @@ function buildWorld(scene){
  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*curve.getLength()/2.9,uv.getY(i)*PI*r*.68)
  mesh(env,rib,rock)}
  }
- function candles(x,z,y,n){
- let high=0;for(let i=0;i<n;i++){let h=rand(.13,.47),a=x+rand(-.3,.3),b=z+rand(-.24,.24);high=Math.max(h,high);cyl(env,wax,a,y+h/2,b,.045,.05,h,8);oval(env,flame,a,y+h+.06,b,.029,.079,.029)}
- glow(fx,x,y+high,z,0xffa254,.82,.87,.151);pool(fx,x,z,2.55,2.55,0xff8422,.158,y+.017)
+ // The wax and charred wick stay in the masonry batch. Only the
+ // flames move, in one instanced draw shared by every room.
+ function taper(x,y,z,h){
+  const lip=[[.051,0],[.045,h-.012],[.041,h],[.028,h-.008],[0,h-.011]]
+  const shape=new T.LatheGeometry(lip.map(([r,t])=>new T.Vector2(r,t)),handheld?8:12)
+  mesh(env,shape,wax,x,y,z)
+  cyl(env,black,x,y+h+.001,z,.002,.003,.026,5)
+  wicks.push(new V(x,y+h+.004,z))
+ }
+ function candles(x,z,y,n,power=0,radius=2.8){
+  // Grow out from the centre so neighbouring tapers never intersect.
+  let high=0
+  for(let i=0;i<n;i++){
+   const h=rand(.13,.47),a=i*2.4+x+rand(-.09,.09),r=.123*Math.sqrt(i)*rand(.97,1.03)
+   high=Math.max(h,high)
+   taper(x+r*Math.cos(a),y,z+.82*r*Math.sin(a),h)
+  }
+  lights.push({x,y:y+high+.105,z,p:power||.84+n*.109,color:0xffa55c,r:radius,candle:true})
  }
  for(let s of [-1,1])block(stone,-10.35,1.93,14.24*s,.7,2.76,1.54)
  // Longitudinal timbers under the damaged roof support the hanging hunters.
@@ -414,9 +450,9 @@ function buildWorld(scene){
  for(let z of [-10,0,10]){
  let y=7.82;line(env,iron,[0,y,z],[0,13.5,z],.035)
  mesh(env,new T.TorusGeometry(1.35,.069,7,36),iron,0,y,z).rotation.x=PI/2
- for(let i=0;i<12;i++){let a=PI*i/6,x=1.35*Math.cos(a),b=z+1.35*Math.sin(a);cyl(env,brass,x,y+.14,b,.06,.075,.32);oval(env,flame,x,y+.36,b,.044,.11,.044)
+ for(let i=0;i<12;i++){let a=PI*i/6,x=1.35*Math.cos(a),b=z+1.35*Math.sin(a);cyl(env,brass,x,y+.14,b,.06,.075,.32);taper(x,y+.3,b,.14)
  if(i%3===0)line(env,iron,[x,y,b],[0,y+2,z],.023)}
- glow(fx,0,y+.3,z,0xffb269,6,2,.4)
+ glow(fx,0,y+.3,z,0xffb269,5.3,1.4,.15)
  }
  let rose=new T.MeshBasicMaterial({map:tex('rose.png'),fog:false});rose.color.multiplyScalar(1.08)
  glassLight(fx,rose.map)
@@ -465,11 +501,12 @@ function buildWorld(scene){
  }
  for(let i=0;i<40;i++){let x=rand(-9,9),z=rand(-14,14);pool(fx,x,z,rand(.6,3),rand(.5,4),0,.33)}
  const {skull,finish}=charnel(scene)
- wings({skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
+ wings({taper,skull,lights,env,fx,block,support,stone,rock,wood,cloth,brass,iron,floor,arch,candles,colliders})
  buildAnnexes({skull,env,fx,block,stone,rock,wood,brass,iron,floor,arch,candles,colliders,lights,cloth})
  const forge=foundry({scene,block,support,stone,rock,iron,brass,wood,floor,arch,lights})
  const setRoutes=labyrinth({skull,scene,env,fx,colliders,lights,block,support,arch,stone,rock,wood,iron,brass,floor,cloth,candles,batchPanels})
  const fire=ossuary({skull,colliders,env,fx,block,support,stone,rock,wood,brass,iron,arch,lights})
+ const candleTime=candleFire(fx,wicks)
  const updateSkulls=finish()
  compact(furnishings)
  for(const part of furnishings.children)part.layers.enable(3)
@@ -477,7 +514,7 @@ function buildWorld(scene){
  batchPanels(scene,shutters)
  const ambient=new T.HemisphereLight(0xa7c4e3,0x463c47,1.06);scene.add(ambient)
  const sun=new T.DirectionalLight(0xffbc79,3.5);sun.position.set(-.37,24,14.58);sun.target.position.set(5,0,-5);scene.add(sun.target);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-25,right:25,top:22,bottom:-22,near:.1,far:61});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(handheld?1024:2048);sun.shadow.normalBias=.024;sun.shadow.bias=-.0004;scene.add(sun)
- for(let [x,y,z,p] of [[0,2.6,-11,38],[-8,3,5,30],[7,1.8,1,13],[0,4,11,9],[-8,3,-5,27]]){
+ for(let [x,y,z,p] of [[0,3.35,-10.6,22],[-8,3,5,30],[7,1.8,1,13],[0,4,11,9],[-8,3,-5,27]]){
   lights.push({x,y,z,p,r:10,color:0xff9b50})
  }
  for(const [x,y,z,p,c] of [[17.7,5.8,-.86,23,0x9fbce2],[16,2,-13.9,16,0xff7425],[-3.5,2.95,-20,29,0xff953c],[4,3.4,-20,27,0xe26a31],[13.7,2.85,-20.3,44,0xff6032]]){
@@ -508,6 +545,7 @@ function buildWorld(scene){
   const dark=1-skylight(eye.x,eye.z)
   skyMesh.position.copy(eye)
   skyMesh.material.uniforms.clock.value=t
+  candleTime.value=t
   forge(t,eye);fire(t);updateSkulls(eye)
   scene.fog.color.copy(dayFog)
   firelight.direction.set(0,0,0);firelight.warm=firelight.cold=0
@@ -522,20 +560,25 @@ function buildWorld(scene){
   for(const l of lights){
    const phase=l.phase
    const flutter=.979+.058*Math.sin(t*7+phase)+.042*Math.sin(t*13.8-phase)+.032*Math.cos(t*19.4+phase)
-   l.power=l.p*(l.flame?flutter:1)
+   // Sum the changing output of a bank of tapers into one warm key.
+   const pulse=l.candle?1+.065*Math.sin(t*5.2+l.x+Math.sin(t*2.8))+.047*Math.cos(t*11.4+phase):1
+   l.power=l.p*(l.flame?flutter:pulse)
    const dx=l.x-eye.x,dy=l.y-eye.y,dz=l.z-eye.z
    l.range=Math.hypot(dx,dz,dy*.55)
-   if(l.flame&&l.range<l.r){
-    const direct=l.visible(-dx,-dz)
+   // Keep distant votives out of the ten slots. Fade them below the
+   // room keys as the hunter leaves their small pool of light.
+   l.rank=l.candle?l.range*2.25+90*T.MathUtils.smoothstep(l.range,l.r*.68,l.r):l.range
+   if((l.flame||l.candle)&&l.range<l.r){
+    const direct=l.visible?l.visible(-dx,-dz):1
     const w=(.12+.88*direct)*l.power*(1-T.MathUtils.smoothstep(l.range,1,l.r))/(1.6+dx*dx+dy*dy+dz*dz)
-    if(l.flame[4])firelight.cold+=w
+    if(l.flame?.[4])firelight.cold+=w
     else firelight.warm+=w
     firelight.direction.x+=dx*w;firelight.direction.y+=dy*w;firelight.direction.z+=dz*w
    }
   }
-  lights.sort((a,b)=>a.range-b.range)
+  lights.sort((a,b)=>a.rank-b.rank)
   // Fade out lights before a slot is reassigned at the edge of the budget.
-  const cutoff=lights[lampCount].range
+  const cutoff=lights[lampCount].rank
   for(const [i,lamp] of lamps.entries()){
    const l=lights[i]
    const mask=lighting.slots[i]
@@ -544,7 +587,7 @@ function buildWorld(scene){
    lamp.userData.clearPath=l.visible
    lamp.position.set(l.x,l.y,l.z)
    lamp.color.setHex(l.color);lamp.distance=l.r
-   lamp.intensity=l.power*T.MathUtils.smoothstep(cutoff-l.range,0,1.55)
+   lamp.intensity=l.power*T.MathUtils.smoothstep(cutoff-l.rank,0,1.55)
   }
   lighting.project(actors,lamps)
   return dark

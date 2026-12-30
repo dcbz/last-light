@@ -240,7 +240,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     if(cost<best){best=cost;to=k}
    }
    if(to===at)return
-   if(!e.thrall)to=lookAhead(p,goal,e.route,to)
+   // At a tight corner the next cell may be clear from the centre
+   // but blocked from one edge. Re-centre before taking an uphill
+   // step that would send us straight back on the next frame.
+   if(!e.thrall&&e.route[to]>=e.route[at]&&Math.hypot(cx(at)-p.x,cz(at)-p.z)>.02)to=at
+   else if(!e.thrall)to=lookAhead(p,goal,e.route,to)
    dx=cx(to)-p.x;dz=cz(to)-p.z;break
   }
   const step=Math.min(1,distance/Math.max(.001,Math.hypot(dx,dz)))
