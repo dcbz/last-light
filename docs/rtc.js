@@ -4,7 +4,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v6-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v7-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -54,7 +54,7 @@ function validLaunch(launch){
   ['vesper','abbessberg','graveyard','choir','descent'].includes(c.building)&&Number.isInteger(c.entry)&&
   Array.isArray(c.sites)&&c.sites.length<=3&&c.sites.every(Number.isInteger)&&
   Number.isInteger(s?.lord)&&!!lords[s.lord]&&Array.isArray(s.required)&&s.required.length<=4&&
-  (c.building==='descent'?c.entry===0&&!c.sites.length&&s.lord>=0&&s.lord<3&&s.required.length===seals.length&&seals.every((r,i)=>s.required[i]===r)&&!s.journey:
+  (c.building==='descent'?c.entry===0&&!c.sites.length&&s.lord>=0&&s.lord<6&&s.required.length===seals.length&&seals.every((r,i)=>s.required[i]===r)&&!s.journey:
    s.required.every(r=>!seals.includes(r)))&&
   s.required.every(r=>typeof r==='string'&&Object.hasOwn(rites,r))
 }
@@ -69,18 +69,20 @@ const flight=row=>(row==null||Array.isArray(row)&&numbers(row.slice(1),8)&&
     unit(row[6])&&unit(row[7])&&row[8]>0&&row[8]<=100))
 function validWorld(w){
  return w?.aborted===true||validMotion(w)&&actions(w.events,false)&&
-  (w.descent==null||numbers(w.descent,30)&&w.descent.slice(0,3).every(n=>Number.isInteger(n)&&n>=0)&&
+  (w.descent==null||numbers(w.descent,33)&&w.descent.slice(0,3).every(n=>Number.isInteger(n)&&n>=0)&&
    w.descent.slice(3,6).every(bit)&&[1,2,3].includes(w.descent[6])&&unit(w.descent[8])&&
-   w.descent[9]>=0&&w.descent[9]<=.8&&w.descent.slice(14).every(n=>[-1,0,1,2].includes(n)))&&
+   w.descent[9]>=0&&w.descent[9]<=.8&&Number.isInteger(w.descent[14])&&w.descent[14]>=0&&w.descent[14]<=65535&&
+   Number.isInteger(w.descent[15])&&w.descent[15]>=0&&w.descent[15]<=255&&w.descent[16]>=0&&w.descent[16]<=7&&
+   w.descent.slice(17).every(n=>[-1,0,1,2].includes(n)))&&
   (!w.journey||numbers(w.journey,5)&&Number.isInteger(w.journey[0])&&w.journey[0]>=0&&w.journey[0]<=4&&
    Number.isInteger(w.journey[1])&&w.journey[1]>=0&&w.journey[2]>=0&&bit(w.journey[3])&&bit(w.journey[4]))&&
   (w.echo==null||numbers(w.echo,4)&&Number.isInteger(w.echo[0])&&w.echo[0]>=0&&w.echo[0]<=7&&
    unit(w.echo[1])&&bit(w.echo[2])&&bit(w.echo[3]))&&
   (w.trial==null||numbers(w.trial,4)&&Number.isInteger(w.trial[0])&&w.trial[0]>=1&&w.trial[0]<=5&&
    w.trial[1]>=0&&w.trial[1]<=36&&w.trial[2]>=0&&w.trial[2]<=1.6&&[0,1,2].includes(w.trial[3]))&&
-  (w.cult==null||Array.isArray(w.cult)&&w.cult.length===3&&w.cult.every(r=>numbers(r,10)&&
-   r[0]>=0&&r[0]<=500&&r[1]>=-20&&r[1]<=-7&&[0,1,2,3].includes(r[3])&&Number.isSafeInteger(r[6])))&&
-  (w.flier==null||Array.isArray(w.flier)&&w.flier.length===3&&w.flier.every(flight))&&
+  (w.cult==null||Array.isArray(w.cult)&&(w.descent?[3,4].includes(w.cult.length):w.cult.length===3)&&w.cult.every(r=>numbers(r,10)&&
+   r[0]>=0&&r[0]<=500&&(w.descent?Math.abs(r[1])<=32:r[1]>=-20&&r[1]<=-7)&&[0,1,2,3].includes(r[3])&&Number.isSafeInteger(r[6])))&&
+  (w.flier==null||Array.isArray(w.flier)&&w.flier.length===(w.descent?5:3)&&w.flier.every(flight))&&
   (w.wake==null||rows(w.wake,r=>numbers(r,4)&&Number.isSafeInteger(r[0])&&r[3]>=-3&&r[3]<=.5)&&w.wake.length<=12)&&
   (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&
   (!w.holes||rows(w.holes,Number.isInteger))&&

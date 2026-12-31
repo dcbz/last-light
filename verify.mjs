@@ -4161,6 +4161,77 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    }
    host.kill(lord,'stake');sync()
    assert(guest.mission.state.escape)
+   const well=D.rooms.find(r=>r.type===8)
+   host.splash(new host.hero.constructor(well.x,1,well.z-4));sync()
+   assert(guest.mission.state.events&D.font)
+   // Split the party. Both packs must retain their slot IDs while the
+   // guest moves away and returns, including through a death animation.
+   const [a,b]=D.rooms.filter(r=>r.brood)
+   const visit=r=>{move(r.x,r.z+6.3);sync()}
+   host.hero.set(a.x,1.65,a.z+6.3)
+   visit(b)
+   for(const g of [host,guest]){
+    assert.equal(g.flier.members.filter(f=>f.hp).length,5)
+    assert.equal(g.mission.state.visited,host.mission.state.visited)
+   }
+   for(const f of host.flier.members)f.hit(1000)
+   const grove=D.rooms.find(r=>r.type===11)
+   visit(grove)
+   const rifle=g=>g.cult.members.filter(e=>e.room===grove.i&&e.hp)
+   for(const g of [host,guest])assert.equal(rifle(g).length,grove.rifles)
+   for(const e of rifle(host))e.hit(1000)
+   visit(b);visit(grove)
+   assert.equal(rifle(guest).length,0)
+   assert.equal(guest.flier.hp,0)
+   const shoot=point=>{
+    const ray=point.clone().sub(guest.hero).normalize().toArray()
+    SB.input({mv:[0,0],aim:0,fire:true,shots:[[ray]]});cf();sync()
+   }
+   const panel=host.shutters[0]
+   move(panel.x+1.42,panel.z);sync()
+   shoot(panel.bounds.center)
+   for(const g of [host,guest]){
+    assert.equal(g.breaches.length,1)
+    assert(g.sun.unsafe(panel.x+.7,panel.z))
+    assert(!g.shutters[0].part.visible)
+   }
+   const activate=bit=>{
+    const item=host.mission.targets.find(t=>t.bit===bit),p=item.g.position
+    const d=Math.hypot(item.r.x-p.x,item.r.z-p.z)||1
+    move(p.x+(item.r.x-p.x)*1.45/d,p.z+(item.r.z-p.z)*1.45/d);sync()
+    // Isolate the ray from the chamber's roaming enemies.
+    for(const e of host.horde.crowd)if(e.live)host.horde.drop(e,'sun')
+    shoot(p)
+    for(const g of [host,guest])assert(g.mission.state.events&bit,'interaction '+bit)
+   }
+   activate(D.bell);activate(D.sluice)
+   const wet=D.rooms.find(r=>r.type===15)
+   for(const g of [host,guest]){
+    assert(g.mission.flooded({x:wet.x+2.8,z:wet.z+5,y:-.28}))
+    assert(!g.mission.flooded({x:wet.x,z:wet.z+5,y:0}))
+   }
+   activate(D.chalice)
+   const hall=D.rooms.find(r=>r.trial==='tithe')
+   assert(!D.earned(hall,host.mission.state))
+   for(const e of host.horde.crowd)if(e.live)host.horde.drop(e,'sun')
+   for(const e of host.cult.members)if(e.hp)e.hit(1000)
+   for(const id of hall.guards)host.kill(host.monsters[id],'stake')
+   sync()
+   assert(D.earned(hall,guest.mission.state))
+   activate(D.lantern)
+   const yard=D.rooms.find(r=>r.type===12)
+   move(yard.x,yard.z);sync()
+   host.mission.tick(7,host.stats().time);sync()
+   assert(D.earned(yard,guest.mission.state))
+   for(const bit of [32,64,128])activate(bit)
+   const henge=D.rooms.find(r=>r.type===13)
+   assert(D.earned(henge,guest.mission.state))
+   move(...D.altarSite(henge,1));sync()
+   guest.stake();sync()
+   assert.equal(host.mission.state.picks[henge.i],1)
+   assert.deepEqual(host.mission.perks,guest.mission.perks)
+   assert.equal(host.mission.state.cleared,guest.mission.state.cleared)
+   console.log('Shared map, separate broods, rifle patrol, sunlight, bell, sluice, vigil and sigil rewards passed')
    move(48,-30);sync()
    assert(host.stats().escaped&&guest.stats().escaped&&guest.stats().bossSlain)
    assert.equal(guest.stats().rites,3)

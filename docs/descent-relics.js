@@ -25,7 +25,12 @@ export const relics=[
  ['Censer','Each seal restores 18 extra HP','seal'],
  ['Brass purse','+1 coin now & per vampire · +3% damage per coin','purse'],
  ['Ash oath','+9% damage per broken seal','oath'],
- ['Quicksilver','+28% damage on a full magazine’s first shot','first']
+ ['Quicksilver','+28% damage on a full magazine’s first shot','first'],
+ ['Funeral pyre','Vampire kills burn nearby thralls in a 4 m burst','pyre'],
+ ['Rain of salt','New guards arrive soaked for 6 s','rain'],
+ ['Bell tongue','Every fifth thrall kill stuns the local horde','toll'],
+ ['Gravedigger','+15% stake trap threshold and +2 s UV mine stun','digger'],
+ ['Sentinel','Gain a 15 HP ward on entering a new fight','sentinel']
 ]
 export function powers(rooms,picks){
  const b={}

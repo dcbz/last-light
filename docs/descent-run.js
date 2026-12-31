@@ -1,15 +1,19 @@
 import * as T from './three.js'
 import {V,PI,group,mesh,cyl,box,lit,glow,hardware,compact,limestone} from './scene.js'
-import {rooms,doors,hidden,throne,sector,seals} from './descent.js'
+import {encounters} from './descent-events.js'
+import {altarSite,earned,rooms,doors,hidden,throne,sector,seals} from './descent.js'
 import {relics,powers,shot} from './descent-relics.js'
 import {bossMagic} from './boss-magic.js'
 import {keepers} from './keepers.js'
 import {lords} from './contracts.js'
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const cues=['curse','broodCall','stormCall','siphon','unsheathe','broodCall']
+const impacts=['burn','wings','thunderclap','drain','guillotine','pulse']
 const keeperNames=['Cinder','Salt','Veil']
 const location=p=>sector(p.x,p.z)
-export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burst,damage,stats,huntlink,reshape,restore,bless}){
+export function descentRun(options){
+ const {scene,hero,enemies,ally,horde,hunters,sound,say,burst,damage,stats,huntlink,reshape,restore,bless,open,squads}=options
  const state={},boss=()=>enemies[7],replica=!!huntlink?.replica
  const stone=limestone(0x82746c),gold=hardware(0xffbf5e),iron=hardware(0x423740)
  const daylight=lit(0xffe8b6),red=lit(0xff3812),violet=lit(0xd782ff)
@@ -22,7 +26,7 @@ export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burs
  const altars=[],gates=[],targets=[]
  for(const room of rooms)if(room.choices){
   for(const [k,index] of room.choices.entries()){
-   const g=group(scene,room.x+(k-1)*2.85,0,room.z+(k===1?-.8:.55))
+   const [x,z]=altarSite(room,k),g=group(scene,x,0,z)
    const plinth=group(g)
    cyl(plinth,stone,0,.43,0,.21,.38,.86,8)
    for(const y of [.12,.8,.91])cyl(plinth,gold,0,y,0,.4,.4,.066,8)
@@ -58,13 +62,14 @@ export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burs
   const a=ally()
   return !a||a.down?[hero]:[hero,a]
  }
+ const events=encounters(options,state,targets,team)
  const flag=i=>!!(state.dead>>i&1)
- let b,serial,after,next
+ let b,serial,after,next,flier,cult,tally
  const magic=bossMagic(scene),axis=new V(),mark=new V(),destination=new V()
  function refresh(){
   b=powers(rooms,state.picks)
   state.count=+flag(0)+flag(1)+flag(2)
-  for(const a of altars)a.g.visible=state.picks[a.room.i]<0&&(a.room.kind!=='seal'||flag(a.room.guard))
+  for(const a of altars)a.g.visible=state.picks[a.room.i]<0&&earned(a.room,state)&&(a.room.kind!=='seal'||flag(a.room.guard))
   for(const {g,secret,door} of gates){
    const open=secret?state.secret:state.count===3
    if(open&&g.visible)reshape(c=>c.gate===door.j)
@@ -74,9 +79,11 @@ export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burs
   exit.visible=state.escape
  }
  function reset({level,lord,seats}){
-  Object.assign(state,{building:'descent',level,lord,seats,required:seals,visited:0,coins:0,dead:0,
+  Object.assign(state,{building:'descent',level,lord,seats,required:seals,visited:0,events:0,vigil:0,cleared:0,coins:0,dead:0,
    secret:false,awakened:false,escape:false,picks:Array(16).fill(-1),phase:1,chant:0,castProgress:0,warning:lords[lord].warning})
-  serial=after=next=0;magic.hide()
+  events.sync()
+  tally=serial=after=next=0;magic.hide()
+  ;({flier,cult}=squads())
   horde.ambient=false
   for(const e of enemies){
    if(e.id<3)e.kind=keeperNames[e.id]+' keeper'
@@ -87,20 +94,46 @@ export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burs
  }
  function enter(r){
   state.visited|=1<<r.i
-  if(r.guard>=0){
-   const e=enemies[r.guard]
+  if(b.sentinel&&(r.kind==='pack'||r.guards.length))bless(0,15*b.sentinel)
+  for(const id of r.guards){
+   const e=enemies[id]
    e.hp=e.maxHp;e.sealed=false;e.g.visible=true
+   if(b.rain&&id!==7)e.wet=6*b.rain
    if(r.kind==='boss'){
     state.awakened=e.active=true;e.ward=1.35;next=0
     sound('cantor',e)
    }
   }
-  const count={seal:4,guard:2,pack:9}[r.kind]
-  if(count)horde.brood(r.i,count+state.level*2+(state.seats-1)*3,6)
+  if(r.rifles)cult.enter(r.i)
+  if(r.brood){
+   const players=team()
+   const points=[[-4.6,5],[4.6,-5],[-4.6,-5],[4.6,5],[0,-6.4],[0,6.4],[-2,0],[2,0]]
+    .map(([x,z])=>({x:r.x+x,z:r.z+z}))
+    .filter(p=>open(p.x,p.z,.36)&&players.every(s=>distance(s,p)>3))
+   flier.enter(r.slot,points.slice(0,r.brood))
+  }
+  if(r.thralls)horde.brood(r.i,r.thralls+state.level*2+(state.seats-1)*3,6)
+ }
+ function checkEncounters(){
+  for(const r of rooms){
+   if(!((state.visited&~state.cleared)>>r.i&1))continue
+   if(r.guards.some(id=>enemies[id].hp>0))continue
+   if(r.rifles&&cult.members.some(e=>e.room===r.i&&e.hp))continue
+   if(r.brood&&flier.members.slice(r.slot,r.slot+r.brood).some(f=>f.hp))continue
+   if((r.thralls||r.trial)&&horde.crowd.some(e=>e.live&&e.encounter===r.i))continue
+   state.cleared|=1<<r.i
+   if(r.trial)refresh()
+  }
  }
  function defeated(e){
   if(replica||e.id>=7||flag(e.id))return
   state.dead|=1<<e.id
+  if(b.pyre){
+   const point=e.g.position.clone()
+   point.y+=1
+   horde.purge(point,3+b.pyre)
+   burst(point,3,24,2.6);sound('burn',point)
+  }
   state.coins+=1+(b.purse||0)
   bless((b.heal||0)*14,(b.ward||0)*15)
   if(e.id<3){
@@ -140,14 +173,29 @@ export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burs
   if(targets[0].g.visible&&distance(hero,targets[0].g.position)<5)return 'Shoot the cracked violet rune'
   if(altars.some(a=>a.room===r&&a.g.visible))return r.kind==='shop'?'Dr. Reed  ·  Choose one relic for 3 coins':'Approach a relic  ·  Pick one for the team'
   if(state.escape)return 'Leave through the dawn arch'
+  return events.hint(r)
  }
  function shatter(t){
-  if(replica||state.secret||t!==targets[0])return
+  if(replica)return
+  if(t.bit){events.activate(t);refresh();return}
+  if(state.secret||t!==targets[0])return
   state.secret=true;refresh();sound('glass');burst(t.g.position,2,28,2.2)
   say('The blind sacristy opens',2)
  }
  // Lock a ground target for every cast. Only the host chooses a hunter,
  // handles damage and calls reinforcements. Both render the same telegraph.
+ function reach(){
+  return state.lord===5?3.1:state.lord===4?4.8+.8*state.phase:13
+ }
+ const origin=new V()
+ function exposed(seat){
+  const dx=seat.x-mark.x,dz=seat.z-mark.z,d=distance(seat,mark)
+  if(state.lord===5)return d<reach()
+  if(state.lord===4)return d<reach()&&!(seat===hero?seat.y<1.3:seat.low)
+  if(!hunters.visible(origin.copy(mark).setY(1.42),seat))return false
+  if(state.lord===3)return d<reach()
+  return state.lord===2?Math.abs(dx*axis.z-dz*axis.x)<1.05&&Math.abs(dx*axis.x+dz*axis.z)<8:d<(state.lord?3.1:2.1)
+ }
  function cast(dt,time){
   const e=boss(),p=e.g.position
   if(!replica){
@@ -161,29 +209,28 @@ export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burs
      after=.8;next=4.2-.6*state.phase
      if(state.lord===1)horde.brood(location(p),2*state.phase+2,6)
      for(const seat of team()){
-      const dx=seat.x-mark.x,dz=seat.z-mark.z
-      const hit=state.lord===2?Math.abs(dx*axis.z-dz*axis.x)<1.05&&Math.abs(dx*axis.x+dz*axis.z)<8:distance(seat,mark)<(state.lord?3.1:2.1)
-      if(hit&&hunters.visible(new V(mark.x,1,mark.z),seat)){
+      if(location(seat)===location(mark)&&exposed(seat)){
+       if(state.lord===3)e.hp=Math.min(Math.ceil(e.maxHp*(4-state.phase)/3),e.hp+10+state.phase*5)
        const power=18+state.phase*5
        if(seat===hero)damage(e,power)
        else huntlink.hit(power)
       }
      }
-     sound(['burn','wings','thunderclap'][state.lord],mark);burst(mark,3,28,2)
+     sound(impacts[state.lord],mark);burst(mark,3,28,2)
     }
    }else if((next-=dt)<=0&&!e.wet&&!e.pin&&!e.stun&&['idle','rush','stalk','search','recover','withdraw'].includes(e.state)){
     const seats=team().filter(a=>location(a)===location(p))
     if(seats.length){
      const aim=seats[serial++%seats.length]
-     mark.copy(state.lord===1?p:aim).setY(0)
+     mark.copy([1,3,4].includes(state.lord)?p:aim).setY(0)
      axis.subVectors(aim,p).setY(0).normalize()
      if(!axis.lengthSq())axis.z=1
      state.span=e.chant=state.chant=(2.4-.23*state.phase)/(1+.1*state.level)
-     state.castProgress=0;sound(['curse','broodCall','stormCall'][state.lord],e)
+     state.castProgress=0;sound(cues[state.lord],e)
     }
    }
   }
-  if(state.chant||after)magic.draw(state.lord,time,e,mark,axis,state.castProgress,after,hero,false,13)
+  if(state.chant||after)magic.draw(state.lord,time,e,mark,axis,state.castProgress,after,hero,state.lord===3&&exposed(hero),reach())
   else magic.hide()
  }
  function cancel(e){
@@ -208,6 +255,12 @@ export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burs
    const r=rooms[location(seat)]
    if(!(state.visited>>r.i&1)&&(r.i!==throne||state.count===3)&&(r.i!==hidden||state.secret))enter(r)
   }
+  if(!replica){
+   const vigil=state.vigil
+   events.tick(dt)
+   if(vigil<7&&state.vigil===7)refresh()
+   checkEncounters()
+  }
   if(state.awakened&&!state.escape)cast(dt,time)
   merchant.cast[0].root.visible=distance(hero,exchange)<20
   if(merchant.cast[0].root.visible)merchant.animate(time,hero)
@@ -222,28 +275,39 @@ export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burs
   const label=state.count+'/3 seals  ·  '+state.coins+(state.coins===1?' coin':' coins')
   const here=rooms[location(hero)]
   if(here.kind==='entry'&&state.picks[here.i]<0)return ['Choose a starting relic',destination.set(0,1.45,24)]
-  if(state.count===3)return ['Gate open  ·  '+state.coins+' coins',destination.set(48,1,-24)]
+  if(state.count===3&&rooms[throne].links.some(i=>state.visited>>i&1))return ['Gate open  ·  '+state.coins+' coins',destination.set(48,1,-24)]
   let target,best=Infinity
-  for(const r of rooms)if(r.kind==='seal'&&!flag(r.guard)){
+  for(const r of rooms)if(r.kind==='seal'&&state.visited>>r.i&1&&!flag(r.guard)){
    const p=enemies[r.guard].g.position,d=distance(hero,p)
    if(d<best){best=d;target=p}
   }
-  return [label,destination.copy(target).setY(1.4)]
+  if(target)return [label,destination.copy(target).setY(1.4)]
+  // VR needs an actual bearing. Point only to a frontier door the team
+  // has already walked past, never through the fog to a hidden objective.
+  for(const d of doors){
+   if(d.j===hidden&&!state.secret||d.j===throne&&state.count<3)continue
+   if((state.visited>>d.i&1)===(state.visited>>d.j&1))continue
+   const gap=distance(hero,d)
+   if(gap<best){best=gap;target=d}
+  }
+  return [label,target?destination.set(target.x,1.45,target.z):hero]
  }
  // Full snapshot, including already spent altars. A lost update cannot
  // lose a choice or replay a purchase on the guest.
  function snapshot(){
   return [state.visited,state.dead,state.coins,+state.secret,+state.awakened,+state.escape,state.phase,
-   state.chant,state.castProgress,after,mark.x,mark.z,axis.x,axis.z,...state.picks]
+   state.chant,state.castProgress,after,mark.x,mark.z,axis.x,axis.z,state.cleared,state.events,state.vigil,...state.picks]
  }
  function mirror(row){
   if(!row)return
-  const [visited,dead,coins,secret,awake,escape,phase,chant,castProgress,tail,x,z,u,v,...picks]=row
-  for(const r of rooms)if(r.guard>=0&&visited>>r.i&1)enemies[r.guard].sealed=false
+  const [visited,dead,coins,secret,awake,escape,phase,chant,castProgress,tail,x,z,u,v,cleared,bits,vigil,...picks]=row
+  const previous=state.events
+  for(const r of rooms)if(visited>>r.i&1)for(const id of r.guards)enemies[id].sealed=false
   for(const a of altars)if(picks[a.room.i]===a.k&&state.picks[a.room.i]<0)announce(a)
   if(escape&&!state.escape)escaped()
-  if(chant&&!state.chant)sound(['curse','broodCall','stormCall'][state.lord],boss())
-  Object.assign(state,{visited,dead,coins,secret:!!secret,awakened:!!awake,escape:!!escape,phase,chant,castProgress,picks})
+  if(chant&&!state.chant)sound(cues[state.lord],boss())
+  Object.assign(state,{visited,events:bits,vigil,cleared,dead,coins,secret:!!secret,awakened:!!awake,escape:!!escape,phase,chant,castProgress,picks})
+  events.sync(previous)
   after=tail;mark.set(x,0,z);axis.set(u,0,v)
   refresh()
  }
@@ -252,8 +316,14 @@ export function descentRun({scene,hero,enemies,ally,horde,hunters,sound,say,burs
   return state.coins+' coins  /  '+(list.join(' · ')||'No relics')
  }
  return {state,reset,tick,goal,escaped,defeated,fight,targets,shatter,ring,hint,summary,
-  runSnapshot:snapshot,mirrorRun:mirror,offer,nearCord:()=>!!offer(),nearTomb:()=>false,nearFont:()=>false,splash(){},
+  runSnapshot:snapshot,mirrorRun:mirror,offer,nearCord:()=>!!offer(),nearTomb:()=>false,nearFont:()=>false,splash:events.splash,flooded:events.flooded,
   atExit:()=>state.escape&&team().some(s=>distance(s,exit.position)<1.8),
   get perks(){return b},power:(...args)=>shot(b,...args,state),
-  slay(){if(!replica&&b.feast)bless(b.feast*2,0)}}
+  slay(p){
+   if(replica)return
+   if(b.feast)bless(b.feast*2,0)
+   if(b.toll&&++tally>=Math.max(2,6-b.toll)){
+    tally=0;horde.toll(location(p));sound('bell',p);burst(p,2,16,1.4)
+   }
+  }}
 }

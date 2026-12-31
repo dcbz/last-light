@@ -8,7 +8,6 @@ export function daylight(beams){
   if(start<beam.end)strips.push({start,end:beam.end,z:beam.z})
  }
  function unsafe(x,z,pad=.32){
-  if(x> -3.08+pad)return false
   for(const a of strips){
    if(x>a.start-pad&&x<a.end+pad&&Math.abs(z-a.z)<.68+pad)return true
   }
@@ -25,7 +24,7 @@ export function daylight(beams){
   return true
  }
  function overhead(x,y,z){
-  if(x> -2||y>4.6)return false
+  if(y>4.6)return false
   for(const a of beams){
    if(x>a.start-.29&&x<a.end+.29&&Math.abs(z-a.z)<1.01&&
     Math.abs(y-a.y+(x-a.start)*a.fall)<1.25)return true
@@ -36,7 +35,7 @@ export function daylight(beams){
  // Actual exposure is resolved first by the damage loop, even mid-stride.
  function scare(e){
   const p=e.g.position
-  if(!strips.length||e.fearDelay>0||p.y>.05||p.x> -1.95)return false
+  if(!strips.length||e.fearDelay>0||p.y>.05)return false
   const forward=e.g.quaternion
   const dx=2*forward.y*forward.w,dz=1-2*forward.y*forward.y
   let best=1.08,beam=null

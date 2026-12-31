@@ -6,6 +6,14 @@ Hunt vampire lords solo or with a second hunter in WebGL 2. St. Vesper Cathedral
 
 [Read the long-term game plan](GAME_PLAN.md) for the co-op hideout, new coven missions, equipment progression, talent trees and endgame boss hunt.
 
+## The Descent
+
+Choose **The Descent** at the planning table for a random 16-room hunt, solo or with a partner. The north-up map fills in as either hunter explores. Hold **Tab** or tap the map to expand it. Your arrow is red, your partner is blue, and a question mark marks an unexplored doorway. A cracked violet rune hides an extra room.
+
+Approach the three stones at an altar to compare their effects. Press **E** or tap **Take** to commit to one for the team. Relics stack for this run. Try Rain of Salt with Frost Rosary, or save three vampire coins for the exchange. Risk the blood cup ambush, hold a graveyard vigil, or break the Henge crystals to earn more choices.
+
+Shoot the sun grilles as undead cross the beam, ring the hanging bell with a bullet, or open the blue wheel and lure enemies off the dry causeway. Throw holy water into the Star Well font to resupply. Kill the three keepers to open the crown gate, defeat the lord through three phases and leave through the dawn arch.
+
 ## Hunter’s hideout
 
 ![Inside the St. Vesper chapter house](hideout.webp)

@@ -21,7 +21,7 @@ export function fledglingHunt(options){
   }
  }
  const first=fledglingModel(scene,mobile)
- const members=[0,1,2].map(slot=>member(options,slot,pack,slot?first.copy(scene):first))
+ const members=Array.from({length:options.capacity??3},(_,i)=>member(options,i%3,pack,i?first.copy(scene):first))
  const local=options.replica?2:1
  const holding=id=>members.find(f=>f.latched(id))
  const focus=()=>holding(local)||members.find(f=>f.hp)||members.find(f=>f.state==='fall')||members[0]
@@ -38,6 +38,11 @@ export function fledglingHunt(options){
   return true
  }
  return {
+  // Descent keeps each room's brood in its own slots. Two hunters
+  // can start separate fights without despawning a latched sister.
+  enter(first,points){
+   for(const [i,p] of points.entries())members[first+i].spawn(p.x,p.z)
+  },
   members,reset,spawnPack,spawn:(x,z)=>spawnPack([{x,z}]),
   tick(dt){
    for(const id of [1,2])recovery[id]=Math.max(0,recovery[id]-dt)
@@ -49,7 +54,7 @@ export function fledglingHunt(options){
   release:(seat=1)=>holding(seat)?.release(seat),
   latched:(seat=local)=>!!holding(seat),
   get attached(){return !!holding(local)},get shake(){return holding(local)?.shake||0},
-  get hp(){return members[0].hp+members[1].hp+members[2].hp},
+  get hp(){return members.reduce((n,f)=>n+f.hp,0)},
   get state(){return focus().state},get g(){return focus().g},
   trace(ray,best,shooter){
    let result

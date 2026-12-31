@@ -363,7 +363,7 @@ function draw(){
  })
  $('#sectorCode').textContent=contract.seed.toString(36).padStart(6,'0').toUpperCase()
  $('#routePage .legend').hidden=building==='descent'
- $('#strategy').textContent=building==='descent'?'Red seals guard the crown. Hunt vampires for coins, visit the exchange and shoot the cracked violet rune to find a hidden altar.':building==='graveyard'?'West stairs lead to the ossuary, central stairs to the crypt, east stairs to the nest.':building==='abbessberg'?[
+ $('#strategy').textContent=building==='descent'?'Hold Tab or tap the map to see explored rooms. Follow question marks to find the three seals. Shoot the cracked violet rune to reveal a hidden altar.':building==='graveyard'?'West stairs lead to the ossuary, central stairs to the crypt, east stairs to the nest.':building==='abbessberg'?[
   'The raised grate leads into Thornwood. Bring the canoness back to the cross.',
   'Pass the burial niches to reach the salt cellar under cover.',
   'Look up for the sigils. Go west to the sluice or follow blue lamps south to Mercy Lock.',
@@ -472,7 +472,7 @@ async function deployHunt(vr){
  const orders=async()=>{
   if(!previous)try{previous=JSON.parse(localStorage.getItem('lastLightOrders'))}catch{}
   if(!Array.isArray(previous?.required))previous=null
-  return rollContract(previous,building==='descent'?()=>((contract.seed>>>8)%3)/3:Math.random,building,duo?1:0)
+  return rollContract(previous,building==='descent'?()=>((contract.seed>>>8)%6)/6:Math.random,building,duo?1:0)
  }
  const run=async sealed=>{
   screen('play')

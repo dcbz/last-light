@@ -3,17 +3,17 @@ import {weather} from './atmosphere.js'
 
 // Directional sampling keeps the sky fixed at infinity, including in stereo.
 // The clouds move independently of the lunar surface and star field.
-export function moonrise(scene){
+export function moonrise(scene,elevation=.43){
  const clock={value:0}
  const sky=new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{clock,mist:{value:weather()}},
+  side:T.BackSide,depthWrite:false,uniforms:{clock,elevation:{value:elevation},mist:{value:weather()}},
   vertexShader:`varying vec3 ray;
    void main(){
     ray=position;
     gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
    }`,
   fragmentShader:`varying vec3 ray;
-   uniform float clock;
+   uniform float clock,elevation;
    uniform sampler2D mist;
    float hash(vec2 p){
     vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -30,7 +30,7 @@ export function moonrise(scene){
    }
    void main(){
     vec3 d=normalize(ray);
-    vec3 moon=normalize(vec3(-.47,.43,-1.));
+    vec3 moon=normalize(vec3(-.47,elevation,-1.));
     float r=length(d-moon);
     vec2 uv=vec2(atan(d.x,-d.z),asin(clamp(d.y,-1.,1.)));
     vec3 ice=vec3(.54,.76,1.);

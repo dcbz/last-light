@@ -1,14 +1,16 @@
 import * as T from './three.js'
 import {V,PI} from './scene.js'
 import {rifleman} from './cultist-model.js'
+import {sector} from './layout.js'
 import {blinds,floorY,inWood} from './abbessberg.js'
 import {solidBox,hitSolid} from './solids.js'
 
 const HIDE=0,STEP=1,AIM=2,RETURN=3
 const q=n=>Math.round(n*100)/100
-export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,burst,replica,colliders}){
- const members=blinds.map(([x,z],i)=>{
-  const e={...rifleman(scene,i,hero),cultist:true,x:x-1.05,z,i,aim:new V(),end:new V()}
+export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,burst,replica,colliders,sites}){
+ const posts=sites??blinds.map(([x,z])=>({x:x-1.05,z,yaw:PI/2}))
+ const members=posts.map(({x,z,yaw,room},i)=>{
+  const e={...rifleman(scene,i%3,hero),cultist:true,x,z,room,base:sites?floorY(x,z):.68,heading:yaw,i,aim:new V(),end:new V()}
   e.hit=amount=>{
    if(replica||!e.hp)return false
    e.hp=Math.max(0,e.hp-amount)
@@ -23,14 +25,20 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
  })
  const point=new V(),guest=new V(),start=new V(),impact=new V(),ray=new T.Ray()
  const boxes=colliders.map(solidBox)
- let time=0
+ let time=0,life=0
  const pose=e=>e.pose(e,time,e.mode===AIM,e.mode===HIDE)
  function reset(scale){
-  time=0
+  time=0;life=Math.round(34*scale)
   for(const e of members){
-   Object.assign(e,{hp:Math.round(34*scale),mode:HIDE,timer:.25+e.i*.47,side:e.i===1?1:-1,
-    recoil:0,pitch:0,yaw:PI/2,walk:0,duck:.31,fall:0,shots:0,lastShot:-1})
-   e.g.position.set(e.x,.68,e.z);e.end.set(0,0,0);pose(e)
+   Object.assign(e,{hp:sites?0:life,mode:HIDE,timer:.25+e.i*.47,side:e.i===1?1:-1,
+    recoil:0,pitch:0,yaw:e.heading,walk:0,duck:.31,fall:sites?2:0,shots:0,lastShot:-1})
+   e.g.position.set(e.x,e.base,e.z);e.end.set(0,0,0);pose(e)
+  }
+ }
+ function enter(room){
+  if(replica||!sites)return
+  for(const e of members)if(e.room===room){
+   e.hp=life;e.fall=0;pose(e)
   }
  }
  function retreat(e){
@@ -84,7 +92,7 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
    // has circled behind the stone can catch them in their hiding spot.
    for(const side of [e.side,-e.side,0]){
     const z=e.z+side*1.83
-    point.set(e.x,2.13,z)
+    point.set(e.x,e.base+1.45,z)
     if(!open(e.x,z,.3))continue
     const left=a&&visible(point,a),right=b&&visible(point,b)
     if(!left&&!right)continue
@@ -104,22 +112,24 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
    e.mode=AIM;e.timer=1.18;e.walk=0;sound('click',p)
   }
   if(e.timer>.42){
-   if(!visible(point.set(p.x,2.13,p.z),target)){retreat(e);return}
+   if(!visible(point.set(p.x,e.base+1.45,p.z),target)){retreat(e);return}
    e.aim.copy(target)
    const dx=target.x-p.x,dz=target.z-p.z
-   e.yaw=Math.atan2(dx,dz);e.pitch=Math.atan2(target.y-2.14,Math.hypot(dx,dz))
+   e.yaw=Math.atan2(dx,dz);e.pitch=Math.atan2(target.y-e.base-1.46,Math.hypot(dx,dz))
   }
   if((e.timer-=dt)<=0)fire(e,target)
  }
  function tick(dt){
   time+=dt
-  const a=inWood(hero.x,hero.z)?hero:null,s=replica?null:ally()
-  const b=s&&!s.down&&s.hp>0&&inWood(s.x,s.z)?guest.set(s.x,floorY(s.x,s.z)+1.65,s.z):null
+  const s=replica?null:ally()
+  const b=s&&!s.down&&s.hp>0?guest.set(s.x,floorY(s.x,s.z)+1.65,s.z):null
+  const present=(p,e)=>sites?sector(p.x,p.z)===e.room:inWood(p.x,p.z)
   for(const e of members){
    if(!e.hp)e.fall+=dt
-   else if(!replica)think(e,dt,a,b)
+   else if(!replica)think(e,dt,present(hero,e)?hero:null,b&&present(b,e)?b:null)
    e.recoil=Math.max(0,e.recoil-dt*2)
    e.duck=T.MathUtils.damp(e.duck,e.mode===HIDE?.31:0,10,dt)
+   if(sites)e.base=e.g.position.y=floorY(e.x,e.g.position.z)
    pose(e)
   }
  }
@@ -153,11 +163,13 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
   if(!replica||!rows)return
   rows.forEach(([hp,z,yaw,mode,timer,pitch,shots,x,y,v],i)=>{
    const e=members[i]
+   if(!e||sites&&Math.abs(z-e.z)>1.86)return
+   if(!e.hp&&hp)e.fall=0
    if(e.hp>hp){burst(e.torso.getWorldPosition(point),0,12);e.recoil=.21}
    Object.assign(e,{hp,yaw,mode,timer,pitch,walk:+(mode===STEP||mode===RETURN)})
    e.g.position.z=z
    if(shots>e.shots){e.end.set(x,y,v);pose(e);report(e);e.shots=shots}
   })
  }
- return {members,reset,tick,trace,splash,snapshot,mirror}
+ return {members,enter,reset,tick,trace,splash,snapshot,mirror}
 }

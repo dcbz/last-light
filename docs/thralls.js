@@ -2,7 +2,7 @@ import {restingPlaces} from './thrall-rest.js'
 import {crossings,climbStep} from './thrall-climb.js'
 import {fallRig,bodyPile} from './thrall-fall.js'
 import * as T from './three.js'
-import {annex,floorY,sector,inLight,inTorchlight,graves} from './layout.js'
+import {currentMap,annex,floorY,sector,inLight,inTorchlight,graves} from './layout.js'
 import {thrallModel} from './thrall-model.js'
 
 const {sin,cos,atan2,hypot,min,max,abs}=Math
@@ -160,8 +160,8 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   return count
  }
- function toll(){
-  for(const e of crowd)if(e.live&&sector(e.g.position.x,e.g.position.z)===0){
+ function toll(room=0){
+  for(const e of crowd)if(e.live&&sector(e.g.position.x,e.g.position.z)===room){
    e.stun=3.3;e.swing=0;e.wait=.38
   }
  }
@@ -211,6 +211,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    for(let n=0;n<38&&count>remaining&&alive<capacity;n++){
     const angle=n*2.4+first,r=.47*Math.sqrt(n)
     const x=at.x+r*sin(angle),z=at.z+r*cos(angle),k=idx(x,z)
+    if(currentMap()==='descent'&&sector(x,z)!==room)continue
     if(!walkable[k]||field[k]===9999||hypot(x-hero.x,z-hero.z)<minRange)continue
     // Cell centres already have wall clearance. Never stack a fresh
     // runner on a living body or put it inside solid scenery.
@@ -219,7 +220,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
     if(crowd.some(e=>e.live&&hypot(X-e.g.position.x,Z-e.g.position.z)<.67))continue
     const e=spawn(X,Z)
     if(!e)return
-    e.surge=rush
+    e.encounter=room;e.surge=rush
     // Before extraction, late arrivals know the ritual site, not the
     // player's location several seconds after leaving it.
     if(!tide&&!rush&&room<2)remember(e,origin.set(room===0?0:16.7,0,room===0?-3.6:.16),3.1)
@@ -475,7 +476,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   const d=distance(tg,p)
   e.age+=dt;e.hurt=max(0,e.hurt-dt)
   if(e.age<.54)return
-  if(p.x< -3&&breaches.some(a=>inLight(a,e.chest)))return drop(e,'sun')
+  if(breaches.some(a=>inLight(a,e.chest)))return drop(e,'sun')
   for(const pool of water.pools)if(pool.life>0&&distance(p,pool.g.position)<2.3&&
    visible(origin.copy(pool.g.position).setY(pool.g.position.y+.34),e.chest)){
    push.subVectors(e.chest,origin).setY(0).normalize()

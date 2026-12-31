@@ -124,8 +124,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  function perch(e,type){
   const p=e.g.position,s=e.side
   const room=sector(p.x,p.z)
-  if(currentMap()==='graveyard'||currentMap()==='abbessberg'&&room===8){
-   if(room<3||room>=6){
+  const grove=descent&&colliders.some(c=>c.kind==='tree'&&c.i===room)
+  if(grove||currentMap()==='graveyard'||currentMap()==='abbessberg'&&room===8){
+   if(grove||room<3||room>=6){
     // Cling to a real trunk in the open air. There is no outdoor ceiling.
     const tree=colliders.filter(c=>c.kind==='tree'&&sector(c.x,c.z)===room)
      .sort((a,b)=>flat(p,a)-flat(p,b))[0]

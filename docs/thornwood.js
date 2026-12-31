@@ -33,28 +33,8 @@ function spray(random){
  return map
 }
 
-export function thornwood(scene,{solid,light,slates,blocks,brass}){
- const forest=group(scene),sky=dusk(tex('vespers.webp'))
- scene.add(sky)
- let seed=71884
- const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
- const {cos,sin,hypot}=Math,tau=2*PI
- const soil=new T.PlaneGeometry(24,18,96,72).rotateX(-PI/2),a=soil.attributes
- const colors=[]
- for(let i=0;i<a.position.count;i++){
-  const x=a.position.getX(i)-12,z=a.position.getZ(i)-13
-  const path=Math.min(Math.abs(z+10-.24*x),Math.abs(x-z*.96-1))
-  const shade=Math.min(...pines.map(([u,v])=>hypot(x-u,z-v)))
-  const moss=T.MathUtils.smoothstep(path+.6*sin(z*3)+random(),1,3)
-  const k=(.77+.17*cos(x*2+sin(z))+.26*random())*Math.min(1,shade*.8)
-  colors.push((1.5-moss*.95)*k,(1+moss*.22)*k,.53*k)
-  a.uv.setXY(i,(x+z)*.25+.055*sin(z*3),(z-x)*.25+.044*sin(x*3))
- }
- soil.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const bark=std(0xafa598)
- bark.map=tex('yew.webp');bark.normalMap=tex('yew-n.webp',false)
- const earth=bark.clone();earth.vertexColors=true;earth.color.set(0xffffff)
- mesh(forest,soil,earth,-12,.696,-13)
+export function pineStand(forest,bark,random){
+ const {cos,sin}=Math,tau=2*PI
  const trunks=barkGeometry(random),pos=[],uv=[],tint=[],ix=[]
  function bough(x,y,z,angle,len,rise,width,k){
   const dx=cos(angle),dz=sin(angle),i=pos.length/3
@@ -87,6 +67,49 @@ export function thornwood(scene,{solid,light,slates,blocks,brass}){
    trunks.limb([p,p.clone().add(new V(dx*.78,.28,dz*.78)),p.clone().add(new V(dx*1.36,.72,dz*1.36))],[.115,.067,.012],5)
   }
  }
+ function finish(){
+  mesh(forest,trunks.build(),bark)
+  const foliage=new T.BufferGeometry()
+  for(const [name,values,n] of [['position',pos,3],['uv',uv,2],['color',tint,3]])
+   foliage.setAttribute(name,new T.Float32BufferAttribute(values,n))
+  foliage.setIndex(ix);foliage.computeVertexNormals()
+  mesh(forest,foliage,new T.MeshStandardMaterial({map:spray(random),vertexColors:true,alphaTest:.32,side:T.DoubleSide}))
+ }
+ return {bough,fir,finish}
+}
+
+export function glyph(rune,g,x,y,z,size,i){
+ const strokes=[[[0,-1],[0,1]],[[0,.94],[.47,.36],[0,-.08],[-.47,.36],[0,.94]],
+  [[[-.48,-.14],[0,-.58],[.48,-.14]],[[-.58,-.49],[.58,-.49]],[[-.56,-.65],[0,-.21],[.56,-.65]]][i]]
+ for(const path of strokes)for(let j=1;j<path.length;j++){
+  const point=([u,v])=>[x+u*size,y+v*size,z]
+  line(g,rune,point(path[j-1]),point(path[j]),size*.026,undefined,5)
+ }
+}
+
+export function thornwood(scene,{solid,light,slates,blocks,brass}){
+ const forest=group(scene),sky=dusk(tex('vespers.webp'))
+ scene.add(sky)
+ let seed=71884
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
+ const {cos,sin,hypot}=Math,tau=2*PI
+ const soil=new T.PlaneGeometry(24,18,96,72).rotateX(-PI/2),a=soil.attributes
+ const colors=[]
+ for(let i=0;i<a.position.count;i++){
+  const x=a.position.getX(i)-12,z=a.position.getZ(i)-13
+  const path=Math.min(Math.abs(z+10-.24*x),Math.abs(x-z*.96-1))
+  const shade=Math.min(...pines.map(([u,v])=>hypot(x-u,z-v)))
+  const moss=T.MathUtils.smoothstep(path+.6*sin(z*3)+random(),1,3)
+  const k=(.77+.17*cos(x*2+sin(z))+.26*random())*Math.min(1,shade*.8)
+  colors.push((1.5-moss*.95)*k,(1+moss*.22)*k,.53*k)
+  a.uv.setXY(i,(x+z)*.25+.055*sin(z*3),(z-x)*.25+.044*sin(x*3))
+ }
+ soil.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ const bark=std(0xafa598)
+ bark.map=tex('yew.webp');bark.normalMap=tex('yew-n.webp',false)
+ const earth=bark.clone();earth.vertexColors=true;earth.color.set(0xffffff)
+ mesh(forest,soil,earth,-12,.696,-13)
+ const {bough,fir,finish}=pineStand(forest,bark,random)
  for(const [x,z,r] of pines)fir(x,z,r,false)
  for(let row=0;row<3;row++){
   const gap=()=>1+row*3+random()*2.2
@@ -102,22 +125,9 @@ export function thornwood(scene,{solid,light,slates,blocks,brass}){
   const size=.13+random()**3*.62,k=.38+random()*.8
   for(let j=0;j<7;j++)bough(x,.685,z,j*2.4,size*(.2+random()),size*(.36+random()*.7),size*.41,k*.7)
  }
- mesh(forest,trunks.build(),bark)
- const foliage=new T.BufferGeometry()
- for(const [name,values,n] of [['position',pos,3],['uv',uv,2],['color',tint,3]])
-  foliage.setAttribute(name,new T.Float32BufferAttribute(values,n))
- foliage.setIndex(ix);foliage.computeVertexNormals()
- mesh(forest,foliage,new T.MeshStandardMaterial({map:spray(random),vertexColors:true,alphaTest:.32,side:T.DoubleSide}))
+ finish()
  const stones=group(forest),rune=lit(0x63ffe5),pulse=[]
  rune.color.multiplyScalar(2.35)
- function glyph(g,x,y,z,size,i){
-  const strokes=[[[0,-1],[0,1]],[[0,.94],[.47,.36],[0,-.08],[-.47,.36],[0,.94]],
-   [[[-.48,-.14],[0,-.58],[.48,-.14]],[[-.58,-.49],[.58,-.49]],[[-.56,-.65],[0,-.21],[.56,-.65]]][i]]
-  for(const path of strokes)for(let j=1;j<path.length;j++){
-   const point=([u,v])=>[x+u*size,y+v*size,z]
-   line(g,rune,point(path[j-1]),point(path[j]),size*.026,undefined,5)
-  }
- }
  for(const {kind,x,z,w,d,h} of cover){
   if(kind==='ruin'){
    for(let i=0;i<3;i++)solid(stones,i===2?blocks:slates,x,.68+(i+.5)*1.15/3,z,2*w-.06*(i%2),.38,2*d-.06*(i%2))
@@ -128,7 +138,7 @@ export function thornwood(scene,{solid,light,slates,blocks,brass}){
   for(const [y,height] of [[.88,.4],[1.22,.17],[3.34,.36]])solid(stones,blocks,x,y,z,2*w,height,2*d)
   for(const sign of [-1,1]){
    const face=group(stones,x+sign*(w-.067),2.2,z);face.rotation.y=sign*PI/2
-   glyph(face,0,0,.01,.76,index)
+   glyph(rune,face,0,0,.01,.76,index)
    for(const s of [-1,1])line(face,brass,[s*.78,-.87,0],[s*.78,.92,0],.023)
    pulse.push(glow(forest,x+sign*.56,2.2,z,0x38ffdb,1.84,2.55,.25))
   }
@@ -139,12 +149,12 @@ export function thornwood(scene,{solid,light,slates,blocks,brass}){
  for(const r of [1.65,2.08])mesh(ring,new T.TorusGeometry(r,.017,4,72),rune)
  for(let i=0;i<15;i++){
   const mark=group(ring);mark.rotation.z=tau*i/15
-  glyph(mark,0,1.87,0,.16,i%3)
+  glyph(rune,mark,0,1.87,0,.16,i%3)
   if(i%5===0)line(mark,rune,[0,1.65,0],[1.65*sin(tau/3),1.65*cos(tau/3),0],.016)
  }
  for(const [x,z,yaw] of [[2.35,-5.86,PI/2],[-5.12,-1.65,0]]){
   const sigil=group(stones,x,2.2,z);sigil.rotation.y=yaw
-  glyph(sigil,0,0,.1,.62,0)
+  glyph(rune,sigil,0,0,.1,.62,0)
   light(x+sin(yaw),2,z+cos(yaw),10,5,0x40ffcd,true)
  }
  compact(stones)

@@ -640,7 +640,7 @@ export function rifleman(scene,index,viewer){
   if(!g.visible)return
   // Outside the forest's draw region, keep the firing rig active for
   // a co-op partner even when the local camera cannot see the woods.
-  frame.visible=viewer.x<23&&viewer.z<14
+  frame.visible=e.room!=null?viewer.distanceToSquared(g.position)<900:viewer.x<23&&viewer.z<14
   const dt=t-prior;prior=t
   const p=g.position,distance=viewer.distanceToSquared(p)
   const close=distance<(near?49:36)
@@ -659,7 +659,7 @@ export function rifleman(scene,index,viewer){
   const weight=step*26+8*sin(t*1.56+index)-12*shouldered
   const breath=sin(2.3*t+index)*.008
   g.rotation.set(-fall*fall*1.45,e.yaw,0,'YXZ')
-  p.y=.68+fall*.15-(dead?max(0,e.fall-1)*1.2:0)
+  p.y=(e.base??.68)+fall*.15-(dead?max(0,e.fall-1)*1.2:0)
   shadow.visible=!dead&&frame.visible
   torso.position.set(14+weight,1350-duck*1000+breath*640+abs(step)*18,117*duck-e.recoil*145+6*sin(t*2))
   torso.rotation.set(-e.recoil*.51-fall*.27+duck*.29+breath+.055*shouldered,-.038-.115*shouldered,-.04+step*.054+.066*shouldered)

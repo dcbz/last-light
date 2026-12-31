@@ -104,7 +104,7 @@ function basin(l,t,r,b){
 
 // Only the nearest moving feet disturb the surface. Recycle rings even
 // in a full rush, with two slots reserved for the local hunter.
-function wakes(scene,rings){
+function wakes(scene,rings,level,floorY){
  const last=new WeakMap()
  let cursor=2,step=0,previous=-1
  function follow(id,p,t,hunter){
@@ -136,14 +136,14 @@ function wakes(scene,rings){
  }
 }
 
-export function floodwater(scene,lamps){
+export function waterSurface(scene,lamps,level,floorY){
  const sources=lamps.map(l=>l.position),tints=lamps.map(()=>new T.Color())
  const time={value:0},rings=Array.from({length:handheld?4:8},()=>new T.Vector4(0,0,-10,0))
- const wake=wakes(scene,rings)
+ const wake=wakes(scene,rings,level,floorY)
  const water=new T.ShaderMaterial({
   transparent:true,depthWrite:false,
   uniforms:{projected:{value:new T.Matrix4()},reflection:{value:null},reflecting:{value:false},
-   mist:{value:weather()},time,rings:{value:rings},sources:{value:sources},tints:{value:tints}},
+   mist:{value:weather()},time,holy:{value:0},rings:{value:rings},sources:{value:sources},tints:{value:tints}},
   vertexShader:`varying vec3 p,bed;varying vec4 mirrorCoord;uniform mat4 projected;
    attribute vec3 basin;uniform float time;
    varying vec3 slope;
@@ -172,7 +172,7 @@ export function floodwater(scene,lamps){
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
    }`,
   fragmentShader:`varying vec3 p,bed,slope;
-   uniform sampler2D mist,reflection;
+   uniform sampler2D mist,reflection;uniform float holy;
    varying vec4 mirrorCoord;uniform bool reflecting;
    uniform float time;
    uniform vec3 sources[${lamps.length}],tints[${lamps.length}];
@@ -192,7 +192,7 @@ export function floodwater(scene,lamps){
     vec3 ray=reflect(-eye,n);
     float incidence=clamp(dot(eye,n),0.,1.);
     float rim=pow(1.-incidence,3.);
-    float depth=clamp((bed.x+p.y-${level})/.4,0.,1.);
+    float depth=clamp((bed.x+p.y-(${level}))/.4,0.,1.);
     float murk=1.-exp(-depth*.49/(.24+incidence));
     vec3 c=mix(vec3(.037,.143,.124),vec3(.006,.046,.057),murk)*(.94+.27*a+.14*b);
     for(int i=0;i<${lamps.length};i++){
@@ -216,25 +216,34 @@ export function floodwater(scene,lamps){
     // Ragged foam collects on the upstream edges of plinths and breaks
     // away from the two falls. Keep open water mostly clear.
     float froth=texture2D(mist,small*2.8+vec2(r,s)+drift*1.2).r;
-    float seam=bed.y+.105*a+.143*r+.21*(p.y-${level});
+    float seam=bed.y+.105*a+.143*r+.21*(p.y-(${level}));
     float wash=1.-smoothstep(.04,.34,seam);
     float foam=smoothstep(.58,.94,froth+.32*r+.22*b+.32*churn+.18*wash);
     foam*=clamp(.66*wash+churn*1.35+slope.z,0.,1.);
     foam+=.28*(1.-smoothstep(.01,.056,abs(seam-.07)))*max(.0,.68+r);
     c+=vec3(.018,.12,.14)*churn;
     c=mix(c,vec3(.46,.68,.69),foam*.86);
+    // The opened sluice carries light along the crests and foam.
+    c+=holy*vec3(1.,.49,.065)*(.45+.55*foam+.28*rim+.37*a+.46*b+3.1*slope.z);
     gl_FragColor=vec4(c,min(.97,opacity+.46*foam));
    }`
  })
- for(const [l,t,r,b] of floors){
-  const sheet=mesh(scene,basin(l,t,r,b),water,(l+r)/2,level,(t+b)/2)
-  sheet.rotation.x=-Math.PI/2;sheet.renderOrder=-1
- }
- scene.userData.reflectWater=planar(scene,water)
- return (t,eye,actors=[])=>{
+ function tick(t,eye,actors=[],holy=false){
+  water.uniforms.holy.value=+holy
   water.uniforms.reflecting.value=false
   time.value=t
   wake(t,eye,actors)
   for(const [i,l] of lamps.entries())tints[i].copy(l.color).multiplyScalar(l.intensity)
  }
+ return {water,tick}
+}
+
+export function floodwater(scene,lamps){
+ const {water,tick}=waterSurface(scene,lamps,level,floorY)
+ for(const [l,t,r,b] of floors){
+  const sheet=mesh(scene,basin(l,t,r,b),water,(l+r)/2,level,(t+b)/2)
+  sheet.rotation.x=-Math.PI/2;sheet.renderOrder=-1
+ }
+ scene.userData.reflectWater=planar(scene,water)
+ return tick
 }

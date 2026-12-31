@@ -982,3 +982,19 @@ html:not(.detailed).handheld #hud:has(#rite:not([hidden])) #tip{visibility:hidde
 
 /* Relic choices remain readable when the compact HUD hides tutorial tips. */
 .handheld #hud #tip.relic:not(:empty){display:block;top:28%;bottom:auto;left:50%;width:max-content;max-width:80%;font-size:13px}
+#runMap{
+ position:absolute;top:calc(4% + 52px);right:3%;pointer-events:auto;touch-action:manipulation;
+ width:clamp(108px,19dvh,160px);aspect-ratio:1;min-height:0;padding:0;
+ background:radial-gradient(#0b1016bf,#110d0b87);border:1px solid #e6c68552;
+ text-shadow:none;box-shadow:0 4px 15px #0003
+}
+#runMap svg{width:100%;height:100%;stroke:none;pointer-events:none}
+.handheld #runMap{right:calc(var(--safe-r) + 10px);top:calc(var(--safe-t) + 70px);width:clamp(62px,21dvh,98px)}
+@media(orientation:landscape) and (max-height:455px){
+ .handheld #runMap{right:calc(var(--safe-r) + 175px);top:calc(var(--safe-t) + 7px)}
+}
+#hud #runMap.expanded{
+ z-index:6;top:50%;right:50%;transform:translate(50%,-50%);width:min(86vw,78dvh,510px);
+ background:#0b0d11f2;border-color:#af8658;box-shadow:0 12px 60px #000a,inset 0 0 32px #0008
+}
+#hud.finishing #runMap{display:none}

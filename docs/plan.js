@@ -1,4 +1,4 @@
-import {rooms,doors,hidden} from './descent.js'
+import {floorChart} from './descent-map.js'
 import {stairs} from './graveyard.js'
 import {routeWalls} from './routes.js'
 import {rites,lords,huntStage} from './contracts.js'
@@ -9,12 +9,12 @@ const X=x=>ox+x*scale,Z=z=>oz+z*scale
 const rect=(x,z,w,d,fill)=>'<rect x="'+X(x-w/2)+'" y="'+Z(z-d/2)+'" width="'+w*scale+'" height="'+d*scale+'" fill="'+fill+'"/>'
 const circle=(x,z,r,color)=>'<circle cx="'+X(x)+'" cy="'+Z(z)+'" r="'+r+'" fill="'+color+'"/>'
 const label=(x,z,str,color='#e1d6bd')=>'<text font-family="Barlow, sans-serif" font-size="11" letter-spacing=".8" text-anchor="middle" x="'+X(x)+'" y="'+Z(z)+'" fill="'+color+'" stroke="#17181a" stroke-width="2.8" paint-order="stroke">'+str+'</text>'
-export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,gear,drops=[],supplies=[]}){
+export function diagram({entry,selected,hero,yaw,ally,enemies,traps,breaches,mission,gear,drops=[],supplies=[]}){
  const [l,t,r,b]=extent
  scale=Math.min(7.4,482/(r-l),396/(b-t))
  ox=256-(r+l)*scale/2;oz=215-(b+t)*scale/2
  let m=''
- if(currentMap()==='descent')return floorChart(hero,yaw,mission,traps)
+ if(currentMap()==='descent')return floorChart(hero,yaw,mission,traps,ally)
  const vesper=currentMap()==='vesper',graveyard=currentMap()==='graveyard'
  for(const [x,z,r,b] of floors){
   const i=sector((x+r)/2,(z+b)/2)
@@ -150,32 +150,6 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  for(let [i,[x,z]] of [...spots,...entries].entries()){
   const door=i>=spots.length,n=i-spots.length,chosen=door?entry===n:selected.has(i),c=door?'#ff6942':'#89dbff'
   m+='<g transform="translate('+X(x)+' '+Z(z)+') scale('+(door?.83:.74)+')" tabindex="0" role="button" aria-label="'+(door?entryNames[n]:'Trap site '+(i+1))+'" aria-pressed="'+chosen+'" data-i="'+i+'"><circle r="18" fill="transparent" stroke="none"/><circle r="'+(door?13.7:11.8)+'" fill="'+(chosen?c:'#161717')+'" stroke="'+c+'" stroke-width="'+(chosen?2:1.2)+'"/><path d="'+(door?'M-6 5L0 -6L6 5L0 2Z':chosen?'M-6 0L-1 5L7 -5':'M-5 0H5M0 -5V5')+'" fill="none" stroke="'+(chosen?'#181411':c)+'" stroke-width="2"/></g>'
- }
- return m
-}
-
-function floorChart(hero,yaw,state,traps){
- const colors={seal:'#ff8266',entry:'#ffdaa3',boss:'#ff5150',gift:'#ffce68',shop:'#74e3c8',secret:'#cd94ff'}
- let m=''
- for(const d of doors){
-  if(d.j===hidden&&!state.secret)continue
-  m+=rect(d.x,d.z,d.across?2:9,d.across?9:2,'#b58f65')
- }
- for(const {i,x,z,label:name,kind,guard} of rooms){
-  if(i===hidden&&!state.secret)continue
-  const here=hero&&sector(hero.x,hero.z)===i
-  const clear=state.dead>>guard&1,used=state.picks?.[i]>=0
-  const title=kind==='boss'?'CROWN':kind==='seal'?['CINDER','SALT','VEIL'][guard]:name.split(' ').at(-1).toUpperCase()
-  const note=kind==='seal'?(clear?'BROKEN':'SEAL'):kind==='boss'?(state.escape?'EXIT':state.count===3?'OPEN':'LOCKED'):
-   kind==='shop'?'3 COINS':kind==='entry'?'START':kind==='guard'?(clear?'SLAIN':'GUARD'):kind==='pack'?'PACK':'RELIC'
-  const color=colors[kind]||'#d5c5b3'
-  m+=rect(x,z,13.1,12,here?'#ffe7ae':colors[kind]||'#5f5146')
-  m+=rect(x,z,12.7,11.6,here?'#4a3022':state.visited>>i&1?'#393839':'#1b191c')
-  m+=label(x,z-1,title,color)+label(x,z+2.1,used?'✓ TAKEN':note,'#b9b2aa')
- }
- if(hero){
-  for(const t of traps)if(t.active)m+=circle(t.g.position.x,t.g.position.z,3,'#66c4ff')
-  m+='<path transform="translate('+X(hero.x)+' '+Z(hero.z)+') rotate('+(-yaw*180/Math.PI)+')" d="M0 -10L7 8L0 5L-7 8Z" fill="#ff4229" stroke="white"/>'
  }
  return m
 }

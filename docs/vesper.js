@@ -122,10 +122,10 @@ export function inTorchlight(x,z){
  })
 }
 export const relic=[31.8,-9.82]
-export function lightPath(y,z,colliders){
- const start=-9.91,fall=.128
+export function lightPath(y,z,colliders,start=-9.91,limit=-3.08){
+ const fall=.128
  // A low hole reaches the paving first. Higher ones die out in the dust.
- let end=Math.min(-3.08,start+(y+.16)/fall)
+ let end=Math.min(limit,start+(y+.16)/fall)
  for(const c of colliders){
   const near=c.x-c.w
   if(near<=start||near>=end||Math.abs(c.z-z)>c.d+.41)continue

@@ -1,3 +1,6 @@
+import {depth} from './descent-depth.js'
+import {lightPath as beam} from './vesper.js'
+export {inLight} from './vesper.js'
 import {relics} from './descent-relics.js'
 // Pure floor plan. Only this generator consumes the layout stream, so a
 // different framerate, loadout or quality setting cannot change a doorway.
@@ -6,13 +9,25 @@ export const entries=[[0,30]],entryNames=['Pilgrim’s threshold'],spots=[]
 export const courtX=[],courtBays=[],cryptX=[],cryptZ=[],ossuaryX=[],ossuaryZ=[]
 export const extensions=[],vaultPiers=[],boundaries=[],sconces=[],portals=[],relic=[0,24]
 export const extent=[-10,-34,58,34],navclip=-1e9
-export const annex=()=>null,inLight=()=>false,lightPath=()=>1,floorY=()=>0,heightAboveFloor=p=>p.y
+export const annex=()=>null,heightAboveFloor=p=>p.y-floorY(p.x,p.z)
+export const lightPath=(y,z,colliders,start)=>beam(y,z,colliders,start,start+12)
+export function floorY(x,z){
+ const r=rooms[sector(x,z)]
+ return r?.type===15?-depth(x-r.x,z-r.z):0
+}
+export function altarSite(r,k){
+ return [r.x+(k-1)*2.85,r.z+(r.type===14?-3.15:r.type===13?1.8:k===1?-.8:.55)]
+}
 export const inside=(x,z)=>x>=-8&&x<=56&&z>=-32&&z<=32
 export const sector=(x,z)=>Math.max(0,Math.min(3,Math.floor((x+8)/16)))+4*Math.max(0,Math.min(3,Math.floor((z+32)/16)))
 export const inTorchlight=(x,z)=>Math.hypot(x-rooms[sector(x,z)].x,z-rooms[sector(x,z)].z)<5
 export const start=12,throne=3
 export const rooms=[],walls=[],cover=[],floors=[],names=[],spawns=[],graves=[],patrols=[],doors=[]
 export let seed,hidden
+export const rifleSites=[]
+export const bell=1,sluice=2,lantern=4,chalice=8,font=16,sigils=32|64|128
+export const earned=(r,s)=>r.trial==='vigil'?s.vigil>=7:r.trial==='sigils'?(s.events&sigils)===sigils:
+ r.trial==='tithe'?!!(s.events&chalice&&s.cleared>>r.i&1):true
 export const seals=['cinder','salt','veil']
 // Interior footprints in metres, leaving four continuous approaches.
 // x,z,half-width,half-depth,height. A tall support carries the vault.
@@ -28,13 +43,13 @@ const plans=[
  ['Tithe Exchange','shop',[[-5,0,.75,3,1.25],[5,0,.75,3,1.25],[0,-4.25,2.3,.51,1.04]]],
  ['Chapel of Wax','gift',[[0,-4,2.6,.64,1.18],col(-5,4),col(5,4)]],
  ['Star Well','gift',quartet(5.7)],
- ['Red Choir','guard',[[-3,-2,2,.45,1],[3,-2,2,.45,1],[-3,2,2,.45,1],[3,2,2,.45,1]]],
- ['The Archive','guard',[[-4,-2,.58,3,3.8],[4,2,.58,3,3.8],[-2,4,1.25,.65,1.12]]],
- ['Silent Cloister','guard',[...quartet(3.6),col(0,0)]],
- ['The Ossuary','guard',[tomb(-4,0),tomb(4,0),tomb(0,-4),tomb(0,4.8)]],
- ['Broken Nave','pack',[col(-4,-3),col(4,4),[0,0,2.5,.66,1.1]]],
+ ['Red Choir','pack',[[-3,-2,2,.45,1],[3,-2,2,.45,1],[-3,2,2,.45,1],[3,2,2,.45,1]]],
+ ['The Archive','pack',[[-4,-2,.58,3,3.8],[4,2,.58,3,3.8],[-2,4,1.25,.65,1.12]]],
+ ['Thornwood Pines','pack',[...quartet(3.6),col(0,0)]],
+ ['Blackthorn Graves','pack',[tomb(-3.7,-2.9),tomb(3.7,2.9),tomb(0,-4.8),tomb(0,4.8)]],
+ ['The Henge','pack',[[-3.6,-3,.7,.55,4],[3.6,3,.75,.53,3.6],[3.6,-3,.63,.5,3],[-3.6,3,.68,.55,3.9],[0,0,1.16,1.16,1.1]]],
  ['Black Forge','pack',[[0,0,1.65,1.65,3.6],[-5,-4,.8,1.4,1],[5,4,.8,1.4,1]]],
- ['Hall of Chains','pack',[col(-4,3),col(4,-3),col(-4,-3),col(4,3),[-2,0,.46,2,1],[2,0,.46,2,1]]]
+ ['Drowned Cloister','pack',[col(-4,3),col(4,-3),col(-4,-3),col(4,3),[-2,0,.46,2,1],[2,0,.46,2,1]]]
 ]
 export function generate(value){
  if(seed===value)return
@@ -47,7 +62,7 @@ export function generate(value){
   }
   return a
  }
- for(const a of [rooms,walls,cover,floors,names,spawns,graves,patrols,doors])a.length=0
+ for(const a of [rooms,walls,cover,floors,names,spawns,graves,patrols,doors,rifleSites])a.length=0
  hidden=random()<.5?0:15
  for(let i=0;i<16;i++){
   const x=i%4*16,z=Math.floor(i/4)*16-24
@@ -84,21 +99,59 @@ export function generate(value){
  const pool=shuffle(queue.filter(i=>![start,throne,hidden].includes(i))).sort((a,b)=>rooms[a].distance-rooms[b].distance)
  const take=i=>pool.splice(i,1)[0]
  const order=[start,throne,hidden,...shuffle([take(2),take(5),take(9)]),take(4),take(0),take(6),...shuffle(pool)]
+ // Shuffle encounters independently of architecture. Deal the whole deck
+ // so a run always has a mix, even when both exterior routes are skipped.
+ const vampires=shuffle([3,4,5,6])
+ const packs=shuffle([
+  {guards:vampires.slice(0,2),thralls:0},
+  {guards:[vampires[2]],thralls:3+Math.floor(random()*4)},
+  {guards:[vampires[3]],brood:2,thralls:0},
+  {brood:3,thralls:Math.floor(random()*4)},
+  {rifles:2,thralls:0},
+  {rifles:1+Math.floor(random()*2),thralls:4+Math.floor(random()*3)},
+  {thralls:10+Math.floor(random()*7)}
+ ])
+ // Reserve rifle cover in the forest, shuffle its escort and the other
+ // ambush independently. The kiln and one other room get sun vents.
+ const patrol=packs.splice(packs.findIndex(p=>p.rifles),1)[0]
+ const trial=shuffle([9,10,14])[0]
+ const sunlight=shuffle([4,9,14])[0]
+ let slot=0
  for(const [type,[label,kind,props]] of plans.entries()){
   const i=order[type],r=rooms[i],{x,z}=r
-  const guard=kind==='seal'?type-3:kind==='guard'?type-6:kind==='boss'?7:-1
-  Object.assign(r,{type,label,kind,guard})
+  const outside=type>=11&&type<=13
+  const encounter=kind==='pack'?(type===11?patrol:packs.pop()):kind==='seal'?{guards:[type-3],thralls:3+Math.floor(random()*4)}:kind==='boss'?{guards:[7]}:{}
+  const {guards=[],thralls=0,brood=0,rifles=0}=encounter
+  Object.assign(r,{type,label,kind,outside,guards,guard:guards[0]??-1,thralls,brood,rifles,slot})
+  r.trial=type===12?'vigil':type===13?'sigils':type===trial?'tithe':null
+  r.sun=type===3||type===sunlight
+  slot+=brood
   names[i]=label
-  if(guard>=0){
-   spawns[guard]=[x,z+2.6]
-   patrols[guard]=guard===7?[]:[{x:x+1,z:z+2.6},{x:x-1,z:z+2.6,action:'listen',fx:x,fz:z}]
+  for(const [k,guard] of guards.entries()){
+   const sign=k?-1:1
+   spawns[guard]=[x,z+sign*2.6]
+   patrols[guard]=guard===7?[]:[{x:x+1,z:z+sign*3.25},{x:x-1,z:z+sign*3.25,action:'listen',fx:x,fz:z}]
+  }
+  if(rifles){
+   const side=random()<.5?-1:1
+   for(const sign of shuffle([-1,1]).slice(0,rifles)){
+    const cz=z+side*sign*2.9
+    rifleSites.push({x:x+sign*6.6,z:cz,yaw:-sign*Math.PI/2,room:i})
+    cover.push({kind:'blind',i,x:x+sign*5.57,z:cz,w:.39,d:1.07,h:1.72})
+   }
   }
   graves[i]=[[-6,-6],[6,6],[-6,6],[6,-6],[0,6],[0,-6],[-6,0],[6,0]].map(([u,v])=>({x:x+u,z:z+v}))
-  for(const [u,v,w,d,h] of props)cover.push({kind:h===8?'pier':'tomb',i,x:x+u,z:z+v,w,d,h})
+  for(const [u,v,w,d,h] of props)cover.push({kind:type===11?'tree':h===8?'pier':'tomb',i,x:x+u,z:z+v,w,d,h})
+  if(outside)for(const u of [-6.91,6.91])for(const v of [-6.9,6.9])
+   cover.push({kind:'tree',i,x:x+u,z:z+v,w:.44,d:.44,h:9})
   if(kind==='shop')cover.push({kind:'merchant',i,x:x-1.38,z:z-5.35,w:.5,d:.41,h:1.8})
-  if(['entry','gift','secret','shop','seal'].includes(kind)){
-   const draw=shuffle(Array.from({length:relics.length},(_,j)=>j))
-   r.choices=draw.slice(0,3)
+  if(r.trial||['entry','gift','secret','shop','seal'].includes(kind)){
+   // Give the first altar three distinct play styles. Later draws can
+   // reinforce any of them, including duplicates from earlier altars.
+   if(kind==='entry'){
+    const draw=(first,n)=>first+Math.floor(random()*n)
+    r.choices=[draw(0,10),draw(10,15),draw(25,relics.length-25)]
+   }else r.choices=shuffle(Array.from({length:relics.length},(_,j)=>j)).slice(0,3)
   }
  }
  for(const {i,x,z,links} of rooms){

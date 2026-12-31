@@ -36,7 +36,7 @@ export const lords=[
 ]
 export function rollContract(last,random=Math.random,building='vesper',extra=0){
  // The capstone draw: no rite pack, just the hall and its choir.
- if(building==='descent')return {required:[...seals],lord:Math.floor(random()*3)}
+ if(building==='descent')return {required:[...seals],lord:Math.floor(random()*6)}
  if(building==='choir')return {required:[],lord:lords.length-1}
  if(building==='graveyard'){
   const seal=last?.required.includes('thorn')?'marrow':last?.required.includes('marrow')?'thorn':random()<.5?'thorn':'marrow'

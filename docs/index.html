@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=28d5849ac6bc">
+<link rel="stylesheet" href="style.css?v=a0854cba464a">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -132,6 +132,13 @@
 <div id="shade"></div><div id="hurt"></div><div id="direction"></div><div id="warning"></div>
 <div class="mission"><div class="label" id="area">Nave</div><strong id="remaining"></strong> <small id="enemyType">VAMPIRES</small></div>
 <div id="compass"></div>
+<button id="runMap" hidden aria-label="Toggle explored rooms" aria-expanded="false">
+ <svg viewBox="40 0 432 430" aria-hidden="true">
+  <g id="charted"></g>
+  <circle id="companion" r="7" fill="#64dcff" stroke="#0d2532" visibility="hidden"/>
+  <path id="locator" fill="#ff5830" stroke="white" stroke-width="1.6"/>
+ </svg>
+</button>
 <div id="revelation" hidden><small>Orders unsealed</small><strong id="directives"></strong></div>
 <div id="order"><i></i><span id="objective"></span></div>
 <div id="waypoint"><b id="wayGlyph"></b><span id="wayDist"></span></div>
@@ -255,7 +262,7 @@
 <label class="toggle">Motion stake thrust<input type="checkbox" id="vrStab"></label>
 <p>Tilt the right stick slightly for a slow turn. Full tilt reaches your selected speed. Snap turns rotate 30° per flick. After tracking resumes, center the stick to turn again. With the stake drawn, pull your hand back and thrust at a fallen vampire to drive it in. The left trigger also works.</p>
 <button data-panel="manual">Field manual</button></details></div>
-<div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, gold seals, supply cases, armed traps and sunlight"></svg><details><summary>Map key</summary><p>The red arrow marks your position. Amber walls mark sealed passages. Gold rings mark fallen guards’ seals. Turquoise cartridges mark stocked supply cases. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p></details><button data-panel="paused">Back to pause</button></div>
+<div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, gold seals, supply cases, armed traps and sunlight"></svg><details><summary>Map key</summary><p id="runKey" hidden>North is up. The red arrow marks you and the blue dot marks your partner. Question marks lead into unexplored rooms. Hold Tab or tap the map during a hunt to read room names and see what’s left.</p><p id="campaignKey">The red arrow marks your position. Amber walls mark sealed passages. Gold rings mark fallen guards’ seals. Turquoise cartridges mark stocked supply cases. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p></details><button data-panel="paused">Back to pause</button></div>
 <div id="refugeMenu" hidden><h2>Hideout</h2><button class="primary" id="backToHouse">Resume</button><button id="deskShortcut">Plan assault</button><button data-locker>Loadout</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="settings">Settings</button><button data-back>Main menu</button></div>
 <div id="departure" hidden><h2>St. Vesper</h2><p id="ordersBrief"></p><div class="keys" id="packList"></div><button data-vr hidden>Begin in VR</button><button class="primary" id="depart">Begin assault</button><button id="editPlan">Edit plan</button><button id="stay">Back to hideout</button></div>
 <div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button id="retreat">Abandon to hideout</button><button data-back>Abandon to menu</button></div>
@@ -345,29 +352,34 @@
     "./chapter-house.js": "./chapter-house.js?v=2f8384ca15bb",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
     "./churchyard.js": "./churchyard.js?v=a51b4b3db6e8",
-    "./contracts.js": "./contracts.js?v=666599b8e302",
+    "./contracts.js": "./contracts.js?v=189bec06781c",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
     "./conversation.js": "./conversation.js?v=fe0aebc21e92",
     "./coop-hideout.js": "./coop-hideout.js?v=698ccfb119f9",
-    "./coop-hunt.js": "./coop-hunt.js?v=a2511ac1ef9f",
+    "./coop-hunt.js": "./coop-hunt.js?v=fffd60fc9610",
     "./coop-kit.js": "./coop-kit.js?v=370c49f095a8",
     "./coop.js": "./coop.js?v=1eb785bd7326",
     "./coven-attacks.js": "./coven-attacks.js?v=55d379ff76d7",
     "./coven-fx.js": "./coven-fx.js?v=3317e22fe1e3",
     "./coven.js": "./coven.js?v=434d40c1945a",
-    "./cultist-model.js": "./cultist-model.js?v=0f51d3e50047",
-    "./cultists.js": "./cultists.js?v=8f7dcff2deb9",
-    "./daylight.js": "./daylight.js?v=c3c60efc2136",
+    "./cultist-model.js": "./cultist-model.js?v=8cf88559468b",
+    "./cultists.js": "./cultists.js?v=86c5c44a6ae4",
+    "./daylight.js": "./daylight.js?v=cfefdb8f8acb",
     "./den-face.js": "./den-face.js?v=b734246cc02d",
     "./den-hands.js": "./den-hands.js?v=55212aace1ef",
     "./den-light.js": "./den-light.js?v=2dc1cfee20ed",
     "./den-mother.js": "./den-mother.js?v=9a35f14851c5",
     "./den-rites.js": "./den-rites.js?v=2f947bb184eb",
     "./den-surfaces.js": "./den-surfaces.js?v=677d2644ae46",
-    "./descent-hall.js": "./descent-hall.js?v=a0cf189985b1",
-    "./descent-relics.js": "./descent-relics.js?v=62356ab7d958",
-    "./descent-run.js": "./descent-run.js?v=13e943386ff1",
-    "./descent.js": "./descent.js?v=750019eff94b",
+    "./descent-depth.js": "./descent-depth.js?v=d6df2ec3ce69",
+    "./descent-events.js": "./descent-events.js?v=0cb36a026a0b",
+    "./descent-flood.js": "./descent-flood.js?v=b0a845805fb1",
+    "./descent-hall.js": "./descent-hall.js?v=006d787ecb49",
+    "./descent-map.js": "./descent-map.js?v=1f14d80723e1",
+    "./descent-outdoors.js": "./descent-outdoors.js?v=ba5ea5b99d36",
+    "./descent-relics.js": "./descent-relics.js?v=c9dd768a0b72",
+    "./descent-run.js": "./descent-run.js?v=08331b8c14ee",
+    "./descent.js": "./descent.js?v=e8570ed22260",
     "./drain.js": "./drain.js?v=44266bf16c4f",
     "./duel.js": "./duel.js?v=b58193658032",
     "./endgame-arena.js": "./endgame-arena.js?v=677884f29d15",
@@ -378,13 +390,13 @@
     "./finish-metal.js": "./finish-metal.js?v=35a99dd4cbbd",
     "./finish.js": "./finish.js?v=8e6484a1971c",
     "./fledgling-face.js": "./fledgling-face.js?v=309fc3ffd06f",
-    "./fledgling-hunt.js": "./fledgling-hunt.js?v=ac4f4f9bf5e1",
+    "./fledgling-hunt.js": "./fledgling-hunt.js?v=33cf13d64a5a",
     "./fledgling-model.js": "./fledgling-model.js?v=5780f15c1900",
     "./fledgling.js": "./fledgling.js?v=114a82dcb8a8",
-    "./floodwater.js": "./floodwater.js?v=a50009aa0f7f",
+    "./floodwater.js": "./floodwater.js?v=8b7251604bac",
     "./foundry.js": "./foundry.js?v=76c67e00fe01",
     "./gadgets.js": "./gadgets.js?v=8e48f2ffa4fe",
-    "./game.js": "./game.js?v=3254e96374e3",
+    "./game.js": "./game.js?v=43598d3976f1",
     "./gear.js": "./gear.js?v=98e63b8be6c3",
     "./gl.js": "./gl.js?v=393e2e7da2bc",
     "./grapple.js": "./grapple.js?v=0c4447f44a44",
@@ -394,7 +406,7 @@
     "./handling.js": "./handling.js?v=81e41493f211",
     "./hideout.js": "./hideout.js?v=53f5ca8d172e",
     "./holy.js": "./holy.js?v=0d74a79d7f9d",
-    "./hunt.js": "./hunt.js?v=f6c6e7c7277c",
+    "./hunt.js": "./hunt.js?v=58583ea95348",
     "./hunter-model.js": "./hunter-model.js?v=289771ba39dc",
     "./hunter-surfaces.js": "./hunter-surfaces.js?v=04d172f45bae",
     "./hunter.js": "./hunter.js?v=cf2a74ec4797",
@@ -413,12 +425,12 @@
     "./keeper-voice.js": "./keeper-voice.js?v=a4920bbab193",
     "./keepers.js": "./keepers.js?v=14ae47593a06",
     "./labyrinth.js": "./labyrinth.js?v=e1a8a8dcc82e",
-    "./layout.js": "./layout.js?v=83e534ddd5f2",
+    "./layout.js": "./layout.js?v=fa473883d404",
     "./lobby.js": "./lobby.js?v=3f2eb91fbc30",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=d686d1d37199",
-    "./moonrise.js": "./moonrise.js?v=a2243fc0ee09",
+    "./moonrise.js": "./moonrise.js?v=703cbe23eaeb",
     "./motion.js": "./motion.js?v=de244555a1cf",
     "./movement.js": "./movement.js?v=2339f98f0be7",
     "./nest.js": "./nest.js?v=a6fd143af45d",
@@ -427,19 +439,19 @@
     "./partner.js": "./partner.js?v=ac742f903902",
     "./patrol.js": "./patrol.js?v=233aff669134",
     "./pilgrimage.js": "./pilgrimage.js?v=cb733a938fc5",
-    "./plan.js": "./plan.js?v=54fa2748d616",
+    "./plan.js": "./plan.js?v=43b95bae72a3",
     "./portrait.js": "./portrait.js?v=c6a100d41f46",
     "./powder.js": "./powder.js?v=a7cfa1bd0d5f",
     "./progression.js": "./progression.js?v=77c3845e2282",
-    "./refuge-art.js": "./refuge-art.js?v=25d3c3c98c1a",
+    "./refuge-art.js": "./refuge-art.js?v=0601e6e4a7fb",
     "./refuge-plan.js": "./refuge-plan.js?v=3ee19259561d",
     "./relics.js": "./relics.js?v=c05c2c5fee5c",
     "./report.js": "./report.js?v=841b9a999114",
     "./ritual.js": "./ritual.js?v=4706d825e259",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./routes.js": "./routes.js?v=ab253a7127de",
-    "./rtc.js": "./rtc.js?v=c72b6e2d0c70",
-    "./scene.js": "./scene.js?v=cd71f1e7c7e4",
+    "./rtc.js": "./rtc.js?v=eb3ef490e97a",
+    "./scene.js": "./scene.js?v=b94e5a57c3a8",
     "./scenery.js": "./scenery.js?v=3217aff69c87",
     "./scorch.js": "./scorch.js?v=dc22c564602c",
     "./shove.js": "./shove.js?v=40f2025ad88f",
@@ -455,13 +467,13 @@
     "./storage.js": "./storage.js?v=aa081feb65c0",
     "./storm.js": "./storm.js?v=03b78f6489e4",
     "./supplies.js": "./supplies.js?v=a3c37cbabaf2",
-    "./thornwood.js": "./thornwood.js?v=f065ac40a34c",
+    "./thornwood.js": "./thornwood.js?v=cdf6cabca3d0",
     "./thrall-batches.js": "./thrall-batches.js?v=e0619a875897",
     "./thrall-climb.js": "./thrall-climb.js?v=0954f5efb96c",
     "./thrall-fall.js": "./thrall-fall.js?v=fa2c4f239737",
     "./thrall-model.js": "./thrall-model.js?v=b5f2abb5bbcd",
     "./thrall-rest.js": "./thrall-rest.js?v=0c283b93422e",
-    "./thralls.js": "./thralls.js?v=10e863df6cee",
+    "./thralls.js": "./thralls.js?v=b4b36ac229fb",
     "./three.js": "./three.js?v=f7cee3c75334",
     "./touch.js": "./touch.js?v=87213147ea9a",
     "./vault-rites.js": "./vault-rites.js?v=e27df267fda4",
@@ -469,7 +481,7 @@
     "./vault.js": "./vault.js?v=384876003c4a",
     "./vesper-street.js": "./vesper-street.js?v=30a98d0746f7",
     "./vesper-surfaces.js": "./vesper-surfaces.js?v=2d1e0dbefae2",
-    "./vesper.js": "./vesper.js?v=cfe354390fda",
+    "./vesper.js": "./vesper.js?v=51b13d932626",
     "./weapon-audio.js": "./weapon-audio.js?v=26577d841137",
     "./weather-audio.js": "./weather-audio.js?v=6a0b4063010b",
     "./wings.js": "./wings.js?v=636cd6f67a09",
@@ -480,5 +492,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=f5241c5ec997"></script>
+<script type="module" src="main.js?v=91b08f6d498a"></script>
 </body></html>

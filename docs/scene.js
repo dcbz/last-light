@@ -178,13 +178,13 @@ export function sunlight(g,{start,end,y,z,fall},width){
  let splinters=group(g),splinterMat=std(0x54331c),edge=lit(0xffd06a)
  for(let i=0;i<22;i++){
  let s=i%2?1:-1,v=rand(-.43,.43),r=rand(.031,.126)
- let o=mesh(splinters,new T.DodecahedronGeometry(r),i%6===0?edge:splinterMat,-9.96,y+(i<11?s*.459:v),z+(i<11?v:s*.49))
+ let o=mesh(splinters,new T.DodecahedronGeometry(r),i%6===0?edge:splinterMat,start-.05,y+(i<11?s*.459:v),z+(i<11?v:s*.49))
  o.scale.set(1,rand(.55,1.4),rand(.55,1.55));o.rotation.x=rand(0,6)
  }
  compact(splinters)
  shaft(g,start,y,z,length,width,1.05,.47,length*fall)
  if(!handheld)for(let i=-1;i<=1;i++)shaft(g,start,y+i*.22,z+i*.18,length,width*.28,.13,.15,length*fall)
- glow(g,-9.74,y,z,0xffae40,4.5,4,.95)
+ glow(g,start+.17,y,z,0xffae40,4.5,4,.95)
  pool(g,mid,z,length,width*2.3,0xffa435,.9)
  glow(g,end-.05,y-fall*length,z,0xffae48,1.22,1.46,.42)
  let m=new T.MeshBasicMaterial({color:0xffbd50,transparent:true,opacity:.26,blending:T.AdditiveBlending,depthWrite:false})

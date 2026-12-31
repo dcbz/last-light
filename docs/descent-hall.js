@@ -1,7 +1,9 @@
 import * as T from './three.js'
 import {group,compact,mesh,line,box,cyl,glow,pool,lit,std,PI} from './scene.js'
+import {cistern} from './descent-flood.js'
 import {masonry} from './stonework.js'
-import {rooms,walls,cover,doors,throne,hidden} from './descent.js'
+import {courtyards,parapet,rifleBlind} from './descent-outdoors.js'
+import {sector,rooms,walls,cover,doors,throne,hidden} from './descent.js'
 
 export const hues={boss:0xff3b21,entry:0xffd381,seal:0xff5930,gift:0xffc345,shop:0x50ffcf,secret:0xb678ff,guard:0xbacbff,pack:0x81b6dd}
 export function catacombs(scene){
@@ -14,9 +16,12 @@ export function catacombs(scene){
  scene.background=new T.Color(0x231b29)
  scene.fog=new T.FogExp2(0x352535,.035)
  scene.add(new T.HemisphereLight(0xd3dfff,0x87706b,1.65))
+ let flood
+ const yards=courtyards(scene,kit)
  const shell=group(scene),ember=lit(0xffb556),ivory=std(0xe1c891),wine=std(0x73172a),ink=std(0x201931)
  const ring=(g,m,x,y,z,r,w=.033)=>mesh(g,new T.TorusGeometry(r,w,5,48),m,x,y,z)
  for(const c of walls){
+  if(parapet(shell,c,kit))continue
   solid(shell,stone,c.x,4,c.z,c.w*2,8,c.d*2)
   for(const [y,h] of [[.19,.38],[4.7,.3],[5.12,.14]])solid(shell,slates,c.x,y,c.z,c.w*2+.1,h,c.d*2+.1)
  }
@@ -43,6 +48,8 @@ export function catacombs(scene){
  compact(shell)
  for(const r of rooms){
   const {i,x,z,type,kind}=r,g=group(scene,x,0,z),color=hues[kind],accent=lit(color)
+  if(type===15){flood=cistern(scene,kit,r,g);continue}
+  if(r.outside){yards.build(g,r);continue}
   solid(g,flag,0,-.19,0,16,.38,16)
   solid(g,slates,0,8.2,0,16,.4,16)
   // Radial vault ribs, a suspended lantern and a corresponding inlaid floor.
@@ -76,6 +83,7 @@ export function catacombs(scene){
   for(const c of cover.filter(c=>c.i===i)){
    const u=c.x-x,v=c.z-z,w=c.w*2,d=c.d*2,h=c.h
    if(c.kind==='merchant')continue
+   if(c.kind==='blind'){rifleBlind(g,c,r,kit);continue}
    if(type===6&&v<0){
     for(const s of [-1,1])for(let j=0;j<6;j++){
      const top=.14+(j%3)*.06
@@ -142,5 +150,8 @@ export function catacombs(scene){
   light(x,4.42,z,kind==='boss'?97:76,13,color,true)
   pool(scene,x,z,10,10,color,.14)
  }
- return kit.build(()=>.59,()=>.46)
+ return kit.build((x,z)=>rooms[sector(x,z)].outside?.91:.59,(t,eye)=>{
+  flood(t,eye,scene.userData.consecrated)
+  return yards.update(t,eye)
+ })
 }

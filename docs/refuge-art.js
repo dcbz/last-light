@@ -28,14 +28,14 @@ export function chart(){
   g.fillStyle='#c9af82';g.fillRect(0,0,1024,768)
   g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(22,22,980,724);g.strokeRect(29,29,966,710)
   g.fillStyle='#ae966e'
-  for(const [a,b,c,d] of floors)g.fillRect(x(a),y(b),9.88*(c-a),y(d)-y(b))
+  if(!descent)for(const [a,b,c,d] of floors)g.fillRect(x(a),y(b),9.88*(c-a),y(d)-y(b))
   g.lineWidth=1;g.strokeStyle='#493a2438'
   for(let i=0;i<20;i++){
    g.beginPath();g.moveTo(48+34*i,43);g.lineTo(48+34*i,708);g.stroke()
    g.beginPath();g.moveTo(47,49+34*i);g.lineTo(699,49+34*i);g.stroke()
   }
   g.fillStyle=ink
-  for(const c of walls)if(!c.base)g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*(descent?20:23.6))
+  if(!descent)for(const c of walls)if(!c.base)g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*(descent?20:23.6))
   g.fillStyle=blood
   if(ground==='vesper')for(const c of routeWalls(contract.seed))g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*(descent?20:23.6))
   g.fillStyle=ink
@@ -57,11 +57,22 @@ export function chart(){
   text(descent?'Stake the keepers':choir?'Escape through the nave':'Open on entry',720,425,21)
   text('PLAN  '+(contract.seed||0).toString(36).toUpperCase(),720,470,18)
   for(const i of selected)pin(spots[i],'#214e61',10)
-  pin(entries[entry],'#253a25',13)
+  if(descent){
+   // The survey starts at the two guaranteed doors in the threshold.
+   g.strokeStyle=ink;g.lineWidth=5
+   g.strokeRect(202,373,135,100)
+   g.fillStyle=ink;g.fillRect(264,318,11,55);g.fillRect(337,417,55,11)
+   for(const [a,b] of [[202,218],[392,373]]){
+    g.strokeRect(a,b,135,100)
+    text('?',a+52,b+69,54,blood)
+   }
+   text('ENTRY',229,432,23,blood)
+   text('Survey as you descend',204,560,25)
+  }else pin(entries[entry],'#253a25',13)
   text('EXIT   '+hunt.exitName.toUpperCase(),720,526,19,blood)
-  pin(hunt.exit,'#416c51',12)
+  if(!descent)pin(hunt.exit,'#416c51',12)
   text('ENTRY',720,572,18,blood);text(entryNames[entry],720,614,32)
-  text(selected.size+' / 3 traps placed',720,678,21)
+  text(descent?'3 traps carried':selected.size+' / 3 traps placed',720,678,21)
   text('N',74,97,22)
   if(ground==='vesper'){text('NAVE',117,504,19);text('CHOIR',157,277,17)}
   grain(g,1024,768,.15);texture.needsUpdate=true
