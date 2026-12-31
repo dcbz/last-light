@@ -16,7 +16,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  const vesper=currentMap()==='vesper',graveyard=currentMap()==='graveyard'
  for(const [x,z,r,b] of floors){
   const i=sector((x+r)/2,(z+b)/2)
-  m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18','#35211b','#24242e','#322b21','#1c2834'][i])
+  m+=rect((x+r)/2,(z+b)/2,r-x,b-z,hero&&i===sector(hero.x,hero.z)?'#3d3b34':['#262522','#1b292e','#30211f','#261c18','#35211b','#24242e','#322b21','#1c2834','#18322b'][i])
  }
  for(const c of walls)if(!c.base)m+=rect(c.x,c.z,2*c.w,2*c.d,'#aa9e89')
  if(vesper)for(const c of routeWalls(mission?.seed))m+=rect(c.x,c.z,2*c.w,2*c.d,'#d6a06a')
@@ -37,6 +37,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
  }
  for(const c of [...cover,...vaultPiers]){
   if(mission?.anchors&&c.kind==='pier'&&((c.z===-6&&mission.phase>=2)||(c.z===6&&mission.phase===3)))continue
+  if(currentMap()==='abbessberg'&&c.kind==='tree'){m+=circle(c.x,c.z,3.3,'#51755a');continue}
   if(vesper&&c.kind==='tree'){m+=circle(c.x,c.z,17,'#675949')+circle(c.x,c.z,12,'#272527')+circle(c.x,c.z,5,'#948574');continue}
   m+=rect(c.x,c.z,c.w*2,c.d*2,c.kind==='screen'||c.kind==='pier'?'#a0927a':'#715f50')
  }
@@ -58,7 +59,7 @@ export function diagram({entry,selected,hero,yaw,enemies,traps,breaches,mission,
   [[.3,7.61],[16.83,-5.55],[5.5,-23.17],[31.8,-12.35],[49,-22.1],[46,14.8],[70,-19],[70,1]]:
   [[0,-13.2],[17,-6.25],[2.5,-26.6],[31,-11.35],[49,-26],[48,11],[70,-26],[70,.65]])
   :!hero&&currentMap()==='abbessberg'?
-  [[-5,4.5],[11,-14.25],[29,-8],[11,-33.5],[29,-33.5],[42,-19],[11,23],[29,20]]:centers
+  [[-5,4.5],[11,-14.25],[29,-8],[11,-33.5],[29,-33.5],[42,-19],[11,23],[29,20],[-12,-12]]:centers
  for(const [i,[x,z]] of labels.entries()){
   const count=hero?enemies.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===i).length:0
   if(graveyard){

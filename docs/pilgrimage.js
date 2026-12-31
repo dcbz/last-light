@@ -206,7 +206,7 @@ export function pilgrimage({scene,hero,ally,horde,hunters,stats,collectSeal,refi
   const challenge=trial.goal()||echo.goal()
   if(challenge)return challenge
   if(!quest.locked||state.awakened||state.escape||
-    (!started&&sector(hero.x,hero.z)<6&&state.count<state.required.length))return mission.goal()
+    (!started&&![6,7].includes(sector(hero.x,hero.z))&&state.count<state.required.length))return mission.goal()
   const s=stages[stage],{p}=quest.markers.reduce((a,b)=>flat(hero,a.p)<flat(hero,b.p)?a:b)
   let text=s.label
   if(s.kind==='hunt')text+='  '+progress+'/'+(10+state.level*3)

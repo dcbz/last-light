@@ -214,8 +214,8 @@ export const air=`
   vec3 bounce=vec3(0.);
   if(localLight){
    vec2 fieldSpan=vec2(textureSize(field,0))*.25;
-   vec4 airLight=texture2D(field,(sampleAt.xz+vec2((choir||cemetery)?38.:16.,40.))/fieldSpan);
-   vec4 surfaceLight=texture2D(field,(eye.xz+delta.xz+vec2((choir||cemetery)?38.:16.,40.))/fieldSpan);
+   vec4 airLight=texture2D(field,(sampleAt.xz+vec2((choir||cemetery||flooded)?38.:16.,40.))/fieldSpan);
+   vec4 surfaceLight=texture2D(field,(eye.xz+delta.xz+vec2((choir||cemetery||flooded)?38.:16.,40.))/fieldSpan);
    shade=1.-mix(airLight.r,surfaceLight.r,.43);
    bounce=airLight.b*vec3(.044,.017,.004)+airLight.a*vec3(.005,.02,.047);
   }

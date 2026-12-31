@@ -363,10 +363,10 @@ function draw(){
  })
  $('#sectorCode').textContent=contract.seed.toString(36).padStart(6,'0').toUpperCase()
  $('#strategy').textContent=building==='graveyard'?'West stairs lead to the ossuary, central stairs to the crypt, east stairs to the nest.':building==='abbessberg'?[
-  'Follow the south passage to the pumps. Bring the canoness back to the cross by the grate.',
+  'The raised grate leads into Thornwood. Bring the canoness back to the cross.',
   'Pass the burial niches to reach the salt cellar under cover.',
   'Look up for the sigils. Go west to the sluice or follow blue lamps south to Mercy Lock.',
-  'Follow the raised aisle to the altar. Turn right before the altar for a shortcut to the salt cellar.'
+  'Left at the glowing runes for Thornwood and supplies. Straight ahead for the altar.'
  ][entry]:building==='choir'?'Break her reliquaries, bait her strikes into altars, then reflect her gaze.':'Search the library east of the foundry for two star charts.'
  choices('entry',entryNames,entry,i=>entry=i)
  $('#cacheNote').textContent=(building==='choir'?'Choose a weapon above to earn ':'Collect 3 gold seals from fallen guards and escape for ')+signatures[building][0]+'. '+signatures[building][1]

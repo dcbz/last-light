@@ -99,7 +99,7 @@ const registered=new WeakSet()
 export function illumination(scene,lights,colliders,sun=skylight){
  // Centre the western grounds so the choir aisle and Knell Court receive
  // its own sky and torch samples, with the same offset in the mist pass.
- const west=scene.userData.choir||scene.userData.cemetery?38:16
+ const west=scene.userData.choir||scene.userData.cemetery||scene.userData.flooded?38:16
  const {sky,shadows}=bake(lights,colliders,undefined,sun,west),casters=castShadows(lampCount)
  const slots=Array.from({length:lampCount},()=>new T.Vector4(0,0,0,0))
  scene.userData.lightField=sky

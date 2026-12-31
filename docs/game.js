@@ -1,3 +1,4 @@
+import {cultists} from './cultists.js'
 import {incoming,shotPower} from './coop-kit.js'
 import {shotCue,reloadCues} from './weapon-audio.js'
 import {fledglingHunt} from './fledgling-hunt.js'
@@ -498,6 +499,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    writeHud('#resist',touch?'Tap or hold':'Tap or hold Space')
   }
  })
+ const cult=builtAs==='abbessberg'?cultists({scene,hero,ally,open,visible:hunters.visible,
+  damage,hurtAlly,sound,burst,fx,colliders,replica:huntlink?.replica}):null
  const waves=incursions({flier,hero,cam,monsters,horde,ally,visible:hunters.visible,open,walkable,
   idx,cx,cz,flood,sun,reinforce,sound,say,pressure:huntlink?.pressure})
  const cases=supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible:hunters.visible,sound,say})
@@ -644,7 +647,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(curse)$('#checklist').textContent+='  /  '+curse.name+' · '+curse.hint
   if(mission.mother)$('#checklist').textContent+='  /  '+mission.goal()[0]
   else $('#checklist').textContent+='  /  Gold seals '+stats.seals+(stats.seals<3?' of 3':' · Named weapon')
-  $('#fieldMap').innerHTML=diagram({hero,yaw,enemies:monsters,traps,breaches,mission:mission.state,gear,drops,supplies:cases.sites});onPause()
+  $('#fieldMap').innerHTML=diagram({hero,yaw,enemies:cult?[...monsters,...cult.members]:monsters,traps,breaches,mission:mission.state,gear,drops,supplies:cases.sites});onPause()
  }
  // Three restores its WebGL state before our restoration listener runs.
  // Keep the simulation stopped until the player explicitly resumes.
@@ -699,7 +702,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const contract=load.contract||rollContract(mission.state.required?mission.state:null,Math.random,builtAs,huntlink?1:0)
  stats.focus=load.focus??0
  stats.level=hunts[contract.level]?contract.level:0
- operation=huntStage(builtAs,stats.level);shield=bonuses.startShield||0;nextDraw=0;revive=bonuses.revive||0
+ operation=huntStage(builtAs,stats.level);cult?.reset(operation.hp);shield=bonuses.startShield||0;nextDraw=0;revive=bonuses.revive||0
  for(const e of monsters.splice(8)){
   e.g.visible=e.burn.visible=e.flock.cloud.visible=false
   e.hp=e.death=0
@@ -866,7 +869,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  function test(x,y,z,w,h,d,e,kind){
  hitBox.min.set(x-w,y-h,z-d);hitBox.max.set(x+w,y+h,z+d)
  if(ray.intersectBox(hitBox,pt)){let l=origin.distanceTo(pt);if(l<best){best=l;target=e;part=null;surface=kind==='iron'||kind==='fence'||kind==='niches'?'iron':
-   kind==='bench'||kind==='crate'||kind==='pew'||kind==='confessional'?'wood':'stone'
+   kind==='tree'||kind==='bench'||kind==='crate'||kind==='pew'||kind==='confessional'?'wood':'stone'
  const u=Math.abs((pt.x-x)/w),v=Math.abs((pt.y-y)/h),q=Math.abs((pt.z-z)/d)
  normal.set(0,0,0)
  if(u>v&&u>q)normal.x=Math.sign(pt.x-x)
@@ -945,6 +948,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    best=t;target=part=null;normal.set(-slope,1,0).normalize();surface='stone'
   }
  }
+ const rifleman=cult?.trace(ray,best)
+ if(rifleman){target=rifleman.target;best=rifleman.best;zone=rifleman.zone;part=null}
  const airborne=flier.trace(ray,best,shooter)
  if(airborne){target=airborne.target;best=airborne.best;zone=airborne.zone;part=null}
  const runner=horde.trace(ray,best)
@@ -1053,7 +1058,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   splashFX(p)
   if(huntlink?.replica)return
   const swept=horde.purge(p,3.2)
-  let caught=0
+  let caught=cult?.splash(p)??0
   for(const f of flier.members)if(f.hp&&f.g.position.distanceTo(p)<=3.2&&hunters.visible(p,f.g.position)){
    f.hit(36);caught++
   }
@@ -1237,7 +1242,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(e.state==='down')continue
   if(e.ward){if(!pellet){burst(point,2,7,1.7);sound('impact')}continue}
   hit=true;head||=zone==='head'
-  if(e.fledgling){
+  if(e.fledgling||e.cultist){
    const r=point.distanceTo(hero)
    if(!huntlink?.replica&&e.hit(damageFor(weaponId,zone,r,modified)*
      shotPower(bonuses,weaponId,zone,r,e,ammo[weaponId]===gun.cap-1),aimDir))finishHit=true
@@ -1465,7 +1470,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(lastSector!==area){
   if(!mission.mother&&lastSector!==-1&&!gameOver&&!mission.state.escape){
    const n=monsters.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===area).length
-   say((fieldName(builtAs,hero.x,hero.z)||names[area])+'  ·  '+(n?n+' vampires':'No vampires'),1.34)
+   const guns=cult&&area===8?cult.members.filter(e=>e.hp>0).length:0
+   const threat=guns?guns+(guns===1?' cultist':' cultists'):n?n+' vampires':'No vampires'
+   say((fieldName(builtAs,hero.x,hero.z)||names[area])+'  ·  '+threat,1.34)
   }
   sound('weather',area)
   lastSector=area
@@ -1738,6 +1745,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(!blocked)cases.tick(worldDt)
   if(!huntlink?.replica)waves.tick(worldDt,mission.state,hp,blocked,vr)
   flier.tick(worldDt)
+  cult?.tick(worldDt)
   horde.tick(worldDt,mission.state,gear.lure||partnerGear?.lure,vr||grip.enemy?null:renderCam)
  }
  // Keep network updates responsive through local slow-motion finishers.
@@ -1967,7 +1975,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     if(part){breach(part);landed=true;continue}
     if(target===mission){mission.ring();landed=true;continue}
     if(target?.seal){mission.shatter(target,seat);landed=true;continue}
-    if(target?.fledgling){
+    if(target?.fledgling||target?.cultist){
      landed=true;head||=zone==='head'
      const r=point.distanceTo(eye)
      target.hit(damageFor(gun,zone,r,mod)*shotPower(b,gun,zone,r,target,weapon?.[2]),aimDir)
@@ -2046,7 +2054,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
      const c=e.cast
      return [e.id,c.kind,c.origin.x,c.origin.z,c.wind,c.yaw,c.reach,c.elapsed,c.drained,e.hp]
     }),
-    alarm:waves.warning,wake:wake.snapshot(),flier:flier.snapshot(),
+    alarm:waves.warning,wake:wake.snapshot(),flier:flier.snapshot(),cult:cult?.snapshot(),
     drops:drops.flatMap(({root},i)=>root.visible?[[i,root.position.x,root.position.z]]:[]),
     stats:{seals:stats.seals,kills:stats.kills,time:stats.time,thralls:stats.thralls,heads:stats.heads,sun:stats.sun},
     den:mission.snapshot?.(),boss:[monsters[7].hp,monsters[7].maxHp],
@@ -2056,6 +2064,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   },
   replica:s=>{
    flier.mirror(s.flier)
+   cult?.mirror(s.cult)
    wake.mirror(s.wake)
    horde.mirror(s.rows,s.climbs,s.trips,s.rests)
    mission.mirrorJourney?.(s.journey)

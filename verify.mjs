@@ -427,7 +427,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
- .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},flier,partnerGear,tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},flier,cult,partnerGear,tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 // main.js deployed through the same stub renderer: its game.js imports resolve
 // to the test module, optionally through the GPU-failure injector below.
@@ -454,7 +454,12 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
    hero.set(x,1.65+L.floorY(x,z),z)
   }
   const q=m.state.journey
-  assert(q?.locked&&L.names.length===8)
+  assert(q?.locked&&L.names.length===(ground==='abbessberg'?9:8))
+  if(ground==='abbessberg'){
+   const before=m.goal()[0]
+   stand(-5,-10.5);tick(2)
+   assert.equal(m.goal()[0],before,'Entering Thornwood redirected the hunt to the pumps')
+  }
   for(const [x,z] of L.spots.slice(-7))stand(x,z)
   for(const s of game.cases.sites.slice(6))stand(s.x,s.z)
   for(const p of L.graves.slice(6).flat())stand(p.x,p.z)
@@ -3121,6 +3126,20 @@ fourRites(g,'vesper',['bell','font','supplied','tower'],0,11,-20)
  g2.start([-2.2,-.6],{...makeKit(0),tool:2,bonuses:{},contract:{seed:7,level:0,building:'abbessberg',required:['wheel','casket','shaft'],lord:5}},[])
  const ms=g2.mission.state
  assert.equal(ms.building,'abbessberg')
+ // Exercise the player's actual weapon trace, including the stone in
+ // front of the rifleman, then flank him and fire through the clear lane.
+ const sentry=g2.cult.members[0],life=sentry.hp
+ assert(g2.cases.sites[8].root.visible)
+ g2.hero.set(-5,2.33,-9)
+ const aimAtGuard=()=>g2.aim(sentry.x,2.1,sentry.z)
+ aimAtGuard();assert(!g2.aimHit().target?.cultist,'Shot penetrated a rune stone')
+ g2.hero.set(-10,2.33,-9)
+ aimAtGuard();assert(g2.aimHit().target===sentry&&g2.aimHit().zone==='head')
+ g2.fire();assert(sentry.hp<life,'Player fire missed an exposed rifleman')
+ g2.splash(sentry.g.position.clone().setY(1.65))
+ assert(!sentry.hp&&ms.count===0,'Cultist death advanced an abbey rite')
+ g2.cult.reset(1)
+ g2.hero.set(-2.2,1.65,-.6)
  // Collision can be correct even when a riser pokes through the cap.
  // Sample inside each tread, off the quad diagonal and clear of the next step.
  const {Raycaster}=await import('./docs/three.js')

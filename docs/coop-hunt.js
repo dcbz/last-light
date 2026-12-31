@@ -284,7 +284,7 @@ export function huntDriver(){
       rests:snap.rests?.map(r=>r.map(q2)),
       climbs:snap.climbs?.map(r=>r.map(q2)),trips:snap.trips?.map(r=>r.map(q2)),
       rows:snap.rows.map(r=>[r[0],q2(r[1]),q2(r[2]),r[3],r[4],r[5],r[6]??0]),scouts:snap.scouts,alarm:snap.alarm,
-      casts:snap.casts,wake:snap.wake,flier:snap.flier,den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
+      casts:snap.casts,wake:snap.wake,flier:snap.flier,cult:snap.cult,den:snap.den,boss:snap.boss&&[q2(snap.boss[0]),q2(snap.boss[1])],
       stats:snap.stats,drops:snap.drops,ms:snap.ms,cred:host.cred,result:snap.result},t)
     }
    }else{

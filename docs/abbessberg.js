@@ -4,8 +4,8 @@ export const name='Abbessberg Vault', id='abbessberg', playable=true
 export const entries=[[-2.2,-.6],[3.2,-28],[42.4,-9.2],[11,-2.6]]
 export const entryNames=['South grate','Flood stair','Bell-cote stair','Great aisle']
 export const greatAisle=3
-export const names=['Vestibule','Great vault','Tide hall','Undercroft','Salt cellar','Cistern','Pump house','Sunken choir']
-export const heights=[5,10,7.5,4.8,7.5,10,7.5,10,6.45]
+export const names=['Vestibule','Great vault','Tide hall','Undercroft','Salt cellar','Cistern','Pump house','Sunken choir','Thornwood']
+export const heights=[5,10,7.5,4.8,7.5,10,7.5,10,0,6.45]
 // Look through the arch on arrival, including both west entrances.
 export const entryYaw=[-1.65,-Math.PI/2,.035,0]
 // Half-extents at the waterline. Walking follows the pitch line through
@@ -21,7 +21,11 @@ export const terraces=[
 // pressure plates and the mill crossing must stand above the highest wave.
 export const floodLevel=.395
 export const lockPlates=[[48,7],[54,14],[48,21]]
+// The forest sits on the raised bank beyond the two flooded arches.
+export const inWood=(x,z)=>x<2&&x>=-26&&z< -2&&z>=-24
+export const woodBank={x:-12,z:-13,w:13.08,d:10.08,n:4,run:.35,rise:.17}
 const crossings=[
+ woodBank,
  // An elevated cut between the bell stair and the hoist. The flat shelf
  // at the crest gives a view through both gates. Both flanks stay wet.
  {x:44.5,z:-3,w:4.45,d:3.8,n:9,run:.30,rise:.18},
@@ -45,12 +49,12 @@ export function floorY(x,z){
 }
 export const annex=()=>null
 export const heightAboveFloor=p=>p.y-floorY(p.x,p.z)
-export const sectors=8
+export const sectors=9
 export const inside=(x,z)=>floors.some(([l,t,r,b])=>x>=l&&x<=r&&z>=t&&z<=b)
-export const sector=(x,z)=>z>2?(x<20?6:7):x>=38&&z>-30?5:x>20?z<-14?4:2:x>=2?z<-24?3:1:0
+export const sector=(x,z)=>inWood(x,z)?8:z>2?(x<20?6:7):x>=38&&z>-30?5:x>20?z<-14?4:2:x>=2?z<-24?3:1:0
 // Walking bounds including wall thickness; the nav grid derives from this.
 // Cell bounds on the same half-metre nav grid the engine derives from extent.
-export const extent=[-9,-33,59,32],navclip=-1e9
+export const extent=[-27,-33,59,32],navclip=-1e9
 export const walls=[],portals=[],cover=[]
 function strip(x,z,X,Z,h,base=0){
  walls.push({x:(x+X)/2,z:(z+Z)/2,w:(Math.abs(X-x)||.64)/2,d:(Math.abs(Z-z)||.64)/2,h,base,kind:'wall'})
@@ -66,7 +70,9 @@ strip(-8,-2,-8,2,porch);strip(-8,2,2,2,porch)
 strip(2,-2,2,-1.6,nave);gate(2,-1.6,2,1.6,nave);strip(2,1.6,2,2,nave)
 // The north aisle opens straight into the cellar. Approach the Abbess
 // through the crypt for cover, or cross the exposed nave for speed.
-strip(2,2,4,2,nave);gate(4,2,7.4,2,nave);strip(7.4,2,20,2,nave);strip(2,-24,2,-2,nave)
+strip(2,2,4,2,nave);gate(4,2,7.4,2,nave);strip(7.4,2,20,2,nave);strip(2,-24,2,-10.25,nave)
+gate(2,-10.25,2,-6.55,nave);strip(2,-6.55,2,-2,nave)
+strip(-26,-24,2,-24,1.74);strip(-26,-24,-26,-2,1.81);strip(-26,-2,-8,-2,1.62)
 strip(20,-24,20,-19.8,nave);gate(20,-19.8,20,-16.8,nave)
 strip(20,-16.8,20,-6.8,nave);gate(20,-6.8,20,-4,nave);strip(20,-4,20,2,nave)
 strip(2,-24,10.2,-24,nave);gate(10.2,-24,13,-24,nave);strip(13,-24,20,-24,nave)
@@ -124,6 +130,19 @@ add('governor',43.48,-3.48,1.22,1.16,3.32)
 add('pier',39.18,-3,1.04,1.04,6.45)
 add('pier',49.11,-5.14,1.04,1.04,6.45)
 add('screen',42,-24,.9,3.2,3.6)
+// Stone faces, firing lanes and trunk collisions use the same footprints
+// as the art. The centre stays open for crossing fire and a western flank.
+export const blinds=[[-7.4,-9],[-13.4,-17.4],[-19,-10.6]]
+export const pines=[
+ [-3.2,-6.1,.41],[-4.2,-12,.54],[-2,-15,.39],[-1,-19.3,.53],[-5,-20,.37],
+ [-8.1,-15.8,.43],[-10.9,-20.4,.45],[-15.8,-21,.41],[-19.2,-19.4,.61],
+ [-21,-18,.39],[-23,-15.6,.44],[-22.3,-8,.48],[-22.9,-5.1,.52],
+ [-17.6,-5.3,.43],[-15,-6.4,.34],[-9,-4.8,.62],[-11.4,-8.2,.36],
+ [-16,-13.4,.46],[-17.6,-16.3,.31],[-6.3,-17.9,.31]]
+for(const [x,z,r] of pines)add('tree',x,z,r*2,r*2,9.6)
+for(const [x,z] of blinds)add('menhir',x,z,1.04,2.22,2.84)
+for(const [x,z,w,d] of [[-5.8,-5.1,1,2.36],[-7,-13.7,2.6,1],[-14,-9.8,2.5,.94],[-19.1,-15.1,2.4,1]])
+ add('ruin',x,z,w,d,1.15)
 export const spots=[[-6.5,-1.15],[-1.2,1],[.5,-1],[3.2,-5],[3.2,-17],[9,-6.8],[11,-11.5],
  [18.5,-5],[18.5,-20],[11,-20.5],[4.5,-22.8],[21.5,-5.1],[28,-3.5],[34,-6],[36.5,-12],
  [21.5,-11.8],[31,1.3],[4,-26.5],[16,-25.3],[13,-30.9],[25,-16.8],[29.5,-20],[35.5,-25],
@@ -134,7 +153,7 @@ export const courtX=[],courtBays=[],cryptX=[],cryptZ=[],ossuaryX=[],ossuaryZ=[]
 export const extensions=[],vaultPiers=[],boundaries=[]
 export const sconces=[
  [-4.4,-1.47,0,1],[.4,1.47,0,-1],
- [2.5,-10,1,0],[3.25,1.5,0,-1],[17.5,1.5,0,-1],[19.5,-8,-1,0],
+ [2.5,-10.95,1,0],[3.25,1.5,0,-1],[17.5,1.5,0,-1],[19.5,-8,-1,0],
  [8.8,-23.5,0,1],[14.4,-23.5,0,1],
  [22.4,1.5,0,-1],[32.87,1.5,0,-1],[20.5,-10,1,0],[37.5,-6,-1,0],
  [4.5,-24.5,0,-1],[16,-24.5,0,-1],[11,-31.5,0,1],
@@ -166,7 +185,7 @@ export function inLight(a,p){
 export const inShaft=p=>Math.abs(p.x-42)<1.2&&Math.abs(p.z+16)<1.2
 export const relic=[42,-16]
 export const floors=[[-8,-2,2,2],[2,-24,20,2],[20,-14,38,2],[2,-32,20,-24],
- [20,-32,38,-14],[38,-30,46,-8],[2,2,20,30],[20,2,58,30],[38,-8,51,2]]
+ [20,-32,38,-14],[38,-30,46,-8],[2,2,20,30],[20,2,58,30],[-26,-24,2,-2],[38,-8,51,2]]
 // Sleeper markers per room, walked in order by the rite packs and wander.
 export const graves=[
  [[-6,-.6],[-1.5,-.9],[-6.5,1],[-3.4,1]],
@@ -176,7 +195,8 @@ export const graves=[
  [[22,-19],[35,-17.5],[26.5,-24],[33.5,-30.5],[22.5,-25]],
  [[40,-11],[44,-21],[42.5,-28],[40.5,-21.5]],
  [[4,6],[18,6],[8,13],[11,19],[4,26],[18,28]],
- [[23,4],[36,5],[22,13],[35,19],[23,27],[36,27],[41,8],[55,9],[40,24],[54,28]]
+ [[23,4],[36,5],[22,13],[35,19],[23,27],[36,27],[41,8],[55,9],[40,24],[54,28]],
+ [[-5,-10],[-12,-12],[-21,-13],[-11,-16]]
 ].map(room=>room.map(([x,z])=>({x,z})))
 // Seven wardens walk; the vault keeps the eighth slot for its lord.
 export const patrols=[

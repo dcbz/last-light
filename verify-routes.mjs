@@ -136,13 +136,64 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  assert(L.useBuilding('abbessberg'))
  const gallery=new T.Scene()
  const built=cathedral(gallery)
+ // Cross the entire wood without stepping back indoors, including the
+ // dry supplies and both firing angles around each stone.
+ const woodPath=[index(-2.2,-2.75)],bank=new Set(woodPath)
+ for(const i of woodPath)for(const j of [i-1,i+1,i-cols,i+cols]){
+  if(bank.has(j)||!H.inWood(px(j),pz(j))||!walk(j))continue
+  if(Math.abs(H.floorY(px(i),pz(i))-H.floorY(px(j),pz(j)))>.33)continue
+  bank.add(j);woodPath.push(j)
+ }
+ for(const [x,z] of [[1.25,-8.4],[-21.6,-12.7],[-11.5,-12.7],...H.blinds.flatMap(([x,z])=>[-1.83,0,1.83].map(d=>[x-1.05,z+d]))])
+  assert(bank.has(index(x,z)),'Thornwood path blocked at '+[x,z])
+ const {cultists}=await import('./docs/cultists.js')
+ const hero=new T.Vector3(5,1.65,-8.4),sight=new T.Ray(),at=new T.Vector3(),boxes=built.colliders.map(solidBox)
+ const visible=(a,b)=>{
+  sight.origin.copy(a);sight.direction.subVectors(b,a).normalize()
+  return !boxes.some(c=>hitSolid(sight,c,at)&&at.distanceTo(a)<a.distanceTo(b)-.025)
+ }
+ let hits=0,guestHits=0,trails=0,partner
+ const squad=replica=>cultists({scene:new T.Scene(),hero,ally:()=>partner,visible,colliders:built.colliders,
+  open:(x,z)=>!solids.some(c=>hit(c,x,z)),sound(){},burst(){},fx:{trail(){trails++},smoke(){}},
+  damage(){hits++},hurtAlly(){guestHits++},replica})
+ const guards=squad(false),copy=squad(true),lead=guards.members[0]
+ const run=t=>{for(let k=0;k<Math.round(60*t);k++)guards.tick(1/60)}
+ guards.reset(1);copy.reset(1);run(6)
+ assert.equal(trails,0,'Cultists fired indoors')
+ hero.set(-5,2.33,-10.5)
+ const eye=()=>new T.Vector3(lead.x,2.12,lead.g.position.z)
+ assert(!visible(eye(),hero),'Lead guard starts exposed')
+ run(1.5)
+ assert(visible(eye(),hero)&&!hits&&lead.muzzle.material.opacity>.5,'No clear warning')
+ run(.7)
+ assert.equal(hits,1,'Stationary hunter was not hit')
+ const packet=guards.snapshot()
+ const first=trails
+ copy.mirror(packet);copy.mirror(packet);copy.tick(.02)
+ assert.equal(trails,first*2,'Lost or doubled a mirrored shot')
+ assert.equal(hits,1,'Replica applied damage twice')
+ run(.7)
+ assert(!visible(eye(),hero),'Lead guard failed to duck behind cover')
+ guards.reset(1);hits=0;run(1.8)
+ hero.z+=1.5;run(.4)
+ assert(lead.shots===1&&!hits,'Dodging a locked shot failed')
+ guards.reset(1);hero.z=-10.5;run(1.8)
+ hero.set(5,1.65,-8.4);run(1)
+ assert.equal(hits,0,'Hit a retreating hunter indoors')
+ partner={x:-5,z:-10.5,hp:100}
+ guards.reset(1);run(2.2)
+ assert(guestHits===1&&!hits,'Guest is not independently targetable')
+ partner=null
+ assert(lead.hit(60)&&!lead.hp)
+ copy.mirror(guards.snapshot())
+ assert.equal(copy.members[0].hp,0)
+ console.log('Thornwood loop, cover, firing, dodge, retreat and co-op replication passed')
  // A navigable grid can still conceal a window across an opening.
  // Trace the rendered stonework and fixtures from ankle to head height.
  const meshes=[],ray=new T.Raycaster()
  gallery.updateMatrixWorld(true)
  gallery.traverseVisible(o=>{if(o.isMesh&&!o.material.transparent)meshes.push(o)})
  for(const {x,z,across,width} of H.portals){
-  if(x===-2.2&&z===-2)continue // iron exit grate
   const axis=new T.Vector3(+!across,0,+across)
   ray.far=1.8
   for(let u=-width/2+.28;u<width/2-.24;u+=.24)for(const h of [.35,1,1.7,2.15]){
@@ -178,13 +229,13 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  assert(gallery.userData.lightField,'the vault shipped without a baked light field: the aerial sampler would run unbound')
  const {data,width}=gallery.userData.lightField.image
  for(const [i,[l,t,r,b]] of H.floors.entries()){
-  const u=Math.floor(((l+r)/2+16)*4),v=Math.floor(((t+b)/2+40)*4)
+  const u=Math.floor(((l+r)/2+38)*4),v=Math.floor(((t+b)/2+40)*4)
   assert(data[4*(v*width+u)]>0,(H.names[i]||"Bell stair")+' lost its ambient light')
  }
  assert(built.lamps.some(l=>l.intensity>0&&l.color.r>l.color.b),'no warm lamp reached the tide hall')
  assert(built.lamps.some(l=>l.intensity>0&&l.color.b>l.color.r),'no window light reached the tide hall')
  assert(L.useBuilding('vesper'))
- console.log('Abbessberg vault geometry passed: eight connected rooms, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
+ console.log('Abbessberg vault geometry passed: nine connected areas, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
 }
 
 // Blackthorn has three routes beneath the hill. Leave one stair open at a time

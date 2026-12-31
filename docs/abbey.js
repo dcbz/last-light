@@ -120,10 +120,9 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  }
  // Lower chapel and west gallery. Stone ribs pick out each turn into the
  // larger rooms. The burial niches are set into the north wall.
- // Iron floodgate and the canoness's votive niche on the opposite wall.
- for(let i=-5;i<=5;i++)cyl(g,iron,-2.2+i*.254,1.75,-2.06,.039,.039,3.5,7)
- for(const y of [.42,2.36])box(g,brass,-2.2,y,-2.05,2.82,.09,.12)
- box(g,jade,-2.2,1.71,-2.21,2.82,3.58,.04)
+ // Raise the portcullis above the path out to Thornwood.
+ for(let i=-5;i<=5;i++)cyl(g,iron,-2.2+i*.254,3.28,-2.06,.039,.039,.54,7)
+ for(const y of [3.15,3.48])box(g,brass,-2.2,y,-2.05,2.82,.09,.12)
  light(-2.2,2,-1.54,7,5,cold,true)
  const tomb=group(g,-3.4,0,1.59);tomb.rotation.y=PI
  solid(tomb,tombstone,0,1.24,0,1.59,2.48,.17)
@@ -158,7 +157,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
   for(const [x,X] of [[2.3,7],[15,19.7]])arch(g,x,5.1,z,X,z,2.16,.176)
   if(z!==-1)for(const x of [7,15])arch(g,x,5.1,z,x,z+5,2.48,.185)
  }
- for(const z of [-18.5,-8.5,-3.5])lights(2.39,z,PI/2,2.16,4.52)
+ for(const z of [-18.5,-3.5])lights(2.39,z,PI/2,2.16,4.52)
  for(const z of [-13.5,-3.5])lights(19.61,z,-PI/2,4.4,3.94)
  for(const z of [-13.5,-5])chandelier(11,6.71,z,10,1.32)
  // A dry causeway runs to the altar. Thin gaps show the water underneath.
@@ -296,6 +295,7 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  const shadow=new T.MeshBasicMaterial({map:soft,color:0x010404,transparent:true,depthWrite:false,opacity:.86})
  const foot=new T.PlaneGeometry()
  for(const c of cover){
+  if(sector(c.x,c.z)===8)continue
   const {x,z,w,d,h,kind}=c
   const deck=floorY(x,z)
   const blot=mesh(g,foot,shadow,x,deck+.014,z)
