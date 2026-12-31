@@ -52,6 +52,7 @@ function build(mobile,far){
   // the wrist and pick up transmitted candlelight along the taut edge.
   scatterSkin(s,'.82')
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
    vec2 web=vNormalMapUv;
    float vein=abs(sin(12.*web.x+.35*sin(web.y*17.)+.15*sin(web.y*37.)));
    float fine=1.-smoothstep(.015,.12+fwidth(vein),vein);
@@ -346,7 +347,9 @@ function animate(g,[frame,head,wrap,left,lh,lw,right,rh,rw],iris){
   face.morphTargetInfluences[1]=eyes.morphTargetInfluences[0]=shut
   eyes.visible=shut<.96
   gaze.set(-9*sin(4*t)+2*sin(t*11),-7+4*cos(6*t)-4*cry-pitch*19)
-  eyes.material.emissive.setRGB(.48+.49*cry,.215,.11)
+  const heat=(1-shut)*(1+.32*cry+(wind?.44*progress:0))
+  eyes.material.emissive.setRGB(2.8,.17,.025).multiplyScalar(heat)
+  face.material.emissive.setRGB(.17,.009,.002).multiplyScalar(heat)
   const flap=t*(latch?26:18)+sin(t*4)*.55
   const beat=sin(flap),sway=sin(3*t+.43)
   frame.rotation.z=shake*.13*sin(52*t)+.03*sway
@@ -373,6 +376,7 @@ function animate(g,[frame,head,wrap,left,lh,lw,right,rh,rw],iris){
  // or reaching claws. The last wingbeats lose tension at different rates.
  function collapse(){
   const jaw=face.morphTargetInfluences[0],lids=face.morphTargetInfluences[1]
+  const fire=eyes.material.emissive.clone(),bounce=face.material.emissive.clone()
   const initial=new Map()
   for(const joint of [head,wrap,...sides.flatMap(a=>[a.wing,a.upper,a.hand])])
    initial.set(joint,joint.rotation.clone())
@@ -400,6 +404,8 @@ function animate(g,[frame,head,wrap,left,lh,lw,right,rh,rw],iris){
    face.morphTargetInfluences[1]=eyes.morphTargetInfluences[0]=mix(lids,.96,k)
    eyes.visible=k<.97
    const glow=1-T.MathUtils.smoothstep(t,0,.32)
+   eyes.material.emissive.copy(fire).multiplyScalar(1-k)
+   face.material.emissive.copy(bounce).multiplyScalar(1-k)
    iris.color.copy(light).multiplyScalar(glow)
    ashLine.value=impact>.12?ground-.09+1.24*(impact-.12):-100
   }

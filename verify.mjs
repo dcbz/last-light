@@ -1099,6 +1099,8 @@ function solo(id=0,weapon=0){
  const detail=brood.members.map(f=>f.g.getObjectByName('Fledgling face'))
  assert.equal(detail[0].geometry,detail[1].geometry)
  assert(holder.g.getObjectByName('Portrait detail').visible)
+ const eyeLight=f=>f.g.children.find(o=>o.visible).getObjectByName('Fledgling eyes').material.emissive.r
+ assert(eyeLight(holder)>1&&sisters.every(f=>eyeLight(f)<eyeLight(holder)))
  assert(sisters.some(f=>f.g.getObjectByName('Flight detail').visible))
  assert.notEqual(detail[1].morphTargetInfluences,detail[2].morphTargetInfluences)
  for(const f of brood.members)f.g.traverse(o=>{
@@ -1118,6 +1120,9 @@ function solo(id=0,weapon=0){
  g.aim(...brood.members[1].g.position.toArray());g.fire()
  assert.equal(brood.members[1].state,'fall')
  assert(brood.members[0].hp&&brood.members[2].hp)
+ run(.22)
+ assert.equal(eyeLight(brood.members[1]),0)
+ assert(eyeLight(brood.members[0])>1)
  solo(-1)
  assert(brood.spawnPack(positions))
  g.splash(new V(0,1.65,11))

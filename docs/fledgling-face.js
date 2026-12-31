@@ -92,6 +92,9 @@ function skin(){
    float lip=1.-smoothstep(.01,.07,length((vMapUv-vec2(.506,.18))*vec2(.53,1.)));
    roughnessFactor=clamp(roughnessFactor+.095-.12*lip,.38,.83);
    diffuseColor.rgb*=mix(.84,1.,texelRoughness.a);
+   // Local bounce on the lids survives the mobile path without bloom.
+   vec2 orbit=(vMapUv*1254.-vec2(vMapUv.x<.5?382.:876.,721.))/vec2(102.,72.);
+   totalEmissiveRadiance*=exp(-dot(orbit,orbit));
   `)
  }
  return m
@@ -188,7 +191,14 @@ function eyes(head,n){
    float duct=1.-smoothstep(117.,141.,abs(pos.x-627.));
    vec3 sclera=mix(vec3(.37,.286,.275),vec3(.34,.083,.081),duct);
    diffuseColor.rgb*=mix(sclera,iris,ring)*(.56+.44*smoothstep(8.,53.,pos.y-663.));
-   totalEmissiveRadiance*=wet*vec3(1.6,3.2,6.)+ring*(iris*vec3(2.8,2.,1.)+vec3(.018,0.,0.))*smoothstep(13.,19.,r);
+   // Keep the pupil dark and let the radial iris fibres carry the
+   // heat. A brighter inner ring reads through the downsampled bloom.
+   float fire=ring*smoothstep(13.,20.,r);
+   float core=1.-smoothstep(20.,43.,r);
+   float fibre=.26+4.1*iris.r;
+   float halo=.10*exp(-.00021*r*r)*smoothstep(12.,25.,r);
+   totalEmissiveRadiance*=vec3(halo)+fire*fibre*vec3(.76+.69*core,.17+1.85*core,.32+.86*core);
+   totalEmissiveRadiance+=wet*vec3(1.2,.86,.71);
   `)
  }
  const p=[],ix=[],uv=[],closed=[]
