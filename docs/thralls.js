@@ -222,7 +222,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
     e.surge=rush
     // Before extraction, late arrivals know the ritual site, not the
     // player's location several seconds after leaving it.
-    if(!tide&&room<2)remember(e,origin.set(room===0?0:16.7,0,room===0?-3.6:.16),3.1)
+    if(!tide&&!rush&&room<2)remember(e,origin.set(room===0?0:16.7,0,room===0?-3.6:.16),3.1)
     leader??=e;count--
    }
   }
@@ -616,7 +616,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    const a1=ally(),ac=a1?idx(a1.x,a1.z):-1
    if(ac>=0&&ac!==allyCell){allyCell=ac;flood(ac,walkable,allyField)}
   }
-  if(!replica&&ms.building!=='choir')director(dt,ms)
+  if(!replica&&ms.building!=='choir'&&ms.building!=='descent')director(dt,ms)
   footDelay-=dt;audioDelay-=dt;searDelay-=dt
   damageDelay-=dt;allyDelay-=dt;callDelay-=dt;landDelay-=dt;near=false
   for(const e of crowd){

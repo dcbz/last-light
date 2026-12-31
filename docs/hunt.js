@@ -20,6 +20,7 @@ const airborne=s=>s==='jump'||s==='dive'||s==='swarm'||s==='drop'
 const change=(e,state,time=0)=>{e.state=state;e.clock=e.duration=time;e.prowl='';e.hidden=false}
 
 export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,colliders,sound,fx,damage,warning,grab=()=>false,ally,hurtAlly,health=()=>100,replica=()=>false}){
+ const host=hero,partnerEye=new V(),descent=currentMap()==='descent'
  const combat={hero,ally,visible,damage,health,hurtAlly,sound,warning}
  const tactics=ambushes({enemies,hero,open,sun,visible,colliders,sound})
  const gaze=new V(),line=new T.Ray(),hit=new V()
@@ -135,6 +136,14 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    const x=clamp(p.x,l+1.7,r-1.7)
    if(type==='ceiling')return {point:new V(x,ceilings[room]-.48,clamp(p.z-2,t+1.4,b-1.4)),normal:roof,type}
    return {point:new V(x,ceilings[room]-1.64,t+.87),normal:new V(0,0,1),type}
+  }
+  if(descent){
+   const [l,t,r,b]=floors[room]
+   // Above the doors the vault is solid. Stay off the central chandelier.
+   const x=p.x<(l+r)/2?l+3.7:r-3.7
+   if(type==='ceiling')return {point:new V(x,7.51,clamp(p.z,t+2,b-2)),normal:roof,type}
+   const north=p.z<(t+b)/2
+   return {point:new V(x,3.35,north?t+.8:b-.8),normal:new V(0,0,north?1:-1),type}
   }
   if(currentMap()!=='vesper'){
    // Other grounds ledge on the faces of their own room rectangle.
@@ -325,7 +334,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   }else{
    e.shadow.visible=true
    e.connected=e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(e.goal.y+1.05))
-   if(e.connected)damage(e,e.kind==='Elder'?26:22)
+   if(e.connected){const n=e.kind==='Elder'?26:22;if(hero===partnerEye)hurtAlly(n);else damage(e,n)}
    e.dove=e.state==='dive';e.landed=true;e.wait=1.45;change(e,'recover',.82)
    if(flat(e.g.position,hero)<7)sound('land',e)
   }
@@ -514,7 +523,23 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    Object.assign(e.cast,{elapsed,drained,interrupted:false})
   }
  }
+ // The pair can explore different branches. Keep a strike on the
+ // hunter it wound up against, without redirecting shared area damage.
  function step(e,dt,t,reloading,escape,lure){
+  const seat=descent&&ally?.(),p=e.g.position
+  if(!seat||seat.down||!seat.hp)return pursue(e,dt,t,reloading,escape,lure)
+  const committed=e.state==='strike'||e.state==='dive'||e.state==='warn'
+  if(!committed){
+   const here=sector(p.x,p.z)
+   e.followGuest=sector(seat.x,seat.z)===here&&
+    (sector(host.x,host.z)!==here||flat(seat,p)<flat(host,p)+(e.followGuest?.75:-.75))
+  }
+  if(!e.followGuest)return pursue(e,dt,t,reloading,escape,lure)
+  hero=partnerEye.copy(seat)
+  try{pursue(e,dt,t,false,escape,lure,seat.yaw)}
+  finally{hero=host}
+ }
+ function pursue(e,dt,t,reloading,escape,lure,heading){
   if(e.prowl&&e.state!=='stalk'){e.prowl='';e.hidden=false}
   e.hush=Math.max(0,e.hush-dt);e.rethink=Math.max(0,e.rethink-dt)
   e.ignoreLure=Math.max(0,e.ignoreLure-dt)
@@ -546,7 +571,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   const p=e.g.position,d=flat(p,hero)
   e.clock-=dt;e.wait-=dt;e.cooldown-=dt
   e.stun=Math.max(0,e.stun-dt)
-  cam.getWorldDirection(gaze)
+  if(heading!=null)gaze.set(-Math.sin(heading),0,-Math.cos(heading))
+  else cam.getWorldDirection(gaze)
   const center=e.torso.getWorldPosition(tmp)
   const view=gaze.dot(forward.subVectors(center,hero).normalize())
   const sight=visible(hero,center),seen=view>.63&&sight,focused=seen&&view>.975
@@ -759,7 +785,11 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      e.struck=true
      if(d<3&&!e.stun)sound('claw',e)
      e.connected=d<1.85&&!e.stun&&visible(hero,center)
-     if(e.connected&&!grab(e))damage(e,e.kind==='Ravager'?20:17)
+     if(e.connected){
+      const n=e.kind==='Ravager'?20:17
+      if(hero===partnerEye)hurtAlly(n)
+      else if(!grab(e))damage(e,n)
+     }
     }
     if(e.clock<=0){e.landed=false;e.wait=e.kind==='Ravager'?.94:1.16;change(e,'recover',.69)}
    }else if(e.prowl){

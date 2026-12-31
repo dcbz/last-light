@@ -170,13 +170,13 @@ function settle(o,t,u,shift,workLean){
  return roll
 }
 
-export function keepers(scene){
+export function keepers(scene,stations=posts){
  const uniform=houseUniform()
  const metals={gold:prop('patina',0xffca79,.45,true),iron:prop('patina',0x64666b,.62,true),
   bone:std(0xdac9aa,.15,.42)}
  metals.gold.roughness=.65;metals.gold.metalness=.62
  const halo=metals.gold.clone()
- const cast=Object.entries(posts).map(([id,{x,z,yaw}],index)=>{
+ const cast=Object.entries(stations).map(([id,{x,z,yaw}],index)=>{
   const [color,height,width,hue]=uniforms[id],light=lit(hue)
   light.color.multiplyScalar(id==='shop'?.81:1.6)
   const root=group(scene,x,0,z)

@@ -166,7 +166,7 @@ function selectGround(id){
  entry=entrances[id]??1
 }
 function activatePlan(){
- useBuilding(building)
+ useBuilding(building,contract?.seed)
  if(!entries[entry])entry=0
  for(const i of selected)if(!spots[i])selected.delete(i)
 }
@@ -229,7 +229,7 @@ function visit(id){
  if(id!=='gate')return stash.open(id)
  const hunt=huntStage(building,contract.level)
  const curse=!coop.lockedOut()&&curseFor(contract)
- $('#ordersBrief').textContent=curse?curse.name+'  ·  '+curse.hint:building==='choir'?hunt.rule:'Sealed orders open on entry. The lord remains unknown until the summoning.'
+ $('#ordersBrief').textContent=curse?curse.name+'  ·  '+curse.hint:['choir','descent'].includes(building)?hunt.rule:'Sealed orders open on entry. The lord remains unknown until the summoning.'
  $('#departure h2').textContent=hunt.name
  const pack=[['Grounds',groundsName()],['Difficulty',hunt.rank],['Bonus',inventory[slots(load)[focus]]],['Escape',hunt.exitName],['Entry',entryNames[entry]],['Primary',load.modified?modFor(load.primary,load.modified).label:guns[load.primary].name],['Secondary',guns[load.secondary].name],['Gadget',tools[load.tool].name],['Traps',snares[load.trap].name+' × '+selected.size+' placed']]
  $('#packList').innerHTML=pack.map(([label,value])=>'<span>'+label+'</span><b>'+value+'</b>').join('')
@@ -320,7 +320,7 @@ function draw(){
   }
   // A win can unlock the hall while the original buttons are still mounted.
   const lock=b.id==='choir'?choirLock(stash.profile()):''
-  el.innerHTML='<small>0'+(i+1)+'</small><strong>'+b.name+'</strong>'+(b.playable&&!lock?'':'<span>'+(lock||"Sealed — the survey is unfinished")+'</span>')
+  el.innerHTML='<small>'+(b.id==='descent'?'◆':'0'+(i+1))+'</small><strong>'+b.name+'</strong>'+(b.id==='descent'?'<span>Roguelite · Solo or co-op</span>':b.playable&&!lock?'':'<span>'+(lock||"Sealed — the survey is unfinished")+'</span>')
   el.disabled=!b.playable||!!lock
   el.setAttribute('aria-pressed',String(b.id===building))
  }
@@ -362,14 +362,15 @@ function draw(){
   entry=routes[i].entry;selected=new Set(routes[i].sites)
  })
  $('#sectorCode').textContent=contract.seed.toString(36).padStart(6,'0').toUpperCase()
- $('#strategy').textContent=building==='graveyard'?'West stairs lead to the ossuary, central stairs to the crypt, east stairs to the nest.':building==='abbessberg'?[
+ $('#routePage .legend').hidden=building==='descent'
+ $('#strategy').textContent=building==='descent'?'Red seals guard the crown. Hunt vampires for coins, visit the exchange and shoot the cracked violet rune to find a hidden altar.':building==='graveyard'?'West stairs lead to the ossuary, central stairs to the crypt, east stairs to the nest.':building==='abbessberg'?[
   'The raised grate leads into Thornwood. Bring the canoness back to the cross.',
   'Pass the burial niches to reach the salt cellar under cover.',
   'Look up for the sigils. Go west to the sluice or follow blue lamps south to Mercy Lock.',
   'Left at the glowing runes for Thornwood and supplies. Straight ahead for the altar.'
  ][entry]:building==='choir'?'Break her reliquaries, bait her strikes into altars, then reflect her gaze.':'Search the library east of the foundry for two star charts.'
  choices('entry',entryNames,entry,i=>entry=i)
- $('#cacheNote').textContent=(building==='choir'?'Choose a weapon above to earn ':'Collect 3 gold seals from fallen guards and escape for ')+signatures[building][0]+'. '+signatures[building][1]
+ $('#cacheNote').textContent=building==='descent'?'Extract with all three seals for First Light. Your first shot from a full magazine deals 35% more damage.':(building==='choir'?'Choose a weapon above to earn ':'Collect 3 gold seals from fallen guards and escape for ')+signatures[building][0]+'. '+signatures[building][1]
  $('#trapType').textContent=snares[load.trap].name
  $('#trapNote').textContent=spots.length?'Select blue sites to place or remove traps.':'Place traps during the hunt.'
  $('#count').textContent=spots.length?selected.size+' / 3 PLACED':'3 CARRIED'
@@ -394,7 +395,7 @@ function finish(stats){
  stats.building=grounds
  stash.finish(stats,random)
  screen('end');$('#end h2').textContent=stats.escaped?'Extracted':'Hunter fallen'
- const tip=grounds==='graveyard'?'The eastern stair is a shortcut from the nest back to the graves.':grounds==='choir'?'Stand in an altar’s circle until the strike locks, then dodge. In the final rite, face her and push as the beam fires.':'Try a different approach or use the bell to stagger the pack.'
+ const tip=grounds==='descent'?'Your gear is safe. Try stacking relics, and look for the violet rune on your next descent.':grounds==='graveyard'?'The eastern stair is a shortcut from the nest back to the graves.':grounds==='choir'?'Stand in an altar’s circle until the strike locks, then dodge. In the final rite, face her and push as the beam fires.':'Try a different approach or use the bell to stagger the pack.'
  $('#end p').textContent=stage.name+' · '+stage.rank+'  /  '+(stats.escaped?stats.boss+' is dead. Select a drop to inspect it.':stats.bossSlain?'The horde caught you. Clear a path to the '+stage.exitName.toLowerCase()+' with holy water.':tip)
  let best=0
  // Records are keyed per ground. Vesper's legacy unkeyed times are folded
@@ -464,14 +465,14 @@ async function deployHunt(vr){
  const boot=async()=>{
   // A different ground means a freshly assembled world. The renderer
   // survives; the game scene is rebuilt around the active building.
-  if(!game||game.building()!==building||duo!==hunt.attached()||duo&&hunt.replica()!==!!shared){game?.destroy();game=null}
+  if(!game||building==='descent'||game.building()!==building||duo!==hunt.attached()||duo&&hunt.replica()!==!!shared){game?.destroy();game=null}
   activatePlan();loadingScreen(groundsName())
   if(!game)game=(await import('./game.js')).createGame({display,pref,controls,sound,finish,onFullscreen:fullscreen,onPause:()=>screen('paused'),hunt:hunt.hook()})
  }
  const orders=async()=>{
   if(!previous)try{previous=JSON.parse(localStorage.getItem('lastLightOrders'))}catch{}
   if(!Array.isArray(previous?.required))previous=null
-  return rollContract(previous,Math.random,building,duo?1:0)
+  return rollContract(previous,building==='descent'?()=>((contract.seed>>>8)%3)/3:Math.random,building,duo?1:0)
  }
  const run=async sealed=>{
   screen('play')

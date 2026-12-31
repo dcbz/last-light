@@ -10,6 +10,7 @@ const offices={
    vesper:'Look for the violet lantern between the shelves of the Scriptorium. I found three circles worn into the floor beneath it.',
    abbessberg:'The Pump House has a violet lantern hanging over the water. The things below can hear every step you take.',
    graveyard:'Look for violet light in the crypt below Blackthorn. Leave enough room to run between the tombs.',
+   descent:'Those red diamonds over the doors mark a keeper. If you find violet light leaking through a wall, put a round through the rune. Salma swears there’s a shrine behind it.',
    choir:'Follow the red threads to the crystals. You need to get close to break them. Keep an eye on the Mother while you move.'
   })[p.contract.building],
   topic:'Why is there a street under the gate?',

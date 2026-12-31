@@ -979,3 +979,6 @@ html:not(.detailed).handheld #hud:has(#rite:not([hidden])) #tip{visibility:hidde
  #speech{font-size:15px;line-height:1.28;margin-bottom:8px}
  #exchange button{font-size:16px;min-height:39px;padding:.34em .56em}
 }
+
+/* Relic choices remain readable when the compact HUD hides tutorial tips. */
+.handheld #hud #tip.relic:not(:empty){display:block;top:28%;bottom:auto;left:50%;width:max-content;max-width:80%;font-size:13px}

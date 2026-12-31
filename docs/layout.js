@@ -1,3 +1,4 @@
+import * as descent from './descent.js'
 import * as vesper from './vesper.js'
 import * as abbessberg from './abbessberg.js'
 import * as graveyard from './graveyard.js'
@@ -13,7 +14,7 @@ import * as choir from './endgame-arena.js'
 // mission builds its colliders.
 // The capstone hall registers like any ground: the endgame boss hunt
 // gates its own table entry in main.js on per-ground level 3 clears.
-const catalog={vesper,abbessberg,graveyard,choir}
+const catalog={vesper,abbessberg,graveyard,choir,descent}
 let map=vesper
 export let entries,entryNames,spots,spawns,names,floors,walls,portals,cover,courtX,courtBays,
  cryptX,cryptZ,ossuaryX,ossuaryZ,sconces,relic,extensions,vaultPiers,boundaries,graves,patrols,
@@ -26,7 +27,8 @@ function sync(){
 sync()
 export const listBuildings=()=>Object.entries(catalog).map(([id,m])=>({id,name:m.name,playable:m.playable!==false}))
 export const currentMap=()=>map.id
-export function useBuilding(id){
+export function useBuilding(id,seed){
+ if(id===descent.id&&seed!=null)descent.generate(seed)
  if(!(id in catalog))return false
  const m=catalog[id]
  if(m===map)return true

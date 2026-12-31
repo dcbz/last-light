@@ -35,7 +35,7 @@ export const marks=[
 ]
 // Ground Nightmare clears, capstone deliberately excluded: the two columns
 // answer to different records, or one hunt would sell you two marks.
-const nights=h=>Object.entries(h.wins).reduce((a,[b,w])=>a+(b==='choir'?0:(w[2]||0)),0)
+const nights=h=>Object.entries(h.wins).reduce((a,[b,w])=>a+(b==='choir'||b==='descent'?0:(w[2]||0)),0)
 const choirs=h=>(h.wins.choir||[]).reduce((a,n)=>a+n,0)
 // The record each column stands on: Nightmare hunts, or choir silences.
 export const markRecord=(h,line)=>line?choirs(h):nights(h)
@@ -318,7 +318,7 @@ export function settle(h,load,stats,random=Math.random){
   }
  }else{
   h.streak=0
-  for(const id of slots(load)){
+  if(stats.building!=='descent')for(const id of slots(load)){
    const p=worn(h,id)
    if(p&&random()*100<risk[p.t]){
     lost.push(p);delete h.gear[p.key];h.worn[id]=0

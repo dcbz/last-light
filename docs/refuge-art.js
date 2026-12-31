@@ -23,21 +23,21 @@ export function chart(){
  const texture=print(1024,768,()=>{})
  function update({entry,contract,selected}){
   const g=texture.image.getContext('2d')
-  const ground=contract.building||'vesper',choir=ground==='choir'
-  const ink='#362417',blood='#92281e',x=a=>(choir?370:142)+9.88*a,y=b=>(choir?380:492)+11.8*b
+  const ground=contract.building||'vesper',choir=ground==='choir',descent=ground==='descent'
+  const ink='#362417',blood='#92281e',x=a=>(choir?370:142)+9.88*a,y=b=>(choir||descent?380:492)+(descent?10:11.8)*b
   g.fillStyle='#c9af82';g.fillRect(0,0,1024,768)
   g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(22,22,980,724);g.strokeRect(29,29,966,710)
   g.fillStyle='#ae966e'
-  for(const [a,b,c,d] of floors)g.fillRect(x(a),y(b),9.88*(c-a),11.8*(d-b))
+  for(const [a,b,c,d] of floors)g.fillRect(x(a),y(b),9.88*(c-a),y(d)-y(b))
   g.lineWidth=1;g.strokeStyle='#493a2438'
   for(let i=0;i<20;i++){
    g.beginPath();g.moveTo(48+34*i,43);g.lineTo(48+34*i,708);g.stroke()
    g.beginPath();g.moveTo(47,49+34*i);g.lineTo(699,49+34*i);g.stroke()
   }
   g.fillStyle=ink
-  for(const c of walls)if(!c.base)g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*23.6)
+  for(const c of walls)if(!c.base)g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*(descent?20:23.6))
   g.fillStyle=blood
-  if(ground==='vesper')for(const c of routeWalls(contract.seed))g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*23.6)
+  if(ground==='vesper')for(const c of routeWalls(contract.seed))g.fillRect(x(c.x-c.w),y(c.z-c.d),c.w*19.76,c.d*(descent?20:23.6))
   g.fillStyle=ink
   for(const [a,b,c,d] of boundaries)g.fillRect(x(a),y(b),(c-a)*9.88||6,(d-b)*11.8||6)
   const text=(str,X,Y,size=22,color=ink)=>{
@@ -53,8 +53,8 @@ export function chart(){
   function pin([a,b],color,r){
    g.fillStyle=color;g.beginPath();g.arc(x(a),y(b),r,0,2*Math.PI);g.fill()
   }
-  text(choir?'SILENCE THE CHOIR':'ORDERS SEALED',720,393,24,blood)
-  text(choir?'Escape through the nave':'Open on entry',720,425,21)
+  text(descent?'BREAK THREE SEALS':choir?'SILENCE THE CHOIR':'ORDERS SEALED',720,393,24,blood)
+  text(descent?'Stake the keepers':choir?'Escape through the nave':'Open on entry',720,425,21)
   text('PLAN  '+(contract.seed||0).toString(36).toUpperCase(),720,470,18)
   for(const i of selected)pin(spots[i],'#214e61',10)
   pin(entries[entry],'#253a25',13)

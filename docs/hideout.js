@@ -86,7 +86,7 @@ export function hideout({pref,display,controls,sound,voiceOutput,visit,pause,ful
   room.update(plan)
   const grounds=listBuildings().find(b=>b.id===(plan.contract.building||'vesper'))
   current={...plan,grounds:grounds?.name||'St. Vesper'}
-  $('#nextHunt').textContent=(grounds?grounds.name+'  /  ':'')+hunts[plan.contract.level||0].rank+'  /  Sealed orders  /  '+entryNames[plan.entry]
+  $('#nextHunt').textContent=(grounds?grounds.name+'  /  ':'')+hunts[plan.contract.level||0].rank+(grounds?.id==='descent'?'  /  Three seals  /  ':'  /  Sealed orders  /  ')+entryNames[plan.entry]
   $('#funds').textContent='$'+plan.cash+'   ·   '+plan.points+' PT'
  coop.enter((grounds?grounds.name+'  /  ':'')+hunts[plan.contract.level||0].rank)
   guide.textContent=handheld?'Move on the left  ·  Look on the right':

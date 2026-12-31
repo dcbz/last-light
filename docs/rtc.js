@@ -1,9 +1,10 @@
+import {seals} from './descent.js'
 import {combatKit} from './coop-kit.js'
 import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v5-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v6-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -50,9 +51,11 @@ function actions(list,host){
 function validLaunch(launch){
  const {contract:c,sealed:s,launchId}=launch||{}
  return Number.isFinite(launchId)&&Number.isInteger(c?.seed)&&Number.isInteger(c.level)&&!!hunts[c.level]&&
-  ['vesper','abbessberg','graveyard','choir'].includes(c.building)&&Number.isInteger(c.entry)&&
+  ['vesper','abbessberg','graveyard','choir','descent'].includes(c.building)&&Number.isInteger(c.entry)&&
   Array.isArray(c.sites)&&c.sites.length<=3&&c.sites.every(Number.isInteger)&&
   Number.isInteger(s?.lord)&&!!lords[s.lord]&&Array.isArray(s.required)&&s.required.length<=4&&
+  (c.building==='descent'?c.entry===0&&!c.sites.length&&s.lord>=0&&s.lord<3&&s.required.length===seals.length&&seals.every((r,i)=>s.required[i]===r)&&!s.journey:
+   s.required.every(r=>!seals.includes(r)))&&
   s.required.every(r=>typeof r==='string'&&Object.hasOwn(rites,r))
 }
 function validMotion(w){
@@ -66,6 +69,9 @@ const flight=row=>(row==null||Array.isArray(row)&&numbers(row.slice(1),8)&&
     unit(row[6])&&unit(row[7])&&row[8]>0&&row[8]<=100))
 function validWorld(w){
  return w?.aborted===true||validMotion(w)&&actions(w.events,false)&&
+  (w.descent==null||numbers(w.descent,30)&&w.descent.slice(0,3).every(n=>Number.isInteger(n)&&n>=0)&&
+   w.descent.slice(3,6).every(bit)&&[1,2,3].includes(w.descent[6])&&unit(w.descent[8])&&
+   w.descent[9]>=0&&w.descent[9]<=.8&&w.descent.slice(14).every(n=>[-1,0,1,2].includes(n)))&&
   (!w.journey||numbers(w.journey,5)&&Number.isInteger(w.journey[0])&&w.journey[0]>=0&&w.journey[0]<=4&&
    Number.isInteger(w.journey[1])&&w.journey[1]>=0&&w.journey[2]>=0&&bit(w.journey[3])&&bit(w.journey[4]))&&
   (w.echo==null||numbers(w.echo,4)&&Number.isInteger(w.echo[0])&&w.echo[0]>=0&&w.echo[0]<=7&&
@@ -109,6 +115,7 @@ export function decodePacket(data,host){
   case 'input':
    if(host&&numbers(m.i?.mv,2)&&Number.isFinite(m.i.aim)&&stance(m.i.pose)&&actions(m.i.events,true)&&
     (m.i.id==null||Number.isSafeInteger(m.i.id))&&
+    (m.i.use==null||typeof m.i.use==='boolean'||Number.isInteger(m.i.use)&&m.i.use>=0&&m.i.use<=48)&&
     (m.i.stake==null||Number.isInteger(m.i.stake)&&m.i.stake>=0&&m.i.stake<=10)&&
     (m.i.pace==null||Number.isFinite(m.i.pace)&&m.i.pace>=0)&&
     (!m.i.weapons||rows(m.i.weapons,r=>Array.isArray(r)&&(r.length===2||r.length===3&&typeof r[2]==='boolean')&&

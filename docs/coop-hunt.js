@@ -274,11 +274,11 @@ export function huntDriver(){
       w.reward?.('stakeLoot',id??0,Number(b.signatures?.[id]==='choir'),Number(!!b.recycle&&s.stakes%b.recycle===0))
      }
     }
-    if(host.rx?.use){host.rx.use=false;if(w.riteAct)w.riteAct()}
+    if(host.rx?.use){if(!s.down&&!pinned)w.riteAct?.(s,host.rx.use);host.rx.use=false}
     if(b.events.length||t-(host.sent??-9)>=RATE-1e-6){
      host.sent=t
      const snap=w.snapshot()
-     link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,journey:snap.journey,trial:snap.trial,echo:snap.echo,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
+     link.session().broadcast({events:b.events.splice(0),traps:snap.traps,guards:snap.guards,descent:snap.descent,journey:snap.journey,trial:snap.trial,echo:snap.echo,holes:snap.holes,pose:w.pose?.(),ack:host.rx?.id,h:[q2(snap.h[0]),q2(snap.h[1]),q2(snap.h[2]),q2(snap.yaw)],
       travel:host.rx?.id!=null?[q2(s.x-host.startX),q2(s.z-host.startZ)]:undefined,
       s2:[q2(s.x),q2(s.z),q2(s.yaw),q2(s.hp)],shield:s.shield,hp:snap.hp,t:snap.t,
       rests:snap.rests?.map(r=>r.map(q2)),
@@ -354,7 +354,7 @@ export function huntDriver(){
      const id=++guest.id
      guest.history.set(id,[b.dx,b.dz]);guest.history.delete(id-120)
      link.session().input({mv,aim,pose,id,pace:b.pace,events:b.events.splice(0),
-      fire,shots:b.shots?.splice(0),weapons:b.weapons?.splice(0),push:b.push,stake:b.stake,use:!!w.useAct?.()},t)
+      fire,shots:b.shots?.splice(0),weapons:b.weapons?.splice(0),push:b.push,stake:b.stake,use:w.useAct?.()||false},t)
      b.push=false;b.stake=0
     }
    }

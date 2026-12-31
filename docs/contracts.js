@@ -1,5 +1,9 @@
 // Route and difficulty are public. Draw the sealed orders only at deployment.
+import {seals} from './descent.js'
 export const rites={
+ cinder:{label:'Slay the Cinder keeper',building:'descent'},
+ salt:{label:'Slay the Salt keeper',building:'descent'},
+ veil:{label:'Slay the Veil keeper',building:'descent'},
  relic:{label:'Return the lost relic',map:'Relic',x:49,z:.625,room:5},
  quarry:{label:'Slay the marked guard',map:'Mark',room:-1},
  dawn:{label:'Shoot two sun sigils',map:'Sun',room:0},
@@ -32,6 +36,7 @@ export const lords=[
 ]
 export function rollContract(last,random=Math.random,building='vesper',extra=0){
  // The capstone draw: no rite pack, just the hall and its choir.
+ if(building==='descent')return {required:[...seals],lord:Math.floor(random()*3)}
  if(building==='choir')return {required:[],lord:lords.length-1}
  if(building==='graveyard'){
   const seal=last?.required.includes('thorn')?'marrow':last?.required.includes('marrow')?'thorn':random()<.5?'thorn':'marrow'
@@ -89,6 +94,9 @@ export const hunts=[
 ]
 export function huntStage(building,level){
  const h=hunts[hunts[level]?level:0]
+ if(building==='descent')return {...h,name:'The Sunken Abbey',room:3,arena:'Crown of Ash',boss:[48,-21.4],
+  exit:[48,-30],exitName:'Dawn arch',bounty:'stake',goal:3,bossHp:h.bossHp*1.45,
+  rule:'Break three seals to reach the lord. Choose one relic per altar for both hunters. Relics expire after the run. Your gear is safe.'}
  const over=building&&building!=='vesper'&&(h.buildings||{})[building]
  return over?{...h,...over}:h
 }

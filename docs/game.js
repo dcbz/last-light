@@ -23,6 +23,7 @@ import {ritual} from './ritual.js'
 import {graveRites} from './grave-rites.js'
 import {entryYaw as graveYaw} from './graveyard.js'
 import {vaultRites} from './vault-rites.js'
+import {descentRun} from './descent-run.js'
 import {capstone} from './endgame-mission.js'
 import {grapple} from './grapple.js'
 import {execution,duration} from './finish.js'
@@ -103,7 +104,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // The world is assembled from whichever building is active at creation.
  // Deploy-time selection lives in main.js; a hunt never swaps the map under
  // the colliders and props it was built with.
- const builtAs=currentMap()
+ const builtAs=currentMap(),descent=builtAs==='descent'
  // Every listener this game instance registers is remembered so switching
  // grounds can tear the old one down completely: a rebuilt world must not
  // leave a second keyboard, pointer or resize set answering events.
@@ -319,7 +320,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   const p=e.g.position
   hurtAngle=Math.atan2(p.x-hero.x,hero.z-p.z)
   const collar=grip.enemy===e?(bonuses.shell||0):0
-  const hit=incoming(amount,operation.hit,bonuses,collar)
+  const hit=incoming(amount,operation.hit*.88**perk("armor"),bonuses,collar)
   const absorbed=Math.min(shield,hit)
   shield-=absorbed
   const lost=Math.min(hp,hit-absorbed)
@@ -420,7 +421,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  // The rite hardware answers to either living seat (co-op polish item 1):
  // `ally` above is one accessor, shared with the horde, so both agree.
- const baseMission=(builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,wound,huntlink,hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),pushLabel:()=>touch||vr?'Push':key('push'),restore(cache=false){
+ const baseMission=(descent?descentRun:builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,wound,huntlink,hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),bless(heal,ward){
+  hp=Math.min(100,hp+heal);shield=Math.max(shield,Math.min(49,ward))
+  huntlink?.heal?.(heal);huntlink?.ward?.(Math.min(49,ward))
+ },pushLabel:()=>touch||vr?'Push':key('push'),restore(cache=false){
   if(huntlink?.replica)return
   restoreSupplies(cache)
   hp=Math.min(100,hp+45)
@@ -431,7 +435,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   flasks=4
   for(const id of [loadout.primary,loadout.secondary])reserve[id]+=Math.ceil(guns[id].stock*.25)
  }
- const mission=pilgrimage({scene,hero,ally,horde,hunters,stats:()=>stats,collectSeal,refill:()=>cases.refill(),burst,sound,say,huntlink},baseMission,builtAs)
+ const mission=descent?baseMission:pilgrimage({scene,hero,ally,horde,hunters,stats:()=>stats,collectSeal,refill:()=>cases.refill(),burst,sound,say,huntlink},baseMission,builtAs)
  let viewportHeight=0
  function resize(){
  if(vr||renderer.xr?.isPresenting)return
@@ -462,7 +466,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const bosses=[monsters[7]]
  // Keep reinforcements out of the seven original seal and ward slots.
  // Reuse their rigs only after the previous death animation has finished.
- const scouts=builtAs==='choir'?[]:[5,2].map((route,i)=>{
+ const perk=k=>mission.perks?.[k]||0
+ const scouts=descent||builtAs==='choir'?[]:[5,2].map((route,i)=>{
   const e=makeEnemy(route,0)
   e.id=i+8;e.patrolId=route;e.g.visible=false;e.hp=e.death=0
   return e
@@ -591,6 +596,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  function sealNotice(){
   sound('bless')
+  if(descent)return say(stats.seals===3?'Three seals  ·  Gate open':'Keeper defeated  ·  Supplies restored',2)
   say(stats.seals===3?'Named weapon secured  ·  Extract to keep it':'Gold seals  ·  '+stats.seals+(stats.seals<3?' / 3':'')+'  ·  $'+20*stats.seals+' on escape',1.8)
  }
  function trapAt(x,z,guest=false,type=loadout.trap){
@@ -638,14 +644,15 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(!playing)return
   stop()
   const ms=mission.state
-  const flags=mission.flags?.()||[]
+  const flags=descent?ms.required.map((_,i)=>ms.dead>>i&1):mission.flags?.()||[]
   const checklist=ms.required.map((id,i)=>(flags[i]?'✓ ':'◇ ')+rites[id].label)
   if(ms.echo?.done)checklist.push('✓ '+ms.echo.title)
   if(ms.journey)checklist.push((ms.journey.locked?'◇ ':'✓ ')+ms.journey.title)
   $('#checklist').textContent=[...checklist,ms.awakened?monsters[7].kind:'Lord unknown'].join('   /   ')
   $('#checklist').textContent+='  /  '+operation.rank+' · '+bountyText(operation,stats)+' · Exit via '+operation.exitName
   if(curse)$('#checklist').textContent+='  /  '+curse.name+' · '+curse.hint
-  if(mission.mother)$('#checklist').textContent+='  /  '+mission.goal()[0]
+  if(descent)$('#checklist').textContent+='  /  '+mission.summary()
+  else if(mission.mother)$('#checklist').textContent+='  /  '+mission.goal()[0]
   else $('#checklist').textContent+='  /  Gold seals '+stats.seals+(stats.seals<3?' of 3':' · Named weapon')
   $('#fieldMap').innerHTML=diagram({hero,yaw,enemies:cult?[...monsters,...cult.members]:monsters,traps,breaches,mission:mission.state,gear,drops,supplies:cases.sites});onPause()
  }
@@ -767,19 +774,20 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }catch(e){vr=null;throw e}
  }
  function swap(){change(weaponId===loadout.primary?loadout.secondary:loadout.primary)}
- function change(n){if(n===weaponId||gameOver||stab||n!==loadout.primary&&n!==loadout.secondary)return;weaponId=n;muzzle=0;reload=0;swapTime=.36*(1-(bonuses.swap||0)/100);fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
+ function change(n){if(n===weaponId||gameOver||stab||n!==loadout.primary&&n!==loadout.secondary)return;weaponId=n;muzzle=0;reload=0;swapTime=.36*.55**perk('swap')*(1-(bonuses.swap||0)/100);fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
  function reloadNow(){
  if(vr)return
  let id=weaponId;if(stab||reload>0||ammo[id]===guns[id].cap||!reserve[id]||gameOver)return
  const speed=(bonuses.reload||0)+(gear.left?bonuses.surge||0:0)+(aiming?bonuses.steady||0:0)
- reload=reloadLength=guns[id].reload*(1-speed/100);emit('reload',id)
+ reload=reloadLength=guns[id].reload/(1+.2*perk("reload"))*(1-speed/100);emit('reload',id)
  }
  function kill(e,how,partner=false){
  if(e.hp<=0)return
  wake.kill(e.g.position)
  e.hp=0;e.death=1.06;e.savePose();e.burn.visible=how==='sun'
  if(!partner){stats.kills++;stats[how]++}
- if(drops[e.id]&&!huntlink?.replica){
+ if(descent)mission.defeated(e)
+ else if(drops[e.id]&&!huntlink?.replica){
   const {root}=drops[e.id],{x,z}=e.g.position
   root.position.set(x,floorY(x,z)+.69,z)
   root.visible=true
@@ -802,7 +810,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  sound(e.burn.visible?'burn':'stake',e)
  sound(e.burn.visible?'sear':'death',e)
  if(e.id===7&&!huntlink?.replica){stats.bossSlain=true;mission.escaped()}
- if(partner)return
+ if(partner||descent&&(e.id<3||e.id===7))return
  say(({sun:'Sunlight',trap:'Stake trap',stake:'Staked'})[how]+'  ·  '+stats.kills+' slain',1.1)
  if(operation.bounty===how&&stats[how]===operation.goal)say('Bounty met  ·  Extract for bonus gear',2.2)
  }
@@ -999,7 +1007,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   e.ignoreLure=2.5;e.hp-=amount
   if(e.id===7&&mission.fight.breakPhase(e))return
   if(e.hp<=0){
-   hunters.down(e,8);focusTime=8;stats.downs++;sound('downed',e)
+   hunters.down(e,8+4*perk("down"));focusTime=8+4*perk("down");stats.downs++;sound('downed',e)
    say(touch?'Downed  ·  Move close and tap Stake':'Downed  ·  Move close and press '+key('stake'))
   }else{
    sound('flinch',e)
@@ -1024,7 +1032,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(!hp||flier.attached||stab>0||gameOver||push.busy)return
   victim=closeTarget()
   if(!victim){
-   if(mission.nearCord()){if(huntlink&&huntlink.replica)useAct=1;else mission.ring();return}
+   if(mission.nearCord()){if(huntlink&&huntlink.replica)useAct=mission.offer?.()?.token||true;else mission.ring();return}
    const live=closeTarget(false)
    if(horde.jab(facing)){
     emit('stake');held=false;aiming=false;syncAim();stab=.64;sound('hit');return
@@ -1057,7 +1065,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  function splash(p,guest=false){
   splashFX(p)
   if(huntlink?.replica)return
-  const swept=horde.purge(p,3.2)
+  const radius=3.2+perk('splash'),swept=horde.purge(p,radius)
   let caught=cult?.splash(p)??0
   for(const f of flier.members)if(f.hp&&f.g.position.distanceTo(p)<=3.2&&hunters.visible(p,f.g.position)){
    f.hit(36);caught++
@@ -1066,12 +1074,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(e.hp<=0||e.state==='down')continue
    e.torso.getWorldPosition(vTarget)
    if(e.state==='swarm')hunters.swarmCenter(e,vTarget)
-   if(vTarget.distanceTo(p)>3.2||!hunters.visible(p,vTarget))continue
+   if(vTarget.distanceTo(p)>radius||!hunters.visible(p,vTarget))continue
    if(e.id===7&&!mission.fight.soak(e))continue
    if(e.state==='swarm')hunters.reform(e,vTarget)
    if(e.id!==7)e.wet=5
+   if(descent)e.wet+=3*perk('soak')
    scorch(e,p)
-   wound(e,24,.53);caught++
+   wound(e,24+28*perk("salt"),.53);caught++
   }
   if(!guest)splashNotice(swept,caught)
   emit('splash',+guest,p.toArray(),swept,caught)
@@ -1192,7 +1201,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  function shotSpread(outerPellet){
   const gun=guns[weaponId]
-  return (weaponMotion.cone(ads,weaponId===1)*(gun.spread||1)+(outerPellet?(.062-.019*ads)*(gun.pattern||1):0))*(1-ads*(bonuses.accuracy||0)/100)
+  return .75**perk("aim")*(weaponMotion.cone(ads,weaponId===1)*(gun.spread||1)+(outerPellet?(.062-.019*ads)*(gun.pattern||1):0))*(1-ads*(bonuses.accuracy||0)/100)
  }
  function fire(){
  if(!hp||flier.attached||fireWait>0||reload>0||gameOver||!playing||stab||push.busy)return
@@ -1269,7 +1278,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
   const range=point.distanceTo(hero)
   const power=shotPower(bonuses,weaponId,zone,range,e,ammo[weaponId]===gun.cap-1)
-  wound(e,damageFor(weaponId,zone,range,modified)*power,bow?.42:pump?.25:.084)
+  wound(e,damageFor(weaponId,zone,range,modified)*power*(mission.power?.(e,range,zone,ammo[weaponId]===gun.cap-1,hp)??1),
+   (bow?.42:pump?.25:.084)*(1+.65*perk('force')))
   if(zone==='head'&&e.cast?.kind===e.state)e.cast.interrupted=true
   if(signature==='abbessberg'&&zone==='head')e.wet=Math.max(e.wet||0,3)
   if(signature==='graveyard'&&e.state==='down')hp=Math.min(100,hp+12)
@@ -1468,7 +1478,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  $('#hud').classList.toggle('finishing',!!victim)
  const area=sector(hero.x,hero.z)
  if(lastSector!==area){
-  if(!mission.mother&&lastSector!==-1&&!gameOver&&!mission.state.escape){
+  if(!descent&&!mission.mother&&lastSector!==-1&&!gameOver&&!mission.state.escape){
    const n=monsters.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===area).length
    const guns=cult&&area===8?cult.members.filter(e=>e.hp>0).length:0
    const threat=guns?guns+(guns===1?' cultist':' cultists'):n?n+' vampires':'No vampires'
@@ -1530,7 +1540,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   $('#push').setAttribute('aria-disabled',String(!push.ready||stab>0))
   writeHud('#trap','Trap '+trapCount)
   writeHud('#water','Water '+flasks)
-  writeHud('#stake',!ready&&mission.nearCord()?(builtAs==='abbessberg'?'Turn':'Pull'):!ready&&horde.near?'Jab':'Stake')
+  writeHud('#stake',!ready&&mission.nearCord()?(descent?'Take':builtAs==='abbessberg'?'Turn':'Pull'):!ready&&horde.near?'Jab':'Stake')
   $('#stake').setAttribute('aria-pressed',String(!!ready))
  }else writeHud('#stance',stride.sliding?'SLIDING':stride.low?'CROUCHED  ·  '+key('crouch')+' TO STAND':(stride.latched?'SPRINT ON  ':'')+(stride.canSlide?key('crouch')+'  /  SLIDE':''))
  if(!touch&&!pref.fullHud){
@@ -1559,11 +1569,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   warning.style.transform='translate(-50%,-50%) rotate('+angle+'rad)'
  }
  let hint=''
- const tips=pref.fullHud,alert=tips?hunters.alertLevel():0,supplyHint=cases.hint(),trialHint=mission.trial?.hint()
+ const tips=pref.fullHud,alert=tips?hunters.alertLevel():0,supplyHint=cases.hint(),trialHint=mission.trial?.hint(),relicHint=descent&&mission.hint(touch?'Tap Take':key('stake'))
  if(wake.danger())hint='Blood wake  ·  Leave the ring'
  else if(danger?.hp>0)hint=attacks[danger.state]?.hint||'Incoming dive  ·  Sidestep'
  else if(ready&&!stab&&tips)hint=touch?'Tap Stake to finish':key('stake')+'   Stake  ·  Restore '+(15+(bonuses.heal||0))+' health'
  else if(tips&&ms.chant>0)hint=!ms.required.length?ms.warning:boss.ward?ms.warning+'  ·  Save your flask':ms.warning+' or interrupt with holy water'
+ else if(relicHint)hint=relicHint
  else if(mission.nearCord()&&builtAs==='abbessberg')hint=touch?'Tap Turn to open the sluice':key('stake')+'   Turn the sluice wheel'
  else if(mission.nearCord())hint=touch?'Tap Pull to ring the bell':key('stake')+'   Pull the bell rope'
  else if(mission.nearFont())hint='Hold this ground or throw holy water into the font'
@@ -1595,6 +1606,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  else if(flasks===4&&stats.time<10)hint=touch?'Tap Water to scatter bats':key('water')+'  ·  Throw holy water at bats or vampires'
  else if(builtAs==='vesper'&&!stats.holes&&area===0&&stats.time<15)hint='Shoot the west wall as they pass'
  else if(ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':key('reload')+'   Reload'
+ $('#tip').classList.toggle('relic',!!relicHint&&hint===relicHint)
  if($('#tip').textContent!==hint)$('#tip').textContent=hint
  }
  function operateXR(input){
@@ -1743,8 +1755,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(!gameOver){
   const blocked=victim||grip.enemy||flier.attached||hp<=0
   if(!blocked)cases.tick(worldDt)
-  if(!huntlink?.replica)waves.tick(worldDt,mission.state,hp,blocked,vr)
-  flier.tick(worldDt)
+  if(!descent&&!huntlink?.replica)waves.tick(worldDt,mission.state,hp,blocked,vr)
+  if(!descent)flier.tick(worldDt)
   cult?.tick(worldDt)
   horde.tick(worldDt,mission.state,gear.lure||partnerGear?.lure,vr||grip.enemy?null:renderCam)
  }
@@ -1953,7 +1965,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    stats.thralls=before
    return kills
   },
-  remote,reward:emit,hitScale:()=>operation.hit,equipment:()=>({...loadout,bonuses}),
+  remote,reward:emit,hitScale:()=>operation.hit*.88**perk('armor'),equipment:()=>({...loadout,bonuses}),
   pose:()=>[weaponId,+pitch.toFixed(3),+ads.toFixed(2),reload>0?+(1-reload/reloadLength).toFixed(2):0,Number(stride.low||stride.sliding)],
   guestShot(seat,rays,weapon,actor){
    const points=[],gun=Number.isInteger(weapon?.[0])&&catalog[weapon[0]]?weapon[0]:0
@@ -1993,7 +2005,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
       if(anchor){target.anchor=anchor;target.pin=target.id===7?.65:3.6}
      }
      const range=point.distanceTo(eye)
-     wound(target,damageFor(gun,zone,range,mod)*shotPower(b,gun,zone,range,target,weapon?.[2]),gun===1?.42:gun===2?.25:.084)
+     wound(target,damageFor(gun,zone,range,mod)*shotPower(b,gun,zone,range,target,weapon?.[2])*
+      (mission.power?.(target,range,zone,weapon?.[2],seat.hp)??1),(gun===1?.42:gun===2?.25:.084)*(1+.65*perk('force')))
      if(zone==='head'){
       head=true
       if(casting(target))target.cast.interrupted=true
@@ -2045,7 +2058,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    return {t:stats.time,hp,h:[hero.x,hero.y,hero.z],yaw,rows,
     rests:rests.length?rests:undefined,
     climbs:climbs.length?climbs:undefined,trips:trips.length?trips:undefined,
-    journey:mission.journeySnapshot?.(),trial:mission.trial?.snapshot(),echo:mission.echo?.snapshot(),
+    descent:mission.runSnapshot?.(),journey:mission.journeySnapshot?.(),trial:mission.trial?.snapshot(),echo:mission.echo?.snapshot(),
     guards:mission.mother?undefined:monsters.slice(0,8).map(hunters.sample),
     holes:shutters.flatMap((a,i)=>a.part.visible?[]:[i]),
     traps:traps.flatMap((t,i)=>t.active?[[i,t.g.position.x,t.g.position.z,+t.spikes.visible]]:[]),
@@ -2067,6 +2080,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    cult?.mirror(s.cult)
    wake.mirror(s.wake)
    horde.mirror(s.rows,s.climbs,s.trips,s.rests)
+   mission.mirrorRun?.(s.descent)
    mission.mirrorJourney?.(s.journey)
    for(const i of s.holes||[])if(shutters[i]?.part.visible)breach(shutters[i])
    if(s.guards&&!mission.mother)for(const [i,row] of s.guards.entries()){
@@ -2154,8 +2168,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   // guest writes that the authority never made).
   // Dual-activator rite surface (co-op polish): the host resolves every rite
   // act from either seat here; the replica tab only latches intent into useAct.
-  riteAct:()=>{if(mission.nearCord()){mission.ring();return true}return false},
-  useAct:()=>{const v=useAct;useAct=0;return !!v},
+  riteAct:(seat,token)=>{if(descent)return mission.ring(seat,token);if(mission.nearCord()){mission.ring();return true}return false},
+  useAct:()=>{const v=useAct;useAct=0;return v||false},
   riteTargets:()=>mission.mother?[]:mission.targets,
   shatterRite:t=>mission.shatter(t),
   revive:id=>{const e=horde.crowd[id];if(e&&!e.live){e.live=true;e.down=0}}

@@ -4094,6 +4094,80 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    console.log('Seeded Nightmare curses, three-hit thralls, shared death warnings, evasion and reset passed')
   }
   ga.stop();ga.destroy();gb.stop();gb.destroy()
+  // Launch a fresh pair on a seeded Descent. Force positions and lethal
+  // damage, but run interactions, gate collision and settlement over the wire.
+  {
+   HA.end();HB.end();cqueue=[];pumps=[]
+   const L=await import('./docs/layout.js'),D=await import('./docs/descent.js')
+   const publicPlan={building:'descent',level:0,seed:45678,entry:0,sites:[]}
+   const sealed=rollContract(null,()=>.8,'descent',1)
+   const launch={contract:publicPlan,sealed,launchId:987}
+   const parsed=decodePacket(JSON.stringify({type:'start',id:'run',from:1,contract:launch,roster:[[1,{ready:true}],[2,{ready:true}]]}),false)
+   assert.deepEqual(parsed.contract,launch)
+   L.useBuilding('descent',parsed.contract.contract.seed)
+   const [host,guest]=[HA,HB].map(link=>{
+    const run=CG({controls,pref:settings,sound(){},finish(){},onPause(){},hunt:link.hook()})
+    run.start(L.entries[0],{...makeKit(0),contract:{...publicPlan,...sealed}},[])
+    run.invulnerable=true
+    return run
+   })
+   assert(HA.announce(publicPlan,sealed,987));cf();assert(HB.loaded(987));cf();assert(HA.loaded(987))
+   const seat=HA.debug.host.s2
+   const move=(x,z)=>{seat.x=x;seat.z=z;guest.hero.set(x,1.65,z)}
+   const sync=()=>{cycle(4);cycle(4);cycle(4)}
+   sync()
+   const gate=D.doors.find(d=>d.j===D.throne),secret=D.doors.find(d=>d.j===D.hidden)
+   for(const run of [host,guest])assert(!run.open(gate.x,gate.z)&&!run.open(secret.x,secret.z))
+   move(0,24.25);sync()
+   guest.stake();sync()
+   assert.equal(host.mission.state.picks[12],1)
+   assert.deepEqual(host.mission.perks,guest.mission.perks)
+   assert(!host.mission.ring(seat,38))
+   const rune=host.mission.targets[0].g.position,from=D.rooms[secret.i]
+   move(rune.x+(from.x-rune.x)*.25,rune.z+(from.z-rune.z)*.25);sync()
+   const dir=rune.clone().sub(guest.hero).normalize().toArray()
+   assert(host.hunters.visible(guest.hero,rune))
+   SB.input({mv:[0,0],aim:0,fire:true,shots:[[dir]]});cf();sync()
+   for(const run of [host,guest])assert(run.open(secret.x,secret.z)&&run.mission.state.secret)
+   for(const i of [0,1,2]){
+    const e=host.monsters[i],p=e.g.position
+    move(p.x,p.z+1.6);sync()
+    assert(e.hp>150&&!guest.monsters[i].sealed&&e.followGuest)
+    host.wound(e,1000,.1)
+    e.clock=0
+    SB.input({mv:[0,0],aim:0,stake:i+1});cf();sync()
+    assert.equal(host.mission.state.count,i+1)
+    assert.equal(guest.mission.state.count,i+1)
+    for(const run of [host,guest])assert.equal(run.open(gate.x,gate.z),i===2)
+   }
+   const shop=D.rooms.find(r=>r.kind==='shop'),before=host.mission.state.coins
+   move(shop.x-2.85,shop.z+.6);sync()
+   guest.stake();sync()
+   assert.equal(host.mission.state.picks[shop.i],0)
+   assert.equal(guest.mission.state.coins,before-3+Number(shop.choices[0]===22))
+   assert.deepEqual(host.mission.perks,guest.mission.perks)
+   move(48,-19);sync()
+   assert(host.mission.state.awakened&&guest.mission.state.awakened)
+   const lord=host.monsters[7]
+   for(let i=0;i<10;i++)cycle(4)
+   assert(guest.mission.state.chant>0)
+   const initialHp=seat.hp+seat.shield
+   host.mission.tick(host.mission.state.chant+.01,host.stats().time)
+   assert(seat.hp+seat.shield<initialHp,'A cast locked onto the guest must damage the guest')
+   for(const phase of [2,3]){
+    lord.ward=0
+    host.wound(lord,5000,.2);sync()
+    assert.equal(guest.mission.state.phase,phase)
+   }
+   host.kill(lord,'stake');sync()
+   assert(guest.mission.state.escape)
+   move(48,-30);sync()
+   assert(host.stats().escaped&&guest.stats().escaped&&guest.stats().bossSlain)
+   assert.equal(guest.stats().rites,3)
+   host.destroy();guest.destroy();HA.end();HB.end();pumps=[]
+   L.useBuilding('vesper')
+   console.log('Descent co-op launch, guest claim, hidden wall, three guest stakes, purchase, boss phases and guest extraction passed')
+  }
   globalThis.requestAnimationFrame=raf
  }
 {

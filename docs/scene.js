@@ -6,6 +6,7 @@ import {storm} from './storm.js'
 import {glassLight} from './scenery.js'
 import {dusk,particles,weather} from './atmosphere.js'
 import {illumination,skylight,lampCount} from './illumination.js'
+import {catacombs} from './descent-hall.js'
 import {choir} from './endgame-hall.js'
 import {labyrinth} from './labyrinth.js'
 import {foundry} from './foundry.js'
@@ -228,6 +229,7 @@ export function setPanel(panel,visible){
 }
 export function cathedral(scene){
  const world=buildWorld(scene)
+ if(currentMap()==='descent')return world
  ground(scene,world.colliders,{tex,hardware})
  architecture(scene,{surface,hardware})
  if(currentMap()==='vesper')dressVesper(scene)
@@ -235,6 +237,7 @@ export function cathedral(scene){
 }
 function buildWorld(scene){
  if(currentMap()==='graveyard')return cemetery(scene)
+ if(currentMap()==='descent')return catacombs(scene)
  if(currentMap()==='choir')return choir(scene)
  if(currentMap()!=='vesper')return vault(scene)
  let stone=surface('medieval_blocks_03',0xb0a8a0,3.2),rock=surface('rough_block_wall',0x978e83,2.45),floor=std(0xc6c9d0,.035,.58),wood=surface('wood_table_001',0x886b50,2),boards=surface('wood_table_001',0xe9b278,2),iron=hardware(0x544f4b),brass=hardware(0xd69b46),cloth=std(0x671618),wax=prop('wax',0xd8b68b,.61),black=std(0x100e0c),hot=lit(0xffbe5b),white=lit(0xfff0bc)
