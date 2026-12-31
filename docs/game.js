@@ -1816,7 +1816,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  highlight.intensity=muzzle?hot**1.4*(muzzleSide?.21:1.08):0
  weaponLight.intensity=1.75+Math.max(0,Math.cos(yaw))*.91
  weaponLight.position.set(-3*Math.cos(yaw),1,3*Math.sin(yaw)+.7)
- const dark=animate(stats.time,mission.state.escape&&!stats.level,dt,renderCam.position,monsters)
+ const dark=animate(stats.time,mission.state.escape&&!stats.level,dt,renderCam.position,cult?monsters.concat(cult.members):monsters)
  const flash=weather(renderer,stats.time,renderCam.position,!vr&&pref.lightning!==false,sound)
  if(firelight.warm>.13&&(crackle-=dt)<=0){
   sound('torch');crackle=rand(.34,1.14)

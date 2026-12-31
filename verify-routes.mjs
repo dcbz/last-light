@@ -160,10 +160,46 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  const run=t=>{for(let k=0;k<Math.round(60*t);k++)guards.tick(1/60)}
  guards.reset(1);copy.reset(1);run(6)
  assert.equal(trails,0,'Cultists fired indoors')
+ // The close mesh and the distance mesh share the same sight and arm
+ // pivots. Switching detail must never move the muzzle or the hit zones.
+ const countDetail=()=>{
+  let n=0
+  lead.g.traverseVisible(o=>{
+   if(!o.isMesh)return
+   const {index,drawRange}=o.geometry
+   n+=Math.min(index.count,drawRange.count)/3
+  })
+  return n
+ }
+ const fabrics=[],surfaces=new Set()
+ lead.g.traverse(o=>{
+  if(o.isSkinnedMesh)fabrics.push(o)
+  const path=o.material?.map?.userData?.path
+  if(path)surfaces.add(path.split('/').pop())
+ })
+ for(const name of ['votive','vestry'])assert(surfaces.has('hunter-'+name+'.webp'))
+ assert(fabrics.length>0)
+ for(const o of fabrics){
+  const {skinWeight,skinIndex}=o.geometry.attributes
+  assert.equal(o.skeleton.bones.length,4)
+  for(let i=0;i<skinWeight.count;i++){
+   const weight=new T.Vector4().fromBufferAttribute(skinWeight,i)
+   assert(Math.abs(weight.x+weight.y+weight.z+weight.w-1)<1e-5)
+   assert(skinIndex.getW(i)<o.skeleton.bones.length)
+  }
+ }
+ const distant=countDetail(),bore=lead.muzzle.getWorldPosition(new T.Vector3())
  hero.set(-5,2.33,-10.5)
+ guards.tick(0)
+ const close=countDetail()
+ assert(close>2*distant&&distant>0&&close<90000,'Unexpected rifleman detail budget')
+ assert(lead.muzzle.getWorldPosition(at).distanceTo(bore)<.0001,'Detail switch moved the barrel')
+ console.log('Thornwood rifleman triangles',{close,distant})
  const eye=()=>new T.Vector3(lead.x,2.12,lead.g.position.z)
  assert(!visible(eye(),hero),'Lead guard starts exposed')
- run(1.5)
+ run(.63)
+ assert(Math.abs(fabrics[0].skeleton.bones[3].rotation.z)>.01,'Robe train stayed rigid on the strafe')
+ run(.87)
  assert(visible(eye(),hero)&&!hits&&lead.muzzle.material.opacity>.5,'No clear warning')
  run(.7)
  assert.equal(hits,1,'Stationary hunter was not hit')

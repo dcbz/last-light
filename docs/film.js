@@ -90,8 +90,11 @@ export function film(renderer,pref){
    c+=(light(uv0+direction*3.231)+light(uv0-direction*3.231))*.0705;
    gl_FragColor=vec4(c,1.);
   }`)
- const grade=pass({frame:{value:combined.texture},glowTex:{value:bloom[1].texture},halo:{value:bloom[3].texture},strength:{value:0}},`
-  uniform sampler2D frame,glowTex,halo;uniform float strength;
+ const grade=pass({frame:{value:combined.texture},glowTex:{value:bloom[1].texture},halo:{value:bloom[3].texture},strength:{value:0},wood:{value:0},toneMappingExposure:{value:1.06}},`
+  #ifndef TONE_MAPPING
+   #include <tonemapping_pars_fragment>
+  #endif
+  uniform sampler2D frame,glowTex,halo;uniform float strength,wood;
   float lum(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
   void main(){
    vec3 c=clamp(texture2D(frame,uv0).rgb,0.,24.);
@@ -110,7 +113,12 @@ export function film(renderer,pref){
    c*=1.15-.64*dot(mid,mid);
    c=mix(vec3(lum(c)),c,.86);
    c=max(c,vec3(0.));
-   c=c*(2.36*c+.17)/(c*(2.26*c+.83)+.178);
+   vec3 base=c*(2.36*c+.17)/(c*(2.26*c+.83)+.178);
+   if(wood>0.){
+    // Preserve detail in deep crimson and the black folds under the hood.
+    vec3 toe=.024*smoothstep(.0,.023,c)*(1.-smoothstep(.026,.16,c));
+    c=mix(base,ACESFilmicToneMapping(c+toe),wood);
+   }else c=base;
    c+=vec3(.00055,.00078,.00125)*(1.-smoothstep(0.,.12,lum(c)));
    gl_FragColor=vec4(c,1.);
    #include <colorspace_fragment>
@@ -176,7 +184,11 @@ export function film(renderer,pref){
      draw(blur,bloom[i])
     }
    }
-   grade.uniforms.strength.value=pref.quality>=1?(full?.33:.5):0
+   // Ease between the existing vault grade and Thornwood across either
+   // entrance. Never apply the outdoor exposure to the other grounds.
+   const wood=flooded?T.MathUtils.smoothstep(Math.min(2-cam.position.x,-2-cam.position.z),0,3):0
+   grade.uniforms.wood.value=wood
+   grade.uniforms.strength.value=pref.quality>=1?(full?.33:.5)*(1-.24*wood):0
    draw(grade,null)
   }
  }

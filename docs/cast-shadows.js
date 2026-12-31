@@ -80,6 +80,11 @@ export function castShadows(count){
   for(let i=0;i<=n;i++){sphere(a.x,a.y,a.z,r);a.add(b)}
  }
  function silhouette(e){
+  if(e.cultist){
+   scale=1;opacity=1;ash=-Infinity
+   for(const [from,to,radius] of e.silhouette)segment(from,to,radius,4)
+   return
+  }
   scale=e.g.scale.x;opacity=e.hp>0?1:e.shadow.material.opacity
   ash=e.hp>0?-Infinity:e.ash.value
   segment(e.torso,e.head,.17,4)
@@ -99,15 +104,20 @@ export function castShadows(count){
   for(const slot of slots)slot.w=slot.z>0?1:0
   for(const e of enemies){
    if(!e.g.visible)continue
-   e.g.updateWorldMatrix(true,false)
-   e.torso.updateWorldMatrix(false,false);e.head.updateWorldMatrix(false,false)
-   for(const {a,k,foot} of e.legs){
-    a.updateWorldMatrix(false,false);k.updateWorldMatrix(false,false);foot.updateWorldMatrix(false,false)
+   if(e.cultist){
+    if(!e.hp||!e.torso.parent.visible)continue
+    e.g.updateWorldMatrix(true,true)
+   }else{
+    e.g.updateWorldMatrix(true,false)
+    e.torso.updateWorldMatrix(false,false);e.head.updateWorldMatrix(false,false)
+    for(const {a,k,foot} of e.legs){
+     a.updateWorldMatrix(false,false);k.updateWorldMatrix(false,false);foot.updateWorldMatrix(false,false)
+    }
+    for(const {b,el,wrist} of e.arms){
+     b.updateWorldMatrix(false,false);el.updateWorldMatrix(false,false);wrist.updateWorldMatrix(false,false)
+    }
+    plantShadows(e)
    }
-   for(const {b,el,wrist} of e.arms){
-    b.updateWorldMatrix(false,false);el.updateWorldMatrix(false,false);wrist.updateWorldMatrix(false,false)
-   }
-   plantShadows(e)
    if(e.state==='swarm'||e.g.scale.x<.05)continue
    for(let i=0;i<count;i++){
     const l=lamps[i]
