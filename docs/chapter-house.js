@@ -250,15 +250,23 @@ export function chapterHouse(){
    for(let j=0;j<12;j++)block(walnut,0,1.093+j*.149,-.46,3.21,.14,.1,g)
    for(const s of [-1,1])box(g,iron,s*1.58,1.94,-.399,.08,1.84,.07)
    const display=group(scene,b.x,0,b.z);display.rotation.y=g.rotation.y
-   for(let i=0;i<5;i++){
-    const mount=group(display,-.97,1.58+.336*i,-.18)
-    mount.rotation.y=-PI/2
-    if(i===1){mount.position.set(.86,1.41,-.18);mount.rotation.set(PI/2,0,0)}
-    if(i>=3)mount.position.set(.44,2.15+.41*(i-3),-.18)
+   // Keep catalogue order for the inspection bench. Mount the three
+   // long guns on the left, leaving a full bay for the bow's limbs.
+   // x, height, display scale, and the two brass support positions.
+   const mounts=[
+    [-1.1,1.51,1.02,-1.01,-.38], // rifle
+    [ .81,1.33, .94,  .72, .90], // crossbow
+    [-1.1,2.56,1.02,-1.01,-.38], // shotgun
+    [ .36,2.65,1.08,  .59,1.04], // revolver
+    [-.91,2.12, .94, -.88,-.32]  // SMG
+   ]
+   for(const [i,[x,y,scale,left,right]] of mounts.entries()){
+    const mount=group(display,x,y,-.18)
+    if(i===1)mount.rotation.x=PI/2
+    else mount.rotation.y=-PI/2
     const gun=weapon(mount,i===1,i===2,true,i)
-    gun.scale.setScalar(1.08);rack.push(gun)
-    if(i>=3)continue
-    for(const x of [-.88,-.085])box(g,brass,i===1?.86+x*.26:x,i===1?1.65:1.52+.336*i,-.26,.055,.062,.41)
+    gun.scale.setScalar(scale);rack.push(gun)
+    for(const u of [left,right])box(g,brass,u,i===1?y+.24:y-.06,-.26,.055,.062,.41)
    }
    chest(g,-1.12,.97,.18,.84)
    for(let j=0;j<17;j++){

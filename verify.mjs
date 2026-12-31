@@ -141,7 +141,24 @@ function verifySurfaces(scene,expected){
 }
 {
  const {chapterHouse}=await import('./docs/chapter-house.js')
- verifySurfaces(chapterHouse().scene,['patina','binding','leaves','folio','wax'])
+ const {Box3}=await import('./docs/three.js')
+ const {guns}=await import('./docs/gear.js')
+ const {scene,rack}=chapterHouse()
+ verifySurfaces(scene,['patina','binding','leaves','folio','wax'])
+ // Compare the front silhouettes in the wall plane, ignoring hidden mods.
+ assert.equal(rack.length,guns.length)
+ scene.updateMatrixWorld(true)
+ const bounds=rack.map(gun=>{
+  const box=new Box3()
+  gun.traverseVisible(part=>{if(part.isMesh)box.expandByObject(part,true)})
+  assert(!box.isEmpty())
+  box.min.x=box.max.x=0
+  return box.expandByScalar(.02)
+ })
+ for(const [i,box] of bounds.entries())for(let j=0;j<i;j++){
+  assert(!box.intersectsBox(bounds[j]),guns[i].name+' too close to '+guns[j].name+' on the armory wall')
+ }
+ console.log('Armory wall clearance passed for all five weapons')
  console.log('Chapter house PBR materials, atlas paths and texture channels passed')
 }
 {
