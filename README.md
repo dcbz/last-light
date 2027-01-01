@@ -10,9 +10,13 @@ Hunt vampire lords solo or with a second hunter in WebGL 2. St. Vesper Cathedral
 
 Choose **The Descent** at the planning table for a random 16-room hunt, solo or with a partner. The north-up map fills in as either hunter explores. Hold **Tab** or tap the map to expand it. Your arrow is red, your partner is blue, and a question mark marks an unexplored doorway. A cracked violet rune hides an extra room.
 
-Approach the three stones at an altar to compare their effects. Press **E** or tap **Take** to commit to one for the team. Relics stack for this run. Try Rain of Salt with Frost Rosary, or save three vampire coins for the exchange. Risk the blood cup ambush, hold a graveyard vigil, or break the Henge crystals to earn more choices.
+Stairs lead between chambers. On entering a challenge room, the grates drop and the map shows locked passages in red. Complete the room’s rite and defeat the remaining enemies to reopen the exits. A partner can still enter from outside. Either hunter can advance the shared objective. Cleared rooms stay open for backtracking.
 
-Shoot the sun grilles as undead cross the beam, ring the hanging bell with a bullet, or open the blue wheel and lure enemies off the dry causeway. Throw holy water into the Star Well font to resupply. Kill the three keepers to open the crown gate, defeat the lord through three phases and leave through the dawn arch.
+Each floor deals twelve different rites. Walk beside the mourner through the pines, hold the graveyard circle, keep thralls off the rescue plates, or race between brass drains before time runs out. Stay by each pump to turn it, then shoot the blue sluice wheel to bless the flood. Shoot the glowing bell in sequence. In the chapel, stand on each violet rune to expose the witchlight. Follow the waypoint as each stage changes.
+
+Approach the three stones at an altar to compare their effects. Press **E** or tap **Take** to commit to one for the team. Relics stack for this run. Try Rain of Salt with Frost Rosary, or save three vampire coins for the exchange. Recharging supply cases inside challenge rooms restore ammunition and gear. Shoot the exterior sun grilles to burn undead crossing the beam.
+
+Clear all three keeper rooms to open the crown gate, defeat the lord through three phases and leave through the dawn arch.
 
 ## Hunter’s hideout
 

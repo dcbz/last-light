@@ -26,6 +26,7 @@ const symbols={
 function status(r,s){
  const done=s.cleared>>r.i&1,used=s.picks?.[r.i]>=0
  if(r.kind==='boss')return ['boss',red,s.escape?'EXIT':s.count===3?'OPEN':'LOCKED']
+ if(r.task&&!done)return ['seal',red,r.task.toUpperCase()]
  if(r.kind==='seal'&&!(s.dead>>r.guard&1))return ['seal',red,'SEAL']
  if(!earned(r,s))return ['seal',teal,r.trial.toUpperCase()]
  if(r.choices&&!used){
@@ -43,7 +44,7 @@ export function chart(state,hero,compact=false){
  const shown=rooms.filter(r=>(known|fringe)>>r.i&1)
  const mid=axis=>(Math.min(...shown.map(r=>r[axis]))+Math.max(...shown.map(r=>r[axis])))/2
  const dx=256-X(mid('x')),dy=215-Y(mid('z'))
- for(const d of paths)m+=rect(X(d.x),Y(d.z),d.across?13:47,d.across?47:13,'#c9a578','#342a1c')
+ for(const d of paths)m+=rect(X(d.x),Y(d.z),d.across?13:47,d.across?47:13,state.locks&(1<<d.i|1<<d.j)?red:'#c9a578','#342a1c')
  for(const r of shown){
   const x=X(r.x),y=Y(r.z)
   if(fringe>>r.i&1){
@@ -57,7 +58,7 @@ export function chart(state,hero,compact=false){
   if(compact){
    if(!here)m+='<path d="'+symbols[icon]+'" transform="translate('+x+' '+y+')" fill="none" stroke="'+color+'" stroke-width="7"/>'
   }else{
-   m+=text(x,y-9,title,white,title.length>8?11:13)+text(x,y+22,note,color,12)
+   m+=text(x,y-9,title,white,title.length>8?11:13)+text(x,y+22,note,color,note.length>8?10:12)
   }
  }
  return {m,dx,dy}

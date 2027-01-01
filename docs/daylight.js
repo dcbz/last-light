@@ -5,11 +5,18 @@ export function daylight(beams){
  function add(beam){
   // Ignore the part of a high shaft that passes over a standing hunter.
   const start=Math.max(beam.start,beam.start+(beam.y-2.17)/beam.fall)
-  if(start<beam.end)strips.push({start,end:beam.end,z:beam.z})
+  if(start>=beam.end)return
+  // Convert a cardinal shaft into a world-space avoidance rectangle.
+  const {x0=0,z0=beam.z,dx=1,dz=0,ground=0}=beam
+  const x=x0+(start+beam.end)*dx/2,z=z0+(start+beam.end)*dz/2
+  const w=dx?(beam.end-start)/2:.68,d=dz?(beam.end-start)/2:.68
+  const strip={left:x-w,right:x+w,top:z-d,bottom:z+d,ground}
+  strips.push(strip)
+  return strip
  }
  function unsafe(x,z,pad=.32){
   for(const a of strips){
-   if(x>a.start-pad&&x<a.end+pad&&Math.abs(z-a.z)<.68+pad)return true
+   if(x>a.left-pad&&x<a.right+pad&&z>a.top-pad&&z<a.bottom+pad)return true
   }
   return false
  }
@@ -17,8 +24,8 @@ export function daylight(beams){
  // steps away from that edge without permitting a step further in.
  function retreat(x,z,X,Z){
   for(const a of strips){
-   const from=Math.max(a.start-x,x-a.end,Math.abs(z-a.z)-.68)
-   const to=Math.max(a.start-X,X-a.end,Math.abs(Z-a.z)-.68)
+   const from=Math.max(a.left-x,x-a.right,a.top-z,z-a.bottom)
+   const to=Math.max(a.left-X,X-a.right,a.top-Z,Z-a.bottom)
    if(to<.32&&to<from)return false
   }
   return true
@@ -26,8 +33,10 @@ export function daylight(beams){
  function overhead(x,y,z){
   if(y>4.6)return false
   for(const a of beams){
-   if(x>a.start-.29&&x<a.end+.29&&Math.abs(z-a.z)<1.01&&
-    Math.abs(y-a.y+(x-a.start)*a.fall)<1.25)return true
+   const {x0=0,z0=a.z,dx=1,dz=0,ground=0}=a
+   const u=(x-x0)*dx+(z-z0)*dz,v=(z-z0)*dx-(x-x0)*dz
+   if(u>a.start-.29&&u<a.end+.29&&Math.abs(v)<1.01&&
+    Math.abs(y-ground-a.y+(u-a.start)*a.fall)<1.25)return true
   }
   return false
  }
@@ -35,14 +44,14 @@ export function daylight(beams){
  // Actual exposure is resolved first by the damage loop, even mid-stride.
  function scare(e){
   const p=e.g.position
-  if(!strips.length||e.fearDelay>0||p.y>.05)return false
+  if(!strips.length||e.fearDelay>0)return false
   const forward=e.g.quaternion
   const dx=2*forward.y*forward.w,dz=1-2*forward.y*forward.y
   let best=1.08,beam=null
   for(const a of strips){
-   if(e.lastBeam===a)continue
-   const x=p.x-Math.max(a.start,Math.min(p.x,a.end))
-   const z=p.z-Math.max(a.z-.68,Math.min(p.z,a.z+.68))
+   if(e.lastBeam===a||p.y>a.ground+.05)continue
+   const x=p.x-Math.max(a.left,Math.min(p.x,a.right))
+   const z=p.z-Math.max(a.top,Math.min(p.z,a.bottom))
    const d=Math.hypot(x,z)
    if(d>=best||d<.001||d>.58&&dx*x+dz*z>-.33*d)continue
    e.awayX=x/d;e.awayZ=z/d;best=d;beam=a

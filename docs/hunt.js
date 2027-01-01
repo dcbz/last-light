@@ -1,4 +1,5 @@
 import {attacks,casting,chooseAttack,beginAttack,advanceAttack,windSound,hitSound,pounceTravel,flightProgress} from './coven-attacks.js'
+import {rooms as chambers} from './descent.js'
 import {ceilings} from './graveyard.js'
 import {ambushes} from './ambush.js'
 import {solidBox,hitSolid} from './solids.js'
@@ -30,7 +31,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  function rebuild(){
   obstacles.length=0;obstacles.push(...colliders.map(solidBox))
   pillars.length=0;pillars.push(...colliders.filter(c=>!c.kind&&c.h>6||c.kind==='pier'||c.kind==='screen'))
-  barriers.length=0;barriers.push(...colliders.filter(c=>c.h-(c.low??0)>1.7))
+  barriers.length=0;barriers.push(...colliders.filter(c=>!c.raised&&c.h-(c.low??0)>1.7))
   tactics.rebuild?.()
  }
  rebuild()
@@ -131,7 +132,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     const tree=colliders.filter(c=>c.kind==='tree'&&sector(c.x,c.z)===room)
      .sort((a,b)=>flat(p,a)-flat(p,b))[0]
     const n=new V(p.x-tree.x,0,p.z-tree.z).normalize()
-    return {point:new V(tree.x,2.74,tree.z).addScaledVector(n,.83),normal:n,type:'wall'}
+    return {point:new V(tree.x,(tree.low||0)+2.74,tree.z).addScaledVector(n,.83),normal:n,type:'wall'}
    }
    const [l,t,r,b]=floors[room]
    const x=clamp(p.x,l+1.7,r-1.7)
@@ -142,9 +143,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    const [l,t,r,b]=floors[room]
    // Above the doors the vault is solid. Stay off the central chandelier.
    const x=p.x<(l+r)/2?l+3.7:r-3.7
-   if(type==='ceiling')return {point:new V(x,7.51,clamp(p.z,t+2,b-2)),normal:roof,type}
+   if(type==='ceiling')return {point:new V(x,chambers[room].y+7.51,clamp(p.z,t+2,b-2)),normal:roof,type}
    const north=p.z<(t+b)/2
-   return {point:new V(x,3.35,north?t+.8:b-.8),normal:new V(0,0,north?1:-1),type}
+   return {point:new V(x,chambers[room].y+3.35,north?t+.8:b-.8),normal:new V(0,0,north?1:-1),type}
   }
   if(currentMap()!=='vesper'){
    // Other grounds ledge on the faces of their own room rectangle.

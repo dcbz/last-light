@@ -11,9 +11,9 @@ export function encounters({scene,shutters,hero,enemies,horde,hunters,sound,say,
  const gold=hardware(0xc39649),iron=hardware(0x423740),stone=limestone(0x927e6d)
  const fire=lit(0xff8131),sky=lit(0x76efff),blood=lit(0xf43316)
  const items=[],well=rooms.find(r=>r.type===8),yard=rooms.find(r=>r.trial==='vigil')
- const basin=new V(well.x,1,well.z-4),circle=group(scene,yard.x,.045,yard.z)
+ const basin=new V(well.x,well.y+1,well.z-4),circle=group(scene,yard.x,yard.y+.045,yard.z)
  const hoop=(g,m,y,r,w=.04)=>mesh(g,new T.TorusGeometry(r,w,6,36),m,0,y,0)
- const idle=group(scene,basin.x,0,basin.z)
+ const idle=group(scene,basin.x,well.y,basin.z)
  cyl(idle,stone,0,.44,0,.35,.59,.88,12)
  cyl(idle,gold,0,.85,0,1,.33,.38,24)
  cyl(idle,sky,0,1.05,0,.91,.92,.05,24)
@@ -22,14 +22,15 @@ export function encounters({scene,shutters,hero,enemies,horde,hunters,sound,say,
  for(const r of rooms){
   const {x,z,type}=r
   function item(bit,u,y,v,label){
-   const g=group(scene,x+u,y,z+v)
+   const g=group(scene,x+u,r.y+y,z+v)
    const t={bit,r,g,label,seal:true}
    items.push(t);targets.push(t)
    return g
   }
   if(r.sun){
-   const u=x-7.35,y=1.94,v=z-2.88
-   const frame=group(scene,u-.13,y,v),part=group(scene,u,y,v)
+   const {x:u,z:v,dx,dz}=r.sun,y=r.y+1.94
+   const frame=group(scene,u-.13*dx,y,v-.13*dz),part=group(scene,u,y,v)
+   frame.rotation.y=part.rotation.y=Math.atan2(-dz,dx)
    box(frame,fire,0,0,0,.04,.94,1.05)
    for(const s of [-1,1]){
     box(frame,stone,.03,.57*s,0,.29,.21,1.54)
@@ -42,7 +43,7 @@ export function encounters({scene,shutters,hero,enemies,horde,hunters,sound,say,
     box(part,fire,.09,.34*Math.cos(a),.34*Math.sin(a),.04,.13,.04).rotation.x=a
    }
    compact(frame);compact(part)
-   shutters.push({part,x:u,y,z:v,room:r.i})
+   shutters.push({part,x:u,y,z:v,dx,dz,room:r.i})
   }
   if(type===5){
    const g=item(bell,0,3.16,0,'Bell  ·  The chamber is stunned')
@@ -70,7 +71,7 @@ export function encounters({scene,shutters,hero,enemies,horde,hunters,sound,say,
   }
   if(r.trial==='vigil'||r.trial==='tithe'){
    const vigil=r.trial==='vigil'
-   const g=vigil?item(lantern,0,2.12,-4.8,'Vigil begun  ·  Hold the blue circle'):item(chalice,0,1.5,3.14,'Blood tithe  ·  Kill the ambush for a relic')
+   const g=vigil?item(lantern,2.4,2.12,-4.36,'Vigil begun  ·  Hold the blue circle'):item(chalice,0,1.5,3.14,'Blood tithe  ·  Kill the ambush for a relic')
    if(vigil){
     cyl(g,sky,0,0,0,.21,.22,.65,8)
     for(const s of [-1,1])cyl(g,gold,0,.39*s,0,.13,.36,.19,8)
@@ -124,7 +125,11 @@ export function encounters({scene,shutters,hero,enemies,horde,hunters,sound,say,
    for(const e of horde.crowd)if(e.live&&flooded(e.g.position))horde.drop(e,'sun')
   }
  }
- function flooded(p){return !!(state.events&sluice)&&floorY(p.x,p.z)<-.1&&p.y<.25}
+ function flooded(p){
+  if(!(state.events&sluice))return false
+  const r=rooms[roomOf(p)]
+  return r.type===15&&floorY(p.x,p.z)<r.y-.1&&p.y<r.y+.25
+ }
  function splash(p){
   if(!idle.visible||!near(p,basin,2.2))return
   state.events|=font;sync();restore(true);sound('bless');say('Font restored  ·  Supplies replenished',2)
@@ -137,7 +142,7 @@ export function encounters({scene,shutters,hero,enemies,horde,hunters,sound,say,
    if(r.trial==='tithe')return state.events&chalice?'Defeat the ambush for a relic':'Shoot the blood cup to risk an ambush for a relic'
    return 'Shoot the amber crystals  ·  '+items.filter(t=>t.r===r&&t.g.visible).length+' left'
   }
-  if(r.sun&&shutters.some(s=>s.room===r.i&&s.part.visible))return 'Shoot the sun grille on the west wall'
+  if(r.sun&&shutters.some(s=>s.room===r.i&&s.part.visible))return 'Shoot the sun grille on the '+r.sun.wall+' wall'
   if(r===well&&idle.visible)return 'Throw holy water into the blue font to resupply'
  }
  return {activate,tick,sync,flooded,splash,hint}

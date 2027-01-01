@@ -47,7 +47,7 @@ function bake(lights,colliders,previous,sun=skylight,west=16){
   const scale=(tile-2)/(2*l.r)
   l.mask=new T.Vector4((u+tile/2-l.x*scale)/width,(v+tile/2-l.z*scale)/width,scale/width,1)
   const low=l.y<0
-  const walls=colliders.filter(b=>!b.base&&b.h>l.y-.45&&(low?b.low<0:!(b.low>1))&&
+  const walls=colliders.filter(b=>!b.raised&&!b.base&&b.h>l.y-.45&&(low?b.low<0:!(b.low>1))&&
    Math.abs(b.x-l.x)<b.w+l.r&&Math.abs(b.z-l.z)<b.d+l.r)
   const lit=(dx,dz)=>{
    const ix=1/(dx||1e-6),iz=1/(dz||1e-6)

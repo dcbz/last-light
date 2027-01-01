@@ -211,8 +211,9 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
    for(let n=0;n<38&&count>remaining&&alive<capacity;n++){
     const angle=n*2.4+first,r=.47*Math.sqrt(n)
     const x=at.x+r*sin(angle),z=at.z+r*cos(angle),k=idx(x,z)
-    if(currentMap()==='descent'&&sector(x,z)!==room)continue
-    if(!walkable[k]||field[k]===9999||hypot(x-hero.x,z-hero.z)<minRange)continue
+    const descent=currentMap()==='descent'
+    if(descent&&(sector(x,z)!==room||!open(cx(k),cz(k),.36)))continue
+    if(!walkable[k]||!descent&&field[k]===9999||hypot(x-hero.x,z-hero.z)<minRange)continue
     // Cell centres already have wall clearance. Never stack a fresh
     // runner on a living body or put it inside solid scenery.
     const X=cx(k),Z=cz(k)

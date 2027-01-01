@@ -1,7 +1,9 @@
 import * as T from './three.js'
 import {V,PI,group,mesh,cyl,box,lit,glow,hardware,compact,limestone} from './scene.js'
+import {portcullises} from './descent-doors.js'
+import {rites} from './descent-tasks.js'
 import {encounters} from './descent-events.js'
-import {altarSite,earned,rooms,doors,hidden,throne,sector,seals} from './descent.js'
+import {lift,altarSite,earned,rooms,doors,hidden,throne,sector,seals} from './descent.js'
 import {relics,powers,shot} from './descent-relics.js'
 import {bossMagic} from './boss-magic.js'
 import {keepers} from './keepers.js'
@@ -23,10 +25,11 @@ export function descentRun(options){
  glow(exit,0,2,0,0xffbc69,7,9,.95)
  const exchange=rooms.find(r=>r.kind==='shop')
  const merchant=keepers(scene,{shop:{x:exchange.x-1.38,z:exchange.z-5.35,yaw:.17}})
+ merchant.cast[0].root.position.y=exchange.y
  const altars=[],gates=[],targets=[]
  for(const room of rooms)if(room.choices){
   for(const [k,index] of room.choices.entries()){
-   const [x,z]=altarSite(room,k),g=group(scene,x,0,z)
+   const [x,z]=altarSite(room,k),g=group(scene,x,room.y,z)
    const plinth=group(g)
    cyl(plinth,stone,0,.43,0,.21,.38,.86,8)
    for(const y of [.12,.8,.91])cyl(plinth,gold,0,y,0,.4,.4,.066,8)
@@ -39,11 +42,11 @@ export function descentRun(options){
   }
  }
  for(const d of doors)if(d.j===throne||d.j===hidden){
-  const secret=d.j===hidden,g=group(scene,d.x,0,d.z)
+  const secret=d.j===hidden,g=group(scene,d.x,lift,d.z)
   if(!d.across)g.rotation.y=PI/2
   if(secret){
    box(g,stone,0,2.4,0,4.1,4.8,.51)
-   const p=rooms[d.i],mark=group(scene,d.x+(p.x-d.x)*.06,1.64,d.z+(p.z-d.z)*.06)
+   const p=rooms[d.i],mark=group(scene,d.x+(p.x-d.x)*.06,lift+1.64,d.z+(p.z-d.z)*.06)
    mark.rotation.y=g.rotation.y
    box(mark,violet,0,0,0,.72,.72,.05).rotation.z=PI/4
    box(mark,iron,0,0,0,.56,.56,.063).rotation.z=PI/4
@@ -63,13 +66,14 @@ export function descentRun(options){
   return !a||a.down?[hero]:[hero,a]
  }
  const events=encounters(options,state,targets,team)
+ const tasks=rites(options,state,targets,team),grates=portcullises(options,state)
  const flag=i=>!!(state.dead>>i&1)
  let b,serial,after,next,flier,cult,tally
- const magic=bossMagic(scene),axis=new V(),mark=new V(),destination=new V()
+ const up=new V(0,1,0),magic=bossMagic(scene),axis=new V(),mark=new V(),destination=new V()
  function refresh(){
   b=powers(rooms,state.picks)
-  state.count=+flag(0)+flag(1)+flag(2)
-  for(const a of altars)a.g.visible=state.picks[a.room.i]<0&&earned(a.room,state)&&(a.room.kind!=='seal'||flag(a.room.guard))
+  state.count=rooms.filter(r=>r.kind==='seal'&&state.cleared>>r.i&1).length
+  for(const a of altars)a.g.visible=state.picks[a.room.i]<0&&earned(a.room,state)&&(!a.room.task||!!(state.cleared>>a.room.i&1))
   for(const {g,secret,door} of gates){
    const open=secret?state.secret:state.count===3
    if(open&&g.visible)reshape(c=>c.gate===door.j)
@@ -77,11 +81,12 @@ export function descentRun(options){
   }
   targets[0].g.visible=!state.secret
   exit.visible=state.escape
+  grates.sync()
  }
  function reset({level,lord,seats}){
   Object.assign(state,{building:'descent',level,lord,seats,required:seals,visited:0,events:0,vigil:0,cleared:0,coins:0,dead:0,
-   secret:false,awakened:false,escape:false,picks:Array(16).fill(-1),phase:1,chant:0,castProgress:0,warning:lords[lord].warning})
-  events.sync()
+   stages:Array(16).fill(0),clock:0,orbit:0,secret:false,awakened:false,escape:false,picks:Array(16).fill(-1),phase:1,chant:0,castProgress:0,warning:lords[lord].warning})
+  events.sync();tasks.sync()
   tally=serial=after=next=0;magic.hide()
   ;({flier,cult}=squads())
   horde.ambient=false
@@ -94,6 +99,7 @@ export function descentRun(options){
  }
  function enter(r){
   state.visited|=1<<r.i
+  grates.sync()
   if(b.sentinel&&(r.kind==='pack'||r.guards.length))bless(0,15*b.sentinel)
   for(const id of r.guards){
    const e=enemies[id]
@@ -117,12 +123,18 @@ export function descentRun(options){
  function checkEncounters(){
   for(const r of rooms){
    if(!((state.visited&~state.cleared)>>r.i&1))continue
+   if(r.task&&!tasks.complete(r))continue
    if(r.guards.some(id=>enemies[id].hp>0))continue
    if(r.rifles&&cult.members.some(e=>e.room===r.i&&e.hp))continue
    if(r.brood&&flier.members.slice(r.slot,r.slot+r.brood).some(f=>f.hp))continue
-   if((r.thralls||r.trial)&&horde.crowd.some(e=>e.live&&e.encounter===r.i))continue
+   if(r.task&&horde.crowd.some(e=>e.live&&e.encounter===r.i))continue
    state.cleared|=1<<r.i
-   if(r.trial)refresh()
+   if(r.kind==='seal'){
+    stats().seals++
+    say(stats().seals===3?'Three seals  ·  Crown open':'Seal claimed  ·  Choose a relic',2)
+    sound('bell')
+   }
+   if(r.task||r.kind==='boss')refresh()
   }
  }
  function defeated(e){
@@ -138,8 +150,7 @@ export function descentRun(options){
   bless((b.heal||0)*14,(b.ward||0)*15)
   if(e.id<3){
    restore(true);bless((b.seal||0)*18,0)
-   stats().seals++;say(stats().seals===3?'Three seals  ·  Gate open':'Keeper defeated  ·  Supplies restored',2)
-   sound('bell')
+   say('Keeper defeated  ·  Supplies restored',2)
   }
   refresh()
  }
@@ -173,10 +184,12 @@ export function descentRun(options){
   if(targets[0].g.visible&&distance(hero,targets[0].g.position)<5)return 'Shoot the cracked violet rune'
   if(altars.some(a=>a.room===r&&a.g.visible))return r.kind==='shop'?'Dr. Reed  ·  Choose one relic for 3 coins':'Approach a relic  ·  Pick one for the team'
   if(state.escape)return 'Leave through the dawn arch'
+  if(state.locks>>r.i&1)return r.sun&&options.shutters.some(t=>t.room===r.i&&t.part.visible)?'Sun grille  ·  '+r.sun.wall+' wall':''
   return events.hint(r)
  }
  function shatter(t){
   if(replica)return
+  if(t.kind&&t.r){tasks.hit(t);return}
   if(t.bit){events.activate(t);refresh();return}
   if(state.secret||t!==targets[0])return
   state.secret=true;refresh();sound('glass');burst(t.g.position,2,28,2.2)
@@ -256,11 +269,11 @@ export function descentRun(options){
    if(!(state.visited>>r.i&1)&&(r.i!==throne||state.count===3)&&(r.i!==hidden||state.secret))enter(r)
   }
   if(!replica){
-   const vigil=state.vigil
    events.tick(dt)
-   if(vigil<7&&state.vigil===7)refresh()
+   tasks.tick(dt,time)
    checkEncounters()
-  }
+  }else tasks.sync(time)
+  grates.tick(dt)
   if(state.awakened&&!state.escape)cast(dt,time)
   merchant.cast[0].root.visible=distance(hero,exchange)<20
   if(merchant.cast[0].root.visible)merchant.animate(time,hero)
@@ -270,10 +283,19 @@ export function descentRun(options){
   }
  }
  function goal(){
+  const here=rooms[location(hero)]
+  if(here.task&&state.locks>>here.i&1){
+   const task=tasks.goal(here)
+   if(task)return task
+   const guard=here.guards.map(id=>enemies[id]).find(e=>e.hp>0)
+   const foe=guard||cult.members.find(e=>e.room===here.i&&e.hp)||
+    flier.members.slice(here.slot,here.slot+here.brood).find(f=>f.hp)||
+    horde.crowd.find(e=>e.live&&location(e.g.position)===here.i)
+   return [guard?'Slay the '+guard.kind:'Clear the room',foe?destination.copy(foe.g.position).add(up):hero]
+  }
   if(state.escape)return ['Extract through the dawn arch',exit.position]
   if(state.awakened)return ['Slay '+boss().kind,boss().g.position]
   const label=state.count+'/3 seals  ·  '+state.coins+(state.coins===1?' coin':' coins')
-  const here=rooms[location(hero)]
   if(here.kind==='entry'&&state.picks[here.i]<0)return ['Choose a starting relic',destination.set(0,1.45,24)]
   if(state.count===3&&rooms[throne].links.some(i=>state.visited>>i&1))return ['Gate open  ·  '+state.coins+' coins',destination.set(48,1,-24)]
   let target,best=Infinity
@@ -281,7 +303,7 @@ export function descentRun(options){
    const p=enemies[r.guard].g.position,d=distance(hero,p)
    if(d<best){best=d;target=p}
   }
-  if(target)return [label,destination.copy(target).setY(1.4)]
+  if(target)return [label,destination.copy(target).setY(target.y+1.4)]
   // VR needs an actual bearing. Point only to a frontier door the team
   // has already walked past, never through the fog to a hidden objective.
   for(const d of doors){
@@ -290,24 +312,25 @@ export function descentRun(options){
    const gap=distance(hero,d)
    if(gap<best){best=gap;target=d}
   }
-  return [label,target?destination.set(target.x,1.45,target.z):hero]
+  return [label,target?destination.set(target.x,lift+1.45,target.z):hero]
  }
  // Full snapshot, including already spent altars. A lost update cannot
  // lose a choice or replay a purchase on the guest.
  function snapshot(){
   return [state.visited,state.dead,state.coins,+state.secret,+state.awakened,+state.escape,state.phase,
-   state.chant,state.castProgress,after,mark.x,mark.z,axis.x,axis.z,state.cleared,state.events,state.vigil,...state.picks]
+   state.chant,state.castProgress,after,mark.x,mark.z,axis.x,axis.z,state.cleared,state.events,state.vigil,...state.picks,...state.stages,state.clock,state.orbit]
  }
  function mirror(row){
   if(!row)return
-  const [visited,dead,coins,secret,awake,escape,phase,chant,castProgress,tail,x,z,u,v,cleared,bits,vigil,...picks]=row
+  const [visited,dead,coins,secret,awake,escape,phase,chant,castProgress,tail,x,z,u,v,cleared,bits,vigil]=row
+  const picks=row.slice(17,33),stages=row.slice(33,49),clock=row[49],orbit=row[50]
   const previous=state.events
   for(const r of rooms)if(visited>>r.i&1)for(const id of r.guards)enemies[id].sealed=false
   for(const a of altars)if(picks[a.room.i]===a.k&&state.picks[a.room.i]<0)announce(a)
   if(escape&&!state.escape)escaped()
   if(chant&&!state.chant)sound(cues[state.lord],boss())
-  Object.assign(state,{visited,events:bits,vigil,cleared,dead,coins,secret:!!secret,awakened:!!awake,escape:!!escape,phase,chant,castProgress,picks})
-  events.sync(previous)
+  Object.assign(state,{visited,stages,clock,orbit,events:bits,vigil,cleared,dead,coins,secret:!!secret,awakened:!!awake,escape:!!escape,phase,chant,castProgress,picks})
+  events.sync(previous);tasks.sync()
   after=tail;mark.set(x,0,z);axis.set(u,0,v)
   refresh()
  }
@@ -315,7 +338,7 @@ export function descentRun(options){
   const list=relics.filter(r=>b[r[2]]).map(([name,,key])=>name+(b[key]>1?' ×'+b[key]:''))
   return state.coins+' coins  /  '+(list.join(' · ')||'No relics')
  }
- return {state,reset,tick,goal,escaped,defeated,fight,targets,shatter,ring,hint,summary,
+ return {state,reset,tick,goal,claimed:id=>state.cleared>>rooms.find(r=>r.guard===id).i&1,escaped,defeated,fight,targets,shatter,ring,hint,summary,
   runSnapshot:snapshot,mirrorRun:mirror,offer,nearCord:()=>!!offer(),nearTomb:()=>false,nearFont:()=>false,splash:events.splash,flooded:events.flooded,
   atExit:()=>state.escape&&team().some(s=>distance(s,exit.position)<1.8),
   get perks(){return b},power:(...args)=>shot(b,...args,state),

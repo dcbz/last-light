@@ -12,7 +12,7 @@ const sides=[-1,1],{cos,sin,hypot,abs,min,max}=Math
 // walls still separate chambers and support adjoining vaults.
 export function parapet(shell,c,{solid,stone,blocks,dark}){
  if(!(c.x===-8||c.x===56||abs(c.z)===32)||!rooms[sector(c.x,c.z)].outside)return false
- const g=group(shell,c.x,0,c.z)
+ const g=group(shell,c.x,rooms[sector(c.x,c.z)].y,c.z)
  if(c.d>c.w)g.rotation.y=PI/2
  solid(g,stone,0,.52,0,16,1.04,.64)
  solid(g,blocks,0,1.1,0,16,.15,.72)
@@ -135,7 +135,7 @@ export function courtyards(scene,kit){
    cyl(p,brass,0,.59,0,.04,.22,.18,6)
    for(const s of sides)for(const t of sides)box(p,dark,.1*s,.27,.1*t,.03,.36,.03)
    glow(g,u,y+.26,v,0xff9e44,1.85,1.85,.68)
-   light(x+u,y+.37,z+v,15,6,0xff9849)
+   light(x+u,r.y+y+.37,z+v,15,6,0xff9849)
   }
   for(const [j,c] of props.entries()){
    if(c.kind==='tree')continue
@@ -159,7 +159,7 @@ export function courtyards(scene,kit){
      for(const s of sides)box(face,brass,s*(w-.14),0,0,.034,h-.98,.04)
      glow(g,u,h*.55,v+sign*d,0x58ffdb,1.7,2.43,.28)
     }
-    light(c.x,h*.55,c.z-Math.sign(v),11,6,0x54ffd3,true)
+    light(c.x,r.y+h*.55,c.z-Math.sign(v),11,6,0x54ffd3,true)
    }else{
     const circle=group(p,0,h+.016,0);circle.rotation.x=-PI/2
     for(const radius of [.61,1])mesh(circle,new T.TorusGeometry(radius,.021,5,48),rune)
@@ -181,7 +181,7 @@ export function courtyards(scene,kit){
      mesh(cross,new T.TorusGeometry(.63,.068,6,32),dark,0,3.03,0)
     }
    }else if(type===11)votive(s*3.6-.46,0,s*3.6-1.16)
-   light(x+s*2,5.81,z-s*1.9,84,13,0x9acbff,true)
+   light(x+s*2,r.y+5.81,z-s*1.9,84,13,0x9acbff,true)
   }
   compact(stones)
  }

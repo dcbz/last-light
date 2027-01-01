@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import * as D from './docs/descent.js'
+import {daylight} from './docs/daylight.js'
 import {discovery,chart} from './docs/descent-map.js'
 import {relics,powers,shot} from './docs/descent-relics.js'
 import {huntStage} from './docs/contracts.js'
 import {settle,hunter,buy,restock} from './docs/progression.js'
 import {kit} from './docs/gear.js'
 
-const layout=()=>JSON.stringify([D.doors,D.rooms,D.cover,D.spawns,D.rifleSites])
-const layouts=new Set(),offers=new Set()
+const layout=()=>JSON.stringify([D.doors,D.rooms,D.cover,D.stairs,D.curbs,D.spawns,D.rifleSites])
+const tasks=new Set(),sides=new Set(),layouts=new Set(),offers=new Set()
 const {boss,exit}=huntStage('descent',0)
 assert.equal(relics.length,30)
 assert.equal(new Set(relics.map(r=>r[2])).size,30)
@@ -19,9 +20,28 @@ for(let seed=1;seed<=2048;seed++){
  const {rooms,doors,spawns,hidden,throne,start}=D
  layouts.add(JSON.stringify(rooms.map(r=>r.links.slice().sort())))
  assert.equal(new Set(rooms.map(r=>r.type)).size,16)
+ const challenges=rooms.filter(r=>r.task)
+ assert.equal(challenges.length,12)
+ assert.equal(new Set(challenges.map(r=>r.task)).size,12)
+ for(const r of challenges)tasks.add(r.task)
+ for(const task of ['spirit','vigil','pumps','witchlight','bells'])assert(rooms.some(r=>r.task===task))
  assert.equal(rooms[hidden].links.length,1)
  assert.equal(rooms[throne].links.length,1)
  assert.equal(doors.length,17)
+ assert.equal(D.stairs.length,D.steps*doors.length)
+ for(const d of doors){
+  assert.equal(Math.abs(rooms[d.i].y-rooms[d.j].y),D.lift)
+  for(const offset of [-1.3,0,1.3]){
+   let previous=D.lift
+   for(let k=-2;k<=22;k++){
+    const s=k*D.run/20,x=d.x+d.dx*s+d.dz*offset,z=d.z+d.dz*s+d.dx*offset
+    const y=D.floorY(x,z)
+    assert(y<=previous+1e-6&&y>=previous-.06,'Uneven crossing on seed '+seed)
+    previous=y
+   }
+   assert.equal(previous,0)
+  }
+ }
  assert.deepEqual(spawns[7],boss)
  for(const r of rooms){
   assert(Number.isFinite(r.distance))
@@ -48,6 +68,24 @@ for(let seed=1;seed<=2048;seed++){
  assert.deepEqual(rooms.flatMap(r=>r.guards).sort(),[0,1,2,3,4,5,6,7])
  assert.deepEqual(rooms.flatMap(r=>Array.from({length:r.brood},(_,k)=>k+r.slot)).sort(),[0,1,2,3,4])
  assert.equal(rooms.filter(r=>r.sun).length,2)
+ const solids=D.obstacles()
+ for(const r of rooms)if(r.sun){
+  const {x,z,dx,dz,wall}=r.sun
+  sides.add(wall)
+  assert(!D.inside(x-dx,z-dz))
+  assert(!r.outside)
+  const beam=D.lightPath(r.y+1.94,z,solids,x),sun=daylight([beam])
+  sun.add(beam)
+  const p=t=>({x:x+t*dx,y:r.y+1.94-t*beam.fall,z:z+t*dz})
+  assert(beam.end>2)
+  assert.equal(D.sector(p(beam.end).x,p(beam.end).z),r.i)
+  for(const t of [-1,1,beam.end+.1,16]){
+   const a=p(t),hit=t===1
+   assert.equal(D.inLight(beam,a),hit)
+   assert.equal(sun.unsafe(a.x,a.z,0),hit)
+   assert.equal(sun.overhead(a.x,a.y,a.z),t===1||t===beam.end+.1)
+  }
+ }
  assert.equal(rooms.filter(r=>r.trial).length,3)
  assert(rooms.find(r=>r.type===11).rifles)
  assert([3,4].includes(D.rifleSites.length))
@@ -57,7 +95,7 @@ for(let seed=1;seed<=2048;seed++){
   for(let i=0;i<w;i++)if(Math.abs(i/2-9.75-x)<u+.32)
    for(let j=0;j<w;j++)if(Math.abs(j/2-33.75-z)<v+.32)mask[i+w*j]=1
  }
- for(const c of [...D.walls,...D.cover])block(c.x,c.z,c.w,c.d)
+ for(const c of [...D.walls,...D.cover,...D.curbs])block(c.x,c.z,c.w,c.d)
  for(const locked of [true,false]){
   const field=mask.slice()
   if(locked)for(const d of doors)if(d.j===hidden||d.j===throne)block(d.x,d.z,d.across?2:.23,d.across?.23:2)
@@ -76,6 +114,8 @@ for(let seed=1;seed<=2048;seed++){
   mask.set(field)
  }
 }
+assert.equal(tasks.size,18)
+assert.equal(sides.size,4)
 assert.equal(offers.size,30)
 assert(layouts.size>500)
 const b=powers([{i:0,choices:[0]},{i:1,choices:[0]},{i:2,choices:[7]}],[0,0,0])
@@ -93,4 +133,4 @@ assert.deepEqual(h.worn,worn)
 assert.equal(settle(h,load,{...stats,escaped:true},()=>.42).loot.length,5)
 assert.equal(h.wins.descent[1],1)
 assert.equal(h.wins.vesper[1],0)
-console.log('Descent passed 2,048 seeds, '+layouts.size+' layouts, 128 collision grids, 30 relics, stacking, gear retention and extraction')
+console.log('Descent passed 2,048 seeds, '+layouts.size+' layouts, stair grades, exterior beams, 128 collision grids, 30 relics, stacking, gear retention and extraction')

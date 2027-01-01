@@ -23,7 +23,7 @@ import {ritual} from './ritual.js'
 import {graveRites} from './grave-rites.js'
 import {entryYaw as graveYaw} from './graveyard.js'
 import {vaultRites} from './vault-rites.js'
-import {rifleSites} from './descent.js'
+import {rifleSites,stairs,landings} from './descent.js'
 import {liveMap} from './descent-map.js'
 import {descentRun} from './descent-run.js'
 import {capstone} from './endgame-mission.js'
@@ -152,9 +152,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const sun=daylight(breaches),shade=new Uint8Array(total)
  let cell=-1,revision=0
  function updateShade(path){
-  sun.add(path)
+  const strip=sun.add(path)
+  if(!strip)return
   // Update only cells crossed by this new shaft.
-  for(let z=path.z-1.5;z<=path.z+1.5;z+=.5)for(let x=path.start;x<path.end+.75;x+=.5){
+  for(let z=strip.top-.75;z<=strip.bottom+.75;z+=.5)for(let x=strip.left-.75;x<=strip.right+.75;x+=.5){
    const i=idx(x,z)
    if(sun.unsafe(cx(i),cz(i),.39))shade[i]=0
   }
@@ -163,9 +164,17 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const idx=(x,z)=>clamp(Math.floor((x-originX)*2),0,gridW-1)+gridW*clamp(Math.floor((z-originZ)*2),0,gridH-1)
  const cx=i=>i%gridW*.5+originX+.25,cz=i=>Math.floor(i/gridW)*.5+originZ+.25
  const groundCover=colliders.filter(c=>!c.base)
- function open(x,z,r=.31){
+ function open(x,z,r=.31,walker=null){
   if(x< navclip+r||!inside(x,z))return false
   for(const c of groundCover){
+   if(c.raised)continue
+   if(walker&&c.locked){
+    const axis=c.w<c.d?'x':'z',offset=walker[axis]-c[axis]
+    const delta=(axis==='x'?x:z)-walker[axis]
+    // Permit entry from the free side and stepping clear of a newly
+    // dropped grate, including a hunter exactly on the sector seam.
+    if(!(c.locked>>sector(walker.x,walker.z)&1)||delta*(offset<0?-1:1)>=0)continue
+   }
    const dx=Math.abs(x-c.x),dz=Math.abs(z-c.z)
    if(c.radius?dx*dx+dz*dz<(c.radius+r)**2:dx<c.w+r&&dz<c.d+r)return false
   }
@@ -181,7 +190,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  field[start]=0;let n=0,tail=1;queue[0]=start
  while(n<tail){let i=queue[n++];for(let j=0;j<4;j++){let k=i+dirs[j];if(passable[k]&&field[k]===9999){field[k]=field[i]+1;queue[tail++]=k}}}
  }
- function moveBy(p,x,z,r){if(open(p.x+x,p.z,r))p.x+=x;if(open(p.x,p.z+z,r))p.z+=z}
+ function moveBy(p,x,z,r,player=p===hero){
+  const walker=player?p:null
+  if(open(p.x+x,p.z,r,walker))p.x+=x
+  if(open(p.x,p.z+z,r,walker))p.z+=z
+ }
  function moveHunter(p,x,z,r){
   if(!breaches.length)moveBy(p,x,z,r)
   else{
@@ -403,7 +416,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // the hunters rebuild their own filtered views. Precomputed bounds — bolt
  // backing, flask sweeps, sight boxes — share solidBox's routeBox, so a
  // fallen pier stops blocking light and line of sight in the same frame.
- function reshape(test,added=[]){
+ function reshape(test,added=[],changed=[]){
   const gone=test?colliders.filter(test):[]
   for(const c of gone){
    for(const list of [colliders,groundCover]){const i=list.indexOf(c);if(i>=0)list.splice(i,1)}
@@ -418,14 +431,24 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
   if(gone.length||added.length){
    for(let i=0;i<total;i++)walkable[i]=+open(cx(i),cz(i),.32)
+  }
+  for(const c of changed){
+   for(let x=c.x-c.w-.5;x<=c.x+c.w+.5;x+=.25)for(let z=c.z-c.d-.5;z<=c.z+c.d+.5;z+=.25){
+    const i=idx(x,z)
+    walkable[i]=+open(cx(i),cz(i),.32)
+   }
+  }
+  if(gone.length||added.length||changed.length){
+   markerCell=-1
    hunters.rebuild();horde.rebuild()
   }
   shade.set(walkable);cell=-1;revision++
+  if(breaches.length)for(let i=0;i<total;i++)if(shade[i]&&sun.unsafe(cx(i),cz(i),.39))shade[i]=0
   return gone
  }
  // The rite hardware answers to either living seat (co-op polish item 1):
  // `ally` above is one accessor, shared with the horde, so both agree.
- const baseMission=(descent?descentRun:builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,wound,huntlink,squads:()=>({flier,cult}),hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),bless(heal,ward){
+ const baseMission=(descent?descentRun:builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,colliders,wound,huntlink,squads:()=>({flier,cult}),hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),bless(heal,ward){
   hp=Math.min(100,hp+heal);shield=Math.max(shield,Math.min(49,ward))
   huntlink?.heal?.(heal);huntlink?.ward?.(Math.min(49,ward))
  },pushLabel:()=>touch||vr?'Push':key('push'),restore(cache=false){
@@ -600,7 +623,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  function sealNotice(){
   sound('bless')
-  if(descent)return say(stats.seals===3?'Three seals  ·  Gate open':'Keeper defeated  ·  Supplies restored',2)
+  if(descent)return say(stats.seals===3?'Three seals  ·  Crown open':'Seal claimed  ·  Choose a relic',2)
   say(stats.seals===3?'Named weapon secured  ·  Extract to keep it':'Gold seals  ·  '+stats.seals+(stats.seals<3?' / 3':'')+'  ·  $'+20*stats.seals+' on escape',1.8)
  }
  function trapAt(x,z,guest=false,type=loadout.trap){
@@ -648,7 +671,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(!playing)return
   stop()
   const ms=mission.state
-  const flags=descent?ms.required.map((_,i)=>ms.dead>>i&1):mission.flags?.()||[]
+  const flags=descent?ms.required.map((_,i)=>mission.claimed(i)):mission.flags?.()||[]
   const checklist=ms.required.map((id,i)=>(flags[i]?'✓ ':'◇ ')+rites[id].label)
   if(ms.echo?.done)checklist.push('✓ '+ms.echo.title)
   if(ms.journey)checklist.push((ms.journey.locked?'◇ ':'✓ ')+ms.journey.title)
@@ -825,8 +848,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(!a.part.visible)return
  setPanel(a,false);if(touch)renderer.shadowMap.needsUpdate=true;let g=group(poolFX)
  const path=lightPath(a.y,a.z,colliders,a.x)
+ if(descent){
+  g.position.set(path.x0,path.ground,path.z0)
+  g.rotation.y=Math.atan2(-path.dz,path.dx)
+ }
  sunlight(g,path,1);breaches.push({g,...path});updateShade(path);stats.holes++
- burst(new V(path.start+.18,a.y,a.z),4,28,2.5);burst(new V(path.start+.26,a.y,a.z),0,24,2)
+ const debris=t=>g.localToWorld(new V(path.start+t,path.y,path.z))
+ burst(debris(.18),4,28,2.5);burst(debris(.26),0,24,2)
  sound(a.stone?'impact':'timber');sound('burn');say('Sunlight breached the wall')
  }
  // Continue the actual shot through the struck body part. The closest
@@ -842,6 +870,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   const {stone,y,z}=panel
   const center=new V(panel.x??(stone?-9.87:-9.93),y,z)
   const half=stone?new V(.226,.41,.602):new V(.095,.457,.496)
+  if(panel.dz)half.set(.496,.457,.095)
   panel.bounds={center,half}
   backing.push({box:new T.Box3(center.clone().sub(half),center.clone().add(half)),solid:true,panel})
  }
@@ -893,11 +922,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  for(let i=0;i<colliders.length;i++){
   const c=colliders[i],low=c.low??c.base??0
+  if(c.raised)continue
   if(!c.sections)test(c.x,(c.h+low)*.5,c.z,c.w,(c.h-low)*.5,c.d,null,c.kind)
   else if(hitSolid(ray,backing[i].box,pt,columnNormal)&&origin.distanceTo(pt)<best){
    best=origin.distanceTo(pt);target=part=null;normal.copy(columnNormal);surface='stone'
   }
  }
+ if(descent)for(const c of stairs)test(c.x,c.h/2,c.z,c.w,c.h/2,c.d,null,'stone')
  if(builtAs==='abbessberg')for(const c of treads)test(c.x,c.h/2,c.z,c.w,c.h/2,c.d,null,'stone')
  const b=mission.bell
  if(b)test(b.x,b.y,b.z,.78,.78,.79,mission)
@@ -939,7 +970,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // Intersect the stepped floor on each flight and the level landings.
  // Aiming down must not leave a shot or a long trail below the paving.
  if(aimDir.y<.53){
-  const ground=builtAs==='graveyard'?[0,-5]:[0,-4.5,5.04]
+  const ground=descent?landings:builtAs==='graveyard'?[0,-5]:[0,-4.5,5.04]
   if(Math.abs(aimDir.y)>.0001)for(const y of ground){
    const t=(y-origin.y)/aimDir.y
    if(t<=0||t>=best)continue
@@ -1485,7 +1516,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  $('#hud').classList.toggle('finishing',!!victim)
  const area=sector(hero.x,hero.z)
  if(lastSector!==area){
-  if(descent&&lastSector!==-1&&!gameOver&&!mission.state.escape)say(names[area],1.45)
+  if(descent&&lastSector!==-1&&!gameOver&&!mission.state.escape)say(names[area]+(mission.state.locks>>area&1?'  ·  Gates locked':''),1.45)
   if(!descent&&!mission.mother&&lastSector!==-1&&!gameOver&&!mission.state.escape){
    const n=monsters.filter(e=>e.hp>0&&sector(e.g.position.x,e.g.position.z)===area).length
    const guns=cult&&area===8?cult.members.filter(e=>e.hp>0).length:0
@@ -2054,7 +2085,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   },
   hero:()=>[hero.x,hero.y,hero.z,yaw],
   setHero:(x,z)=>{hero.y+=floorY(x,z)-floorY(hero.x,hero.z);hero.x=x;hero.z=z},
-  move:()=>huntlink.axes??[0,0],moveBy,
+  move:()=>huntlink.axes??[0,0],moveBy:(p,x,z,r)=>moveBy(p,x,z,r,true),
   visible:(seat,to)=>hunters.visible(new V(seat.x,floorY(seat.x,seat.z)+1.65,seat.z),to),
   toast:(m,t)=>say(m,t),
   hp:()=>hp,setHp:(v,ward=shield)=>{

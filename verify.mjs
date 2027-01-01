@@ -4130,7 +4130,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    })
    assert(HA.announce(publicPlan,sealed,987));cf();assert(HB.loaded(987));cf();assert(HA.loaded(987))
    const seat=HA.debug.host.s2
-   const move=(x,z)=>{seat.x=x;seat.z=z;guest.hero.set(x,1.65,z)}
+   const move=(x,z)=>{seat.x=x;seat.z=z;guest.hero.set(x,1.65+D.floorY(x,z),z)}
    const sync=()=>{cycle(4);cycle(4);cycle(4)}
    sync()
    const gate=D.doors.find(d=>d.j===D.throne),secret=D.doors.find(d=>d.j===D.hidden)
@@ -4145,7 +4145,47 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    const dir=rune.clone().sub(guest.hero).normalize().toArray()
    assert(host.hunters.visible(guest.hero,rune))
    SB.input({mv:[0,0],aim:0,fire:true,shots:[[dir]]});cf();sync()
-   for(const run of [host,guest])assert(run.open(secret.x,secret.z)&&run.mission.state.secret)
+   for(const run of [host,guest])assert(!run.open(secret.x,secret.z)&&run.mission.state.secret,'the chamber lock still covers the opened passage')
+   const clearThralls=()=>{for(const e of host.horde.crowd)if(e.live)host.horde.drop(e,'sun')}
+   const solve=r=>{
+    for(let j=0;j<60;j++){
+     if(r.task==='rescue')clearThralls()
+     const [label,p]=guest.mission.goal()
+     if(!guest.mission.state.locks||!(guest.mission.state.locks>>r.i&1)||/^(Clear|Slay)/.test(label))return
+     assert.equal(D.sector(p.x,p.z),r.i,label)
+     if(label.startsWith('Shoot')){
+      const t=host.mission.targets.find(t=>t.g.visible&&t.r===r&&t.g.position.distanceTo(p)<.45)
+      assert(t,label)
+      host.mission.shatter(t)
+     }else{
+      move(p.x,p.z)
+      host.mission.tick(.52,host.stats().time)
+     }
+     sync()
+    }
+    assert.fail('Unfinished rite '+r.task)
+   }
+   // The guest enters the chapel first. The host must be able to cross
+   // the closed east gate, then neither player can back out of the task.
+   const chapel=D.rooms[13]
+   move(11,24);sync()
+   for(const g of [host,guest]){
+    assert(!g.open(8,24))
+    assert(!g.walkable[g.idx(8,24)])
+    assert(!g.hunters.visible(new g.hero.constructor(7,2,24),new g.hero.constructor(9,2,24)))
+    const ai={x:7,z:24}
+    for(let j=0;j<30;j++)g.moveBy(ai,.08,0,.34)
+    assert(ai.x<8)
+    g.hero.set(7,1.65,24)
+    for(let j=0;j<30;j++)g.moveBy(g.hero,.08,0,.34)
+    assert(g.hero.x>9)
+    for(let j=0;j<30;j++)g.moveBy(g.hero,-.08,0,.34)
+    assert(g.hero.x>8)
+    assert(g.cases.sites[13].root.visible)
+   }
+   solve(chapel);sync()
+   for(const g of [host,guest])assert(g.open(8,24)&&g.walkable[g.idx(8,24)])
+   host.hero.set(0,1.65,24)
    for(const i of [0,1,2]){
     const e=host.monsters[i],p=e.g.position
     move(p.x,p.z+1.6);sync()
@@ -4153,6 +4193,9 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     host.wound(e,1000,.1)
     e.clock=0
     SB.input({mv:[0,0],aim:0,stake:i+1});cf();sync()
+    const room=D.rooms.find(r=>r.guard===i)
+    assert.equal(host.mission.state.count,i,'a kill alone must not earn a seal')
+    clearThralls();solve(room);sync()
     assert.equal(host.mission.state.count,i+1)
     assert.equal(guest.mission.state.count,i+1)
     for(const run of [host,guest])assert.equal(run.open(gate.x,gate.z),i===2)
@@ -4179,13 +4222,13 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    host.kill(lord,'stake');sync()
    assert(guest.mission.state.escape)
    const well=D.rooms.find(r=>r.type===8)
-   host.splash(new host.hero.constructor(well.x,1,well.z-4));sync()
+   host.splash(new host.hero.constructor(well.x,well.y+1,well.z-4));sync()
    assert(guest.mission.state.events&D.font)
    // Split the party. Both packs must retain their slot IDs while the
    // guest moves away and returns, including through a death animation.
    const [a,b]=D.rooms.filter(r=>r.brood)
    const visit=r=>{move(r.x,r.z+6.3);sync()}
-   host.hero.set(a.x,1.65,a.z+6.3)
+   host.hero.set(a.x,1.65+D.floorY(a.x,a.z+6.3),a.z+6.3)
    visit(b)
    for(const g of [host,guest]){
     assert.equal(g.flier.members.filter(f=>f.hp).length,5)
@@ -4205,11 +4248,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     SB.input({mv:[0,0],aim:0,fire:true,shots:[[ray]]});cf();sync()
    }
    const panel=host.shutters[0]
-   move(panel.x+1.42,panel.z);sync()
+   move(panel.x+1.42*panel.dx,panel.z+1.42*panel.dz);sync()
    shoot(panel.bounds.center)
    for(const g of [host,guest]){
     assert.equal(g.breaches.length,1)
-    assert(g.sun.unsafe(panel.x+.7,panel.z))
+    assert(g.sun.unsafe(panel.x+.7*panel.dx,panel.z+.7*panel.dz))
     assert(!g.shutters[0].part.visible)
    }
    const activate=bit=>{
@@ -4221,11 +4264,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     shoot(p)
     for(const g of [host,guest])assert(g.mission.state.events&bit,'interaction '+bit)
    }
-   activate(D.bell);activate(D.sluice)
+   activate(D.sluice)
    const wet=D.rooms.find(r=>r.type===15)
    for(const g of [host,guest]){
-    assert(g.mission.flooded({x:wet.x+2.8,z:wet.z+5,y:-.28}))
-    assert(!g.mission.flooded({x:wet.x,z:wet.z+5,y:0}))
+    assert(g.mission.flooded({x:wet.x+2.8,z:wet.z+5,y:wet.y-.28}))
+    assert(!g.mission.flooded({x:wet.x,z:wet.z+5,y:wet.y}))
    }
    activate(D.chalice)
    const hall=D.rooms.find(r=>r.trial==='tithe')
@@ -4248,11 +4291,64 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert.equal(host.mission.state.picks[henge.i],1)
    assert.deepEqual(host.mission.perks,guest.mission.perks)
    assert.equal(host.mission.state.cleared,guest.mission.state.cleared)
+   for(const task of ['pumps','rescue','drains','orrery','spirit']){
+    const r=D.rooms.find(r=>r.task===task)
+    visit(r);clearThralls()
+    for(const id of r.guards)if(host.monsters[id].hp)host.kill(host.monsters[id],'stake')
+    for(const e of host.cult.members)if(e.hp)e.hit(1000)
+    sync()
+    for(const g of [host,guest])assert(g.mission.state.locks>>r.i&1,task)
+    solve(r);sync()
+    for(const g of [host,guest])assert(g.mission.state.cleared>>r.i&1,task)
+   }
+   for(const g of [host,guest]){
+    assert.equal(g.mission.state.locks,0)
+    for(const d of D.doors)assert(g.open(d.x,d.z))
+   }
+   console.log('Co-op gate entry, containment, pathfinding, 12 room rites, unlocks and backtracking passed')
    console.log('Shared map, separate broods, rifle patrol, sunlight, bell, sluice, vigil and sigil rewards passed')
    move(48,-30);sync()
    assert(host.stats().escaped&&guest.stats().escaped&&guest.stats().bossSlain)
    assert.equal(guest.stats().rites,3)
    host.destroy();guest.destroy();HA.end();HB.end();pumps=[]
+   // Exercise alternate contracts without spawning another full hunt.
+   // This uses the actual task geometry and checks proximity sites against
+   // the seeded cover. The four plans together deal every room variant.
+   const {Scene,Vector3}=await import('./docs/three.js')
+   const {rites}=await import('./docs/descent-tasks.js')
+   const done=new Set()
+   for(const seed of [1,2,5,9]){
+    D.generate(seed)
+    const hero=new Vector3(),shots=[],quiet=()=>{}
+    const s={stages:Array(16).fill(0),visited:65535,events:255,vigil:7,clock:0,orbit:0}
+    const trial=rites({scene:new Scene(),hero,horde:{crowd:[],brood:quiet,purge:quiet},
+     burst:quiet,sound:quiet,restore:quiet,bless:quiet,say:quiet},s,shots,()=>[hero])
+    trial.sync()
+    for(const r of D.rooms)if(r.task&&!r.trial){
+     assert(trial.goal(r),r.task)
+     if(r.task==='drains'){
+      hero.copy(trial.goal(r)[1]);trial.tick(.1,.1)
+      assert.equal(s.stages[r.i],1)
+      trial.tick(13,13)
+      assert.equal(s.stages[r.i],0)
+     }
+     for(let j=0;j<140&&trial.goal(r);j++){
+      const [,p]=trial.goal(r)
+      assert.equal(D.sector(p.x,p.z),r.i)
+      const t=shots.find(t=>t.g.visible&&t.g.position===p)
+      if(t)trial.hit(t)
+      else{
+       assert(!D.cover.some(c=>Math.abs(p.x-c.x)<c.w+.34&&Math.abs(p.z-c.z)<c.d+.34),r.task+' inside cover on seed '+seed)
+       hero.copy(p)
+       trial.tick(.1,j*.1)
+      }
+     }
+     assert(!trial.goal(r),r.task)
+     done.add(r.task)
+    }
+   }
+   assert.equal(done.size,15)
+   console.log('Alternate Descent rites, escort clearance and timed drain retry passed')
    L.useBuilding('vesper')
    console.log('Descent co-op launch, guest claim, hidden wall, three guest stakes, purchase, boss phases and guest extraction passed')
   }

@@ -157,7 +157,7 @@ function shaft(g,x,y,z,length,w,h,opacity,fall){
   uniforms:{power:{value:opacity},shape:{value:new T.Vector4(length,w,h,fall)}},
   transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
   vertexShader:`varying vec3 p;varying vec3 eye;
-    void main(){p=position;eye=cameraPosition-modelMatrix[3].xyz;
+    void main(){p=position;eye=(cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix);
      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:`uniform float power;uniform vec4 shape;varying vec3 p,eye;
    vec2 offset(vec3 q){return (q.yz+vec2(q.x*shape.w/shape.x,0.))*2./shape.zy;}

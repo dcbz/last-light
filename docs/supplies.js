@@ -3,6 +3,7 @@ import {group,box,cyl,mesh,hardware,lit,glow,pool,compact,V} from './scene.js'
 import {RoundedBoxGeometry} from './rounded.js'
 import {currentMap,sector,floorY,entries} from './layout.js'
 import {floodLevel} from './abbessberg.js'
+import {rooms} from './descent.js'
 import {tools} from './gear.js'
 
 // One landmark per sector, close to a through route but out of the doorway.
@@ -64,7 +65,9 @@ function model(){
 export function supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible,sound,say}){
  const flooded=currentMap()==='abbessberg'
  const kit=model(),field=new Int16Array(walkable.length)
- const sites=landmarks[currentMap()].map(([u,v])=>{
+ const descent=currentMap()==='descent'
+ const points=descent?rooms.map(r=>[r.x-6.26,r.z+4.85]):landmarks[currentMap()]
+ const sites=points.map(([u,v])=>{
   const root=group(scene),stock=kit.stock.clone(),mark=kit.mark.clone()
   root.name='Supply case'
   root.add(kit.chest.clone(),stock,mark)
@@ -82,10 +85,11 @@ export function supplies({scene,hero,walkable,idx,cx,cz,flood,open,visible,sound
   }))
   flood(idx(hero.x,hero.z),walkable,field)
   for(const [room,c] of sites.entries()){
+   if(descent&&!rooms[room].task&&rooms[room].kind!=='boss')continue
    c.cool=0;c.stock.visible=c.mark.visible=true
    let score=Infinity
    for(let i=0;i<field.length;i++){
-    if(!walkable[i]||field[i]===9999)continue
+    if(!walkable[i]||!descent&&field[i]===9999)continue
     const x=cx(i),z=cz(i),d=(x-c.u)**2+(z-c.v)**2
     if(d>=score||sector(x,z)!==room||!open(x,z,.6))continue
     if(entries.some(([a,b])=>(a-x)**2+(b-z)**2<8))continue

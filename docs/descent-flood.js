@@ -31,9 +31,9 @@ function causeway(g,{solid,flag,slates}){
  }
 }
 
-const level=-.10
 function channel(scene,lamps,r){
- const {water,tick}=waterSurface(scene,lamps,level,(x,z)=>Math.max(Math.abs(x-r.x),Math.abs(z-r.z))<8?-depth(x-r.x,z-r.z):0)
+ const level=r.y-.10
+ const {water,tick}=waterSurface(scene,lamps,level,(x,z)=>r.y+(Math.max(Math.abs(x-r.x),Math.abs(z-r.z))<8?-depth(x-r.x,z-r.z):0))
  const geo=new T.PlaneGeometry(15.61,15.61,84,84),p=geo.attributes.position
  const basin=new T.BufferAttribute(new Float32Array(p.count*3),3)
  for(let i=0;i<p.count;i++){
@@ -41,7 +41,7 @@ function channel(scene,lamps,r){
   let gap=7.7-Math.max(Math.abs(x),Math.abs(z))
   for(const [u,v,w,d] of pads)gap=Math.min(gap,Math.max(Math.abs(x-u)-w,Math.abs(z-v)-d))
   const churn=Math.max(0,1-Math.hypot(Math.abs(x)-4.6,Math.abs(z)-7.38)*.68)
-  basin.setXYZ(i,Math.max(0,depth(x,z)+level),gap,churn)
+  basin.setXYZ(i,Math.max(0,depth(x,z)-.10),gap,churn)
  }
  geo.setAttribute('basin',basin)
  const sheet=mesh(scene,geo,water,r.x,level,r.z)
@@ -71,7 +71,7 @@ export function cistern(scene,kit,r,g){
    const v=z-.8*Math.sign(z)
    box(g,dark,x,2,v,.43,.81,.32)
    cyl(g,wick,x,2,v-.22*Math.sign(z),.109,.162,.56,8)
-   light(r.x+x,2,r.z+v-.55*Math.sign(z),21,8,0xff9b43)
+   light(r.x+x,r.y+2,r.z+v-.55*Math.sign(z),21,8,0xff9b43)
   }else{
    solid(g,wood,x,c.h/2,z,w,c.h,d)
    solid(g,dark,x,c.h-.09,z,w+.05,.18,d+.05)
@@ -110,11 +110,11 @@ export function cistern(scene,kit,r,g){
    box(grille,dark,0,0,0,2.2,3.58,.13)
    for(let i=-4;i<=4;i++)box(grille,glass,.24*i,.08,.083,.071,2.88,.02)
    for(const y of [-1.08,0,1.08])box(grille,brass,0,y,.124,2.34,.134,.097)
-   glow(scene,r.x+7.12*j,1.52,r.z+5.54*s,0x42cbff,3.4,4,.31)
-   lampsByWater.push(light(r.x+5.48*j,1.46,r.z+5.79*s,31,9,0x59eaff,true))
+   glow(scene,r.x+7.12*j,r.y+1.52,r.z+5.54*s,0x42cbff,3.4,4,.31)
+   lampsByWater.push(light(r.x+5.48*j,r.y+1.46,r.z+5.79*s,31,9,0x59eaff,true))
   }
  }
- light(r.x,4.9,r.z,94,12,0xa6dcff,true)
+ light(r.x,r.y+4.9,r.z,94,12,0xa6dcff,true)
  compact(g)
  const water=channel(scene,lamps,r)
  return (time,eye,holy=false)=>{

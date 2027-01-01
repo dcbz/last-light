@@ -4,7 +4,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v7-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v8-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -69,11 +69,11 @@ const flight=row=>(row==null||Array.isArray(row)&&numbers(row.slice(1),8)&&
     unit(row[6])&&unit(row[7])&&row[8]>0&&row[8]<=100))
 function validWorld(w){
  return w?.aborted===true||validMotion(w)&&actions(w.events,false)&&
-  (w.descent==null||numbers(w.descent,33)&&w.descent.slice(0,3).every(n=>Number.isInteger(n)&&n>=0)&&
+  (w.descent==null||numbers(w.descent,51)&&w.descent.slice(0,3).every(n=>Number.isInteger(n)&&n>=0)&&
    w.descent.slice(3,6).every(bit)&&[1,2,3].includes(w.descent[6])&&unit(w.descent[8])&&
    w.descent[9]>=0&&w.descent[9]<=.8&&Number.isInteger(w.descent[14])&&w.descent[14]>=0&&w.descent[14]<=65535&&
    Number.isInteger(w.descent[15])&&w.descent[15]>=0&&w.descent[15]<=255&&w.descent[16]>=0&&w.descent[16]<=7&&
-   w.descent.slice(17).every(n=>[-1,0,1,2].includes(n)))&&
+   w.descent.slice(17,33).every(n=>[-1,0,1,2].includes(n))&&w.descent.slice(33).every(n=>n>=0&&n<=12))&&
   (!w.journey||numbers(w.journey,5)&&Number.isInteger(w.journey[0])&&w.journey[0]>=0&&w.journey[0]<=4&&
    Number.isInteger(w.journey[1])&&w.journey[1]>=0&&w.journey[2]>=0&&bit(w.journey[3])&&bit(w.journey[4]))&&
   (w.echo==null||numbers(w.echo,4)&&Number.isInteger(w.echo[0])&&w.echo[0]>=0&&w.echo[0]<=7&&
