@@ -659,7 +659,7 @@ export function rifleman(scene,index,viewer){
   const weight=step*26+8*sin(t*1.56+index)-12*shouldered
   const breath=sin(2.3*t+index)*.008
   g.rotation.set(-fall*fall*1.45,e.yaw,0,'YXZ')
-  p.y=(e.base??.68)+fall*.15-(dead?max(0,e.fall-1)*1.2:0)
+  p.y=e.base+fall*.15-(dead?max(0,e.fall-1)*1.2:0)
   shadow.visible=!dead&&frame.visible
   torso.position.set(14+weight,1350-duck*1000+breath*640+abs(step)*18,117*duck-e.recoil*145+6*sin(t*2))
   torso.rotation.set(-e.recoil*.51-fall*.27+duck*.29+breath+.055*shouldered,-.038-.115*shouldered,-.04+step*.054+.066*shouldered)

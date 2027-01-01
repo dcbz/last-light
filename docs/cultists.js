@@ -1,8 +1,8 @@
 import * as T from './three.js'
 import {V,PI} from './scene.js'
 import {rifleman} from './cultist-model.js'
-import {sector} from './layout.js'
-import {blinds,floorY,inWood} from './abbessberg.js'
+import {sector,floorY} from './layout.js'
+import {blinds,inWood} from './abbessberg.js'
 import {solidBox,hitSolid} from './solids.js'
 
 const HIDE=0,STEP=1,AIM=2,RETURN=3
@@ -10,7 +10,7 @@ const q=n=>Math.round(n*100)/100
 export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,burst,replica,colliders,sites}){
  const posts=sites??blinds.map(([x,z])=>({x:x-1.05,z,yaw:PI/2}))
  const members=posts.map(({x,z,yaw,room},i)=>{
-  const e={...rifleman(scene,i%3,hero),cultist:true,x,z,room,base:sites?floorY(x,z):.68,heading:yaw,i,aim:new V(),end:new V()}
+  const e={...rifleman(scene,i%3,hero),cultist:true,x,z,room,heading:yaw,i,aim:new V(),end:new V()}
   e.hit=amount=>{
    if(replica||!e.hp)return false
    e.hp=Math.max(0,e.hp-amount)
@@ -27,12 +27,18 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
  const boxes=colliders.map(solidBox)
  let time=0,life=0
  const pose=e=>e.pose(e,time,e.mode===AIM,e.mode===HIDE)
+ // Both maps and both seats sample the active terrain. Keep the pose,
+ // shot origin and hit boxes on the same floor before any combat query.
+ function place(e,z){
+  e.base=floorY(e.x,z)
+  e.g.position.set(e.x,e.base,z)
+ }
  function reset(scale){
   time=0;life=Math.round(34*scale)
   for(const e of members){
    Object.assign(e,{hp:sites?0:life,mode:HIDE,timer:.25+e.i*.47,side:e.i===1?1:-1,
     recoil:0,pitch:0,yaw:e.heading,walk:0,duck:.31,fall:sites?2:0,shots:0,lastShot:-1})
-   e.g.position.set(e.x,e.base,e.z);e.end.set(0,0,0);pose(e)
+   place(e,e.z);e.end.set(0,0,0);pose(e)
   }
  }
  function enter(room){
@@ -74,9 +80,15 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
  }
  function move(e,z,dt){
   const p=e.g.position,d=z-p.z
-  p.z+=Math.sign(d)*Math.min(Math.abs(d),dt*2.76)
+  place(e,p.z+Math.sign(d)*Math.min(Math.abs(d),dt*2.76))
   e.walk=Math.min(1,Math.abs(d)*6)
   return Math.abs(d)<.03
+ }
+ function clearLane(e,z){
+  // The far end can be open on a stair with a solid curb in between.
+  const steps=Math.max(1,Math.ceil(Math.abs(z-e.z)/.45))
+  for(let i=1;i<=steps;i++)if(!open(e.x,e.z+(z-e.z)*i/steps,.3))return false
+  return true
  }
  function think(e,dt,a,b){
   const p=e.g.position
@@ -92,8 +104,8 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
    // has circled behind the stone can catch them in their hiding spot.
    for(const side of [e.side,-e.side,0]){
     const z=e.z+side*1.83
-    point.set(e.x,e.base+1.45,z)
-    if(!open(e.x,z,.3))continue
+    if(!clearLane(e,z))continue
+    point.set(e.x,floorY(e.x,z)+1.45,z)
     const left=a&&visible(point,a),right=b&&visible(point,b)
     if(!left&&!right)continue
     e.guest=right&&(!left||b.distanceToSquared(point)<a.distanceToSquared(point))
@@ -129,7 +141,6 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
    else if(!replica)think(e,dt,present(hero,e)?hero:null,b&&present(b,e)?b:null)
    e.recoil=Math.max(0,e.recoil-dt*2)
    e.duck=T.MathUtils.damp(e.duck,e.mode===HIDE?.31:0,10,dt)
-   if(sites)e.base=e.g.position.y=floorY(e.x,e.g.position.z)
    pose(e)
   }
  }
@@ -164,11 +175,13 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
   rows.forEach(([hp,z,yaw,mode,timer,pitch,shots,x,y,v],i)=>{
    const e=members[i]
    if(!e||sites&&Math.abs(z-e.z)>1.86)return
-   if(!e.hp&&hp)e.fall=0
+   const entering=!e.hp&&hp>0
+   if(entering)e.fall=0
+   if(e.hp||hp||shots>e.shots)place(e,z)
    if(e.hp>hp){burst(e.torso.getWorldPosition(point),0,12);e.recoil=.21}
    Object.assign(e,{hp,yaw,mode,timer,pitch,walk:+(mode===STEP||mode===RETURN)})
-   e.g.position.z=z
-   if(shots>e.shots){e.end.set(x,y,v);pose(e);report(e);e.shots=shots}
+   if(entering||shots>e.shots)pose(e)
+   if(shots>e.shots){e.end.set(x,y,v);report(e);e.shots=shots}
   })
  }
  return {members,enter,reset,tick,trace,splash,snapshot,mirror}

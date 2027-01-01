@@ -274,6 +274,43 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  console.log('Abbessberg vault geometry passed: nine connected areas, '+H.spots.length+' trap sites, '+H.graves.flat().length+' graves and seven patrol beats all reachable.')
 }
 
+// A rifle post can sit several storeys above the same coordinates in
+// Abbessberg. Check actual boots and hit boxes on both sides of the wire.
+{
+ const D=await import('./docs/descent.js'),L=await import('./docs/layout.js')
+ const {cultists}=await import('./docs/cultists.js')
+ for(const seed of [1,3,5]){
+  L.useBuilding('descent',seed)
+  const hero=new T.Vector3(),colliders=[...D.obstacles(),...D.curbs]
+  const open=(x,z,r)=>!colliders.some(c=>Math.abs(c.x-x)<c.w+r&&Math.abs(c.z-z)<c.d+r)
+  const squad=replica=>cultists({scene:new T.Scene(),sites:D.rifleSites,colliders,hero,replica,
+   open,visible:()=>true,ally:()=>null,sound(){},burst(){},damage(){},fx:{trail(){},smoke(){}}})
+  const host=squad(false),guest=squad(true)
+  host.reset(1);guest.reset(1)
+  for(const room of D.rooms.filter(r=>r.rifles)){
+   hero.set(room.x,room.y+1.65,room.z)
+   host.enter(room.i);guest.mirror(host.snapshot())
+   for(let frame=0;frame<105;frame++){
+    for(const team of [host,guest])for(const e of team.members)if(e.room===room.i){
+     const {x,y,z}=e.g.position,ground=D.floorY(x,z)
+     assert.equal(y,ground,'Buried rifleman at '+[seed,x,z])
+     assert(e.g.visible&&open(x,z,.29),'Rifleman crossed the stair rail')
+     const boot=s=>e.g.getObjectByName('Boot '+s).getWorldPosition(new T.Vector3()).y
+     assert(Math.abs(Math.min(boot(-1),boot(1))-ground)<.001)
+     if(!frame){
+      const ray=new T.Ray(new T.Vector3(x,ground+1,z-1),new T.Vector3(0,0,1))
+      assert.equal(team.trace(ray,2)?.target,e)
+     }
+    }
+    host.tick(1/30);guest.mirror(host.snapshot());guest.tick(1/30)
+   }
+   for(const e of host.members)if(e.room===room.i)assert(e.shots>0)
+  }
+ }
+ L.useBuilding('vesper')
+ console.log('Descent rifle posts, boots, strafing lanes, hit boxes and guest replication passed')
+}
+
 // Blackthorn has three routes beneath the hill. Leave one stair open at a time
 // and make sure a hunter on the other side can still finish and extract.
 {
