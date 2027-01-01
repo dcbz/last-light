@@ -595,11 +595,15 @@ function flush(){ // drain reply waves too: an admit is a second hop
  const world={...motion.world,events:[],rows:[],scouts:[],drops:[],boss:[100,100],stats:{},cred:{}}
  assert(wire({type:'input',i:{...i,events:[['shake',1],['shake',0]]}}))
  assert(!wire({type:'input',i:{...i,events:[['shake',9]]}}))
- const cult=Array.from({length:3},()=>[34,-10.83,1.2,2,.6,.04,1,-5,2.33,-10.5])
+ const cult=Array.from({length:3},()=>[34,-10.83,1.2,2,.6,.04,1,-5,2.33,-10.5,-8.45])
  const forest=rows=>wire({type:'snapshot',from:1,world:{...world,casts:[],cult:rows}},false)
  assert.deepEqual(forest(cult).world.cult,cult)
  assert(!forest(cult.slice(1)))
- cult[0][3]=5
+ cult[0][3]=4;cult[0][10]=-22
+ assert(forest(cult))
+ cult[0][10]=100
+ assert(!forest(cult))
+ cult[0][10]=-22;cult[0][3]=5
  assert(!forest(cult))
  const flier=['latch',1,1.6,2,.24,2,0,.75,22]
  const brood=rows=>wire({type:'snapshot',from:1,world:{...world,casts:[],flier:rows}},false)

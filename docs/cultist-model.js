@@ -483,7 +483,7 @@ function leg(frame,s,mat,levels){
  return {foot,calf,thigh,plant(phase,stride,travel,duck,weight,dead){
   const swing=sin(phase)*s,lift=max(0,swing)*stride
   const shift=cos(phase)*s*stride
-  foot.position.set(s*135+travel*shift*84,64*lift,71*s+23*shift)
+  foot.position.set(s*135+travel*shift*84,64*lift,71*s+shift*(23+78*(1-abs(travel))))
   foot.rotation.set(-lift*.19,s*.18,0)
   hip.set(s*94+weight,884-944*duck,-32-140*duck)
   ankle.copy(foot.position);ankle.y+=105
@@ -633,7 +633,7 @@ export function rifleman(scene,index,viewer){
  const muzzle=glow(gun,0,59,1018,0xff7314,296,296,0)
  const flare=glow(gun,0,59,1024,0xffdf94,667,667,0)
  const world=new V()
- let near=true,prior=0,lastZ=0,travel=0,stride=0,steps=index*2.13,shouldered=0
+ let near=true,prior=0,lastX=0,lastZ=0,travel=0,stride=0,steps=index*2.13,shouldered=0
  function pose(e,t,aiming,hiding){
   const dead=!e.hp,fall=dead?min(1,e.fall*2):0
   g.visible=!dead||e.fall<1.8
@@ -645,13 +645,14 @@ export function rifleman(scene,index,viewer){
   const p=g.position,distance=viewer.distanceToSquared(p)
   const close=distance<(near?49:36)
   if(near!==close){near=close;for(const apply of levels)apply(near)}
-  if(!t){travel=stride=0;steps=index*2.13;lastZ=p.z}
-  const dz=clamp(p.z-lastZ,-.25,.25)
-  lastZ=p.z
+  if(!t){travel=stride=0;steps=index*2.13;lastX=p.x;lastZ=p.z}
+  const dx=p.x-lastX,dz=p.z-lastZ,moved=Math.hypot(dx,dz)
+  lastX=p.x;lastZ=p.z
   if(dt>0){
    stride=T.MathUtils.damp(stride,e.walk,dt>.075?9:18,dt)
-   travel=T.MathUtils.damp(travel,-Math.sign(dz)*sin(e.yaw),16,dt)
-   steps+=abs(dz)*6.3
+   const side=moved?(dx*cos(e.yaw)-dz*sin(e.yaw))/moved:0
+   travel=T.MathUtils.damp(travel,side,16,dt)
+   steps+=min(.25,moved)*6.3
   }
   const step=sin(steps)*stride,duck=e.duck
   const raised=aiming||t-e.lastShot<.12

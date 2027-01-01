@@ -94,8 +94,8 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  const [x0,z0,x1,z1]=H.extent,s=.5,cols=Math.round((x1-x0)*2),rows=Math.round((z1-z0)*2),cells=cols*rows
  const solids=H.walls.filter(c=>!c.base).concat(H.cover)
  const px=i=>i%cols*s+x0+.25,pz=i=>Math.floor(i/cols)*s+z0+.25
- const hit=(c,x,z)=>{const u=Math.abs(x-c.x),v=Math.abs(z-c.z)
-  return c.radius?u*u+v*v<(c.radius+.32)**2:u<c.w+.32&&v<c.d+.32}
+ const hit=(c,x,z,r=.32)=>{const u=Math.abs(x-c.x),v=Math.abs(z-c.z)
+  return c.radius?u*u+v*v<(c.radius+r)**2:u<c.w+r&&v<c.d+r}
  const walk=i=>px(i)>=H.navclip+s&&H.inside(px(i),pz(i))&&!solids.some(c=>hit(c,px(i),pz(i)))
  const index=(x,z)=>Math.floor((x-x0)/s)+cols*Math.floor((z-z0)/s)
  assert(walk(index(...H.entries[0])),'the south door is not walkable')
@@ -154,7 +154,7 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  }
  let hits=0,guestHits=0,trails=0,partner
  const squad=replica=>cultists({scene:new T.Scene(),hero,ally:()=>partner,visible,colliders:built.colliders,
-  open:(x,z)=>!solids.some(c=>hit(c,x,z)),sound(){},burst(){},fx:{trail(){trails++},smoke(){}},
+  open:(x,z,r)=>!solids.some(c=>hit(c,x,z,r)),sound(){},burst(){},fx:{trail(){trails++},smoke(){}},
   damage(){hits++},hurtAlly(){guestHits++},replica})
  const guards=squad(false),copy=squad(true),lead=guards.members[0]
  const run=t=>{for(let k=0;k<Math.round(60*t);k++)guards.tick(1/60)}
@@ -224,6 +224,34 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  copy.mirror(guards.snapshot())
  assert.equal(copy.members[0].hp,0)
  console.log('Thornwood loop, cover, firing, dodge, retreat and co-op replication passed')
+ // Run a sustained exchange. A runner cannot shoot en route, cross a
+ // tree, or leave the bank. A new shot must come from a changed angle.
+ hero.set(-5,2.33,-10.5)
+ guards.reset(1);copy.reset(1)
+ let moved=false,crossfire=false,lastShot=null
+ for(let frame=0;frame<540;frame++){
+  const before=guards.members.map(e=>e.shots)
+  guards.tick(1/30);copy.mirror(guards.snapshot());copy.tick(1/30)
+  assert(guards.members.filter(e=>e.mode===4).length<=1)
+  for(const [i,e] of guards.members.entries()){
+   const p=e.g.position
+   assert(H.inWood(p.x,p.z)&&!solids.some(c=>hit(c,p.x,p.z)),'Blocked flank at '+[p.x,p.z])
+   assert(copy.members[i].g.position.distanceTo(p)<.14)
+   if(e.mode===4){
+    assert.equal(e.shots,before[i])
+    if(Math.abs(p.x-e.x)>1)moved=true
+   }
+   if(e===lead&&e.shots!==before[i]){
+    const angle=Math.atan2(p.x-hero.x,p.z-hero.z)
+    if(lastShot!=null&&Math.cos(angle-lastShot)<.66)crossfire=true
+    lastShot=angle
+   }
+  }
+ }
+ assert(moved&&crossfire,'Thornwood rifles held the original firing lane')
+ guards.reset(1)
+ assert(guards.members.every(e=>e.g.position.x===e.x&&e.g.position.z===e.z&&!e.path))
+ console.log('Thornwood cover changes, crossfire, replicated movement and reset passed')
  // A navigable grid can still conceal a window across an opening.
  // Trace the rendered stonework and fixtures from ankle to head height.
  const meshes=[],ray=new T.Raycaster()
@@ -279,20 +307,28 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
 {
  const D=await import('./docs/descent.js'),L=await import('./docs/layout.js')
  const {cultists}=await import('./docs/cultists.js')
- for(const seed of [1,3,5]){
+ for(const seed of [1,2,3,5]){
   L.useBuilding('descent',seed)
   const hero=new T.Vector3(),colliders=[...D.obstacles(),...D.curbs]
   const open=(x,z,r)=>!colliders.some(c=>Math.abs(c.x-x)<c.w+r&&Math.abs(c.z-z)<c.d+r)
+  const boxes=colliders.map(solidBox),line=new T.Ray(),at=new T.Vector3()
+  const visible=(a,b)=>{
+   line.origin.copy(a);line.direction.subVectors(b,a).normalize()
+   return !boxes.some(c=>hitSolid(line,c,at)&&at.distanceTo(a)<a.distanceTo(b)-.025)
+  }
   const squad=replica=>cultists({scene:new T.Scene(),sites:D.rifleSites,colliders,hero,replica,
-   open,visible:()=>true,ally:()=>null,sound(){},burst(){},damage(){},fx:{trail(){},smoke(){}}})
+   open,visible,ally:()=>null,sound(){},burst(){},damage(){},fx:{trail(){},smoke(){}}})
   const host=squad(false),guest=squad(true)
   host.reset(1);guest.reset(1)
   for(const room of D.rooms.filter(r=>r.rifles)){
-   hero.set(room.x,room.y+1.65,room.z)
+   hero.set(room.x,room.y+1.65,room.z+4.8)
+   let flank=false
    host.enter(room.i);guest.mirror(host.snapshot())
-   for(let frame=0;frame<105;frame++){
+   for(let frame=0;frame<510;frame++){
     for(const team of [host,guest])for(const e of team.members)if(e.room===room.i){
      const {x,y,z}=e.g.position,ground=D.floorY(x,z)
+     assert.equal(D.sector(x,z),room.i)
+     if(team===guest&&Math.abs(x-e.x)>1&&e.mode===4)flank=true
      assert.equal(y,ground,'Buried rifleman at '+[seed,x,z])
      assert(e.g.visible&&open(x,z,.29),'Rifleman crossed the stair rail')
      const boot=s=>e.g.getObjectByName('Boot '+s).getWorldPosition(new T.Vector3()).y
@@ -304,7 +340,8 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
     }
     host.tick(1/30);guest.mirror(host.snapshot());guest.tick(1/30)
    }
-   for(const e of host.members)if(e.room===room.i)assert(e.shots>0)
+   assert(flank,'No replicated flank in '+[seed,room.label])
+   for(const e of host.members)if(e.room===room.i)assert(e.shots>0,'No rifle fire in '+[seed,room.label])
   }
  }
  L.useBuilding('vesper')

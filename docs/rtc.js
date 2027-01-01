@@ -4,7 +4,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v10-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v11-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -83,8 +83,9 @@ function validWorld(w){
    unit(w.echo[1])&&bit(w.echo[2])&&bit(w.echo[3]))&&
   (w.trial==null||numbers(w.trial,4)&&Number.isInteger(w.trial[0])&&w.trial[0]>=1&&w.trial[0]<=5&&
    w.trial[1]>=0&&w.trial[1]<=36&&w.trial[2]>=0&&w.trial[2]<=1.6&&[0,1,2].includes(w.trial[3]))&&
-  (w.cult==null||Array.isArray(w.cult)&&(w.descent?[3,4].includes(w.cult.length):w.cult.length===3)&&w.cult.every(r=>numbers(r,10)&&
-   r[0]>=0&&r[0]<=500&&(w.descent?r[1]>=-64&&r[1]<=32:r[1]>=-20&&r[1]<=-7)&&[0,1,2,3].includes(r[3])&&Number.isSafeInteger(r[6])))&&
+  (w.cult==null||Array.isArray(w.cult)&&(w.descent?[3,4].includes(w.cult.length):w.cult.length===3)&&w.cult.every(r=>numbers(r,11)&&
+   r[0]>=0&&r[0]<=500&&(w.descent?r[1]>=-64&&r[1]<=32&&Math.abs(r[10])<=56:
+    r[1]>=-24&&r[1]< -2&&r[10]>=-26&&r[10]<2)&&[0,1,2,3,4].includes(r[3])&&Number.isSafeInteger(r[6])))&&
   (w.flier==null||Array.isArray(w.flier)&&w.flier.length===(w.descent?5:3)&&w.flier.every(flight))&&
   (w.wake==null||rows(w.wake,r=>numbers(r,4)&&Number.isSafeInteger(r[0])&&r[3]>=-3&&r[3]<=.5)&&w.wake.length<=12)&&
   (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&
