@@ -1,3 +1,4 @@
+import {sweepProgress,sweepTime,windup,halfArc,recovery,cant} from './cane.js'
 import {glove,jacket} from './hunter.js'
 import {ignition} from './powder.js'
 import {finish,stamp} from './finish-metal.js'
@@ -884,31 +885,79 @@ export function caneBlade(parent){
  return g
 }
 
+// Trace the cutting edge in view space. Bake the arc once, then fade a
+// short section behind the blade, even if frames miss the centre beat.
+const handX=u=>.406-.755*u,handZ=u=>-.525-.205*Math.sin(PI*u)
+const wristY=-.168
+const cutAngle=u=>halfArc*(2*u-1)
+function bladeTrail(root){
+ const steps=40,points=[],colors=[],indices=[]
+ for(let i=0;i<=steps;i++){
+  const u=i/steps,a=cutAngle(u)
+  for(const r of [.23,.86,.975,1]){
+   const reach=r*Math.cos(cant)
+   points.push(handX(u)-reach*Math.sin(a),wristY+r*Math.sin(cant),handZ(u)-reach*Math.cos(a))
+   colors.push(.74,.86,1,0)
+  }
+  if(i)for(let j=0;j<3;j++){
+   const k=4*i+j
+   indices.push(k-4,k,k+1,k-4,k+1,k-3)
+  }
+ }
+ const geo=new T.BufferGeometry(),rgba=new T.Float32BufferAttribute(colors,4)
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ geo.setAttribute('color',rgba);geo.setIndex(indices)
+ const trail=mesh(root,geo,new T.MeshBasicMaterial({transparent:true,vertexColors:true,
+  blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}))
+ trail.visible=false
+ let previousFit=1
+ return (age,fit,offset)=>{
+  trail.visible=age>0&&age<sweepTime+.085
+  if(!trail.visible)return
+  trail.position.y=offset
+  const u=sweepProgress(age),tail=sweepProgress(age-.085)
+  // The grip is inset on narrow screens. Keep the blade length intact.
+  for(let i=0;i<=steps;i++){
+   const phase=i/steps
+   const fade=phase<=u?Math.max(0,(phase-tail)/.36):0
+   const k=4*i
+   rgba.setW(k+1,.12*fade);rgba.setW(k+2,.47*fade)
+   if(fit!==previousFit)for(let j=k;j<k+4;j++)geo.attributes.position.setX(j,points[j*3]+(fit-1)*handX(phase))
+  }
+  rgba.needsUpdate=true
+  if(fit!==previousFit){geo.attributes.position.needsUpdate=true;previousFit=fit}
+ }
+}
+
 export function caneRig(parent){
- const g=group(parent),blade=caneBlade(g),fist=glove(g,'stake')
+ const root=group(parent),g=group(root),blade=caneBlade(g),fist=glove(g,'stake')
  fist.scale.set(.89,1,.84)
- const sleeve=forearm(g,.035,.009,.053,false)
- g.visible=false
+ const sleeve=forearm(g,.035,.009,.053,false),trail=bladeTrail(root)
+ root.visible=false
  let guard=0
- const ease=T.MathUtils.smoothstep
- return {g,pose(c,dt,stride,swap,aspect,clock,motion){
+ const {smoothstep:ease,lerp}=T.MathUtils
+ return {g:root,pose(c,dt,stride,swap,aspect,clock,motion){
   guard+=((c.blocking?1:0)-guard)*(1-Math.exp(-dt*24))
   const t=c.age,draw=ease(swap,0,.32),dip=motion?stride.dip:0
   const jab=c.action==='poke'?ease(t,0,.086)*(1-ease(t,.1,.31)):0
-  const sweep=c.action==='sweep'?1-ease(t,.29,.65):0
-  const cut=sweep*ease(t,0,.285)
-  const wind=ease(c.hold,0,.32)+sweep-cut
+  const sweeping=c.action==='sweep',u=sweeping?sweepProgress(t):0
+  const weight=sweeping?1-ease(t,sweepTime+.04,recovery.sweep):ease(c.hold,.07,windup)
+  // Drop the wrist on recovery so the return doesn't read as a second cut.
+  const lower=sweeping?4*weight*(1-weight):0
   const impact=Math.sin(PI*c.impact/.24)*(c.impact/.24)
-  const cross=4*cut*(sweep-cut)
   const shove=c.shove?Math.sin(PI*c.shove/.44):0
   const bob=motion?.009*Math.sin(stride.bob)+.004*Math.sin(clock*2.1):0
-  const fit=Math.min(1,aspect/.99)
-  g.position.set(fit*(.25-.21*jab+.14*wind-.53*cut-.016*guard-.06*dip*stride.side),
-   -.215+bob+.177*jab+.14*wind+.085*cut+.123*guard-.39*draw-.09*dip,
-   -.51-.4*jab+.09*wind-.16*cut-.16*shove+.125*impact)
-  g.rotation.set(-1.04-.49*jab+.5*wind-.2*cut-.59*cross+.85*guard-.8*draw,
-   -.012-.49*guard+.23*cut,.11-.07*jab-.68*wind+1.18*cut+1.29*guard+.23*dip-.27*impact)
-  blade.rotation.y=.46+.59*sweep-.93*guard+.41*jab
+  const fit=Math.min(1,aspect/.99),offset=bob-.39*draw-.09*dip
+  g.position.set(fit*lerp(.25-.21*jab-.016*guard-.06*dip*stride.side,handX(u),weight),
+   lerp(-.215+.177*jab+.123*guard,wristY,weight)+offset-.17*lower,
+   lerp(-.51-.4*jab-.16*shove+.125*impact,handZ(u),weight))
+  // At -90 degrees around X the blade's local Y sweeps in the XZ plane.
+  g.rotation.set(lerp(-1.04-.49*jab+.85*guard-.8*draw,-PI/2,weight)-.43*lower,
+   lerp(-.012-.49*guard,0,weight),lerp(.11-.07*jab+1.29*guard+.23*dip-.27*impact,cutAngle(u),weight))
+  // Keep the tip above the knuckles at a constant height across the cut.
+  if(weight)g.rotateX(cant*weight)
+  blade.rotation.y=lerp(.46-.93*guard+.41*jab,.23,weight)
+  trail(sweeping&&motion?t:0,fit,offset)
   sleeve(jab+shove)
  }}
 }

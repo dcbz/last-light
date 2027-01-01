@@ -2,6 +2,7 @@
 // Hunter joints are in pattern units. Gun models use metres and face -Z.
 import * as T from './three.js'
 import {ignition} from './powder.js'
+import {halfArc,sweepProgress,sweepTime,recovery,cant} from './cane.js'
 import {caneBlade} from './models.js'
 import {reach} from './motion.js'
 
@@ -64,10 +65,16 @@ export function partnerRig(trunk,sides,arsenal,unit){
    96+37*shove+45*jab-34*kick)
   if(sword){
    const poke=action==='poke'?sin(PI*Math.min(1,time/.31)):0
-   const sweep=action==='sweep'?sin(PI*Math.min(1,time/.57)):0
+   const sweeping=action==='sweep'&&time<recovery.sweep
+   const u=sweeping?sweepProgress(time):0
+   const weight=sweeping?1-T.MathUtils.smoothstep(time,sweepTime+.04,recovery.sweep):progress
    const dodge=action==='dodge'?sin(PI*Math.min(1,time/.22)):0
-   mount.position.set(-214+118*poke+345*sweep,112+breath*4+step*12+raise*65+poke*64-95*dodge,245+124*poke+41*shove)
-   blade.rotation.set(-.86-.67*poke+.61*raise+progress*.48,.1,.13+1.24*raise+1.22*sweep-.74*progress)
+   mount.position.set(-214+118*poke+weight*(-161+535*u),
+    112+breath*4+step*12+raise*65+poke*64-95*dodge+weight*(98-172*(1-weight)),
+    245+124*poke+41*shove+weight*(125*sin(PI*u)-45))
+   blade.rotation.set(T.MathUtils.lerp(-.86-.67*poke+.61*raise,-PI/2,weight),.1*(1-weight),
+    T.MathUtils.lerp(.13+1.24*raise,halfArc*(2*u-1),weight))
+   if(weight)blade.rotateX(cant*weight)
    light=0
   }
   mount.updateMatrix()

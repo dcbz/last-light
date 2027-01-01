@@ -2653,6 +2653,27 @@ assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stat
  if(mobile)button('fire','up')
  else release(0)
  assert(pair.every(f=>!f.live)&&g.stats().thralls===2)
+ // Enemies at both shoulders are inside a wide cut. A third just
+ // behind the hunter is safe. Check the rendered blade axis throughout.
+ solo().hp=0
+ g.hero.set(0,1.65,10);g.aim(0,1.65,7)
+ tap('Digit3');run(.45)
+ const flanks=[g.horde.spawn(-1.55,9.56),g.horde.spawn(1.55,9.56),g.horde.spawn(1.55,10.6)]
+ for(const f of flanks){f.age=1;f.stun=4}
+ press(0)
+ const path=[],heights=[]
+ for(let i=0;i<39;i++){
+  run(.016)
+  if(g.cane.action!=='sweep')continue
+  const grip=g.sword.g.children[0],axis=new V(0,1,0).applyQuaternion(grip.quaternion)
+  heights.push(grip.position.y+axis.y)
+  path.push(axis.x)
+  if(!g.cane.contact)assert(flanks.every(f=>f.live),'damage before contact')
+ }
+ release(0)
+ assert(Math.max(...heights)-Math.min(...heights)<.025,'sweep climbed out of its horizontal plane')
+ assert(path[0]>.96&&path.at(-1)<-.96&&path.every((x,i)=>!i||x<=path[i-1]))
+ assert.deepEqual(flanks.map(f=>f.live),[false,false,true])
  g.horde.ambient=true
  simulationSeed=seed
  console.log('Cane sword thrust, single held sweep, frontal guard, radial shove, dodge and cancellation passed')

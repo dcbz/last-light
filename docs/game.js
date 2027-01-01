@@ -47,7 +47,7 @@ import {pilgrimage} from './pilgrimage.js'
 import {armory,kit,snares,damageFor,guns as catalog} from './gear.js'
 import {holyWater} from './holy.js'
 import {vampire} from './coven.js'
-import {guarded,swordplay,recovery,windup} from './cane.js'
+import {guarded,swordplay,recovery,windup,sweepCos} from './cane.js'
 import {weapon,stakeRig,caneRig} from './models.js'
 const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 import {handheld as touch, bindTouch} from './touch.js'
@@ -1189,7 +1189,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(d>reach+r-.3||!d)return
    const along=delta.dot(forward)
    if(along<=0||Math.abs(delta.y-d*forward.y)>r+.65)return
-   if(wide?along<.42*d:d*d-along*along>(r+.4)**2)return
+   if(wide?along<sweepCos*d:d*d-along*along>(r+.4)**2)return
    if(!hunters.visible(origin,p))return
    hits.push({e,p,d})
   }
@@ -2141,7 +2141,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   defend:(s,e,pose)=>pose?.[0]===5&&pose[2]===1&&guarded(s,s.yaw,e),
   // Pose 5 carries guard and wind-up in the aim and reload channels.
   pose:()=>cane.equipped
-   ?[5,+pitch.toFixed(3),Number(cane.blocking),+(cane.hold/windup).toFixed(2),Number(stride.low||stride.sliding)]
+   ?[5,+pitch.toFixed(3),Number(cane.blocking),cane.action==='sweep'&&!cane.contact?1:+(cane.hold/windup).toFixed(2),Number(stride.low||stride.sliding)]
    :[weaponId,+pitch.toFixed(3),+ads.toFixed(2),reload>0?+(1-reload/reloadLength).toFixed(2):0,Number(stride.low||stride.sliding)],
   guestShot(seat,rays,weapon,actor){
    const points=[],gun=Number.isInteger(weapon?.[0])&&catalog[weapon[0]]?weapon[0]:0
