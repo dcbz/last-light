@@ -108,6 +108,7 @@ reflectFullscreen()
 const display={}
 let state='home',game,sub,loading=false,house,fromHouse=false,previous
 function screen(name){
+ if(name==='home')leaveDescent()
  if(name!=='hideout'&&name!=='rest'&&(state==='hideout'||state==='rest'))coop.exit()
  state=name;soundtrack?.screen(name);rain?.screen(name);for(let id of ['home','brief','world','hud','utility','art','ash','refuge'])$('#'+id).hidden=!({home:['home','utility','art','ash'],brief:['brief','art'],hideout:['world','refuge'],rest:['world'],play:['world','hud'],paused:['world'],end:['world']}[name].includes(id))
  panel(['paused','end'].includes(name)?name:null)
@@ -155,12 +156,26 @@ window.addEventListener('keydown',e=>{
  if(code==='Enter'&&state==='home'&&!sub&&document.activeElement===document.body)enterHouse()
 })
 let contract,riteCount,rollSeat,focus=0,entry=1,building='vesper',lastGround='vesper',load=kit(0),selected=new Set()
-const stash=locker(()=>load,save,()=>state==='brief',brief)
+const stash=locker(()=>load,save,()=>state==='brief'?building:null,()=>{leaveDescent();brief()})
 // A saved Choir plan needs the hunter's record before its ground can be restored.
 // Each plan keeps its own entrance while switching between the grounds.
 const entrances={abbessberg:greatAisle}
+// A run borrows the hunter's loadout but never edits the assault route.
+let assaultPlan
+function leaveDescent(){
+ if(!assaultPlan)return
+ ;({building,entry,selected,contract}=assaultPlan)
+ assaultPlan=null
+ activatePlan()
+}
 function selectGround(id){
  if(building===id)return
+ if(id==='descent'){
+  assaultPlan={building,entry,selected,contract}
+  building=id;entry=0;selected=new Set();contract=null
+  return
+ }
+ leaveDescent()
  entrances[building]=entry
  building=id
  entry=entrances[id]??1
@@ -177,9 +192,11 @@ function restoreKit(){
   if(saved&&guns[saved.primary]&&guns[saved.secondary]&&saved.primary!==saved.secondary&&snares[saved.trap]){
    load=kit(saved)
    if(Number.isInteger(saved.focus)&&saved.focus>=0&&saved.focus<5)focus=saved.focus
-   if(Number.isInteger(saved.entry))entry=saved.entry
-   if(listBuildings().some(b=>b.id===saved.building&&b.playable&&stash.available(0,b.id)))building=saved.building
-   if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(Number.isInteger).slice(0,3))
+   if(saved.building!=='descent'){
+    if(Number.isInteger(saved.entry))entry=saved.entry
+    if(listBuildings().some(b=>b.id===saved.building&&b.playable&&stash.available(0,b.id)))building=saved.building
+    if(Array.isArray(saved.sites))selected=new Set(saved.sites.filter(Number.isInteger).slice(0,3))
+   }
   }
  }catch{}
  activatePlan()
@@ -195,10 +212,16 @@ coop.configure({choirReady:()=>!refuse(stash.profile(),load),onSeat(seat){
  if(state==='hideout'){house.stop();returnToHouse()}
  else if(state==='brief')draw()
 }})
-const lobby=setupLobby(panel,brief,enterHouse)
+function descent(){
+ if(loading)return
+ selectGround('descent')
+ brief()
+}
+const lobby=setupLobby(panel,brief,enterHouse,descent)
 function save(){
  activatePlan()
- try{localStorage.setItem(kitKey,JSON.stringify({...load,entry,focus,building,sites:[...selected]}))}catch{}
+ const route=assaultPlan??{entry,building,selected}
+ try{localStorage.setItem(kitKey,JSON.stringify({...load,entry:route.entry,focus,building:route.building,sites:[...route.selected]}))}catch{}
  if(state==='brief')draw()
 }
 function assignment(){
@@ -214,6 +237,7 @@ function brief(){
  house?.stop();assignment();screen('brief')
  $('#returnPlan').hidden=!fromHouse
  $('#brief .close').setAttribute('aria-label',fromHouse?'Back to hideout':'Back to menu')
+ $('#deploymentError').hidden=true
  showPlan('hunt');draw();$('#brief').scrollTop=0;import('./game.js').catch(()=>{})
 }
 function houseMenu(){
@@ -254,6 +278,7 @@ function loadingScreen(name){
 let preparingHouse=false,pendingHunt=false
 async function enterHouse(){
  if(loading)return
+ leaveDescent()
  preparingHouse=true
  if(coop.active())coop.session.publish({loading:true,houseLoading:true})
  loading=true;$('#startError').hidden=true;loadingScreen('Hunter’s hideout')
@@ -280,6 +305,7 @@ $('#benchClose').onclick=()=>returnToHouse()
 $('#locker').addEventListener('close',()=>{if(state==='rest'&&!sub)returnToHouse()})
 $('#returnPlan').onclick=$('#backToHouse').onclick=$('#stay').onclick=()=>returnToHouse()
 $('#deskShortcut').onclick=$('#editPlan').onclick=$('#plan').onclick=brief
+$('#descent').onclick=descent
 $('#again').onclick=$('#enterRefuge').onclick=enterHouse
 $('#retreat').onclick=()=>{hunt.end(true);contract=null;if(game)useBuilding(game.building());enterHouse()}
 function showPlan(name){
@@ -309,8 +335,19 @@ function draw(){
  assignment()
  activatePlan()
  const hunt=huntStage(building,contract.level)
+ const run=building==='descent'
+ $('#brief').classList.toggle('runSetup',run)
+ $('#modeTitle').textContent=run?'The Descent':'Assault plan'
+ $('#planBody').setAttribute('aria-label',run?'Run options':'Plan options')
+ $('#descentIntro').hidden=!run
+ $('#planTabs').hidden=$('#assaultGrounds').hidden=$('#reviewRoute').hidden=$('#huntName').hidden=run
+ if(run){
+  $('#huntPage').hidden=$('#rewardsPage').hidden=false
+  $('#routePage').hidden=true
+ }
+ $('#deploy span').textContent=coop.lockedOut()?'Waiting for host':run?'Begin descent':'Begin assault'
  const grounds=$('#buildings')
- const buildings=listBuildings()
+ const buildings=listBuildings().filter(b=>b.id!=='descent')
  for(const [i,b] of buildings.entries()){
   let el=grounds.children[i]
   if(!el){
@@ -320,7 +357,7 @@ function draw(){
   }
   // A win can unlock the hall while the original buttons are still mounted.
   const lock=b.id==='choir'?choirLock(stash.profile()):''
-  el.innerHTML='<small>'+(b.id==='descent'?'◆':'0'+(i+1))+'</small><strong>'+b.name+'</strong>'+(b.id==='descent'?'<span>Roguelite · Solo or co-op</span>':b.playable&&!lock?'':'<span>'+(lock||"Sealed — the survey is unfinished")+'</span>')
+  el.innerHTML='<small>0'+(i+1)+'</small><strong>'+b.name+'</strong>'+(b.playable&&!lock?'':'<span>'+(lock||"Sealed — the survey is unfinished")+'</span>')
   el.disabled=!b.playable||!!lock
   el.setAttribute('aria-pressed',String(b.id===building))
  }
@@ -344,7 +381,7 @@ function draw(){
  $('#huntName').textContent=hunt.name
  $('#routeSummary').textContent=entryNames[entry]+(spots.length?'  ·  '+selected.size+(selected.size===1?' trap':' traps'):'')
  const curse=!coop.lockedOut()&&curseFor(contract)
- $('#huntRule').textContent=hunt.rule+(curse?' '+curse.name+'  ·  '+curse.hint+'.':'')
+ $('#huntRule').textContent=run?(curse?curse.name+'  ·  '+curse.hint:'Hold Tab or tap the map to see your route.'):hunt.rule+(curse?' '+curse.name+'  ·  '+curse.hint+'.':'')
  const drops=building==='choir'?hunt.drops+' random drops + 1 Red':hunt.drops+' drops'
  $('#huntPay').textContent=hunt.pay+'× pay  ·  '+drops+'  ·  '+hunt.points+' PT'
  $('#dropOdds').textContent=hunt.odds.map((n,i)=>n?grades[i]+' '+n+'%':'').filter(Boolean).join(' / ')
@@ -354,6 +391,8 @@ function draw(){
  target.innerHTML=slots(load).map((id,i)=>'<option value="'+i+'">'+inventory[id]+'</option>').join('')
  target.value=focus
  target.onchange=()=>{focus=+target.value;save()}
+ $('#cacheNote').textContent=run?'Extract with all three seals for First Light. Your first shot from a full magazine deals 35% more damage.':(building==='choir'?'Choose a weapon above to earn ':'Collect 3 gold seals from fallen guards and escape for ')+signatures[building][0]+'. '+signatures[building][1]
+ if(run)return
  // Route templates never write to the hunter's kit.
  const routes=plans.filter(p=>entries[p.entry]&&p.sites.every(i=>spots[i]))
  $('#routes').hidden=!routes.length
@@ -362,15 +401,13 @@ function draw(){
   entry=routes[i].entry;selected=new Set(routes[i].sites)
  })
  $('#sectorCode').textContent=contract.seed.toString(36).padStart(6,'0').toUpperCase()
- $('#routePage .legend').hidden=building==='descent'
- $('#strategy').textContent=building==='descent'?'Hold Tab or tap the map. Red passages are locked. Finish the rite and clear the room to reopen them. Shoot the violet crack for a hidden altar.':building==='graveyard'?'West stairs lead to the ossuary, central stairs to the crypt, east stairs to the nest.':building==='abbessberg'?[
+ $('#strategy').textContent=building==='graveyard'?'West stairs lead to the ossuary, central stairs to the crypt, east stairs to the nest.':building==='abbessberg'?[
   'The raised grate leads into Thornwood. Bring the canoness back to the cross.',
   'Pass the burial niches to reach the salt cellar under cover.',
   'Look up for the sigils. Go west to the sluice or follow blue lamps south to Mercy Lock.',
   'Left at the glowing runes for Thornwood and supplies. Straight ahead for the altar.'
  ][entry]:building==='choir'?'Break her reliquaries, bait her strikes into altars, then reflect her gaze.':'Search the library east of the foundry for two star charts.'
  choices('entry',entryNames,entry,i=>entry=i)
- $('#cacheNote').textContent=building==='descent'?'Extract with all three seals for First Light. Your first shot from a full magazine deals 35% more damage.':(building==='choir'?'Choose a weapon above to earn ':'Collect 3 gold seals from fallen guards and escape for ')+signatures[building][0]+'. '+signatures[building][1]
  $('#trapType').textContent=snares[load.trap].name
  $('#trapNote').textContent=spots.length?'Select blue sites to place or remove traps.':'Place traps during the hunt.'
  $('#count').textContent=spots.length?selected.size+' / 3 PLACED':'3 CARRIED'
@@ -431,8 +468,8 @@ async function deployHunt(vr){
   house?.stop()
   if($('#locker').open)$('#locker').close()
   house?.armory.close()
+  selectGround(shared.contract.building)
   contract=shared.contract
-  selectGround(contract.building)
   activatePlan()
  }
  if(state==='rest')brief()
@@ -532,7 +569,7 @@ async function deployHunt(vr){
    ok=true
   }catch(f){console.error(f);game?.stop()}
   const failedGround=building
-  if(!ok&&building!==lastGround){
+  if(!ok&&building!==lastGround&&building!=='descent'&&lastGround!=='descent'){
    // Last resort: fall back onto the ground that last rendered, with the
    // GPU error surfaced, so the hunt is not a dead end on a bad context.
    try{
@@ -544,13 +581,13 @@ async function deployHunt(vr){
   }
   if(!ok){
    screen('brief')
-   error.textContent=(vr?'Could not start VR. Check headset permissions or use Begin assault. ':'Unable to start 3D rendering. ')+(failedGround===lastGround?'Enable WebGL 2 or try another browser. '+gpu:'Returned to '+groundsName()+'. '+gpu)
+   error.textContent=(vr?'Could not start VR. Check headset permissions or use Begin assault. ':'Unable to start 3D rendering. ')+(failedGround===building?'Enable WebGL 2 or try another browser. '+gpu:'Returned to '+groundsName()+'. '+gpu)
    error.hidden=false;error.scrollIntoView({block:'nearest'})
   }
  }
  finally{
   if(duo)coop.session?.publish({loading:false})
-  loading=false;$('#loading').hidden=true;$('#brief').inert=false;$('#deploy span').textContent=coop.lockedOut()?'Waiting for host':'Begin assault'
+  loading=false;$('#loading').hidden=true;$('#brief').inert=false;$('#deploy span').textContent=coop.lockedOut()?'Waiting for host':building==='descent'?'Begin descent':'Begin assault'
  }
 }
 // The host can start while the guest is still warming the hideout shaders.

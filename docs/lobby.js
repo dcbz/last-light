@@ -1,7 +1,7 @@
 import {coop} from './coop-hideout.js'
 import {openRoom,roomCode} from './rtc.js'
 
-export function setupLobby(panel,brief,enterHouse){
+export function setupLobby(panel,brief,enterHouse,descent){
  const $=s=>document.querySelector(s)
  let mode='',cancel=null,paired=false
  const status=text=>{
@@ -13,7 +13,7 @@ export function setupLobby(panel,brief,enterHouse){
   mode=''
   coop.stop()
   $('#roomOptions').hidden=false
-  for(const id of ['invitation','secondWindow','popupError','coopHouse','coopPlan','leaveRoom'])$('#'+id).hidden=true
+  for(const id of ['invitation','secondWindow','popupError','coopHouse','coopPlan','coopDescent','leaveRoom'])$('#'+id).hidden=true
   status(message)
   // Same-browser guests have an isolated save slot. Return to the primary
   // profile before starting a solo or online session in that window.
@@ -70,8 +70,8 @@ export function setupLobby(panel,brief,enterHouse){
    if(live&&!host){
     if($('#deploy span').textContent!=='Waiting for host')$('#deploy span').textContent='Waiting for host'
    }
-   else if($('#deploy span').textContent==='Waiting for host')$('#deploy span').textContent='Begin assault'
-   $('#coopHouse').hidden=$('#coopPlan').hidden=!live||!ready
+   else if($('#deploy span').textContent==='Waiting for host')$('#deploy span').textContent=$('#descentIntro').hidden?'Begin assault':'Begin descent'
+   $('#coopHouse').hidden=$('#coopPlan').hidden=$('#coopDescent').hidden=!live||!ready
    $('#secondWindow').hidden=mode!=='local'||!host||live
    if(live!==paired){
     paired=live
@@ -118,6 +118,7 @@ export function setupLobby(panel,brief,enterHouse){
  $('#leaveRoom').onclick=()=>reset()
  $('#coopHouse').onclick=()=>{panel(null);enterHouse()}
  $('#coopPlan').onclick=brief
+ $('#coopDescent').onclick=descent
  if(new URLSearchParams(globalThis.location?.search).get('coop')==='join'){
   panel('lobby');$('#localPlay').onclick()
  }

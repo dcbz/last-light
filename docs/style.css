@@ -998,3 +998,22 @@ html:not(.detailed).handheld #hud:has(#rite:not([hidden])) #tip{visibility:hidde
  background:#0b0d11f2;border-color:#af8658;box-shadow:0 12px 60px #000a,inset 0 0 32px #0008
 }
 #hud.finishing #runMap{display:none}
+
+/* The Descent has one launch screen and no route selection. */
+#brief.runSetup .plan-wrap{height:auto;max-height:100%}
+#brief.runSetup #planBody{flex:0 1 auto;margin-top:18px;border-top:1px solid var(--line)}
+#brief.runSetup #rewardsPage{margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+#descentIntro strong{font:normal clamp(22px,3.8vh,32px) Anton,sans-serif;letter-spacing:.045em;text-transform:uppercase}
+@media(max-height:540px) and (orientation:landscape){
+ #brief.runSetup #planBody{margin-top:6px}
+ #brief.runSetup #rewardsPage{margin-top:8px;padding-top:12px}
+}
+@media(max-height:630px) and (orientation:landscape){
+ #home nav{position:relative;text-shadow:0 2px 5px #000}
+ #home nav:before{content:"";position:absolute;inset:-15% -28%;background:radial-gradient(ellipse,#0b0603a8 20%,transparent 73%);pointer-events:none;z-index:-1}
+}
+@media(max-height:410px) and (max-width:710px) and (orientation:landscape){
+ #utility{flex-direction:column}
+ #utility #fullscreen{width:44px;padding:0}
+ #utility #fullscreen span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}

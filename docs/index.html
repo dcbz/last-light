@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preload" href="assets/mobile/dusk.webp" as="image" media="(pointer: coarse)">
 <link rel="preload" href="assets/dusk.png" as="image" media="(pointer: fine)">
-<link rel="stylesheet" href="style.css?v=a0854cba464a">
+<link rel="stylesheet" href="style.css?v=715af3aad47e">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -20,6 +20,7 @@
 <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
 <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6M22 9l-6 6"/></symbol>
 <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6"/></symbol>
+<symbol id="descend" viewBox="0 0 24 24"><path d="M4 13V9a8 8 0 0 1 16 0v4M2 15l10 7 10-7M7 11l5 4 5-4M12 5v10"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
 <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 2l16 10L5 22z"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20"/></symbol>
@@ -45,6 +46,7 @@
 <nav>
 <button id="enterRefuge" class="primary"><svg><use href="#play"/></svg><span>Enter hideout</span><i></i></button>
 <button id="plan"><svg><use href="#pin"/></svg>Plan assault</button>
+<button id="descent"><svg><use href="#descend"/></svg>The Descent</button>
 <button id="localCoop"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 6 0 0 1 14 0v3M16 4a4 4 0 0 1 0 7m2 2q4 1 4 6v2"/></svg>Co-op</button>
 <button data-locker><svg><use href="#chest"/></svg>Loadout</button>
 <div class="shortcuts">
@@ -59,7 +61,7 @@
 <div id="utility"><button id="audio" title="Toggle sound" aria-label="Toggle sound"><svg><use href="#sound"/></svg></button><button id="fullscreen" data-full title="Toggle fullscreen" aria-label="Toggle fullscreen"><svg><use href="#full"/></svg><span>Fullscreen</span></button></div>
 <section id="brief" class="screen veil" hidden>
 <div class="plan-wrap">
-<header><h2>Assault plan</h2><button class="close" data-back aria-label="Back to menu"><svg><use href="#close"/></svg></button></header>
+<header><h2 id="modeTitle">Assault plan</h2><button class="close" data-back aria-label="Back to menu"><svg><use href="#close"/></svg></button></header>
 <div id="planTabs" role="group" aria-label="Assault plan">
  <button data-plan="hunt" aria-controls="huntPage" aria-pressed="true">Hunt</button>
  <button data-plan="route" aria-controls="routePage" aria-pressed="false">Route</button>
@@ -67,7 +69,13 @@
 </div>
 <div id="planBody" tabindex="0" aria-label="Plan options">
  <section id="huntPage" class="planGrid" aria-label="Hunt">
-  <div><h3>Grounds</h3><div id="buildings" role="group" aria-label="Choose grounds"></div></div>
+  <div id="descentIntro" hidden>
+   <h3>Roguelite · Solo or co-op</h3>
+   <strong>The Sunken Abbey</strong>
+   <p>Explore 16 rooms in a new layout each run. Finish each rite and clear the room to reopen its gates.</p>
+   <p>Collect three keeper seals to face the lord. Relics last one run. Your gear is safe.</p>
+  </div>
+  <div id="assaultGrounds"><h3>Grounds</h3><div id="buildings" role="group" aria-label="Choose grounds"></div></div>
   <div><h3>Difficulty</h3><div id="hunts" role="group" aria-label="Choose difficulty"></div>
    <div class="huntInfo"><strong id="huntName"></strong><p id="huntRule"></p></div>
    <button id="reviewRoute"><svg><use href="#pin"/></svg><span id="routeSummary"></span><b>›</b></button>
@@ -188,6 +196,7 @@
 <button class="primary" id="secondWindow" hidden>Open second window</button>
 <button id="coopHouse" hidden>Enter hideout</button>
 <button class="primary" id="coopPlan" hidden>Plan assault</button>
+<button id="coopDescent" hidden><svg><use href="#descend"/></svg>The Descent</button>
 <button id="leaveRoom" hidden>Cancel</button>
 <p id="popupError" hidden>Allow pop-ups or open another window and choose Play on one device.</p>
 </section>
@@ -428,7 +437,7 @@
     "./keepers.js": "./keepers.js?v=14ae47593a06",
     "./labyrinth.js": "./labyrinth.js?v=e1a8a8dcc82e",
     "./layout.js": "./layout.js?v=fa473883d404",
-    "./lobby.js": "./lobby.js?v=3f2eb91fbc30",
+    "./lobby.js": "./lobby.js?v=9c36974b9b10",
     "./masonry.js": "./masonry.js?v=9c135079d1ae",
     "./merge.js": "./merge.js?v=c8a8b8dd3e01",
     "./models.js": "./models.js?v=d686d1d37199",
@@ -464,7 +473,7 @@
     "./soundtrack.js": "./soundtrack.js?v=abe64bee0645",
     "./spatial.js": "./spatial.js?v=9cb728bb6435",
     "./stagger.js": "./stagger.js?v=317992bfae43",
-    "./stash.js": "./stash.js?v=2c978e787be1",
+    "./stash.js": "./stash.js?v=23e5b1682ce9",
     "./stonework.js": "./stonework.js?v=19396e7a4e87",
     "./storage.js": "./storage.js?v=aa081feb65c0",
     "./storm.js": "./storm.js?v=03b78f6489e4",
@@ -494,5 +503,5 @@
   }
 }
 </script>
-<script type="module" src="main.js?v=6a0e959cbaa2"></script>
+<script type="module" src="main.js?v=4785c163ee58"></script>
 </body></html>

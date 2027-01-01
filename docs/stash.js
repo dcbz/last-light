@@ -355,7 +355,8 @@ export function locker(load,save,planning,brief){
  for(const button of all('[data-locker]'))button.onclick=()=>open()
  function open(tab='storage'){
   section=tab;message();refresh();persist()
-  $('#basePlan span').textContent=planning()?'Return to plan':'Plan assault'
+  const mode=planning()
+  $('#basePlan span').textContent=mode==='descent'?'Return to run':mode?'Return to plan':'Plan assault'
   dialog.showModal();$('.baseBench').scrollTop=0
  }
  // The armory is a preview. Confirm the exact weapon and mod here,

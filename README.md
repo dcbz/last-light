@@ -8,7 +8,7 @@ Hunt vampire lords solo or with a second hunter in WebGL 2. St. Vesper Cathedral
 
 ## The Descent
 
-Choose **The Descent** at the planning table for a random 16-room hunt, solo or with a partner. The north-up map fills in as either hunter explores. Hold **Tab** or tap the map to expand it. Your arrow is red, your partner is blue, and a question mark marks an unexplored doorway. A cracked violet rune hides an extra room.
+Choose **The Descent** on the main menu or in a paired co-op lobby. Select a difficulty and choose **Begin descent** for a randomized 16-room hunt. The north-up map fills in as either hunter explores. Hold **Tab** or tap the map to expand it. Your arrow is red, your partner is blue, and a question mark marks an unexplored doorway. A cracked violet rune hides an extra room.
 
 Stairs lead between chambers. On entering a challenge room, the grates drop and the map shows locked passages in red. Complete the room’s rite and defeat the remaining enemies to reopen the exits. A partner can still enter from outside. Either hunter can advance the shared objective. Cleared rooms stay open for backtracking.
 
@@ -37,7 +37,7 @@ Choose **Enter hideout** to walk around the chapter house. Approach a station an
 
 [View the hunter from three angles](docs/hunter-profile.webp) · [Inspect the face and armor](docs/hunter-detail.webp) · [Model and texture notes](HUNTER_ART.md)
 
-Choose **Co-op → Host online** and share the one-use room code privately. The other hunter opens **Co-op**, enters the code and selects **Join**. Each device uses its own hunter. Once both hunters are ready, the host chooses **Plan assault** and deploys. The host waits for both games to load.
+Choose **Co-op → Host online** and share the one-use room code privately. The other hunter opens **Co-op**, enters the code and selects **Join**. Each device uses its own hunter. Once both hunters are ready, the host chooses **Plan assault** or **The Descent** and deploys. The host waits for both games to load.
 
 Online play uses PeerJS Cloud for introductions and Google and Cloudflare STUN for direct WebRTC connections. Some networks block direct connections. There is no dedicated TURN relay. Create a fresh room if either hunter disconnects.
 
