@@ -105,13 +105,13 @@ function faceShader(shader,sight,tint,landmarks){
  portraitShader(shader,sight,tint,landmarks)
  scatterSkin(shader,'tissue.x')
 }
-function portrait(head,type){
+function portrait(head,type,shade){
  const [eyes,spacing,gum,fang,gap,nose]=faces[type],feral=type===1,widow=type===2
  const width=widow?.094:feral?.109:.101,span=width*1.64
  const gauss=(a,b)=>Math.exp(-a*a-b*b)
  const yAt=v=>.087-.229*v
  const sight=new T.Vector4(0,0,1,.72)
- const tint=new T.Color([0xffc56a,0xff5a0c,0x98dcff,0xff2411][type])
+ const tint=new T.Color(shade?0xd9baff:[0xffc56a,0xff5a0c,0x98dcff,0xff2411][type])
  const travel=feral?.051:.039
  const bottom=gap+.024,mid=(gum+bottom)/2,half=(bottom-gum)/2
  const landmarks=new T.Vector4(span*spacing,yAt(eyes),yAt(mid),half*.229)
@@ -460,12 +460,12 @@ function talons(wrist,s,tile){
  })
  return flex
 }
-function mantle(torso,style){
+function mantle(torso,style,shade){
  const cloth=group(torso,0,.536,-.063)
  const mantle=patch(cloth,fabric,46,16,style===2?0:3,(u,v)=>{
   const a=(u-.5)*(3.98-.84*v),r=.211+.157*v+.039*sin(37*u+v*4)+.016*cos(79*u-v*4)
   const tear=.094*sin(u*111)+.083*cos(191*u)+.063*sin(87*u)
-  return [sin(a)*r*(1+.19*v),-.038-v*(style===2?1.28:1.08)+tear*v**6,-cos(a)*r*.69-.095*v*v+.049,u,v]
+  return [sin(a)*r*(1+(shade?.47:.19)*v),-.038-v*(shade?1.26:style===2?1.28:1.08)+tear*v**6*(shade?1.6:1),-cos(a)*r*.69-.095*v*v+.049,u,v]
  })
  morph(mantle,(x,y,z)=>[x-y*.115,y+.12*y*y,z-.34*y*y+.049*sin(x*27+y*4)*y])
  morph(mantle,(x,y,z)=>[x+y*.165,y+.115*y*y,z-.31*y*y-.068*cos(x*23+y*3)*y])
@@ -473,7 +473,7 @@ function mantle(torso,style){
 }
 // A single shared program per material type, with a separate burn front
 // for each actor. Dissolve in world space across all the moving joints.
-function ashEffect(root){
+function ashEffect(root,shade){
  // Store entry points in bone space. The three most recent wounds stay
  // attached to the moving body even during a leap or a knockdown.
  const marks=Array.from({length:3},()=>new T.Vector4(0,0,0,0))
@@ -500,6 +500,8 @@ function ashEffect(root){
   const base=o.material
   if(!materials.has(base)){
    const m=base.clone(),key=base.customProgramCacheKey()
+   if(shade&&base===fabric)m.color.setHex(0x524564)
+   if(shade&&base===steel)m.color.setHex(0xb998df)
    m.customProgramCacheKey=()=>key+'-ash-wounds'
    m.onBeforeCompile=(shader,renderer)=>{
     base.onBeforeCompile(shader,renderer)
@@ -623,7 +625,7 @@ export function vampire(scene,id,lord=0){
  const head=group(torso,0,.752,.052)
  if(beast)head.scale.set(1.06,.96,1.16)
  else head.scale.set(.85,.785,.84)
- const face=portrait(head,type)
+ const shade=id===4,face=portrait(head,type,shade)
  if(id===0||id===3||id===4)hood(head,tile)
  if(id===7){
   if(lord>=3)vestments(head,rig,lord===3)
@@ -647,7 +649,26 @@ export function vampire(scene,id,lord=0){
    compact(crest)
   }
  }
- const train=mantle(torso,tile)
+ const train=mantle(torso,tile,shade)
+ if(shade){
+  // A split, upswept shroud streams from the shoulders. Its free tips
+  // ride the mantle's wind and recoil without adding new bones.
+  for(const side of [-1,1]){
+   const veil=patch(train.cloth,fabric,28,16,3,(u,v)=>{
+    const pleat=sin(u*29+v*2)
+    const t=v*(.48+.28*u+.11*sin(39*u)+.047*cos(62*u))
+    return [side*(.085+.27*u+.19*t+.032*pleat*t),
+     .072-.094*sin(PI*u)+.145*u**5-t,
+     .098-.11*u-.33*t+.02*pleat-.049*sin(u*PI)]
+   })
+   morph(veil,(x,y,z)=>[x-y*.21,y+.15*y*y,z-.49*y*y])
+   morph(veil,(x,y,z)=>[x+y*.19,y+.12*y*y,z-.44*y*y])
+  }
+  // The clasp sits where the two silver chains meet.
+  const moon=new T.MeshBasicMaterial({color:0xc6a3ff})
+  mesh(rig,new T.TorusGeometry(.038,.006,6,28,1.52*PI),moon,0,.351,.21).rotation.z=.74*PI
+  oval(rig,moon,0,.351,.211,.008,.023,.008)
+ }
  if(elder){
   // Weighted, embroidered ends of a liturgical stole frame the legs.
   for(const s of [-1,1]){
@@ -750,6 +771,6 @@ export function vampire(scene,id,lord=0){
  zone(torso,0,-.062,0,.176)
  const burn=glow(torso,0,.24,.14,0xff7e0a,2,2.8,.97);burn.visible=false
  g.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=true})
- const model={g,burn,zones,torso,head,shadow,arms,legs,face,train,ash:ashEffect(g)}
+ const model={g,burn,zones,torso,head,shadow,arms,legs,face,train,ash:ashEffect(g,shade)}
  return {...model,...performanceRig(model,id,type)}
 }

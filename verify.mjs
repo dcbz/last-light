@@ -104,7 +104,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['rakeWind','bloodCall','quakeWind','bloodRush','bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','brass','hull','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
+for(const kind of ['shadowSlip','shadowTell','shadowCut','rakeWind','bloodCall','quakeWind','bloodRush','bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','brass','hull','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -744,7 +744,8 @@ const controls=profile(mobile),calls=[],settings={quality:1,motion:true,sense:43
  }
  ;(await import("./docs/layout.js")).useBuilding("vesper")
  console.log('Three extended hunts passed navigation, gold seals, co-op pickups, shooting, escort, pumps, kill credit and restart')
-let g=createGame({controls,pref:settings,sound(type,location){if(type.startsWith('whisper')||type==='silence')calls.push({type,...location});if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type,location)},finish:r=>result=r,onPause(){pauses++}})
+const shadowSounds=[]
+let g=createGame({controls,pref:settings,sound(type,location){if(type.startsWith('shadow'))shadowSounds.push(type);if(type.startsWith('whisper')||type==='silence')calls.push({type,...location});if(interrupt&&['wings','shriek','pain'].includes(type))throw Error('Test audio interruption');bank(type,location)},finish:r=>result=r,onPause(){pauses++}})
 assert.equal(g.building(),'vesper') // the test world is the active building
 function run(t){for(let i=0;i<Math.ceil(t*60)&&g.params().playing;i++)cb(now+=1000/60)}
 if(mobile){
@@ -2526,6 +2527,61 @@ assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stat
  simulationSeed=seed
  console.log('Vampire wind-ups, melee sectors, siphon healing, cover, ward, evasion and interruption passed')
 }
+// Shadow smoke and the fixed, audible dodge window.
+{
+ const seed=simulationSeed
+ g.horde.ambient=false
+ function flank(){
+  const e=solo(4)
+  shadowSounds.length=0
+  assert.equal(e.kind,'Shadow')
+  g.hero.set(0,1.65,7);g.aim(0,1.6,1)
+  e.g.position.set(0,0,1);e.g.rotation.set(0,0,0)
+  Object.assign(e,{active:true,state:'rush',clock:3,wait:0,cooldown:0})
+  until(e,'swarm',.4);run(.32)
+  assert(e.flock.cloud.visible&&!e.g.visible)
+  assert.equal(g.hunters.sample(e).length,27)
+  assert(e.sink.z>8.3)
+  assert.deepEqual(shadowSounds,['shadowSlip'])
+  return e
+ }
+ const e=flank(),smoke=g.hunters.sample(e)
+ until(e,'ambush',2)
+ assert(!e.flock.cloud.visible&&e.g.visible)
+ assert.deepEqual(shadowSounds,['shadowSlip','shadowTell'])
+ const c=e.cast,cast=[4,'ambush',c.origin.x,c.origin.z,c.wind,c.yaw,c.reach,.1,0,e.hp]
+ run(.35);g.keys.KeyD=true;run(c.wind-.24);g.keys.KeyD=false
+ assert.equal(g.params().hp,100)
+ assert.deepEqual(shadowSounds,['shadowSlip','shadowTell','shadowCut'])
+ const f=flank()
+ until(f,'ambush',2);run(f.cast.wind-.1)
+ assert.equal(g.params().hp,100)
+ run(.5);assert.equal(g.params().hp,64)
+ const h=flank()
+ until(h,'ambush',2);g.wound(h,10,.3);run(1.25)
+ assert.equal(g.params().hp,100);assert(!shadowSounds.includes('shadowCut'))
+ const soaked=flank(),center=g.hero.clone()
+ g.hunters.swarmCenter(soaked,center)
+ g.splash(center);run(.25)
+ assert(soaked.wet>4&&soaked.g.visible&&!soaked.flock.cloud.visible)
+ assert(!shadowSounds.includes('shadowTell'))
+ // Duplicated guest snapshots must not replay the cue or run local damage.
+ const guest=solo(4)
+ shadowSounds.length=0
+ for(let i=0;i<2;i++){
+  g.hunters.receive(guest,smoke);g.hunters.playback(guest,.016,i*.016)
+  assert(guest.flock.cloud.visible&&!guest.g.visible)
+ }
+ for(const elapsed of [.1,.2,c.wind,c.wind+.1]){
+  cast[7]=elapsed;g.hunters.mirrorAttacks([cast])
+ }
+ assert(guest.g.visible&&!guest.flock.cloud.visible)
+ assert.deepEqual(shadowSounds,['shadowSlip','shadowTell','shadowCut'])
+ assert.equal(g.params().hp,100)
+ g.horde.ambient=true
+ simulationSeed=seed
+ console.log('Shadow smoke, locked sidestep, heavy hit, interrupt and guest cue passed')
+}
 // A connected grid alone doesn't prove actors can use a flight. Run the
 // chase around each bend in both directions and require an actual hit.
 {
@@ -4073,6 +4129,28 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert.equal(ga.params().hp,100);assert.equal(gb.params().hp,100)
    assert.equal(horde.spawn(0,10).hp,2)
    assert.equal(horde.packSize(10),10)
+   // Pick the nearer hunter and use that seat's facing. Both clients see
+   // the smoke and fixed swing, only the hunter in its cone takes damage.
+   restart(7,0);advance(3)
+   {
+    const shade=ga.monsters[4],mirror=gb.monsters[4],target=HA.debug.host.s2
+    ga.hero.set(0,1.65,13)
+    target.x=0;target.z=7;target.yaw=0
+    gb.hero.set(0,1.65,7);gb.aim(0,1.65,1)
+    SB.input({mv:[0,0],aim:0});cf()
+    shade.g.position.set(0,0,1);shade.g.rotation.set(0,0,0)
+    Object.assign(shade,{stun:0,active:true,state:'rush',clock:3,wait:0,cooldown:0})
+    advance(6)
+    assert(shade.followGuest&&shade.sink.z>8.3&&shade.sink.z<9.1)
+    assert(shade.flock.cloud.visible&&mirror.flock.cloud.visible)
+    advance(15)
+    assert.equal(shade.state,'ambush');assert.equal(mirror.state,'ambush')
+    assert(Math.abs(mirror.cast.yaw-shade.cast.yaw)<.01)
+    assert.equal(gb.params().hp,100)
+    advance(15)
+    assert.equal(gb.params().hp,64);assert.equal(ga.params().hp,100)
+    console.log('Shadow guest targeting, smoke, warning and single authoritative hit passed')
+   }
    restart(5,0);advance(3)
    ga.hero.x=3
    const seat=HA.debug.host.s2

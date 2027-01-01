@@ -124,7 +124,7 @@ export function makeSoundBank(ac,mix,noise){
   let master=mix
   if(location&&Number.isFinite(location.pan)){
    const step=type==='paceL'||type==='paceR'
-   const warning=type==='shriek'||type==='wings'||type==='claw'||type==='rakeWind'||type==='bloodCall'||type==='quakeWind'
+   const warning=type==='shadowTell'||type==='shriek'||type==='wings'||type==='claw'||type==='rakeWind'||type==='bloodCall'||type==='quakeWind'
    const life=step?.23:type.startsWith('stride')?.18:type==='land'||type==='climb'||type==='thud'?.43:2.2
    // The stereo panner folds the opposite channel into the near ear.
    // Leave headroom for correlated weapon transients at hard pans.
@@ -136,7 +136,7 @@ export function makeSoundBank(ac,mix,noise){
   if(armory(type,master))return
   // Keep the first shot immediate on slow or offline connections.
   if(type==='quietSmg')type='quietShot'
-  function tone(f,to,d,v,delay=0,w='sine'){
+  function tone(f,to,d,v,delay=0,w='sine',rise=0){
    const t=ac.currentTime+delay,g=ac.createGain()
    const o=w==='noise'?ac.createBufferSource():ac.createOscillator()
    let osc=o
@@ -144,7 +144,9 @@ export function makeSoundBank(ac,mix,noise){
     o.buffer=noise;osc=ac.createBiquadFilter();osc.type='lowpass';o.connect(osc)
    }else o.type=w
    osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(to,t+d)
-   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d)
+   g.gain.setValueAtTime(rise?v*.16:v,t)
+   if(rise)g.gain.exponentialRampToValueAtTime(v,t+rise)
+   g.gain.exponentialRampToValueAtTime(.0001,t+d)
    osc.connect(g).connect(master);o.start(t);o.stop(t+d)
   }
   // Keep the wave type in the sixth argument, even with no delay.
@@ -250,6 +252,23 @@ export function makeSoundBank(ac,mix,noise){
   if(type==='broodCall'){
    for(const f of [147,220,293])tone(f,f*.47,1.4,.11,0,'triangle')
    for(let i=0;i<7;i++)hiss(410,1800,.29,.15,i*.115)
+  }
+  if(type==='shadowSlip'){
+   hiss(840,240,.59,.24);tone(1640,520,.72,.25,.12,'noise',.43)
+   tone(111,39,.65,.17,.04,'triangle')
+  }
+  if(type==='shadowTell'){
+   // Two dry intakes and a rising rasp. Leave a short silence before impact.
+   for(const d of [0,.145]){
+    hiss(7200,610,.16,.56,d)
+    tone(1620,391,.15,.13,d,'triangle')
+   }
+   tone(470,4800,.54,.38,.19,'noise',.42)
+   for(const f of [174,181])tone(f,700,.6,.105,.135,'triangle',.39)
+  }
+  if(type==='shadowCut'){
+   hiss(8100,181,.37,.61);tone(353,46,.41,.36,0,'triangle')
+   tone(124,33,.46,.42,.055);hiss(1310,107,.36,.47,.061)
   }
   if(type==='rakeWind'){
    hiss(470,6200,.93,.25);tone(173,680,.86,.091,0,'triangle')

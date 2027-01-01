@@ -4,7 +4,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v8-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v9-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -91,7 +91,7 @@ function validWorld(w){
   (w.rests==null||rows(w.rests,r=>numbers(r,5)&&Number.isInteger(r[0])&&[1,2,3,4].includes(r[1])&&unit(r[2])&&r[4]>=0&&r[4]<=1.65))&&
   (w.trips==null||rows(w.trips,r=>numbers(r,4)&&Number.isInteger(r[0])&&Math.abs(r[1])<=.88&&bit(r[2])))&&
   rows(w.scouts,r=>r===null||numbers(r,4))&&rows(w.drops,r=>numbers(r,3))&&
-  rows(w.casts,r=>Array.isArray(r)&&r.length===10&&['sweep','funnel','rupture','maul','pounce'].includes(r[1])&&r.every((v,i)=>i===1||Number.isFinite(v)))&&
+  rows(w.casts,r=>Array.isArray(r)&&r.length===10&&['sweep','funnel','rupture','maul','pounce','ambush'].includes(r[1])&&r.every((v,i)=>i===1||Number.isFinite(v)))&&
   (!w.den||Array.isArray(w.den)&&rows(w.den[8],r=>numbers(r,2)))&&numbers(w.boss,2)&&
   (!w.ms||Array.isArray(w.ms))&&w.stats&&Object.values(w.stats).every(Number.isFinite)&&
   w.cred&&Object.values(w.cred).every(Number.isFinite)&&

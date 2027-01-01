@@ -605,7 +605,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.deepEqual(flight(fall).world.flier[1],fall)
  for(const age of [-.5,null,99])assert(!flight([...fall.slice(0,8),age]))
  for(const [k,v] of [[0,'unknown'],[1,null],[5,3],[6,1.5],[7,-1],[8,1000]])assert(!flight(flier.map((n,j)=>j===k?v:n)))
- for(const kind of ['maul','pounce']){
+ for(const kind of ['maul','pounce','ambush']){
   const casts=[[1,kind,0,5,1.14,0,4.32,.71,0,90]]
   assert.deepEqual(wire({type:'snapshot',from:1,world:{...world,casts}},false).world.casts,casts)
   casts[0][6]=null

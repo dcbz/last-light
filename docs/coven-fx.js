@@ -48,6 +48,8 @@ const slash=common+`
     +exp(-abs(d)*8.)*.71;
   if(kind==0.||kind==4.)a*=smoothstep(0.,.19,taper)*(1.-smoothstep(beat,beat+.24,u));
   else a+=.48*(1.-smoothstep(.01,spine+.14,v));
+  // The narrow overhead rake crosses eye level at close range.
+  if(kind==0.&&angle<.6)a*=.34;
   gl_FragColor=fire(a);
  }`
 const funnel=common+`
@@ -98,16 +100,17 @@ function slot(scene){
  const arc=effect(new T.CylinderGeometry(1,1,1,80,1,true),slash)
  // Rake the three claw trails across different radii so the inner
  // scratches remain visible as the leading edge passes the camera.
- const fan=effect(new T.CylinderGeometry(1,.22,1,62,1,true,-attacks.sweep.angle,2*attacks.sweep.angle),slash)
+ const claw=angle=>effect(new T.CylinderGeometry(1,.22,1,Math.ceil(46*angle),1,true,-angle,2*angle),slash)
+ const sweep=claw(attacks.sweep.angle),rake=claw(attacks.ambush.angle)
  const jet=effect(new T.PlaneGeometry(1,1,26,40),funnel,tubeVertex)
  const spark=glow(root,0,1.37,.55,0xff1537,1,1)
  function draw(kind,p,yaw,reach,charge,beat,drinking,hand=1){
   root.visible=true;root.position.copy(p);root.rotation.y=yaw
   const siphon=kind==='funnel',swipe=kind==='strike',dive=kind==='dive'
   const maul=kind==='maul',pounce=kind==='pounce'
-  const k={sweep:0,rupture:1,funnel:2,dive:3,strike:4,maul:0,pounce:3}[kind]
+  const k={ambush:0,sweep:0,rupture:1,funnel:2,dive:3,strike:4,maul:0,pounce:3}[kind]
   const u=uniforms
-  u.ink.value.setHex(pounce?0xff4511:maul?0xff831d:[0xff521b,0xe80344,0xff1038,0xbb62ff,0xff9a51][k])
+  u.ink.value.setHex(kind==='ambush'?0xc4a1ff:pounce?0xff4511:maul?0xff831d:[0xff521b,0xe80344,0xff1038,0xbb62ff,0xff9a51][k])
   u.kind.value=k;u.reach.value=reach;u.angle.value=attacks[kind]?.angle||Math.PI
   u.charge.value=charge;u.drinking.value=drinking?1:0
   u.beat.value=swipe?(beat+.12)*4:k===0?(beat+.13)*3.8:beat
@@ -117,14 +120,21 @@ function slot(scene){
   floor.scale.set(siphon?attacks.funnel.width*2:reach*2,siphon?reach:reach*2,1)
   jet.visible=siphon&&beat>=0
   const opened=smoothstep(beat,-.135,.11)
+  const fan=kind==='ambush'?rake:sweep
+  sweep.visible=rake.visible=false
   fan.visible=(k===0||swipe)&&beat>-.135
   fan.scale.setScalar(reach*(swipe?1.38:1)*(.29+.71*opened));fan.scale.y=swipe?.68:1.28
   fan.scale.x*=hand
+  if(kind==='ambush'){
+   // Match the rake to the narrow, fixed cone instead of a full sweep.
+   fan.scale.y=1.85
+   fan.rotation.x=.29-.56*opened
+  }else fan.rotation.x=0
   fan.position.y=maul?(hand>0?1.36:1.1):swipe?1.39:1.29
   arc.visible=(k===3||k===1)&&beat>=0
   const r=reach*(.18+.82*smoothstep(beat,0,.18))
   arc.scale.set(r,1.36,r);arc.position.y=.68
-  spark.visible=!pounce&&!dive&&!swipe&&!maul
+  spark.visible=kind!=='ambush'&&!pounce&&!dive&&!swipe&&!maul
   if(spark.visible){
    const size=.3+charge*.58+.41*Math.sin(beat*13)**4+drinking*.42
    spark.position.set(0,siphon?1.37:k===1?1.91-1.32*opened:1.36,.55)

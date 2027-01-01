@@ -4,7 +4,7 @@ import {shotCue,reloadCues} from './weapon-audio.js'
 import {fledglingHunt} from './fledgling-hunt.js'
 import {bloodWake} from './blood-wake.js'
 import {covenFX} from './coven-fx.js'
-import {attacks,casting} from './coven-attacks.js'
+import {attacks,casting,inAttack} from './coven-attacks.js'
 import {headset} from './xr.js'
 import {transferCount} from './xr-input.js'
 import {acoustics} from './spatial.js'
@@ -77,7 +77,7 @@ export function createGame({pref,display={},controls=profile(touch),sound:playSo
    if(victim||grip.enemy||gameOver)return
    speaker=e;spoken=panTime=0
    if(pref.subtitles!==false)$('#whisper').textContent='“'+lines[e.line%lines.length]+'”'
-  }else if(type==='hordeAlarm'||type==='shriek'||type==='snarl'||type==='cantor')stopSpeech()
+  }else if(type==='shadowTell'||type==='hordeAlarm'||type==='shriek'||type==='snarl'||type==='cantor')stopSpeech()
   try{
    if(type==='stampede'){
     const loc=e.lead?hearing.locate(type,e.lead):{}
@@ -355,7 +355,9 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  function hurtAlly(n){
   return huntlink?.hit?.(n)||0
  }
- const hunters=hunt({scene,ally,hurtAlly,health:()=>hp,replica:()=>huntlink?.replica,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,grab,warning:e=>{danger=e}})
+ const hunters=hunt({scene,ally,hurtAlly,health:()=>hp,replica:()=>huntlink?.replica,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,grab,warning:e=>{
+  if(e.state!=='ambush'||inAttack(e.cast,hero,hunters.visible))danger=e
+ }})
  const wake=bloodWake({hero,ally,visible:hunters.visible,damage,hurtAlly,sound,burst,replica:huntlink?.replica})
  const water=holyWater(scene,colliders,splash,huntlink?.replica)
  const waitingFlasks=[]
@@ -751,7 +753,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  for(let [i,e] of monsters.entries()){
  let [x,z]=i===7?operation.boss:spawns[i];e.g.position.set(x,floorY(x,z),z);e.g.visible=true;e.g.scale.setScalar(1);e.g.rotation.y=0;e.burn.visible=false;e.struck=false
  const elder=i===3||i===7,maxHp=Math.round(i===7?lord.hp*operation.bossHp:(elder?145:100)*operation.hp)
- Object.assign(e,{hp:maxHp,maxHp,kind:i===7?lord.name:elder?'Elder':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
+ Object.assign(e,{hp:maxHp,maxHp,kind:i===7?lord.name:elder?'Elder':i===4?'Shadow':i%2?'Ravager':'Stalker',active:false,stun:0,death:0,anim:i*3,speed:rand(1.38,1.88),burning:0})
  hunters.reset(e)
  }
  curse=curseFor(contract)

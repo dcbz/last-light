@@ -279,8 +279,8 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
   // Special moves plant both feet. Rotate from the ribs into the lead
   // shoulder, then drive both IK targets through the release beat.
   if(gather){
-   const twist=maul?.62-1.34*first+1.48*second:state==='sweep'?.91-1.86*release:0
-   const lean=pounce?0:maul?-.14+.33*first-.17*second:state==='rupture'?-.22+.94*release:-.12+.36*release
+   const twist=state==='ambush'?.67-1.38*release:maul?.62-1.34*first+1.48*second:state==='sweep'?.91-1.86*release:0
+   const lean=state==='ambush'?-.29+1.03*release:pounce?0:maul?-.14+.33*first-.17*second:state==='rupture'?-.22+.94*release:-.12+.36*release
    torso.rotation.y+=twist*gather;head.rotation.y-=twist*gather*.82
    torso.rotation.x+=lean*gather;head.rotation.x-=lean*gather*.72
   }
@@ -504,6 +504,10 @@ export function performanceRig({g,torso,head,legs,arms,face,train,ash,shadow},id
      const cut=s<0?first:second
      const pull=s<0?ease(beatTime,.12,.36):1-ease(beatTime,-.21,.14)
      target.set(s*(.76-1.21*cut+.84*pull*cut),1.84-.91*cut-.59*pull,.24+.98*sin(PI*cut)+.34*cut)
+    }else if(state==='ambush'){
+     // Draw the claws apart above the hood, then rake diagonally down.
+     const cut=ease(beatTime-(s>0?.04:0),-.16,.11)
+     target.set(.09+s*(.48-.26*cut)-.49*cut,1.99+s*.15-1.2*cut,.08+1.02*sin(PI*.79*cut))
     }else if(state==='sweep'){
      // Left claw winds back, cuts across the chest and follows through.
      const a=1.52-2.88*release

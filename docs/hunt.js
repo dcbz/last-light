@@ -7,6 +7,7 @@ import {resetPatrol,patrol,faceHeading,gestureWeights} from './patrol.js'
 import {annex,floorY,heightAboveFloor,inside,sector,inTorchlight,floors,currentMap} from './layout.js'
 import * as T from './three.js'
 import {V,rand} from './scene.js'
+import {shadowSmoke} from './shadow.js'
 import {bats} from './bats.js'
 import {contact} from './choreography.js'
 
@@ -53,11 +54,11 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  }
  function reset(e){
   e.scorchTime=0;e.repel=false
-  e.network=null;e.attackPose=0;e.cast=null;e.specialWait=.55+.12*(e.id%4)
+  e.network=null;e.followGuest=false;e.attackPose=0;e.cast=null;e.specialWait=.55+.12*(e.id%4)
   e.speech=e.hush=e.rethink=0;e.ignoreLure=0;e.investigate=false;e.settle=0;e.connected=false;e.lastBeam=null;e.glareSide=-1;e.glance=0
   e.fear=e.fearDelay=e.awayX=e.awayZ=e.drive=0
   e.rising=0;e.landed=false;e.reachLimit=1.25;e.resetMotion()
-  e.flock??=bats(scene,mobile)
+  e.flock??=e.kind==='Shadow'?shadowSmoke(scene,mobile):bats(scene,mobile)
   e.flock.cloud.visible=false;e.shadow.visible=true
   e.g.quaternion.identity()
   Object.assign(e,{memory:e.g.position.clone(),trailSpeed:new V(),observing:false,heard:0,lost:0,sideStep:0,dodge:0,ambush:0,normal:ground,wet:0,pin:0,anchor:null,down:0,escaped:false,guard:0,side:e.g.position.x<0?-1:e.g.position.x>0?1:Math.random()<.5?-1:1,
@@ -219,15 +220,19 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  }
  // Sample the same arc used by the animation. Bend a leap around a
  // pillar when possible, and change perches if the dive is obstructed.
- function corridor(from,to,arc){
+ function corridor(from,to,arc,smoke=false){
   const count=Math.max(12,Math.ceil(from.distanceTo(to)*4))
   const across=new V(to.z-from.z,0,from.x-to.x).normalize()
-  for(const amount of [0,1.4,-1.4,2.9,-2.9,4.4,-4.4]){
+  for(const amount of smoke?[1.36,-1.36,2.6,-2.6,.83,-.83]:[0,1.4,-1.4,2.9,-2.9,4.4,-4.4]){
    let clear=true
    for(let i=1;i<count;i++){
     const u=i/count,w=4*u*(1-u)
     tmp.lerpVectors(from,to,u).addScaledVector(across,w*amount)
     tmp.y+=arc*w
+    if(smoke&&(!open(tmp.x,tmp.z,.21)||sun.unsafe(tmp.x,tmp.z,.36)||flat(tmp,hero)<.56||
+       Math.abs(floorY(tmp.x,tmp.z)-from.y)>.4)){
+     clear=false;break
+    }
     if(sun.overhead(tmp.x,tmp.y+.78,tmp.z)||!inside(tmp.x,tmp.z)||barriers.some(c=>Math.abs(tmp.x-c.x)<c.w&&
      Math.abs(tmp.z-c.z)<c.d&&tmp.y<c.h&&tmp.y+1.12>(c.low??c.base??0))){
      clear=false;break
@@ -274,7 +279,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    e.skipFlock=false
    e.source=e.torso.getWorldPosition(new V())
    e.sink=e.to.clone().addScaledVector(e.arrive,.82)
-   e.cooldown=rand(7,10);sound('wings',e);fx.smoke(e.source,2.65,0x271824,.89)
+   if(e.kind!=='Shadow'){
+    e.cooldown=rand(7,10);sound('wings',e);fx.smoke(e.source,2.65,0x271824,.89)
+   }
   }else if(mode==='jump')sound('climb',e)
   e.shadow.visible=false
   change(e,mode,mode==='swarm'?clamp(.95+length*.054,1.25,1.95):clamp(length/13,.51,1.12))
@@ -297,7 +304,35 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   if(heightAboveFloor(p)>.1)drop(e)
   else change(e,'rush',2.5)
  }
+ // Use the intended victim's actual facing, including the remote hunter.
+ // The destination is committed before departure. Turning or running
+ // during the approach can foil the flank before the audible warning.
+ function slip(e,t){
+  const p=e.g.position,room=sector(hero.x,hero.z)
+  const rear=Math.atan2(-gaze.x,-gaze.z)
+  for(const offset of [0,.48,-.48,.92,-.92]){
+   for(const range of [1.93,1.47]){
+    const x=hero.x+range*Math.sin(rear+offset),z=hero.z+range*Math.cos(rear+offset)
+    if(!open(x,z,.46)||sector(x,z)!==room||sun.unsafe(x,z,.56)||inAnnex({x,z}))continue
+    const point=new V(x,floorY(x,z),z)
+    if(flat(p,point)<1.2||Math.abs(point.y-p.y)>.38||!visible(hero,tmp.copy(point).add(ground)))continue
+    if(enemies.some(f=>f!==e&&f.hp>0&&flat(f.g.position,point)<.85))continue
+    const bend=corridor(p,point,.18,true)
+    if(!bend)continue
+    travel(e,{point,normal:ground,type:'ground',bend},'swarm')
+    e.clock=e.duration=clamp(.58+flat(p,point)*.055,.77,1.22)
+    e.arc=.18;e.cooldown=8;e.flinch=false;e.sideStep=0;e.g.visible=false
+    flight(e,t);sound('shadowSlip',e)
+    return true
+   }
+  }
+  e.cooldown=.73
+  return false
+ }
  function vanish(e){
+  if(e.kind==='Shadow'){
+   e.flinch=false;e.cooldown=Math.max(.8,e.cooldown);change(e,'rush',2.8);return
+  }
   if(inAnnex(hero)||inAnnex(e.g.position)||sector(hero.x,hero.z)!==sector(e.g.position.x,e.g.position.z)){
    e.cooldown=2;change(e,'rush',2.8);return
   }
@@ -326,6 +361,16 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  function arrive(e){
   e.normal=e.arrive;e.g.visible=true;e.g.scale.setScalar(1);e.flock.cloud.visible=false
   e.g.position.copy(e.to);turn(e,e.normal,1)
+  if(e.state==='swarm'&&e.kind==='Shadow'){
+   e.shadow.visible=true;e.landed=false;e.pace=0
+   fx.smoke(e.sink,2.08,0x100d1d,.96)
+   if(e.wet||e.pin||e.stun||sun.unsafe(e.to.x,e.to.z,.36)){
+    change(e,'recover',.7);return
+   }
+   change(e,'ambush',beginAttack(e,'ambush',hero,obstacles,mobile))
+   sound(windSound('ambush'),e);warning(e)
+   return
+  }
   if(e.state==='swarm')fx.smoke(e.sink,1.65,0x332330,.79)
   if(surface(e.destination)){
    change(e,e.destination,rand(1.18,2.14));sound('climb',e)
@@ -351,6 +396,13 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      e.skipFlock=true;e.flock.cloud.visible=false
      console.warn('Skipping this bat effect',error)
     }
+   }
+   if(e.kind==='Shadow'){
+    swarmCenter(e,p)
+    p.y=floorY(p.x,p.z)
+    e.g.visible=false
+    if(e.clock<=0)arrive(e)
+    return
    }
    const scale=Math.max(0,1-Math.min(u,1-u)*5)
    e.g.visible=scale>.02;e.g.scale.setScalar(scale)
@@ -515,7 +567,8 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     e.g.rotation.set(0,yaw,0);e.anchor=null;e.stun=e.pin=e.wet=0
     e.cast={kind,wind,yaw,reach,elapsed:0,origin:new V(x,e.g.position.y+1.37,z)}
     change(e,kind,wind+attacks[kind].tail)
-    sound(windSound(kind),e)
+    if(kind==='ambush')fx.smoke(e.cast.origin,2.08,0x100d1d,.96)
+    if(kind!=='ambush'||elapsed<wind)sound(windSound(kind),e)
    }
    if(elapsed>=wind&&e.cast.elapsed<wind)sound(hitSound(kind),e)
    const follow=attacks[kind].follow
@@ -528,9 +581,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
  // The pair can explore different branches. Keep a strike on the
  // hunter it wound up against, without redirecting shared area damage.
  function step(e,dt,t,reloading,escape,lure){
-  const seat=descent&&ally?.(),p=e.g.position
+  const seat=(descent||e.kind==='Shadow')&&ally?.(),p=e.g.position
   if(!seat||seat.down||!seat.hp)return pursue(e,dt,t,reloading,escape,lure)
-  const committed=e.state==='strike'||e.state==='dive'||e.state==='warn'
+  const committed=(e.kind==='Shadow'&&(e.state==='swarm'||casting(e)))||e.state==='strike'||e.state==='dive'||e.state==='warn'
   if(!committed){
    const here=sector(p.x,p.z)
    e.followGuest=sector(seat.x,seat.z)===here&&
@@ -647,6 +700,9 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
    if(d<9)sound('recoil',e)
    e.wait=Math.max(e.wait,.68)
   }
+  if(e.kind==='Shadow'&&grounded&&e.active&&tracking&&sight&&same&&d>1.8&&d<11&&
+    !stairs&&!bound&&!e.stun&&!e.fear&&e.wait<=0&&e.cooldown<=0&&!pressure(e)&&!replica()&&
+    !sun.unsafe(p.x,p.z,.4)&&Math.abs(p.y-floorY(p.x,p.z))<.38&&slip(e,t))return
   if(e.state==='idle'&&e.active&&!e.stun&&!e.fear){
    if(canCircle&&prowl(e))e.memory.copy(hero)
    else if(!tracking&&!relentless&&e.heard)search(e)
@@ -945,6 +1001,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   return row.map(v=>Math.round(v*100)/100)
  }
  function receive(e,row){
+  const arriving=e.state!=='swarm'
   const n=e.network??={p:new V(),q:new T.Quaternion()}
   n.p.fromArray(row);n.q.fromArray(row,3).normalize()
   const [hp,fallen,pace,attack,low,air,stun,ward,wet]=row.slice(7)
@@ -960,6 +1017,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
     e.source=new V().fromArray(row,16);e.sink=new V().fromArray(row,19)
     e.bend=new V().fromArray(row,22);e.arc=row[25]
     change(e,'swarm',1);e.clock=1-row[26]
+    if(arriving&&e.kind==='Shadow')sound('shadowSlip',e)
    }else {e.flock.cloud.visible=false;e.g.scale.setScalar(1)}
   }
   e.hp=hp
@@ -970,7 +1028,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   e.g.position.lerp(n.p,k);e.g.quaternion.slerp(n.q,k)
   if(e.state==='swarm'){
    const u=1-e.clock,scale=Math.max(0,1-Math.min(u,1-u)*5)
-   e.g.visible=scale>.02;e.g.scale.setScalar(scale)
+   e.g.visible=e.kind!=='Shadow'&&scale>.02;e.g.scale.setScalar(e.kind==='Shadow'?1:scale)
    e.flock.fly(t,u,e.source,e.sink,e.arc,e.bend)
    return
   }

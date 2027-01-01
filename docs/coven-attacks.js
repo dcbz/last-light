@@ -5,6 +5,7 @@ import {hitSolid} from './solids.js'
 // One clock for the rig, ground marks, sound and damage. The final part
 // of each animation is recovery and can never deal another hit.
 export const attacks={
+ ambush:{reach:3.15,angle:.27,wind:.95,tail:.74,power:36,hint:'Shadow strike  ·  Sidestep'},
  pounce:{reach:1.58,angle:Math.PI,wind:1.14,flight:.44,tail:.72,power:25,hint:'Pounce  ·  Leave the landing circle'},
  maul:{reach:2.26,angle:1.34,wind:.73,follow:.39,tail:.98,power:13,hint:'Twin claws  ·  Dodge both swings'},
  sweep:{reach:3.95,angle:1.34,wind:.97,tail:.52,power:23,hint:'Rending arc  ·  Get behind it'},
@@ -13,7 +14,7 @@ export const attacks={
 }
 export const casting=e=>e.cast?.kind===e.state&&e.cast
 export function chooseAttack(e,d){
- if(e.id===7||e.specialWait>0||e.wait>0||e.stagger||e.sideStep>0)return
+ if(e.kind==='Shadow'||e.id===7||e.specialWait>0||e.wait>0||e.stagger||e.sideStep>0)return
  if(e.kind==='Ravager'){
   if(d<=2.14)return 'maul'
   if(e.state==='rush'&&d>=4.15&&d<=6.7)return 'pounce'
@@ -21,7 +22,7 @@ export function chooseAttack(e,d){
  if(d>=4.6&&d<=10.7&&(e.kind==='Elder'||e.id===2||e.id===6||e.id===9))return 'funnel'
  if(d>3.2||d<1.52)return
  if(e.kind==='Elder'||e.id===5)return 'rupture'
- if(e.kind==='Ravager'||e.id===0||e.id===4||e.id===8)return 'sweep'
+ if(e.kind==='Ravager'||e.id===0||e.id===8)return 'sweep'
 }
 
 // The wire format already carries the locked origin, yaw and reach.
@@ -32,10 +33,10 @@ export function landing(c,out){
  return out.copy(c.origin).setX(c.origin.x+Math.sin(c.yaw)*c.reach).setZ(c.origin.z+Math.cos(c.yaw)*c.reach)
 }
 export function windSound(kind){
- return kind==='pounce'?'growl':kind==='maul'?'snarl':kind==='funnel'?'bloodCall':kind==='sweep'?'rakeWind':'quakeWind'
+ return kind==='ambush'?'shadowTell':kind==='pounce'?'growl':kind==='maul'?'snarl':kind==='funnel'?'bloodCall':kind==='sweep'?'rakeWind':'quakeWind'
 }
 export function hitSound(kind){
- return kind==='maul'?'claw':kind==='funnel'?'bloodRush':kind==='sweep'?'guillotine':'thunderclap'
+ return kind==='ambush'?'shadowCut':kind==='maul'?'claw':kind==='funnel'?'bloodRush':kind==='sweep'?'guillotine':'thunderclap'
 }
 const center=new Vector3()
 const line=new Ray(),point=new Vector3(),eye=new Vector3()
