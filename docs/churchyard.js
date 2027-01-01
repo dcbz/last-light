@@ -223,7 +223,7 @@ export function churchyard(scene,{solid,light,stone,slates,blocks,dark,brass,cov
     }
    }
    box(p,limestone,0,h+.015,0,1.38*a,.047,.127)
-   box(p,limestone,-.264*a,h+.015,0,.118,.049,1.33*b)
+   for(const s of sides)box(p,limestone,-.264*a,h+.015,s*(.3325*b+.03175),.118,.047,.665*b-.0635)
    tapers(p,a*.71,h,b*.62,3)
    return
   }

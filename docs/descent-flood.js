@@ -1,3 +1,4 @@
+import {rifleBlind} from './descent-outdoors.js'
 import * as T from './three.js'
 import {group,mesh,box,line,cyl,lit,glow,compact,PI} from './scene.js'
 import {waterSurface} from './floodwater.js'
@@ -73,9 +74,10 @@ export function cistern(scene,kit,r,g){
    cyl(g,wick,x,2,v-.22*Math.sign(z),.109,.162,.56,8)
    light(r.x+x,r.y+2,r.z+v-.55*Math.sign(z),21,8,0xff9b43)
   }else{
-   solid(g,wood,x,c.h/2,z,w,c.h,d)
+   if(c.kind==='blind'){rifleBlind(g,c,r,kit);continue}
+   solid(g,wood,x,(c.h-.16)/2,z,w,c.h-.16,d)
    solid(g,dark,x,c.h-.09,z,w+.05,.18,d+.05)
-   for(const s of [-1,1])solid(g,brass,x,c.h/2,z+s*(c.d-.15),w+.04,c.h,.09)
+   for(const s of [-1,1])solid(g,brass,x,c.h/2,z+s*(c.d-.15),w+.04,c.h-.02,.09)
   }
  }
  for(const s of [-1,1]){

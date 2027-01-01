@@ -135,14 +135,14 @@ export function encounters({scene,shutters,hero,enemies,horde,hunters,sound,say,
   state.events|=font;sync();restore(true);sound('bless');say('Font restored  ·  Supplies replenished',2)
  }
  function hint(r){
-  if(r.type===5&&!(state.events&bell))return 'Shoot the hanging bell to stun the room'
-  if(r.type===15)return state.events&sluice?'Lure undead into the holy flood':'Shoot the blue wheel to bless the flood'
+  if(r.type===5&&!(state.events&bell))return 'Strike or shoot the hanging bell to stun the room'
+  if(r.type===15)return state.events&sluice?'Lure undead into the holy flood':'Strike or shoot the blue wheel to bless the flood'
   if(r.trial&&!earned(r,state)){
-   if(r.trial==='vigil')return circle.visible?'Hold the blue circle  ·  '+Math.ceil(7-state.vigil)+' s':'Shoot the blue lantern to start a vigil for a relic'
-   if(r.trial==='tithe')return state.events&chalice?'Defeat the ambush for a relic':'Shoot the blood cup to risk an ambush for a relic'
-   return 'Shoot the amber crystals  ·  '+items.filter(t=>t.r===r&&t.g.visible).length+' left'
+   if(r.trial==='vigil')return circle.visible?'Hold the blue circle  ·  '+Math.ceil(7-state.vigil)+' s':'Strike or shoot the blue lantern to start a vigil for a relic'
+   if(r.trial==='tithe')return state.events&chalice?'Defeat the ambush for a relic':'Strike or shoot the blood cup to risk an ambush for a relic'
+   return 'Strike or shoot the amber crystals  ·  '+items.filter(t=>t.r===r&&t.g.visible).length+' left'
   }
-  if(r.sun&&shutters.some(s=>s.room===r.i&&s.part.visible))return 'Shoot the sun grille on the '+r.sun.wall+' wall'
+  if(r.sun&&shutters.some(s=>s.room===r.i&&s.part.visible))return 'Strike or shoot the sun grille on the '+r.sun.wall+' wall'
   if(r===well&&idle.visible)return 'Throw holy water into the blue font to resupply'
  }
  return {activate,tick,sync,flooded,splash,hint}

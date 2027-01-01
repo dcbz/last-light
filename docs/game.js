@@ -928,6 +928,19 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  const columnNormal=new V()
  const sphere=new T.Sphere()
+ // All weapon types use these same live volumes. Include only the active
+ // step of a rite, never relic pickups or the art of a spent target.
+ function objectives(visit){
+  if(mission.bell)visit(mission.bell,.78,.78,.79,mission)
+  for(const t of mission.targets)if(t.g.visible)visit(t.g.position,.48,.53,.48,t)
+  for(const t of mission.echo?.targets||[])if(t.g.visible)visit(t.g.position,.84,.85,.84,t,'iron')
+  const lamp=mission.trial?.target
+  if(lamp?.g.visible)visit(lamp.g.position,.43,.54,.43,lamp,'iron')
+  for(const a of shutters)if(a.part.visible){
+   const {center,half}=a.bounds
+   visit(center,half.x,half.y,half.z,null,null,a)
+  }
+ }
  function aimHit(dispersion=0,origin=vr?.origin||hero,direction=null,shooter){
  const orientation=vr?.rayRotation||cam.quaternion
  if(direction)aimDir.fromArray(direction).normalize()
@@ -959,22 +972,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  if(descent)for(const c of stairs)test(c.x,(c.h+c.low)/2,c.z,c.w,(c.h-c.low)/2,c.d,null,'stone')
  if(builtAs==='abbessberg')for(const c of treads)test(c.x,c.h/2,c.z,c.w,c.h/2,c.d,null,'stone')
- const b=mission.bell
- if(b)test(b.x,b.y,b.z,.78,.78,.79,mission)
- for(const t of mission.targets)if(t.g.visible){
-  const p=t.g.position
-  test(p.x,p.y,p.z,.48,.53,.48,t)
- }
- // Require a direct hit to opt in. Keep this out of the assisted rite targets.
- for(const bell of mission.echo?.targets||[])if(bell.g.visible){
-  const p=bell.g.position
-  test(p.x,p.y,p.z,.84,.85,.84,bell,'iron')
- }
- const lamp=mission.trial?.target
- if(lamp?.g.visible){
-  const p=lamp.g.position
-  test(p.x,p.y,p.z,.43,.54,.43,lamp,'iron')
- }
+ objectives((p,w,h,d,e,kind,panel)=>{
+  const old=best
+  test(p.x,p.y,p.z,w,h,d,e,kind)
+  if(panel&&best<old)part=panel
+ })
  for(const e of monsters){
   if(e.hp<=0||e.state==='swarm')continue
   const model=mission.mother,root=model?.root||e.g
@@ -985,12 +987,6 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    const l=origin.distanceTo(pt)
    if(l<best){best=l;target=e;zone=area.zone||area.part;bone=area.bone;part=null}
   }
- }
- for(let a of shutters)if(a.part.visible)testPanel(a)
- function testPanel(a){
-  const old=best,{center,half}=a.bounds
-  test(center.x,center.y,center.z,half.x,half.y,half.z,null)
-  if(best<old)part=a
  }
  for(const [k,low,high] of [['x',originX,maxX],['z',originZ,maxZ],['y',builtAs==='graveyard'?-5:-4.5,descent?24:14]]){
  let t=((aimDir[k]>0?high:low)-origin[k])/aimDir[k]
@@ -1180,7 +1176,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  // Resolve the same blade volume for either seat. The point is tested
  // against solid cover before selecting the nearest body for a thrust.
- function cut(origin,forward,kind){
+ function cut(origin,forward,kind,seat){
   const wide=kind==='sweep',reach=wide?2.5:2.25,amount=wide?82:37
   const hits=[],delta=new V()
   function test(e,p,r=.3){
@@ -1206,13 +1202,26 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
   for(const e of flier.members)if(e.hp&&!e.attached)test(e,e.g.position,.2)
   if(cult)for(const e of cult.members)if(e.hp)test(e,e.torso.getWorldPosition(new V()))
+  // Aim at the near face, so an overhead bell can be struck on its
+  // lower lip. Check the same sight line and reach as a body hit.
+  objectives((center,w,h,d,e,material,panel)=>{
+   const offset=delta.subVectors(center,origin)
+   if(offset.lengthSq()>16||offset.dot(forward)<=0)return
+   const p=new V(center.x-clamp(offset.x,-w,w),center.y-clamp(offset.y,-h,h),center.z-clamp(offset.z,-d,d))
+   test(panel||e,p.distanceToSquared(origin)<.04?center.clone():p)
+  })
+  // The nave bell itself is up in the rafters. Strike its hanging pull.
+  if(builtAs==='vesper')test(mission,new V(.64,1.48,-4.02),.17)
   hits.sort((a,b)=>a.d-b.d)
   const struck=new Set()
   for(const {e,p} of hits){
    if(struck.has(e))continue
    struck.add(e)
    const dir=delta.subVectors(p,origin).normalize()
-   if(e.ward){burst(p,2,7,1.7);sound('impact')}
+   if(e===mission)mission.ring()
+   else if(e.seal)mission.shatter(e,seat)
+   else if(e.part)breach(e)
+   else if(e.ward){burst(p,2,7,1.7);sound('impact')}
    else if(e.fledgling||e.cultist)e.hit(amount,dir)
    else if(e.thrall)horde.shoot(e,'body',p,dir,wide?4.1:2.9,wide?2:1)
    else{
@@ -1279,7 +1288,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(seat){
     if(seat.down||stats.time<seat.bladeReady)return
     seat.bladeReady=stats.time+recovery[kind]-.065
-    if(partnerDamage(()=>cut(at,new V(a,b,c).normalize(),kind)))emit('bladeHit')
+    if(partnerDamage(()=>cut(at,new V(a,b,c).normalize(),kind,seat)))emit('bladeHit')
    }
    actor.userData.gear?.act(kind);sound(kind,at);return
   }

@@ -3,8 +3,8 @@ import {combatKit} from './coop-kit.js'
 import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
-// The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v11-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+// The version in the ID keeps incompatible world layouts and wire formats out of the lobby.
+const prefix='lastlight-v12-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''

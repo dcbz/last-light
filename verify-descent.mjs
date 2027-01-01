@@ -10,6 +10,7 @@ import {kit} from './docs/gear.js'
 const layout=()=>JSON.stringify([D.doors,D.rooms,D.cover,D.stairs,D.curbs,D.spawns,D.rifleSites])
 const tasks=new Set(),sides=new Set(),layouts=new Set(),offers=new Set()
 const crowns=new Set(),profiles=new Set()
+const footprints=new Map()
 assert.equal(relics.length,30)
 assert.equal(new Set(relics.map(r=>r[2])).size,30)
 for(let seed=1;seed<=2048;seed++){
@@ -18,6 +19,12 @@ for(let seed=1;seed<=2048;seed++){
  D.generate(seed+1337);D.generate(seed)
  assert.equal(layout(),plan)
  const {rooms,doors,spawns,hidden,throne,start}=D
+ for(const r of rooms){
+  if(!footprints.has(r.type))footprints.set(r.type,new Set())
+  const shapes=D.cover.filter(c=>c.i===r.i&&c.kind!=='blind').map(c=>
+   [c.x-r.x,c.z-r.z,c.w,c.d,c.h].map(n=>Math.round(n*100)))
+  footprints.get(r.type).add(JSON.stringify(shapes))
+ }
  const {boss,exit}=huntStage('descent',0)
  const last=rooms[throne]
  crowns.add(last.x+','+last.z)
@@ -137,6 +144,7 @@ for(let seed=1;seed<=2048;seed++){
   mask.set(field)
  }
 }
+for(const type of [3,4,5,9,10,11,12,14])assert(footprints.get(type).size>=2,'Missing alternate layout '+type)
 assert.equal(tasks.size,18)
 assert.equal(sides.size,4)
 assert.equal(offers.size,30)

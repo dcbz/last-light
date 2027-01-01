@@ -202,21 +202,25 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  }
  function pack(room,count,minRange=6,rush=0){
   const partner=rush&&ally?.()
-  const sites=graves[room],first=serial+tide
-  let leader=null
+  const sites=graves[room],first=serial+tide,descent=currentMap()==='descent'
+  let leader=null,groups=0
   for(let j=0;j<sites.length&&count>0&&alive<capacity;j++){
    const at=sites[(first+j)%sites.length]
    if(distance(at,hero)<minRange-1)continue
-   const remaining=j===0&&count>=8?Math.floor(count*.45):0
+   // Reserve runners for other approaches, even when a hunter blocks
+   // the first grave. Use the last available site to fill any shortfall.
+   const before=count
+   let remaining=j===0&&count>=8?Math.floor(count*.45):0
+   if(descent&&groups<2&&j<sites.length-1)remaining=Math.floor(count/(groups?3:2))
    for(let n=0;n<38&&count>remaining&&alive<capacity;n++){
     const angle=n*2.4+first,r=.47*Math.sqrt(n)
     const x=at.x+r*sin(angle),z=at.z+r*cos(angle),k=idx(x,z)
-    const descent=currentMap()==='descent'
     if(descent&&(sector(x,z)!==room||!open(cx(k),cz(k),.36)))continue
     if(!walkable[k]||!descent&&field[k]===9999||hypot(x-hero.x,z-hero.z)<minRange)continue
     // Cell centres already have wall clearance. Never stack a fresh
     // runner on a living body or put it inside solid scenery.
     const X=cx(k),Z=cz(k)
+    if(descent&&hypot(X-hero.x,Z-hero.z)<minRange)continue
     if(partner&&hypot(X-partner.x,Z-partner.z)<minRange)continue
     if(crowd.some(e=>e.live&&hypot(X-e.g.position.x,Z-e.g.position.z)<.67))continue
     const e=spawn(X,Z)
@@ -227,6 +231,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
     if(!tide&&!rush&&room<2)remember(e,origin.set(room===0?0:16.7,0,room===0?-3.6:.16),3.1)
     leader??=e;count--
    }
+   if(count<before)groups++
   }
   if(leader)sound('horde',leader)
  }

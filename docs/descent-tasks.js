@@ -87,7 +87,7 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
   const shot=(kind,label,site,h)=>stage(kind,label,site,h,0,true)
   switch(r.task){
    case 'tower':
-    for(const p of [[-4,-3.17],[4,3.17],[0,-5.75]])shot('seal','Shoot the tower seal',p,4.35)
+    for(const p of [[-4,-3.17],[4,3.17],[0,-5.75]])shot('seal','Strike or shoot the tower seal',p,2.84)
     break
    case 'relic':
     stage('book','Recover the lost relic',[5.6,3.1],1.3)
@@ -97,10 +97,10 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
     stage('rune','Consecrate the font',[0,-4],0,4)
     break
    case 'forge':
-    shot('seal','Shoot the foundry seal',[0,2],2.3)
+    shot('seal','Strike or shoot the foundry seal',[0,2],2.3)
     break
    case 'heart':
-    shot('heart','Shoot the altar heart',[0,-4.4],2.3)
+    shot('heart','Strike or shoot the altar heart',[0,-4.4],2.3)
     break
    case 'cache':
     stage('casket','Recover the archivist’s cache',[5.5,5.2],1.2)
@@ -117,21 +117,21 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
     stage('rest','Return her to the blue tomb',[5.6,3],0,2)
     break
    case 'pyres':
-    for(const p of [[-4,-1],[4,1],[0,-4.8]])shot('pyre','Shoot the funeral pyre',p,1.95)
+    for(const p of [[-4,-1],[4,1],[0,-4.8]])shot('pyre','Strike or shoot the funeral pyre',p,1.95)
     break
    case 'bells':
-    for(const p of [[-3,-4],[3,4],[-3,4],[3,-4],[0,0]])shot('bell','Shoot the lit bell',p,3.16)
+    for(const p of [[-3,-4],[3,4],[-3,4],[3,-4],[0,0]])shot('bell','Strike or shoot the lit bell',p,3.16)
     break
    case 'witchlight':
     for(const p of [[-4,0],[4,0],[0,4.3]]){
      stage('rune','Charge the violet circle',p,0,1.65)
-     shot('lamp','Shoot the witchlight',[0,-4],3.1)
+     shot('lamp','Strike or shoot the witchlight',[0,-4],3.1)
     }
     break
    case 'orrery':
     for(const p of [[-4,-3],[4,3]])stage('book','Recover the star charts',p,1.35)
     stage('orrery','Set the charts under the orrery',[0,0],0,1)
-    for(let i=0;i<3;i++)shot('lens','Shoot the moving lens',[0,0],3.43)
+    for(let i=0;i<3;i++)shot('lens','Strike or shoot the moving lens',[0,0],2.95)
     break
    case 'drains':
     for(const p of circuit)stage('drain','Run to the brass drain',p)
@@ -153,12 +153,12 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
  const eventFor=(r,bit)=>targets.find(t=>t.r===r&&(t.bit&bit)&&t.g.visible)
  function eventGoal(r){
   let t,label
-  if(r.task==='bells'){t=eventFor(r,bell);label='Shoot the first bell  ·  1/6'}
-  if(r.task==='pumps'){t=eventFor(r,sluice);label='Shoot the blue sluice wheel'}
-  if(r.task==='tithe'){t=eventFor(r,chalice);label='Shoot the blood cup'}
+  if(r.task==='bells'){t=eventFor(r,bell);label='Strike or shoot the first bell  ·  1/6'}
+  if(r.task==='pumps'){t=eventFor(r,sluice);label='Strike or shoot the blue sluice wheel'}
+  if(r.task==='tithe'){t=eventFor(r,chalice);label='Strike or shoot the blood cup'}
   if(r.task==='sigils'){t=eventFor(r,sigils);label='Break the amber seals'}
   if(r.task==='vigil'){
-   t=eventFor(r,lantern);label='Shoot the blue lantern'
+   t=eventFor(r,lantern);label='Strike or shoot the blue lantern'
    if(!t&&s.vigil<7)return ['Defend the circle  ·  '+Math.ceil(7-s.vigil)+'s',r]
   }
   if(t)return [label,t.g.position]

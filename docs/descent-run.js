@@ -3,7 +3,7 @@ import {V,PI,group,mesh,cyl,box,lit,glow,hardware,compact,limestone} from './sce
 import {portcullises} from './descent-doors.js'
 import {rites} from './descent-tasks.js'
 import {encounters} from './descent-events.js'
-import {exit as dawn,altarSite,earned,rooms,doors,hidden,throne,sector,seals} from './descent.js'
+import {exit as dawn,altarSite,earned,rooms,doors,hidden,throne,sector,seals,sigils} from './descent.js'
 import {relics,powers,shot} from './descent-relics.js'
 import {bossMagic} from './boss-magic.js'
 import {keepers} from './keepers.js'
@@ -28,6 +28,9 @@ export function descentRun(options){
  const merchant=keepers(scene,{shop:{x:exchange.x-1.38,z:exchange.z-5.35,yaw:.17}})
  merchant.cast[0].root.position.y=exchange.y
  const altars=[],gates=[],targets=[],locks=[]
+ // Host only. Retreat, a lost escort, or a second hunter crossing the
+ // threshold must never restart a counterattack.
+ let rallied=0
  for(const room of rooms)if(room.choices){
   for(const [k,index] of room.choices.entries()){
    const [x,z]=altarSite(room,k),g=group(scene,x,room.y,z)
@@ -102,6 +105,7 @@ export function descentRun(options){
   Object.assign(state,{building:'descent',level,lord,seats,required:seals,visited:0,events:0,vigil:0,cleared:0,coins:0,dead:0,
    stages:Array(16).fill(0),clock:0,orbit:0,secret:false,awakened:false,escape:false,picks:Array(16).fill(-1),phase:1,chant:0,castProgress:0,warning:lords[lord].warning})
   events.sync();tasks.sync()
+  rallied=0
   tally=serial=after=next=0;magic.hide()
   ;({flier,cult}=squads())
   horde.ambient=false
@@ -133,11 +137,37 @@ export function descentRun(options){
     .filter(p=>open(p.x,p.z,.36)&&players.every(s=>distance(s,p)>3))
    flier.enter(r.slot,points.slice(0,r.brood))
   }
-  if(r.thralls)horde.brood(r.i,r.thralls+state.level*2+(state.seats-1)*3,6)
+  if(r.thralls){
+   const depth=Math.min(4,Math.floor(r.distance/2))
+   horde.brood(r.i,r.thralls+depth+state.level*2+(state.seats-1)*3,7)
+  }
+ }
+ // Time pressure to a commitment, not a global wave timer. Leave shops,
+ // gifts and timed drain races alone. The chalice and plates have their
+ // own ambushes, and the flood can burn the second wave as it arrives.
+ function counterattack(r){
+  const bit=1<<r.i
+  if(rallied&bit)return
+  const stage=state.stages[r.i]
+  let count=0
+  switch(r.task){
+   case 'spirit':if(stage>=.48)count=5;break
+   case 'pumps':if(stage>=1)count=6;break
+   case 'bells':if(stage>=2)count=6;break
+   case 'burial':case 'relic':if(stage>=1)count=5;break
+   case 'tower':case 'pyres':if(stage>=2)count=5;break
+   case 'vigil':if(state.vigil>=3.5)count=6;break
+   case 'sigils':if(state.events&sigils)count=4;break
+  }
+  if(!count)return
+  rallied|=bit
+  const extra=Math.min(3,Math.floor(r.distance/3))+state.level+2*(state.seats-1)
+  horde.brood(r.i,count+extra,8,12+extra)
  }
  function checkEncounters(){
   for(const r of rooms){
    if(!((state.visited&~state.cleared)>>r.i&1))continue
+   if(r.task)counterattack(r)
    if(r.task&&!tasks.complete(r))continue
    if(r.guards.some(id=>enemies[id].hp>0))continue
    if(r.rifles&&cult.members.some(e=>e.room===r.i&&e.hp))continue
@@ -196,7 +226,7 @@ export function descentRun(options){
    return (shop&&state.coins<3?'Need 3 coins':key+(shop?' · Buy for 3':' · Take'))+'  /  '+relics[a.index].slice(0,2).join(' · ')
   }
   const r=rooms[location(hero)]
-  if(targets[0].g.visible&&distance(hero,targets[0].g.position)<5)return 'Shoot the cracked violet rune'
+  if(targets[0].g.visible&&distance(hero,targets[0].g.position)<5)return 'Strike or shoot the cracked violet rune'
   if(altars.some(a=>a.room===r&&a.g.visible))return r.kind==='shop'?'Dr. Reed  ·  Choose one relic for 3 coins':'Approach a relic  ·  Pick one for the team'
   if(state.escape)return 'Leave through the dawn arch'
   if(state.locks>>r.i&1)return r.sun&&options.shutters.some(t=>t.room===r.i&&t.part.visible)?'Sun grille  ·  '+r.sun.wall+' wall':''

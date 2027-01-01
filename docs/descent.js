@@ -96,6 +96,18 @@ const plans=[
  ['Black Forge','pack',[[0,0,1.65,1.65,3.6],[-5,-4,.8,1.4,1],[5,4,.8,1.4,1]]],
  ['Drowned Cloister','pack',[col(-4,3),col(4,-3),col(-4,-3),col(4,3),[-2,0,.46,1.22,1],[2,0,.46,1.22,1]]]
 ]
+// Alternate footprints keep the ritual sites and door landings fixed.
+// Tall obstructions change firing lanes, low ones still permit a shot.
+const variants={
+ 3:[col(-4,-4),col(4,4),[-3,3.55,1.92,.67,1.15],[3,-3.55,1.92,.67,1.15],col(-5.6,5.7)],
+ 4:[[-3.45,-3.95,.78,1.52,2.47],[3.45,3.95,.78,1.52,2.47],[-4,3.84,1.86,.69,1.08],[4,-3.84,1.86,.69,1.08]],
+ 5:[col(-4.7,-1.5),col(4.7,1.5),col(4.7,-4),col(-4.7,4),[-2.95,2.03,1.11,.45,1],[2.95,-2.03,1.11,.45,1]],
+ 9:[[-3.28,-2.45,1.58,.48,1.18],[3.55,-3.15,.48,1.9,1.18],[-3.55,3.15,.48,1.9,1.18],[3.28,2.45,1.58,.48,1.18]],
+ 10:[[-4.18,3.54,.57,2.43,4.35],[4.18,-3.54,.57,2.43,4.35],[-3.2,-2.14,1.5,.6,1.12],[3.2,2.14,1.5,.6,1.12]],
+ 11:[col(-3.5,-3.7),col(-3,4.4),col(3.7,-4.4),col(3.45,3.1),col(-.37,-.25),col(-1.45,-3.05)],
+ 12:[tomb(2.4,-4.36),tomb(-2.4,4.36),[-4.15,-2.75,1.48,.78,1.12],[4.15,2.75,1.48,.78,1.12]],
+ 14:[[0,0,1.65,1.65,3.6],[-3.52,3.94,1.65,.78,1.08],[3.52,-5.03,1.65,.78,1.08],col(-4.4,-4.7),col(4.4,4.7)]
+}
 export function generate(value){
  if(seed===value)return
  seed=value
@@ -165,7 +177,9 @@ export function generate(value){
  if(seed%7===2)tasks[8]='font'
  if(seed%4===1)tasks[drains]=({9:'heart',10:'cache',14:'forge'})[drains]
  let slot=0
- for(const [type,[label,kind,props]] of plans.entries()){
+ for(const [type,[label,kind,plan]] of plans.entries()){
+  // Separate from the loot and encounter stream, including on a guest.
+  const props=variants[type]&&Math.imul(value^type*7919,0x9e3779b1)<0?variants[type]:plan
   const i=order[type],r=rooms[i],{x,z}=r
   const outside=type>=11&&type<=13
   const encounter=kind==='pack'?(type===11?patrol:packs.pop()):kind==='seal'?{guards:[type-3],thralls:3+Math.floor(random()*4)}:kind==='boss'?{guards:[7]}:{}

@@ -2,6 +2,7 @@ import * as T from './three.js'
 import {group,compact,mesh,line,box,cyl,glow,pool,lit,std,PI} from './scene.js'
 import {barriers} from './descent-doors.js'
 import {cistern} from './descent-flood.js'
+import {interiors} from './descent-interiors.js'
 import {masonry} from './stonework.js'
 import {courtyards,parapet,rifleBlind} from './descent-outdoors.js'
 import {extent,tread,stairs,curbs,obstacles,sector,rooms,walls,cover,doors,throne,hidden} from './descent.js'
@@ -22,6 +23,7 @@ export function catacombs(scene){
  let flood
  const yards=courtyards(scene,kit)
  const shell=group(scene),ember=lit(0xffb556),ivory=std(0xe1c891),wine=std(0x73172a),ink=std(0x201931)
+ const fittings=interiors(kit,{wine,ivory,ember})
  const ring=(g,m,x,y,z,r,w=.033)=>mesh(g,new T.TorusGeometry(r,w,5,48),m,x,y,z)
  for(const c of walls){
   if(parapet(shell,c,kit))continue
@@ -78,16 +80,19 @@ export function catacombs(scene){
   if(r.outside){yards.build(g,r);continue}
   solid(g,flag,0,-.19,0,16,.38,16)
   solid(g,slates,0,8.2,0,16,.4,16)
-  // Radial vault ribs, a suspended lantern and a corresponding inlaid floor.
-  for(const s of [-1,1])for(const t of [-1,1]){
-   line(g,blocks,[s*7.58,3.4,t*7.58],[s*5.3,6.7,t*5.3],.28)
-   line(g,blocks,[s*5.3,6.7,t*5.3],[0,7.9,0],.26)
-   solid(g,blocks,7.35*s,2.42,7.35*t,.59,4.84,.59)
-  }
-  for(const radius of [3.74,3.88,4.15])ring(g,brass,0,.006,0,radius).rotation.x=PI/2
-  for(let j=0;j<24;j++){
-   const a=j*PI/12
-   box(g,j%3?brass:accent,4*Math.sin(a),.012,4*Math.cos(a),.073,.022,j%3?.17:.43).rotation.y=a
+  const fitted=fittings.frame(g,r)
+  if(!fitted){
+   // Radial vault ribs, a suspended lantern and a corresponding inlaid floor.
+   for(const s of [-1,1])for(const t of [-1,1]){
+    line(g,blocks,[s*7.58,3.4,t*7.58],[s*5.3,6.7,t*5.3],.28)
+    line(g,blocks,[s*5.3,6.7,t*5.3],[0,7.9,0],.26)
+    solid(g,blocks,7.35*s,2.42,7.35*t,.59,4.84,.59)
+   }
+   for(const radius of [3.74,3.88,4.15])ring(g,brass,0,.006,0,radius).rotation.x=PI/2
+   for(let j=0;j<24;j++){
+    const a=j*PI/12
+    box(g,j%3?brass:accent,4*Math.sin(a),.012,4*Math.cos(a),.073,.022,j%3?.17:.43).rotation.y=a
+   }
   }
   // Mount the votives on the altar's footprint, out of the return lane.
   if(type===7){
@@ -109,19 +114,22 @@ export function catacombs(scene){
    }
    mesh(g,new T.IcosahedronGeometry(.38,1),accent,0,5.28,0)
   }
-  const radius=kind==='boss'?3.3:type===8?2.64:1.64
-  for(const y of [5.43,5.63])ring(g,brass,0,y,0,radius,.09).rotation.x=PI/2
-  for(let j=0;j<16;j++){
-   const a=j*PI/8,u=radius*Math.sin(a),v=radius*Math.cos(a)
-   cyl(g,brass,u,5.63,v,.054,.095,.65,6)
-   if(j%4===0)line(g,dark,[u,5.67,v],[0,8,0],.05)
-   if(kind==='boss'||type===8)mesh(g,new T.OctahedronGeometry(.21),accent,u,5.22,v).scale.y=2.45
-   else cyl(g,ember,u,6.03,v,.02,.068,.21,6)
+  if(!fitted){
+   const radius=kind==='boss'?3.3:type===8?2.64:1.64
+   for(const y of [5.43,5.63])ring(g,brass,0,y,0,radius,.09).rotation.x=PI/2
+   for(let j=0;j<16;j++){
+    const a=j*PI/8,u=radius*Math.sin(a),v=radius*Math.cos(a)
+    cyl(g,brass,u,5.63,v,.054,.095,.65,6)
+    if(j%4===0)line(g,dark,[u,5.67,v],[0,8,0],.05)
+    if(kind==='boss'||type===8)mesh(g,new T.OctahedronGeometry(.21),accent,u,5.22,v).scale.y=2.45
+    else cyl(g,ember,u,6.03,v,.02,.068,.21,6)
+   }
   }
   for(const c of cover.filter(c=>c.i===i)){
    const u=c.x-x,v=c.z-z,w=c.w*2,d=c.d*2,h=c.h
    if(c.kind==='merchant')continue
    if(c.kind==='blind'){rifleBlind(g,c,r,kit);continue}
+   if(h<8&&fittings.prop(g,r,u,v,w,d,h))continue
    if(type===6&&d<2){
     for(const s of [-1,1])for(let j=0;j<6;j++){
      const top=.14+(j%3)*.06
@@ -130,7 +138,7 @@ export function catacombs(scene){
     }
     light(x-1.38,r.y+2.25,z-3.7,16,6,0xffc179)
    }
-   if(type===14&&h>3){
+   if(type===14&&h>3&&h<8){
     // A four-sided smelter, with an exhaust stack under the roof ribs.
     cyl(g,slates,0,5.8,0,.68,1.62,4.5,8)
     for(const a of [0,PI/2,PI,-PI/2]){
@@ -146,17 +154,13 @@ export function catacombs(scene){
     for(const s of [-1,1])for(const t of [-1,1])cyl(g,slates,u+.55*s,2.13,v+.55*t,.14,.16,3,8)
    }else{
     const timber=[6,9,10].includes(type)
-    solid(g,timber?wood:slates,u,h/2,v,w,h,d)
-    solid(g,timber?dark:blocks,u,h-.11,v,w+.1,.21,d+.1)
-    if(type===10&&h>3)for(let j=1;j<7;j++){
-     solid(g,wood,u,j*.49,v,w+.12,.1,d)
-     for(let k=0;k<21;k++)solid(g,[wine,ink,wood][(j+k)%3],u,j*.49+.22,v-2.49+k*.247,w+.04,.33,.23)
-    }
-    if(!timber&&h<1.5){
+    solid(g,timber?wood:slates,u,(h-.2)/2,v,w,h-.2,d)
+    solid(g,timber?dark:blocks,u,h-.105,v,w+.1,.21,d+.1)
+    if(!timber&&h<1.5&&type!==14){
      box(g,brass,u,h+.025,v,w*.14,.045,d*.7)
-     box(g,brass,u,h+.026,v-d*.15,w*.64,.045,d*.11)
+     for(const side of [-1,1])box(g,brass,u+side*w*.195,h+.025,v-d*.15,w*.25,.045,d*.11)
     }
-    if([3,14].includes(type)){
+    if(type===14&&h<2){
      for(let k=-2;k<=2;k++)box(g,ember,u+k*.2,h+.04,v,.085,.08,d*.66)
      light(x+u,r.y+h+.5,z+v,10,5,0xff5618)
     }
@@ -166,6 +170,7 @@ export function catacombs(scene){
    const face=group(g);face.rotation.y=a
    for(const s of [-1,1]){
     const bay=s*5.1
+    if((type!==9||a===0||a===PI)&&fittings.bay(face,type,bay))continue
     if(type===9||type===3||type===14){
      // Organ ranks in the choir. Kiln and forge share a flue system.
      const organ=type===9
@@ -199,20 +204,16 @@ export function catacombs(scene){
      }
      continue
     }
-    const cloth=type===7?ivory:kind==='seal'||type===9||kind==='boss'?wine:ink
+    const cloth=kind==='seal'||kind==='boss'?wine:ink
     const u=s*5.1
     box(face,cloth,u,3.5,-7.57,1.98,4.7,.058)
     for(const edge of [-.87,.87])box(face,brass,u+edge,3.5,-7.51,.043,4.7,.04)
     ring(face,brass,u,3.95,-7.5,.56)
     box(face,brass,u,3.74,-7.48,.12,2.13,.07)
     box(face,brass,u,4.08,-7.48,.83,.12,.07)
-    if(type===5){
-     line(face,dark,[u,8,-5],[u,3.7,-5],.046)
-     cyl(face,brass,u,3.7,-5,.26,.62,.86)
-    }
    }
   }
-  for(const s of [-1,1]){
+  if(!fitted)for(const s of [-1,1]){
    const u=s*4.2,v=s*6.83
    solid(g,blocks,u,.72,v,.62,1.44,.62)
    cyl(g,brass,u,1.52,v,.46,.22,.27)
@@ -223,6 +224,16 @@ export function catacombs(scene){
    }
    glow(scene,x+u,r.y+2,z+v,0xff9d32,2,2,.58)
    light(x+u,r.y+2.17,z+v,33,10,0xff9849)
+  }
+  // Reading lights and wall sconces leave the return route clear.
+  if(fitted)for(const side of [-1,1]){
+   const u=side*5.86,v=side*7.02
+   const heat=type===4?0xaedbff:type===10?0xffc983:0xff9b47
+   line(g,dark,[u,1.84,v+.55*side],[u,2.13,v],.048)
+   cyl(g,dark,u,2.15,v,.25,.085,.24,8)
+   cyl(g,type===4?accent:ember,u,2.41,v,.056,.139,.41,8)
+   glow(scene,x+u,r.y+2.46,z+v,heat,1.84,1.84,.51)
+   light(x+u,r.y+2.46,z+v-side*.41,35,10,heat)
   }
   if(i===throne){
    // A broken corona frames the dawn arch opposite the only entrance.
@@ -248,7 +259,7 @@ export function catacombs(scene){
   }
   compact(g)
   light(x,r.y+4.42,z,kind==='boss'?97:76,13,color,true)
-  pool(scene,x,z,10,10,color,.14,r.y+.014)
+  pool(scene,x,z,10,10,color,.14,r.y+.033)
  }
  return kit.build((x,z)=>rooms[sector(x,z)].outside?.91:.59,(t,eye)=>{
   flood(t,eye,scene.userData.consecrated)

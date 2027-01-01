@@ -3,7 +3,7 @@ import {PI,group,compact,box,cyl,mesh,glow,pool,lit,std,tex,limestone} from './s
 import {archivolt} from './masonry.js'
 import {moonrise} from './moonrise.js'
 import {pineStand,glyph} from './thornwood.js'
-import {rooms,cover,seed} from './descent.js'
+import {rooms,cover,seed,inside} from './descent.js'
 import {handheld} from './touch.js'
 
 const sides=[-1,1],{cos,sin,hypot,abs,min,max}=Math
@@ -125,8 +125,13 @@ export function courtyards(scene,kit){
   for(const o of forest.children){
    const p=o.geometry.attributes.position
    for(let i=0;i<p.count;i++){
-    p.setX(i,max(left,min(p.getX(i),right)))
-    p.setZ(i,max(north,min(p.getZ(i),south)))
+    let a=max(left,min(p.getX(i),right)),b=max(north,min(p.getZ(i),south))
+    // Two open edges can still wrap around an occupied diagonal plot.
+    if(abs(a)>8&&abs(b)>8&&inside(x+a,z+b)){
+     if(abs(a)<abs(b))a=Math.sign(a)*8
+     else b=Math.sign(b)*8
+    }
+    p.setX(i,a);p.setZ(i,b)
    }
   }
   function votive(u,y,v){
@@ -141,17 +146,21 @@ export function courtyards(scene,kit){
   for(const [j,c] of props.entries()){
    if(c.kind==='tree')continue
    if(c.kind==='blind'){rifleBlind(stones,c,r,kit);continue}
-   const u=c.x-x,v=c.z-z,{h,w,d}=c
+   const u=c.x-x,v=c.z-z,{h}=c
+   const across=type===12&&c.w>c.d,w=across?c.d:c.w,d=across?c.w:c.d
    const p=group(stones,u,0,v)
-   solid(p,slates,0,h/2,0,w*2-.13,h,d*2-.13)
+   if(across)p.rotation.y=PI/2
+   // Recess the core into both end caps. Two faces at h used to
+   // compete for the same depth across almost the entire ledger.
+   solid(p,slates,0,h/2,0,w*2-.13,h-.4,d*2-.13)
    for(const y of [.12,h-.12])solid(p,marble,0,y,0,w*2,.24,d*2)
    if(type===12){
     // Sunken ledger stones and gilded processional crosses in relief.
     for(const s of sides)for(const t of sides)cyl(p,blocks,s*(w-.21),h/2,t*(d-.21),.16,.2,h-.27,8)
     box(p,brass,0,h+.02,0,.14,.04,1.8)
-    box(p,brass,0,h+.02,-.35,.85,.04,.14)
+    for(const side of sides)box(p,brass,side*.2475,h+.02,-.35,.355,.04,.14)
     mesh(p,new T.TorusGeometry(.31,.031,6,28),brass,0,h+.024,-.35).rotation.x=PI/2
-    votive(u+.4,h,v+1.05)
+    votive(u+(across?1.05:.4),h,v+(across?-.4:1.05))
    }else if(h>2){
     for(const sign of sides){
      const face=group(p,0,h*.55,sign*(d-.052))

@@ -444,7 +444,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
- .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},cane,sword,trigger,aimInput,flier,cult,partnerGear,tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},cut,cane,sword,trigger,aimInput,flier,cult,partnerGear,tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 // main.js deployed through the same stub renderer: its game.js imports resolve
 // to the test module, optionally through the GPU-failure injector below.
@@ -3339,7 +3339,12 @@ fourRites(g,'vesper',['bell','font','supplied','tower'],0,11,-20)
  g2.hero.set(11.5,1.65,-22);tick2(.05);assert(ms.carrying,'the canoness stayed in the vault')
  g2.hero.set(-3.4,1.65,1);tick2(.05);assert(ms.casketDone,'the canoness never came to rest')
  assert(g2.mission.targets.every(t=>t.g.visible))
- g2.mission.shatter(g2.mission.targets[0])
+ const sigil=g2.mission.targets[0],gem=sigil.g.position
+ const poke=at=>g2.cut(at,gem.clone().sub(at).normalize(),'poke')
+ poke(new V(gem.x,1.65,gem.z+4))
+ assert(sigil.g.visible,'out of reach blade broke the sigil')
+ poke(new V(gem.x,1.65,gem.z+1.35))
+ assert(!sigil.g.visible,'point of the cane missed the sigil')
  assert.equal(ms.waypoints.shaft,g2.mission.targets[1].g.position,'map still points to a broken sigil')
  g2.mission.shatter(g2.mission.targets[1]);tick2(.05)
  assert(ms.shaft&&ms.count===3,'three orders did not close')
@@ -4371,19 +4376,32 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    move(rune.x+(from.x-rune.x)*.25,rune.z+(from.z-rune.z)*.25);sync()
    const dir=rune.clone().sub(guest.hero).normalize().toArray()
    assert(host.hunters.visible(guest.hero,rune))
+   // Try the same rune from the far side of the still-solid secret door.
+   const behind=new V(2*secret.x-guest.hero.x,guest.hero.y,2*secret.z-guest.hero.z)
+   behind.lerp(rune,.4)
+   host.cut(behind,rune.clone().sub(behind).normalize(),'sweep')
+   assert(!host.mission.state.secret,'a blade reached through the gate')
    SB.input({mv:[0,0],aim:0,fire:true,shots:[[dir]]});cf();sync()
    for(const run of [host,guest])assert(!run.open(secret.x,secret.z)&&run.mission.state.secret,'the chamber lock still covers the opened passage')
    const clearThralls=()=>{for(const e of host.horde.crowd)if(e.live)host.horde.drop(e,'sun')}
    const solve=r=>{
     for(let j=0;j<60;j++){
-     if(r.task==='rescue')clearThralls()
+     clearThralls();sync()
      const [label,p]=guest.mission.goal()
      if(!guest.mission.state.locks||!(guest.mission.state.locks>>r.i&1)||/^(Clear|Slay)/.test(label))return
      assert.equal(D.sector(p.x,p.z),r.i,label)
-     if(label.startsWith('Shoot')){
+     if(label.startsWith('Strike or shoot')){
       const t=host.mission.targets.find(t=>t.g.visible&&t.r===r&&t.g.position.distanceTo(p)<.45)
       assert(t,label)
-      host.mission.shatter(t)
+      if(t.kind==='bell'||t.kind==='lens'||t.kind==='lamp'||t.kind==='pyre'||t.bit===D.bell){
+       const at=Array.from({length:16},(_,k)=>{
+        const x=p.x+1.35*Math.cos(k*Math.PI/8),z=p.z+1.35*Math.sin(k*Math.PI/8)
+        return new V(x,D.floorY(x,z)+1.65,z)
+       }).find(a=>host.open(a.x,a.z,.34)&&host.hunters.visible(a,p))
+       assert(at,'no melee approach to '+label)
+       host.cut(at,p.clone().sub(at).normalize(),'poke')
+       assert(!t.g.visible,'melee missed '+label)
+      }else host.mission.shatter(t)
      }else{
       move(p.x,p.z)
       host.mission.tick(.52,host.stats().time)
@@ -4489,7 +4507,19 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     move(p.x+(item.r.x-p.x)*1.45/d,p.z+(item.r.z-p.z)*1.45/d);sync()
     // Isolate the ray from the chamber's roaming enemies.
     for(const e of host.horde.crowd)if(e.live)host.horde.drop(e,'sun')
-    shoot(p)
+    if(bit===32||bit===64){
+     const direction=p.clone().sub(guest.hero).normalize()
+     if(bit===32){
+      SB.input({mv:[0,0],aim:0,pose:[5,0,0,1,0],events:[['sweep',...direction.toArray()]]});cf();sync()
+      assert(host.horde.crowd.some(e=>e.live&&e.encounter===item.r.i),'first crystal did not trigger reinforcements')
+      clearThralls();sync()
+      assert(!host.horde.crowd.some(e=>e.live&&e.encounter===item.r.i),'reinforcements repeated')
+     }else{
+      assert(!host.cut(guest.hero,direction.clone().negate(),'poke'))
+      assert(item.g.visible)
+      assert(host.cut(guest.hero,direction,'poke'));sync()
+     }
+    }else shoot(p)
     for(const g of [host,guest])assert(g.mission.state.events&bit,'interaction '+bit)
    }
    activate(D.sluice)
@@ -4537,6 +4567,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    }
    console.log('Co-op gate entry, containment, pathfinding, 12 room rites, unlocks and backtracking passed')
    console.log('Shared map, separate broods, rifle patrol, sunlight, bell, sluice, vigil and sigil rewards passed')
+   console.log('Guest sweep, host thrust, overhead objectives, closed gate and one-shot counterattack passed')
    move(...D.exit);sync()
    assert(host.stats().escaped&&guest.stats().escaped&&guest.stats().bossSlain)
    assert.equal(guest.stats().rites,3)

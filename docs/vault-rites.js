@@ -84,7 +84,7 @@ export function vaultRites({scene,hero,enemies,sound,say,burst,fx,damage,hunters
  }
  candles.visible=false
  const targets=[39.9,44.1].map((x,i)=>{
-  const s=group(scene,x,4.9,-16)
+  const s=group(scene,x,2.85,-16)
   s.rotation.y=i?-.4:.4
   const red=std(0xa31318,.31,.23);red.emissive.setHex(0xb50d00)
   const gem=mesh(s,new T.OctahedronGeometry(.36),red)
