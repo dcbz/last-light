@@ -104,7 +104,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['shadowSlip','shadowTell','shadowCut','rakeWind','bloodCall','quakeWind','bloodRush','bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','brass','hull','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
+for(const kind of ['guard','dodge','drawSword','sweep','poke','shadowSlip','shadowTell','shadowCut','rakeWind','bloodCall','quakeWind','bloodRush','bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','brass','hull','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -444,7 +444,7 @@ for(const rate of [30,60,120]){
 console.log('Recoil and recovery at 30, 60 and 120 Hz, ADS spread and stereo report envelopes passed')
 const code=readFileSync('docs/game.js','utf8')
  .replace(/new T\.WebGLRenderer\((\{[^}]*\})\)/,'globalThis.makeRenderer($1)')
- .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},flier,cult,partnerGear,tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
+ .replace('return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v}}', 'return {start,pause,resume,stop,destroy,resize,building:()=>builtAs,set invulnerable(v){invulnerable=!!v},cane,sword,trigger,aimInput,flier,cult,partnerGear,tickEnemy,cases,waves,drops,grip,grab,triggerTrap,aimDir,blood,stride,gear,damage,useGear,horde,sun,moveBy,moveHunter,arsenal,weaponMotion,water,stake,cast,splash,closeTarget,wound,blade,mission,hunters,view,open,flow,field,walkable,idx,cx,cz,colliders,navigate,breach,scene,rig,monsters,hero,shutters,fire,cam,change,traps,breaches,deploy,keys,kill,stats:()=>stats,params:()=>({ammo,reserve,shield,hp,trapCount,flasks,weaponId,playing}),aim(x,y,z){cam.lookAt(x,y,z);yaw=cam.rotation.y;pitch=cam.rotation.x},aimHit}')
 writeFileSync('docs/test-module.mjs',code)
 // main.js deployed through the same stub renderer: its game.js imports resolve
 // to the test module, optionally through the GPU-failure injector below.
@@ -2582,6 +2582,81 @@ assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stat
  simulationSeed=seed
  console.log('Shadow smoke, locked sidestep, heavy hit, interrupt and guest cue passed')
 }
+// The sword has an independent input lifecycle and no ammunition pool.
+{
+ const seed=simulationSeed
+ g.horde.ambient=false
+ const surface=elements['#world'].child
+ const down=code=>events.keydown({code}),up=code=>events.keyup({code})
+ const press=button=>surface.onmousedown({button}),release=button=>events.mouseup({button})
+ const tap=code=>{down(code);up(code)}
+ const e=solo(),wing=g.monsters[1],back=g.monsters[2]
+ g.hero.set(0,1.65,7);g.aim(0,1.6,2)
+ for(const [f,x,z] of [[e,0,5.5],[wing,1.2,5.8],[back,0,8.5]]){
+  f.hp=150;f.g.visible=true;f.g.position.set(x,0,z);f.stun=10
+ }
+ const rounds=g.params().ammo.slice()
+ tap('Digit3');run(.45)
+ assert(g.cane.equipped&&g.sword.g.visible&&g.arsenal.every(a=>!a.g.visible))
+ press(0);run(.05);release(0);run(.4)
+ assert.deepEqual([e.hp,wing.hp,back.hp],[113,150,150])
+ press(0);run(.3)
+ assert.equal(e.hp,113)
+ run(1.1);release(0);run(.22)
+ assert.deepEqual([e.hp,wing.hp,back.hp],[31,68,150])
+ assert.deepEqual(g.params().ammo,rounds)
+ assert.equal(g.stats().shots,0)
+ press(2);run(.1)
+ assert(g.cane.blocking)
+ g.damage(e,20);assert.equal(g.params().hp,100)
+ g.damage(back,20);assert(g.params().hp<100)
+ press(0);release(0);run(.2)
+ assert(back.stagger&&e.stagger&&wing.stagger)
+ assert.equal(e.hp,31)
+ release(2);if(mobile){press(2);release(2)}
+ run(.6);assert(!g.cane.blocking)
+ const p=g.hero.clone()
+ down('KeyD');tap('Space');up('KeyD');run(.25)
+ // The wall beside this aisle stops a sideways dodge.
+ assert(g.hero.x-p.x>.55&&g.hero.x-p.x<.78&&Math.abs(g.hero.z-p.z)<.01)
+ down('KeyA');tap('Space');up('KeyA');run(.65)
+ assert(g.hero.x-p.x>.55)
+ g.hero.copy(p)
+ down('KeyW');tap('Space');up('KeyW');run(.25)
+ assert(p.z-g.hero.z>2.2&&p.z-g.hero.z<2.4)
+ press(0);run(.16);tap('Digit1');release(0);run(.5)
+ assert(!g.cane.equipped&&!g.sword.g.visible&&g.arsenal[0].g.visible)
+ assert.deepEqual(g.params().ammo,rounds)
+ const blocked=solo(1)
+ blocked.g.position.set(10.76,0,-1);blocked.stun=2
+ g.hero.set(9.12,1.65,-1);g.aim(12,1.65,-1)
+ tap('Digit3');run(.46)
+ const hp=blocked.hp
+ press(0);run(.65);release(0)
+ assert.equal(blocked.hp,hp,'blade passed through a wall')
+ solo().hp=0
+ const button=(id,phase)=>elements['#'+id].pointer(phase,55,5,5)
+ if(mobile){
+  for(let i=0;i<2;i++){button('swap','down');button('swap','up');run(.45)}
+ }else{tap('Digit3');run(.45)}
+ assert(g.cane.equipped)
+ const pair=[g.horde.spawn(0,11.6),g.horde.spawn(.88,11.7)]
+ for(const f of pair){f.age=1;f.stun=3}
+ g.aim(0,1.5,7)
+ if(mobile){button('fire','down');button('fire','up')}
+ else{press(0);release(0)}
+ run(.4)
+ assert.deepEqual(pair.map(f=>f.hp),[1,2])
+ if(mobile)button('fire','down')
+ else press(0)
+ run(.6)
+ if(mobile)button('fire','up')
+ else release(0)
+ assert(pair.every(f=>!f.live)&&g.stats().thralls===2)
+ g.horde.ambient=true
+ simulationSeed=seed
+ console.log('Cane sword thrust, single held sweep, frontal guard, radial shove, dodge and cancellation passed')
+}
 // A connected grid alone doesn't prove actors can use a flight. Run the
 // chase around each bend in both directions and require an actual hit.
 {
@@ -2806,6 +2881,11 @@ assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stat
  assert.equal(assign(keys,'trap','KeyG'),'water')
  assert.equal(keys.water,'KeyF')
  assert.deepEqual(profile(mobile,JSON.parse(JSON.stringify(controls))),controls)
+ const legacy={...keys,forward:'Digit3'}
+ delete legacy.sword
+ const upgraded=profile(mobile,{keys:legacy})
+ assert.equal(upgraded.keys.forward,'Digit3')
+ assert(!Object.values(legacy).includes(upgraded.keys.sword))
  const corrupt=profile(mobile,{keys:{...keys,aim:'Mouse0'}})
  assert.deepEqual(corrupt.keys,profile(mobile).keys)
  const surface=elements['#world'].child
@@ -4150,6 +4230,31 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     advance(15)
     assert.equal(gb.params().hp,64);assert.equal(ga.params().hp,100)
     console.log('Shadow guest targeting, smoke, warning and single authoritative hit passed')
+   }
+   restart(5,0);advance(4)
+   {
+    const e=ga.monsters[0],s=HA.debug.host.s2
+    ga.hero.set(0,1.65,13)
+    s.x=0;s.z=7;s.yaw=0
+    gb.hero.set(0,1.65,7);gb.aim(0,1.65,2)
+    e.g.position.set(0,0,5.4);e.hp=150
+    gb.change(0,true);advance(9)
+    assert.equal(HA.debug.host.rx.pose[0],5)
+    gb.trigger(true);gb.trigger(false);advance(7)
+    assert.equal(e.hp,113)
+    gb.trigger(true);advance(18);gb.trigger(false)
+    assert.equal(e.hp,31)
+    gb.aimInput(true);advance(3)
+    s.grace=0
+    const hp=s.hp
+    HA.debug.bound.hit(12,e)
+    assert.equal(s.hp,hp)
+    gb.trigger(true);gb.trigger(false);advance(4)
+    assert(e.stagger)
+    e.g.position.set(0,0,8)
+    HA.debug.bound.hit(12,e)
+    assert(s.hp<hp)
+    console.log('Guest blade attacks, guard direction, replicated stance and guard shove passed')
    }
    restart(5,0);advance(3)
    ga.hero.x=3

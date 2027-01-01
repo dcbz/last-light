@@ -81,7 +81,7 @@ export function advanceAttack(e,{hero,ally,visible,damage,health,hurtAlly,sound,
   const amount=hp=>funnel?Math.ceil(hp*7/100):def.power
   let lost=0
   if(inAttack(c,hero,visible))lost=damage(e,amount(health()))||0
-  if(partner?.hp>0&&inAttack(c,partner,visible))lost+=hurtAlly(amount(partner.hp))
+  if(partner?.hp>0&&inAttack(c,partner,visible))lost+=hurtAlly(amount(partner.hp),e)
   if(lost>0){
    e.connected=true
    if(funnel){

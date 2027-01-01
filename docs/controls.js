@@ -15,7 +15,7 @@ const columns=[
    ['push','Shove / struggle','Space'],['stake','Stake / interact','KeyE'],['water','Holy water','KeyG']
   ]],
   ['Equipment',[
-   ['primary','Primary weapon','Digit1'],['secondary','Secondary weapon','Digit2'],['swap','Switch weapon','KeyX'],
+   ['primary','Primary weapon','Digit1'],['secondary','Secondary weapon','Digit2'],['sword','Cane sword','Digit3'],['swap','Switch weapon','KeyX'],
    ['gadget','Field gadget','KeyQ'],['trap','Place trap','KeyF']
   ]]
  ]
@@ -42,9 +42,12 @@ export const keyName=code=>labels[code]||code.replace(/^(Key|Digit)/,'').replace
 export function profile(touch,saved){
  const keys={...initial},custom=saved?.keys
  if(custom){
-  const codes=Object.keys(keys).map(id=>custom[id])
+  // Profiles saved before the sword may already use 3 for another action.
+  const taken=Object.values(custom)
+  const sword=custom.sword??(taken.includes(initial.sword)?[...inputs].find(code=>!taken.includes(code)):initial.sword)
+  const codes=Object.keys(keys).map(id=>id==='sword'?sword:custom[id])
   if(codes.every(valid)&&new Set(codes).size===codes.length){
-   for(const id in keys)keys[id]=custom[id]
+   Object.keys(keys).forEach((id,i)=>keys[id]=codes[i])
   }
  }
  return {keys,toggleAim:typeof saved?.toggleAim==='boolean'?saved.toggleAim:touch,toggleSprint:saved?.toggleSprint===true}

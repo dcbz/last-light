@@ -4,7 +4,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible wire formats out of the lobby.
-const prefix='lastlight-v9-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v10-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -18,7 +18,7 @@ const gun=id=>Number.isInteger(id)&&id>=0&&id<=4
 const bit=n=>n===0||n===1
 const unit=n=>n>=0&&n<=1
 const direction=r=>numbers(r,3)&&Math.abs(Math.hypot(...r)-1)<.02
-const stance=a=>a==null||numbers(a,5)&&gun(a[0])&&Math.abs(a[1])<=1.6&&unit(a[2])&&unit(a[3])&&bit(a[4])
+const stance=a=>a==null||numbers(a,5)&&(gun(a[0])||a[0]===5)&&Math.abs(a[1])<=1.6&&unit(a[2])&&unit(a[3])&&bit(a[4])
 const trap=r=>numbers(r,4)&&Number.isInteger(r[0])&&r[0]>=0&&r[0]<6&&bit(r[3])
 function actions(list,host){
  if(list==null)return true
@@ -26,6 +26,9 @@ function actions(list,host){
   if(!Array.isArray(e))return false
   const [kind,...args]=e
   switch(kind){
+   case 'guard':case 'bladeHit':return !host&&!args.length
+   case 'poke':case 'sweep':return direction(args)
+   case 'dodge':return !args.length
    case 'shake':return host&&args.length===1&&bit(args[0])
    case 'trap':return numbers(args,3)&&bit(args[0])
    case 'tool':return [0,1,2,3].includes(args[0])&&direction(args.slice(1))

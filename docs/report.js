@@ -253,6 +253,17 @@ export function makeSoundBank(ac,mix,noise){
    for(const f of [147,220,293])tone(f,f*.47,1.4,.11,0,'triangle')
    for(let i=0;i<7;i++)hiss(410,1800,.29,.15,i*.115)
   }
+  if(type==='poke'||type==='sweep'||type==='dodge'){
+   const wide=type==='sweep',d=wide?.31:type==='poke'?.14:.21
+   hiss(wide?3300:1850,240,d,wide?.57:.32)
+   hiss(610,115,d*.72,.28,.012)
+   if(type!=='dodge')tone(940,430,d*.7,.048)
+  }
+  if(type==='drawSword'||type==='guard'){
+   const clash=type==='guard'
+   hiss(clash?5200:1400,clash?750:5500,clash?.105:.32,.3)
+   for(const f of [1210,1983,3632])tone(f*.98,f,clash?.45:.26,clash?.085:.042,clash?0:.095)
+  }
   if(type==='shadowSlip'){
    hiss(840,240,.59,.24);tone(1640,520,.72,.25,.12,'noise',.43)
    tone(111,39,.65,.17,.04,'triangle')

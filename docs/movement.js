@@ -4,10 +4,11 @@ import {floodLevel} from './abbessberg.js'
 const duration=.68,coast=.18,runSpeed=6.5
 export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
  let low,eye,slide,rest,dirX,dirZ,sprint,moving,bob,foot,lean
+ let dash,dodgeWait,side
  let speed,carry,autoRun,latched,scrape
  function reset(){
   low=sprint=moving=autoRun=latched=false;eye=1.65
-  slide=rest=dirX=dirZ=bob=foot=lean=speed=carry=scrape=0
+  dash=dodgeWait=side=slide=rest=dirX=dirZ=bob=foot=lean=speed=carry=scrape=0
  }
  function noise(radius){
   hunters.hear(hero,radius)
@@ -19,6 +20,7 @@ export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
   autoRun=!blocked&&!controls?.toggleSprint
  }
  function toggle(){
+  if(dash)return
   // A sprint slide is a one-shot action, independent of the crouch toggle.
   if(slide){finishSlide();return}
   if(sprint){
@@ -36,9 +38,21 @@ export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
  }
  function stop(){
   // Pause and finishers should never resume a stored sprint or slide.
-  slide=carry=lean=0;sprint=moving=autoRun=latched=false
+  dash=slide=carry=lean=0;sprint=moving=autoRun=latched=false
+ }
+ // Capture a world-space heading once. Sweep with the same radius and
+ // maximum step as slides so diagonals cannot tunnel through a doorway.
+ function dodge(x,z,yaw){
+  const d=Math.hypot(x,z)
+  if(d<=.1||dodgeWait||slide)return false
+  stop();dash=.22;dodgeWait=.84;side=x/d
+  dirX=(x*Math.cos(yaw)+z*Math.sin(yaw))/d
+  dirZ=(z*Math.cos(yaw)-x*Math.sin(yaw))/d
+  sound('dodge');noise(4)
+  return true
  }
  function tick(dt,x,z,yaw,run,aiming,motion){
+  dodgeWait=Math.max(0,dodgeWait-dt)
   rest=Math.max(0,rest-dt)
   // A slide never overwrites a toggle change made while sliding.
   if(controls?.toggleSprint)run=latched
@@ -46,7 +60,13 @@ export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
   const x0=hero.x,z0=hero.z,input=Math.hypot(x,z)
   const dx=x*Math.cos(yaw)+z*Math.sin(yaw),dz=z*Math.cos(yaw)-x*Math.sin(yaw)
   const sliding=slide>0
+  const dodging=dash>0
   let left=dt
+  while(dash>0&&left>0){
+   const t=Math.min(left,dash,.0065),distance=t*(9+3*dash/.22)
+   moveBy(hero,dirX*distance,dirZ*distance,.34)
+   left-=t;dash-=t
+  }
   // Use the actual change in floor height after wall collision. A descending
   // step keeps the slide alive until the landing, even on a diagonal.
   if(sliding){
@@ -83,7 +103,7 @@ export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
    foot=.12
   }
   if(input<=.1||aiming)autoRun=false
-  sprint=!slide&&!low&&!aiming&&(run||autoRun)&&input>.1
+  sprint=!dodging&&!slide&&!low&&!aiming&&(run||autoRun)&&input>.1
   if(left>0&&(input>.1||carry)){
    const pace=low?(aiming?1.55:2.05):sprint?runSpeed:aiming?2.35:4.2
    const scale=input>.1?pace*(gear.stim?1.25:1)/Math.max(1,input):0
@@ -103,7 +123,7 @@ export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
   if(sprint&&!carry){
    dirX=(hero.x-x0)/moved;dirZ=(hero.z-z0)/moved
   }
-  if(moving&&!sliding&&input>.1){
+  if(moving&&!dodging&&!sliding&&input>.1){
    bob+=dt*(low?6:sprint?13:9)
    if((foot-=dt)<=0){
     const wet=currentMap()==='abbessberg'&&floorY(hero.x,hero.z)<floodLevel
@@ -119,7 +139,8 @@ export function movement({hero,moveBy,gear,horde,hunters,sound,controls}){
   hero.y=floorY(hero.x,hero.z)+eye+sway
  }
  reset()
- return {reset,stop,pressSprint,toggle,tick,get latched(){return latched},get moving(){return moving},get sprint(){return sprint},
+ return {reset,stop,dodge,get dodging(){return dash>0},get dodgeWait(){return dodgeWait},
+  get dip(){return Math.sin(Math.PI*dash/.22)},get side(){return side},pressSprint,toggle,tick,get latched(){return latched},get moving(){return moving},get sprint(){return sprint},
   get low(){return low},get sliding(){return slide>0},get canSlide(){return sprint&&!rest},
   get bob(){return bob},get lean(){return lean}}
 }

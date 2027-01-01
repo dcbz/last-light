@@ -567,6 +567,11 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.equal(wire({type:'input',i:{mv:[1,0],aim:1}}).i.mv[0],1)
  const i={mv:[1,0],aim:0,id:7,pose:[2,.4,.5,0,0],events:[['water',0,0,-1],['trap',1,2,3]],shots:[[[0,0,-1]]]}
  assert.deepEqual(wire({type:'input',i}).i,i)
+ const sword={mv:[0,0],aim:0,pose:[5,.1,1,0,0],events:[['poke',0,0,-1],['sweep',1,0,0],['dodge']]}
+ assert.deepEqual(wire({type:'input',i:sword}).i,sword)
+ for(const event of [['poke',1,0,-1],['sweep',0,0,-1,99],['bladeHit'],['guard']])
+  assert(!wire({type:'input',i:{...sword,events:[event]}}))
+ assert(!wire({type:'input',i:{...i,weapons:[[5,false,true]]}}))
  assert(!wire({type:'input',i:{...i,shots:[[[0,0,0]]]}}))
  assert(!wire({type:'input',i:{...i,events:[['trigger',1,0,0,0]]}}))
  assert(!wire({type:'input',i:{...i,pose:[77,0,0,0,0]}}))
@@ -577,7 +582,7 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert(!wire(ack))
  assert(wire({type:'input',i:{...i,weapons:[[0,false,true]]}}))
  assert(!wire({type:'input',i:{...i,weapons:[[0,false,5]]}}))
- const rewards=[['splash',1,[2,0,3],1,0],['stakeLoot',0,1,1],['rounds',1,3],['flasks',2],['revive'],['supplies',1]]
+ const rewards=[['bladeHit'],['guard'],['splash',1,[2,0,3],1,0],['stakeLoot',0,1,1],['rounds',1,3],['flasks',2],['revive'],['supplies',1]]
  assert.deepEqual(wire({type:'effects',from:1,events:rewards},false).world.events,rewards)
  for(const e of rewards)assert(!wire({type:'input',i:{...i,events:[e]}}))
  const effects=[['shot',3,false,[[1,2,3,1]]],['trigger',1,0,0,0]]

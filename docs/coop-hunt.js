@@ -66,7 +66,10 @@ export function huntDriver(){
    if(i.fire&&Array.isArray(i.shots)){
     for(const [j,rays] of i.shots.entries())if(Array.isArray(rays)&&host.shots.length<24)host.shots.push([rays,i.weapons?.[j]])
    }
-   if(Array.isArray(i.events))for(const event of i.events)if(host.events.length<24)host.events.push(event)
+   if(Array.isArray(i.events))for(const event of i.events){
+    if(['poke','sweep','dodge'].includes(event[0])&&i.pose?.[0]!==5)continue
+    if(host.events.length<24)host.events.push(event)
+   }
    // Reliable actions can arrive after a newer motion sample. Consume
    // their edges once, without rewinding position, heading or the ack.
    const last=host.rx
@@ -129,9 +132,12 @@ export function huntDriver(){
    bound.guestBonuses=()=>host?.s2.bonuses??{}
    bound.ally=()=>({low:!!host.rx?.pose?.[4],yaw:host.s2.yaw,x:host.s2.x,z:host.s2.z,y:floorY(host.s2.x,host.s2.z)+1.4,
     hp:(host.s2.down||host.s2.lost)?0:host.s2.hp,down:host.s2.down||!!host.s2.lost})
-   bound.hit=n=>{
+   bound.hit=(n,e)=>{
     const s=host.s2
     if(s.down||s.lost||s.grace>0)return 0
+    if(host.age<.32&&bound.world?.defend?.(s,e,host.rx?.pose)){
+     bound.world.reward('guard');return 0
+    }
     const hit=incoming(n,bound.world?.hitScale?.()??1,s.bonuses)
     const absorbed=Math.min(s.shield,hit),lost=Math.min(s.hp,hit-absorbed)
     s.shield-=absorbed;s.hp-=lost
@@ -270,7 +276,8 @@ export function huntDriver(){
       // Handled by the authority, never by a predicted stake animation
       bound.heal(15+(b.heal||0));bound.ward((b.reprisal||0)+(b.strike||0))
       s.stakes++
-      const id=host.rx.stakeGun??host.rx.pose?.[0]??s.kit?.primary
+      const weapon=host.rx.stakeGun??host.rx.pose?.[0]
+      const id=weapon===5?s.kit?.primary:weapon??s.kit?.primary
       w.reward?.('stakeLoot',id??0,Number(b.signatures?.[id]==='choir'),Number(!!b.recycle&&s.stakes%b.recycle===0))
      }
     }
@@ -347,9 +354,9 @@ export function huntDriver(){
     ally.userData.pose(dt,guest.heading+Math.PI,false,distance,snap.pose)
     for(const event of guest.events.splice(0))w.remote?.(ally,event)
     const mv=w.move(),aim=w.hero()[3],pose=w.pose?.()
-    const change=mv[0]!==guest.mx||mv[1]!==guest.mz||pose?.[0]!==guest.weapon
+    const change=pose?.[0]===5&&pose[2]!==guest.guard||mv[0]!==guest.mx||mv[1]!==guest.mz||pose?.[0]!==guest.weapon
     if(change||b.shots?.length||b.events.length||b.push||b.stake||t-guest.last>=INPUT-1e-6){
-     guest.last=t;guest.mx=mv[0];guest.mz=mv[1];guest.weapon=pose?.[0]
+     guest.last=t;guest.mx=mv[0];guest.mz=mv[1];guest.weapon=pose?.[0];guest.guard=pose?.[2]
      const st=w.stats(),fire=(st.shots??0)>(guest.ls??0);guest.ls=st.shots??0
      const id=++guest.id
      guest.history.set(id,[b.dx,b.dz]);guest.history.delete(id-120)

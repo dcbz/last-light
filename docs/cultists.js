@@ -66,7 +66,7 @@ export function cultists({scene,hero,ally,open,visible,damage,hurtAlly,sound,fx,
    if(d<range&&impact.distanceTo(target)<.43){
     range=d
     if(target===hero)damage(e,11)
-    else hurtAlly(11)
+    else hurtAlly(11,e)
    }
   }
   ray.at(range,e.end)

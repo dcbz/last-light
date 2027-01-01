@@ -381,7 +381,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
   }else{
    e.shadow.visible=true
    e.connected=e.state==='dive'&&flat(e.goal,hero)<1.78&&!e.stun&&visible(hero,tmp.copy(e.goal).setY(e.goal.y+1.05))
-   if(e.connected){const n=e.kind==='Elder'?26:22;if(hero===partnerEye)hurtAlly(n);else damage(e,n)}
+   if(e.connected){const n=e.kind==='Elder'?26:22;if(hero===partnerEye)hurtAlly(n,e);else damage(e,n)}
    e.dove=e.state==='dive';e.landed=true;e.wait=1.45;change(e,'recover',.82)
    if(flat(e.g.position,hero)<7)sound('land',e)
   }
@@ -845,7 +845,7 @@ export function hunt({scene,mobile,enemies,hero,cam,open,moveBy,sun,navigate,col
      e.connected=d<1.85&&!e.stun&&visible(hero,center)
      if(e.connected){
       const n=e.kind==='Ravager'?20:17
-      if(hero===partnerEye)hurtAlly(n)
+      if(hero===partnerEye)hurtAlly(n,e)
       else if(!grab(e))damage(e,n)
      }
     }

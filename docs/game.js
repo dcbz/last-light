@@ -47,7 +47,8 @@ import {pilgrimage} from './pilgrimage.js'
 import {armory,kit,snares,damageFor,guns as catalog} from './gear.js'
 import {holyWater} from './holy.js'
 import {vampire} from './coven.js'
-import {weapon,stakeRig} from './models.js'
+import {guarded,swordplay,recovery,windup} from './cane.js'
+import {weapon,stakeRig,caneRig} from './models.js'
 const $=s=>document.querySelector(s),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 import {handheld as touch, bindTouch} from './touch.js'
 const compass=['N','NE','E','SE','S','SW','W','NW']
@@ -130,6 +131,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  const {configureRoutes,colliders,shutters,mounts,weather,lighting,firelight,animate}=cathedral(scene)
  const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=catalog.map((_,i)=>weapon(rig,i===1,i===2,false,i)),jab=stakeRig(rig),blade=execution(scene)
+ const cane=swordplay(),sword=caneRig(rig)
  const sky=new T.HemisphereLight(0xffedde,0x9b9aaa,1.7);rig.add(sky)
  let rim=new T.DirectionalLight(0xffd5a2,3.9);rim.position.set(-4,6,-4);rig.add(rim)
  let front=new T.DirectionalLight(0xcbd7f3,2.4);front.position.set(3,1,4);rig.add(front)
@@ -278,6 +280,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   const p=e.g.position
   if(gameOver||stab||grip.enemy||flier.attached||stats.time<nextGrab||e.wet||e.stun||e.pin||e.burning||
      dist(hero,p)>1.58||Math.abs(floorY(hero.x,hero.z)-p.y)>.62)return false
+  if(cane.blocking&&guarded(hero,yaw,e))return false
   resetInput();stopSpeech();push.reset();reload=swapTime=ads=0
   grip.begin(e,cam,bonuses.struggle);bite(e)
   writeHud('#struggle small','Blood draining')
@@ -335,6 +338,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(huntlink&&huntlink.replica)return
   if(gameOver||victim||grip.enemy&&grip.enemy!==e)return
   const p=e.g.position
+  if(cane.blocking&&guarded(hero,yaw,e)){blockImpact();return 0}
   hurtAngle=Math.atan2(p.x-hero.x,hero.z-p.z)
   const collar=grip.enemy===e?(bonuses.shell||0):0
   const hit=incoming(amount,operation.hit*.88**perk("armor"),bonuses,collar)
@@ -352,8 +356,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   return lost
  }
  const ally=()=>huntlink?.ally?.()
- function hurtAlly(n){
-  return huntlink?.hit?.(n)||0
+ function hurtAlly(n,e){
+  return huntlink?.hit?.(n,e)||0
  }
  const hunters=hunt({scene,ally,hurtAlly,health:()=>hp,replica:()=>huntlink?.replica,mobile:touch,enemies:monsters,hero,cam,open,moveBy:moveHunter,sun,navigate,colliders,sound,fx,damage,grab,warning:e=>{
   if(e.state!=='ambush'||inAttack(e.cast,hero,hunters.visible))danger=e
@@ -380,7 +384,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   // Co-op two-heads: ally/hurtAlly/pressure stay undefined solo (huntlink
   // absent) and the horde behaves exactly as it always has.
   ally,
-  hurtAlly:(e,n)=>huntlink&&huntlink.hit&&huntlink.hit(n),
+  hurtAlly:(e,n)=>huntlink&&huntlink.hit&&huntlink.hit(n,e),
   pressure:huntlink&&huntlink.pressure,
   onKill(e,guestPool){
    mission.slay?.(e.g.position)
@@ -406,8 +410,19 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  function crouch(){
   if(!gameOver&&!stab)stride.toggle()
  }
- function bash(){
-  if(gameOver||stab||!push.start())return
+ const axisX=()=>+!!keys[binds.right]-!!keys[binds.left]+move.x
+ const axisZ=()=>+!!keys[binds.back]-!!keys[binds.forward]+move.z
+ function bash(guardCombo=false){
+  if(gameOver||stab||grip.enemy||flier.attached)return
+  if(cane.equipped&&!guardCombo){
+   const x=axisX(),z=axisZ()
+   if(Math.hypot(x,z)>.1){
+    if(stride.dodge(x,z,yaw))emit('dodge')
+    return
+   }
+  }
+  if(cane.action||!push.start())return
+  if(cane.equipped)cane.shove=.44
   if(huntlink?.replica)huntlink.push=true
   else {emit('push');mission.parry?.(hero,yaw);flier.shove(hero)}
   aiming=false;syncAim()
@@ -645,8 +660,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  sound('ui');say(snares[loadout.trap].name+' armed')
  }
  function say(msg,d=1.45){$('#notice').textContent=msg;messageTime=d}
- function resetInput(){atlas?.expand(false);shake(false);grip.release();for(let k in keys)keys[k]=false;move.x=move.z=0;move.sprint=false;stride.stop();held=aiming=false;pad?.reset();syncAim()}
- function syncAim(){if(touch)$('#aim').setAttribute('aria-pressed',String(aiming))}
+ function resetInput(){atlas?.expand(false);shake(false);grip.release();for(let k in keys)keys[k]=false;move.x=move.z=0;move.sprint=false;stride.stop();held=aiming=false;cane.cancel();pad?.reset();syncAim()}
+ function syncAim(){if(touch)$('#aim').setAttribute('aria-pressed',String(cane.equipped?cane.guard:aiming))}
  function lock(){
  if(vr||touch||document.pointerLockElement===canvas||!canvas.requestPointerLock)return
  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
@@ -726,6 +741,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   item.feed=0
  }
  ammo=guns.map(g=>g.cap);reserve=guns.map(g=>Math.ceil(g.stock*(1+(bonuses.extraAmmo||0)/100)));weaponId=loadout.primary;trapCount=3
+ cane.cancel();cane.equipped=sword.g.visible=false
  push.reset();guestPush?.reset();guestPushBuffer=0
  blade.reset();jab.g.visible=false;water.reset();flasks=4;victim=focus=null;focusTime=stab=arsenal[2].pump=0
  stride.reset();ads=fireWait=reload=swapTime=hitTime=damageTime=messageTime=muzzle=0
@@ -805,11 +821,22 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(vr)resume()
   }catch(e){vr=null;throw e}
  }
- function swap(){change(weaponId===loadout.primary?loadout.secondary:loadout.primary)}
- function change(n){if(n===weaponId||gameOver||stab||n!==loadout.primary&&n!==loadout.secondary)return;weaponId=n;muzzle=0;reload=0;swapTime=.36*.55**perk('swap')*(1-(bonuses.swap||0)/100);fireWait=.32;held=false;aiming=false;syncAim();sound('ui')}
+ function swap(){
+  if(cane.equipped)change(loadout.primary)
+  else if(weaponId===loadout.primary)change(loadout.secondary)
+  else change(loadout.primary,!vr)
+ }
+ function change(n,equip=false){
+  if(gameOver||stab||equip&&vr||n!==loadout.primary&&n!==loadout.secondary)return
+  if(equip===cane.equipped&&(equip||n===weaponId))return
+  cane.cancel();cane.equipped=equip
+  if(!equip)weaponId=n
+  muzzle=reload=0;swapTime=.36*.55**perk('swap')*(1-(bonuses.swap||0)/100)
+  fireWait=.32;held=aiming=false;syncAim();sound(equip?'drawSword':'ui')
+ }
  function reloadNow(){
  if(vr)return
- let id=weaponId;if(stab||reload>0||ammo[id]===guns[id].cap||!reserve[id]||gameOver)return
+ let id=weaponId;if(cane.equipped||stab||reload>0||ammo[id]===guns[id].cap||!reserve[id]||gameOver)return
  const speed=(bonuses.reload||0)+(gear.left?bonuses.surge||0:0)+(aiming?bonuses.steady||0:0)
  reload=reloadLength=guns[id].reload/(1+.2*perk("reload"))*(1-speed/100);emit('reload',id)
  }
@@ -1135,6 +1162,68 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  function emit(...event){
   if(huntlink?.events?.length<24)huntlink.events.push(event)
  }
+ function blockImpact(){
+  cane.impact=.24
+  sound('guard')
+ }
+ function showHit(result='body'){
+  hitTime=.24;sound('hit')
+  const marker=$('#marker')
+  marker.setAttribute('data-hit',result)
+  marker.style.opacity='1'
+  marker.style.transform='translate(-50%,-50%) scale(1.32)'
+ }
+ function strike(kind){
+  const forward=cam.getWorldDirection(new V())
+  sound(kind);emit(kind,...forward.toArray())
+  if(!huntlink?.replica&&cut(hero,forward,kind))showHit()
+ }
+ // Resolve the same blade volume for either seat. The point is tested
+ // against solid cover before selecting the nearest body for a thrust.
+ function cut(origin,forward,kind){
+  const wide=kind==='sweep',reach=wide?2.5:2.25,amount=wide?82:37
+  const hits=[],delta=new V()
+  function test(e,p,r=.3){
+   delta.subVectors(p,origin)
+   const d=delta.length()
+   if(d>reach+r-.3||!d)return
+   const along=delta.dot(forward)
+   if(along<=0||Math.abs(delta.y-d*forward.y)>r+.65)return
+   if(wide?along<.42*d:d*d-along*along>(r+.4)**2)return
+   if(!hunters.visible(origin,p))return
+   hits.push({e,p,d})
+  }
+  for(const e of monsters){
+   if(e.hp<=0||e.state==='down'||e.state==='swarm')continue
+   if(mission.mother){
+    for(const area of mission.mother.targets)test(e,area.bone.localToWorld(area.center.clone()),area.r)
+   }else test(e,e.torso.localToWorld(new V(0,.24,0)))
+  }
+  // A hunched runner can lead with its face well above its chest.
+  for(const e of horde.crowd)if(e.live&&e.age>.53){
+   test(e,e.chest)
+   test(e,e.head,.22)
+  }
+  for(const e of flier.members)if(e.hp&&!e.attached)test(e,e.g.position,.2)
+  if(cult)for(const e of cult.members)if(e.hp)test(e,e.torso.getWorldPosition(new V()))
+  hits.sort((a,b)=>a.d-b.d)
+  const struck=new Set()
+  for(const {e,p} of hits){
+   if(struck.has(e))continue
+   struck.add(e)
+   const dir=delta.subVectors(p,origin).normalize()
+   if(e.ward){burst(p,2,7,1.7);sound('impact')}
+   else if(e.fledgling||e.cultist)e.hit(amount,dir)
+   else if(e.thrall)horde.shoot(e,'body',p,dir,wide?4.1:2.9,wide?2:1)
+   else{
+    if(!mission.mother)flesh(e,e.torso,p,'body',dir,wide?1.35:.85)
+    else blood.hit(p,dir,1)
+    wound(e,amount,wide?.39:.1)
+   }
+   if(!wide)break
+  }
+  return struck.size
+ }
  function shotPoint(point,target,surface){
   return [...point.toArray().map(n=>Math.round(n*100)/100),target?.fledgling?3:target?.hp!=null?1:surface==='wood'?4:surface==='iron'?0:5]
  }
@@ -1183,6 +1272,17 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    }
   }
   const at=seat?new V(seat.x,floorY(seat.x,seat.z)+1.65,seat.z):actor.position.clone().add(new V(0,1.65,0))
+  if(kind==='guard'&&!seat)return blockImpact()
+  if(kind==='bladeHit'&&!seat)return showHit()
+  if(kind==='dodge'){sound('dodge',at);actor.userData.gear?.act(kind);return}
+  if(kind==='poke'||kind==='sweep'){
+   if(seat){
+    if(seat.down||stats.time<seat.bladeReady)return
+    seat.bladeReady=stats.time+recovery[kind]-.065
+    if(partnerDamage(()=>cut(at,new V(a,b,c).normalize(),kind)))emit('bladeHit')
+   }
+   actor.userData.gear?.act(kind);sound(kind,at);return
+  }
   if(kind==='trauma'&&!seat){
    if(b!==-1)return horde.reaction(a,b,c,d)
    const e=monsters[a]
@@ -1244,7 +1344,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   return .75**perk("aim")*(weaponMotion.cone(ads,weaponId===1)*(gun.spread||1)+(outerPellet?(.062-.019*ads)*(gun.pattern||1):0))*(1-ads*(bonuses.accuracy||0)/100)
  }
  function fire(){
- if(!hp||flier.attached||fireWait>0||reload>0||gameOver||!playing||stab||push.busy)return
+ if(cane.equipped||!hp||flier.attached||fireWait>0||reload>0||gameOver||!playing||stab||push.busy)return
  if(vr&&!hunters.visible(hero,vr.origin))return
  if(!ammo[weaponId]){if(vr){held=false;say(reserve[weaponId]?'Grip ammo on your left hip':'Empty · swap weapons');return}if(reserve[weaponId])reloadNow();else say('Empty  ·  switch weapons');return}
  ammo[weaponId]--;stats.shots++
@@ -1346,14 +1446,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(points)emit('shot',weaponId,suppressed,points)
  if(hit){
   stats.hits++;if(head){stats.heads++;sound('confirm')}
-  sound('hit')
-  // Retrigger on each landed round, including a burst under ADS. Derive
-  // the result from this shot, independent of the HUD's previous target.
-  hitTime=.24
-  const marker=$('#marker')
-  marker.setAttribute('data-hit',finishHit?'down':head?'head':'body')
-  marker.style.opacity='1'
-  marker.style.transform='translate(-50%,-50%) scale(1.32)'
+  showHit(finishHit?'down':head?'head':'body')
  }else if(impact)sound(impact)
  weaponMotion.impulse(bow,ads,pump,gun.recoil)
  if(pump)arsenal[2].pump=.51
@@ -1579,7 +1672,12 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   writeHud('#crouch',stride.sliding?'Rise':stride.low?'Stand':stride.sprint?'Slide':'Crouch')
   $('#crouch').setAttribute('aria-disabled',String(stride.sprint&&!stride.canSlide))
   $('#crouch').setAttribute('aria-pressed',String(stride.low||stride.sliding))
-  $('#push').setAttribute('aria-disabled',String(!push.ready||stab>0))
+  const dodge=cane.equipped&&Math.hypot(move.x,move.z)>.1
+  writeHud('#aim',cane.equipped?'Block':'Aim')
+  writeHud('#push',dodge?'Dodge':'Push')
+  $('#aim').setAttribute('aria-label',cane.equipped?'Block':'Aim down sights')
+  $('#push').setAttribute('aria-label',dodge?'Dodge':'Push enemies back')
+  $('#push').setAttribute('aria-disabled',String((dodge?stride.dodgeWait>0:!push.ready)||stab>0))
   writeHud('#trap','Trap '+trapCount)
   writeHud('#water','Water '+flasks)
   writeHud('#stake',!ready&&mission.nearCord()?(descent?'Take':builtAs==='abbessberg'?'Turn':'Pull'):!ready&&horde.near?'Jab':'Stake')
@@ -1590,8 +1688,14 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   writeHud('#toolQty',gear.left>0?Math.ceil(gear.left)+'s':gear.charges)
  }
  writeHud('#traps',(touch?'':key('trap')+'  /  ')+snares[loadout.trap].name.toUpperCase()+' × '+trapCount+(touch?'':'     '+key('water')+'  /  HOLY WATER × '+flasks))
- writeHud('#gun',(touch?'':key(weaponId===loadout.primary?'primary':'secondary')+'  /  ')+guns[weaponId].name.toUpperCase())
- writeHud('#rounds',String(ammo[weaponId]).padStart(2,'0'));writeHud('#reserve','/ '+reserve[weaponId])
+ if(cane.equipped){
+  writeHud('#gun',(touch?'':key('sword')+'  /  ')+'CANE SWORD')
+  writeHud('#rounds',cane.blocking?'GUARD':cane.action==='wind'?'DRAW':cane.action==='sweep'?'SWEEP':cane.action==='poke'?'JAB':'')
+  writeHud('#reserve',stride.dodgeWait?'Dodge '+stride.dodgeWait.toFixed(1)+'s':'Dodge ready')
+ }else{
+  writeHud('#gun',(touch?'':key(weaponId===loadout.primary?'primary':'secondary')+'  /  ')+guns[weaponId].name.toUpperCase())
+  writeHud('#rounds',String(ammo[weaponId]).padStart(2,'0'));writeHud('#reserve','/ '+reserve[weaponId])
+ }
  let angle=(-yaw*180/PI%360+360)%360
  writeHud('#compass',compass[Math.round(angle/45)%8]+'  '+String(Math.floor(angle)).padStart(3,'0')+'°')
  // Project the shot cone into CSS pixels, keeping the dot and ticks a constant size.
@@ -1632,13 +1736,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  else if(!ms.escape&&alert===1)hint='Suspicious  ·  Stay out of sight'
  else if(tips&&streak>1&&stats.time<streakUntil)hint=streak+' thralls in a row'
  else if(reload>0)hint=weaponId===1?'Loading bolt':'Reloading'
- else if(!ammo[weaponId])hint='Empty · switch weapons'
+ else if(!cane.equipped&&!ammo[weaponId])hint='Empty · switch weapons'
  else if(!tips){
   // The current objective already guides the route. Keep the centre
   // clear between interactions, threats and time-sensitive prompts.
-  if(ammo[weaponId]<7&&!weaponId&&!messageTime)hint=touch?'Tap Reload':key('reload')+'   Reload'
+  if(!cane.equipped&&ammo[weaponId]<7&&!weaponId&&!messageTime)hint=touch?'Tap Reload':key('reload')+'   Reload'
  }
- else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?walkKeys()+'  Move    ·    '+key('primary')+' / '+key('secondary')+'  Weapons    ·    '+key('trap')+'  Trap':key('aim')+' to aim  ·  Drag to look  ·  '+walkKeys()+' to move'
+ else if(stats.time<6)hint=touch?'Move on left · Look on right · Drag Fire to aim':document.pointerLockElement?walkKeys()+'  Move    ·    '+key('primary')+' / '+key('secondary')+' / '+key('sword')+'  Weapons    ·    '+key('trap')+'  Trap':key('aim')+' to aim  ·  Drag to look  ·  '+walkKeys()+' to move'
  else if(ms.escape)hint=flasks?'Keep moving  ·  Water clears a path':'Reach the '+(ms.exitName||operation.exitName).toLowerCase()
  else if(ms.count===ms.required.length&&!ms.journey?.locked&&!ms.awakened)hint=ms.guards?'Hunt the remaining guards':'Enter the '+operation.arena.toLowerCase()
  // The two advisories below speak for rite sites: a hall with no rite pack
@@ -1647,7 +1751,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  else if(ms.bell&&!ms.font)hint='Blue lamps mark the cloister doors'
  else if(flasks===4&&stats.time<10)hint=touch?'Tap Water to scatter bats':key('water')+'  ·  Throw holy water at bats or vampires'
  else if(builtAs==='vesper'&&!stats.holes&&area===0&&stats.time<15)hint='Shoot the west wall as they pass'
- else if(ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':key('reload')+'   Reload'
+ else if(!cane.equipped&&ammo[weaponId]<7&&!weaponId)hint=touch?'Tap Reload':key('reload')+'   Reload'
  $('#tip').classList.toggle('relic',!!relicHint&&hint===relicHint)
  if($('#tip').textContent!==hint)$('#tip').textContent=hint
  }
@@ -1728,7 +1832,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    ammo[weaponId]+=n;reserve[weaponId]-=n
   }
  }
- let x=+!!keys[binds.right]-!!keys[binds.left]+move.x,z=+!!keys[binds.back]-!!keys[binds.forward]+move.z
+ const x=axisX(),z=axisZ()
  if(huntlink?.replica){
   const blocked=gameOver||victim||grip.enemy||flier.attached
   huntlink.axes=blocked?[0,0]:[x,z]
@@ -1737,13 +1841,13 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  yaw+=dt*1.7*(+!!keys[binds.lookLeft]-!!keys[binds.lookRight]);pitch=clamp(pitch+dt*1.3*(+!!keys[binds.lookUp]-!!keys[binds.lookDown]),-1.557,1.557)
  const prevX=hero.x,prevZ=hero.z
  const strideDt=dt*(huntlink?.prediction??1)
- if(strideDt>0)stride.tick(strideDt,x,z,yaw,!!(keys[binds.sprint]||move.sprint),aiming,!vr&&pref.motion)
+ if(strideDt>0)stride.tick(strideDt,x,z,yaw,!!(keys[binds.sprint]||move.sprint),aiming||cane.blocking,!vr&&pref.motion)
  if(huntlink?.replica){
   const dx=hero.x-prevX,dz=hero.z-prevZ
   huntlink.dx+=dx;huntlink.dz+=dz
   const travel=Math.hypot(dx,dz)
   if(strideDt>0)huntlink.pace=Math.round(travel/strideDt*100)/100
-  if(travel&&stride.sliding)huntlink.axes=[(dx*Math.cos(yaw)-dz*Math.sin(yaw))/travel,(dx*Math.sin(yaw)+dz*Math.cos(yaw))/travel]
+  if(travel&&(stride.sliding||stride.dodging))huntlink.axes=[(dx*Math.cos(yaw)-dz*Math.sin(yaw))/travel,(dx*Math.sin(yaw)+dz*Math.cos(yaw))/travel]
  }
  }else if(gameOver){
  gameOver-=dt;if(!cleared)hero.y=Math.max(floorY(hero.x,hero.z)+.34,hero.y-2.5*dt)
@@ -1774,6 +1878,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  jab.pose(!victim&&stab?1-stab/.64:0)
  if(!gameOver)push.tick(dt)
+ if(cane.equipped){
+  if(gameOver||stab||grip.enemy||flier.attached)cane.cancel()
+  else cane.tick(dt,strike)
+ }
  if(held)fire()
  const worldDt=victim?dt*.24:dt
  arts.tick(worldDt)
@@ -1835,7 +1943,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    }
    continue
   }
-  item.g.visible=i===weaponId&&!stab&&!grip.enemy&&!flier.attached
+  item.g.visible=!cane.equipped&&i===weaponId&&!stab&&!grip.enemy&&!flier.attached
   if(!item.g.visible)continue
   item.flash.visible=muzzle>0&&i!==1
   if(muzzle>0&&i===weaponId)item.flashLife(Math.max(0,muzzle/muzzleMax),muzzleSide)
@@ -1847,6 +1955,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
   item.arms(push.pose(item,view.aspect))
  }
+ sword.g.visible=cane.equipped&&!stab&&!grip.enemy&&!flier.attached
+ if(sword.g.visible)sword.pose(cane,dt,stride,swapTime,view.aspect,stats.time,pref.motion)
  if(weaponId===3&&spent&&progress>.385)ejectDrum()
  fx.update(dt);blood.update(dt)
  for(const e of monsters)if(e.g.visible)e.ash.track()
@@ -1911,7 +2021,19 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  }
  function look(dx,dy){if(victim||grip.enemy||flier.attached)return;let v=(touch?pref.sense/43*2.55/clamp(Math.min(innerWidth,innerHeight),300,570):pref.sense*.000051)*(1-ads*.52);weaponMotion.turn(dx*v,dy*v);yaw-=dx*v;pitch=clamp(pitch-dy*v,-1.557,1.557)}
+ function trigger(pressed){
+  if(!cane.equipped){held=pressed;if(pressed)fire();return}
+  if(!pressed){cane.release();return}
+  if(!playing||!hp||gameOver||stab||grip.enemy||flier.attached||push.busy||swapTime>0)return
+  if(cane.blocking)bash(true)
+  else cane.press()
+ }
  function aimInput(pressed=true){
+  if(cane.equipped){
+   if(touch&&controls.toggleAim){if(pressed)cane.guard=!cane.guard}
+   else cane.guard=pressed
+   syncAim();return
+  }
   if(controls.toggleAim){
    if(!pressed)return
    aiming=!aiming
@@ -1928,7 +2050,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(grip.enemy){if(code===binds.push)grip.press();return}
   keys[code]=true
   switch(code){
-   case binds.fire:held=true;fire();break
+   case binds.fire:trigger(true);break
    case binds.aim:aimInput();break
    case binds.reload:reloadNow();break
    case binds.trap:deploy();break
@@ -1936,6 +2058,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    case binds.water:cast();break
    case binds.primary:change(loadout.primary);break
    case binds.secondary:change(loadout.secondary);break
+   case binds.sword:change(weaponId,true);break
    case binds.swap:swap();break
    case binds.gadget:useGear();break
    case binds.push:bash();break
@@ -1948,7 +2071,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(code==='Space'||code===binds.push)shake(false)
   if(code===binds.push)grip.release()
   keys[code]=false
-  if(code===binds.fire)held=false
+  if(code===binds.fire)trigger(false)
   if(code===binds.aim)aimInput(false)
  }
  listen(globalThis,'keydown',e=>{
@@ -1972,8 +2095,8 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  if(touch){
   const controls=Object.fromEntries(['stick','fire','swap','trap','reload','aim','stake','water','push','crouch','gadget'].map(id=>[id,$('#'+id)]))
   pad=bindTouch({canvas,controls,pad:$('#touch'),move,look,active:()=>playing&&!gameOver&&!grip.enemy&&!flier.attached,
-   shoot(pressed){held=pressed;if(pressed)fire()},
-   actions:{swap,crouch,sprint:sprintInput,gadget:useGear,push:bash,water:cast,stake,trap:deploy,reload:reloadNow,
+   shoot:trigger,
+   actions:{swap,crouch,sprint:sprintInput,gadget:useGear,push:()=>bash(),water:cast,stake,trap:deploy,reload:reloadNow,
     aim:aimInput}
   })
   // iOS can change the visible canvas as the address bar expands or collapses.
@@ -2015,7 +2138,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    return kills
   },
   remote,reward:emit,hitScale:()=>operation.hit*.88**perk('armor'),equipment:()=>({...loadout,bonuses}),
-  pose:()=>[weaponId,+pitch.toFixed(3),+ads.toFixed(2),reload>0?+(1-reload/reloadLength).toFixed(2):0,Number(stride.low||stride.sliding)],
+  defend:(s,e,pose)=>pose?.[0]===5&&pose[2]===1&&guarded(s,s.yaw,e),
+  // Pose 5 carries guard and wind-up in the aim and reload channels.
+  pose:()=>cane.equipped
+   ?[5,+pitch.toFixed(3),Number(cane.blocking),+(cane.hold/windup).toFixed(2),Number(stride.low||stride.sliding)]
+   :[weaponId,+pitch.toFixed(3),+ads.toFixed(2),reload>0?+(1-reload/reloadLength).toFixed(2):0,Number(stride.low||stride.sliding)],
   guestShot(seat,rays,weapon,actor){
    const points=[],gun=Number.isInteger(weapon?.[0])&&catalog[weapon[0]]?weapon[0]:0
    const eye=new V(seat.x,floorY(seat.x,seat.z)+1.65,seat.z)

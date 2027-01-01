@@ -103,14 +103,14 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   return part
  }
- // A pellet, bullet or bolt is one hit. Only a lethal projectile may
+ // A heavy sweep counts as two body hits. Only a lethal projectile may
  // sever a limb. Shoves and stakes use the intact collapse path.
- function shoot(e,zone,point=e.chest,dir=null,force=2.85){
+ function shoot(e,zone,point=e.chest,dir=null,force=2.85,hits=1){
   if(!e.live)return false
   dir??=push.subVectors(e.chest,hero).normalize()
   const limb=zone==='limb'||zone==='body'&&point.y<e.g.position.y+.57
   const cut=zone==='head'?4:limb?limbAt(e,point):0
-  if(zone==='head'||e.hp===1){
+  if(zone==='head'||e.hp<=hits){
    e.cut=cut
    feedback?.(e,cut||1,dir)
    sound(cut?'rend':'flesh',point)
@@ -120,7 +120,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   feedback?.(e,0,dir)
   flinch(e,point,dir,force,cut>8)
-  e.hp--;e.swing=0;e.wait=max(e.wait,.32)
+  e.hp-=hits;e.swing=0;e.wait=max(e.wait,.32)
   e.stun=max(e.stun,.15)
   if(e.rest&&!e.track)remember(e,e.tg||hero,3.1)
   blood.hit(point,dir,.8)

@@ -337,6 +337,12 @@ Choose two different weapons. Fit one mod to your primary at the armory or in th
 - Press **Space** or tap **Push** to shove enemies within 2.35 metres in every direction. The shove interrupts swipes and stops at solid cover. Enemies reel, backstep and brace before attacking again. Thralls stumble farther than vampires, and a full follow-through from melee range turns a stumble into a fall on their back. Three shoves of the same thrall kill it. The boss resists most of the push. Push again after 0.75 seconds to catch nearby thralls before their 0.86-second stagger ends.
 - A stake jab can push back a standing attacker. Sunlight can kill a vampire even at full health.
 
+## Cane sword
+
+Both hunters carry a cane sword alongside their two firearms in campaign hunts and The Descent. Press **3** or cycle to it with **Swap**. Tap Fire for a quick thrust at the nearest enemy in reach. Hold for 0.32 seconds to commit to one heavy sweep across the enemies in front of you. Release and press again for another swing.
+
+Hold **right mouse** to block attacks from the front. On touch, tap **Block**. Press Fire while guarding to shove in all directions. Move and press **Space** (or tap the **Dodge** button while moving) to dash about 2.3 metres. Walls stop a dodge. Standing still keeps the normal shove, and Space still breaks a grab.
+
 ## Shooting
 
 The hit marker pulses on each shot that deals damage. White indicates a body or limb hit, gold a headshot, and red a vampire knockdown or thrall kill. A knockdown still needs a finisher.
@@ -379,7 +385,7 @@ From this directory, run `python3 -m http.server 8031 --directory docs --bind 12
 - WASD to move and Shift to sprint
 - C to toggle crouch, or C while sprinting to slide
 - Mouse to look, left click to fire, right click to aim
-- 1 and 2 to select your weapons, X or the mouse wheel to switch, R to reload
+- 1 and 2 for firearms, 3 for the cane sword, X or the mouse wheel to switch, R to reload
 - E to stake or jab, G to throw holy water, F to deploy a trap, Q to use your gadget
 - M to toggle fullscreen, P or Escape to pause
 - Arrow keys to look, Space to shove

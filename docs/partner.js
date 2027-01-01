@@ -2,10 +2,11 @@
 // Hunter joints are in pattern units. Gun models use metres and face -Z.
 import * as T from './three.js'
 import {ignition} from './powder.js'
+import {caneBlade} from './models.js'
 import {reach} from './motion.js'
 
 const {sin,PI,exp}=Math
-const tips=[1.14,.96,1.104,.811,.828]
+const tips=[1.14,.96,1.104,.811,.828,.84]
 export function partnerRig(trunk,sides,arsenal,unit){
  const mount=new T.Group(),flash=new T.Group()
  mount.name='Partner weapon'
@@ -19,6 +20,8 @@ export function partnerRig(trunk,sides,arsenal,unit){
   mount.add(gun)
   return gun
  })
+ const blade=caneBlade(mount)
+ blade.visible=false;blade.scale.setScalar(1.4);guns.push(blade)
  mount.add(flash);flash.visible=false
  const flame=ignition(flash,0)
  const down=new T.Vector3(0,-1,0),pole=new T.Vector3(),target=new T.Vector3()
@@ -39,7 +42,7 @@ export function partnerRig(trunk,sides,arsenal,unit){
   }else{action=kind;time=0}
  }
  function update(dt,pose,step,breath,fall){
-  const [id,pitch,ads,reload]=pose
+  const [id,pitch,ads,progress]=pose,sword=id===5,reload=sword?0:progress
   // Use replicated animation progress for the sounds of seating and
   // locking the weapon. A cancelled reload never reaches those cues.
   if(gunId===id&&reload>reloadProgress)rig.onReload?.(id,reloadProgress,reload)
@@ -59,12 +62,22 @@ export function partnerRig(trunk,sides,arsenal,unit){
   mount.rotation.set(-tilt,PI,-load*.64+.04*step,'XYZ')
   mount.position.set(-86+10*step,216+raise*49+breath*3+sin(2*step)*6-43*load,
    96+37*shove+45*jab-34*kick)
+  if(sword){
+   const poke=action==='poke'?sin(PI*Math.min(1,time/.31)):0
+   const sweep=action==='sweep'?sin(PI*Math.min(1,time/.57)):0
+   const dodge=action==='dodge'?sin(PI*Math.min(1,time/.22)):0
+   mount.position.set(-214+118*poke+345*sweep,112+breath*4+step*12+raise*65+poke*64-95*dodge,245+124*poke+41*shove)
+   blade.rotation.set(-.86-.67*poke+.61*raise+progress*.48,.1,.13+1.24*raise+1.22*sweep-.74*progress)
+   light=0
+  }
   mount.updateMatrix()
   for(const {s,shoulder,elbow,upper,inverse,lower} of sides){
    const pistol=gunId===3
    if(s<0)target.set(0,pistol?-.17:-.13,pistol?-.12:-.18)
    else target.set(-.045,pistol?-.18:-.08,pistol?-.19:-.48)
+   if(sword)target.set(0,0,0)
    target.applyMatrix4(mount.matrix)
+   if(sword&&s>0)target.set(258+28*step,42+105*raise,116+114*raise)
    if(s>0){
     target.x+=110*toss
     target.y+=122*toss-88*load

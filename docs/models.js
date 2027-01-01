@@ -838,3 +838,77 @@ export function stakeRig(parent){
   sleeve(thrust)
  }}
 }
+
+// The ferrule and hooked handle are the visible half of a walking stick.
+// A hollow-ground blade emerges from the collar when the shaft is shed.
+export function caneBlade(parent){
+ const g=group(parent)
+ const sections=[[.118,1],[.185,1],[.211,.88],[.785,.65],[.913,.46],[1.006,.005]]
+ const bevels=[[-.025,0],[-.018,.004],[-.004,.007],[0,.0044],[.004,.007],[.018,.004],[.025,0]]
+ const edge=std(0xd8e7ff,.57,.26),flat=finish(std(0x8291a4)),groove=std(0x36465c,.51,.39)
+ for(const side of [-1,1])for(let i=0;i<6;i++){
+  const points=[],uv=[],indices=[]
+  for(const [y,s] of sections){
+   const k=points.length/3
+   for(const [x,z] of bevels.slice(i,i+2)){
+    points.push(side*x*s,y,side*z*s);uv.push(.5+x*4,y*3)
+   }
+   if(k)indices.push(k-2,k-1,k,k,k-1,k+1)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  mesh(g,geo,i===0||i===5?edge:i===2||i===3?groove:flat)
+ }
+ const arc=(material,r,...points)=>mesh(g,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),32,r,12),material)
+ arc(walnut,.028,[0,-.1,0],[0,-.149,0],[.031,-.19,0],[.087,-.195,0],[.121,-.159,0])
+ oval(g,brass,.121,-.159,0,.03,.029,.03)
+ cyl(g,rubber,0,-.005,0,.036,.032,.223,32)
+ for(let i=0;i<10;i++)cyl(g,brown,0,-.091+i*.019,0,.037,.036,.004,32).rotation.z=-.14
+ for(const [y,r,h] of [[-.12,.034,.027],[-.101,.038,.005],[.088,.041,.009],[.106,.044,.018],[.13,.037,.019],[.153,.032,.006]])
+  cyl(g,brass,0,y,0,r*.94,r,h,32)
+ cyl(g,gunmetal,0,.127,0,.031,.042,.057,32)
+ for(const s of [-1,1]){
+  arc(brass,.007,[0,.116,0],[s*.057,.12,0],[s*.095,.103,0],[s*.109,.124,0])
+  oval(g,brass,s*.109,.124,0,.01,.014,.01)
+  oval(g,brass,0,.117,s*.041,.022,.022,.009)
+  oval(g,shellRed,0,.117,s*.048,.014,.014,.006)
+  for(const d of [-1,1]){
+   line(g,brass,[0,.16,s*.006],[d*.011,.201,s*.006],.0016)
+   line(g,brass,[d*.011,.201,s*.006],[0,.25,s*.005],.0016)
+  }
+  line(g,brass,[0,.18,s*.006],[0,.4,s*.0045],.0018,.0003)
+ }
+ compact(g)
+ return g
+}
+
+export function caneRig(parent){
+ const g=group(parent),blade=caneBlade(g),fist=glove(g,'stake')
+ fist.scale.set(.89,1,.84)
+ const sleeve=forearm(g,.035,.009,.053,false)
+ g.visible=false
+ let guard=0
+ const ease=T.MathUtils.smoothstep
+ return {g,pose(c,dt,stride,swap,aspect,clock,motion){
+  guard+=((c.blocking?1:0)-guard)*(1-Math.exp(-dt*24))
+  const t=c.age,draw=ease(swap,0,.32),dip=motion?stride.dip:0
+  const jab=c.action==='poke'?ease(t,0,.086)*(1-ease(t,.1,.31)):0
+  const sweep=c.action==='sweep'?1-ease(t,.29,.65):0
+  const cut=sweep*ease(t,0,.285)
+  const wind=ease(c.hold,0,.32)+sweep-cut
+  const impact=Math.sin(PI*c.impact/.24)*(c.impact/.24)
+  const cross=4*cut*(sweep-cut)
+  const shove=c.shove?Math.sin(PI*c.shove/.44):0
+  const bob=motion?.009*Math.sin(stride.bob)+.004*Math.sin(clock*2.1):0
+  const fit=Math.min(1,aspect/.99)
+  g.position.set(fit*(.25-.21*jab+.14*wind-.53*cut-.016*guard-.06*dip*stride.side),
+   -.215+bob+.177*jab+.14*wind+.085*cut+.123*guard-.39*draw-.09*dip,
+   -.51-.4*jab+.09*wind-.16*cut-.16*shove+.125*impact)
+  g.rotation.set(-1.04-.49*jab+.5*wind-.2*cut-.59*cross+.85*guard-.8*draw,
+   -.012-.49*guard+.23*cut,.11-.07*jab-.68*wind+1.18*cut+1.29*guard+.23*dip-.27*impact)
+  blade.rotation.y=.46+.59*sweep-.93*guard+.41*jab
+  sleeve(jab+shove)
+ }}
+}
