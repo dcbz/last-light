@@ -1,5 +1,5 @@
 // Route and difficulty are public. Draw the sealed orders only at deployment.
-import {seals} from './descent.js'
+import {seals,throne,spawns as descentSpawns,exit as dawn} from './descent.js'
 export const rites={
  cinder:{label:'Clear the Cinder Kiln',building:'descent'},
  salt:{label:'Clear the Salt Sepulchre',building:'descent'},
@@ -94,8 +94,8 @@ export const hunts=[
 ]
 export function huntStage(building,level){
  const h=hunts[hunts[level]?level:0]
- if(building==='descent')return {...h,name:'The Sunken Abbey',room:3,arena:'Crown of Ash',boss:[48,-21.4],
-  exit:[48,-30],exitName:'Dawn arch',bounty:'stake',goal:3,bossHp:h.bossHp*1.45,
+ if(building==='descent')return {...h,name:'The Sunken Abbey',room:throne,arena:'Crown of Ash',boss:descentSpawns[7],
+  exit:dawn,exitName:'Dawn arch',bounty:'stake',goal:3,bossHp:h.bossHp*1.45,
   rule:'Clear the three keeper rooms to reach the lord. Choose one relic per altar for both hunters. Relics expire after the run. Your gear is safe.'}
  const over=building&&building!=='vesper'&&(h.buildings||{})[building]
  return over?{...h,...over}:h

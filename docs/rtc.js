@@ -81,7 +81,7 @@ function validWorld(w){
   (w.trial==null||numbers(w.trial,4)&&Number.isInteger(w.trial[0])&&w.trial[0]>=1&&w.trial[0]<=5&&
    w.trial[1]>=0&&w.trial[1]<=36&&w.trial[2]>=0&&w.trial[2]<=1.6&&[0,1,2].includes(w.trial[3]))&&
   (w.cult==null||Array.isArray(w.cult)&&(w.descent?[3,4].includes(w.cult.length):w.cult.length===3)&&w.cult.every(r=>numbers(r,10)&&
-   r[0]>=0&&r[0]<=500&&(w.descent?Math.abs(r[1])<=32:r[1]>=-20&&r[1]<=-7)&&[0,1,2,3].includes(r[3])&&Number.isSafeInteger(r[6])))&&
+   r[0]>=0&&r[0]<=500&&(w.descent?r[1]>=-64&&r[1]<=32:r[1]>=-20&&r[1]<=-7)&&[0,1,2,3].includes(r[3])&&Number.isSafeInteger(r[6])))&&
   (w.flier==null||Array.isArray(w.flier)&&w.flier.length===(w.descent?5:3)&&w.flier.every(flight))&&
   (w.wake==null||rows(w.wake,r=>numbers(r,4)&&Number.isSafeInteger(r[0])&&r[3]>=-3&&r[3]<=.5)&&w.wake.length<=12)&&
   (!w.guards||rows(w.guards,r=>r===null||numbers(r,16)||numbers(r,27))&&w.guards.length===8)&&

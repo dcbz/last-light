@@ -4,7 +4,7 @@ export const pads=[
  [0,0,1.04,8],[0,0,8,1.04],[0,0,2.56,2.1]
 ]
 // Dry thresholds span the full four-metre doorway.
-for(const side of [-6.95,6.95])pads.push([side,0,1.05,2],[0,side,2,1.05])
+for(const side of [-6.5,6.5])pads.push([side,0,1.5,2],[0,side,2,1.5])
 for(const x of [-5.6,5.6])for(const z of [-2.92,2.92])pads.push([x,z,2.4,1.2])
 export function depth(x,z){
  let gap=Infinity

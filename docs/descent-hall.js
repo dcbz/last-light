@@ -4,14 +4,15 @@ import {barriers} from './descent-doors.js'
 import {cistern} from './descent-flood.js'
 import {masonry} from './stonework.js'
 import {courtyards,parapet,rifleBlind} from './descent-outdoors.js'
-import {lift,tread,stairs,curbs,obstacles,sector,rooms,walls,cover,doors,throne,hidden} from './descent.js'
+import {extent,tread,stairs,curbs,obstacles,sector,rooms,walls,cover,doors,throne,hidden} from './descent.js'
 
 export const hues={boss:0xff3b21,entry:0xffd381,seal:0xff5930,gift:0xffc345,shop:0x50ffcf,secret:0xb678ff,guard:0xbacbff,pack:0x81b6dd}
 const lightColors={3:0xff692c,4:0x88b7f2,5:0xff9964,7:0xba8fff,8:0x66ccff,9:0xff4f48,10:0xffcb81,14:0xff6928}
 export function catacombs(scene){
+ scene.userData.descentOrigin=new T.Vector2(-extent[0],-extent[1])
  const gates=doors.filter(d=>d.j===hidden||d.j===throne).map(d=>({
-  kind:'wall',gate:d.j,x:d.x,z:d.z,w:d.across?2:.23,d:d.across?.23:2,h:5+lift,
-  routeBox:new T.Box3().setFromCenterAndSize(new T.Vector3(d.x,2.5+lift/2,d.z),new T.Vector3(d.across?4:.46,5+lift,d.across?.46:4))
+  kind:'wall',gate:d.j,x:d.x,z:d.z,w:d.across?2:.23,d:d.across?.23:2,low:d.y,h:5+d.y,
+  routeBox:new T.Box3().setFromCenterAndSize(new T.Vector3(d.x,2.5+d.y,d.z),new T.Vector3(d.across?4:.46,5,d.across?.46:4))
  }))
  const kit=masonry(scene,walls,[...obstacles(),...gates,...curbs,...barriers()])
  const {solid,light,stone,slates,blocks,dark,brass,wood,flag}=kit
@@ -24,24 +25,36 @@ export function catacombs(scene){
  const ring=(g,m,x,y,z,r,w=.033)=>mesh(g,new T.TorusGeometry(r,w,5,48),m,x,y,z)
  for(const c of walls){
   if(parapet(shell,c,kit))continue
-  solid(shell,stone,c.x,c.h/2,c.z,c.w*2,c.h,c.d*2)
-  for(const [y,h] of [[.19,.38],[4.7,.3],[5.12,.14]])solid(shell,slates,c.x,y,c.z,c.w*2+.1,h,c.d*2+.1)
+  solid(shell,stone,c.x,(c.low+c.h)/2,c.z,c.w*2,c.h-c.low,c.d*2)
+  for(const [y,h] of [[.19,.38],[4.7,.3],[5.12,.14]])solid(shell,slates,c.x,c.low+y,c.z,c.w*2+.1,h,c.d*2+.1)
  }
  for(const c of stairs){
   // Stone risers with a projecting nosing and a narrow brass tread strip.
-  solid(shell,slates,c.x,(c.h-.14)/2,c.z,c.w*2,c.h+.004,c.d*2)
+  solid(shell,slates,c.x,(c.h+c.low-.14)/2,c.z,c.w*2,c.h-c.low+.004,c.d*2)
   solid(shell,blocks,c.x,c.h-.034,c.z,c.w*2+.016,.068,c.d*2+.016)
   const edge=tread/2-.045
   box(shell,brass,c.x+c.dx*edge,c.h+.003,c.z+c.dz*edge,c.dx?.032:3.67,.008,c.dz?.032:3.67)
  }
  for(const c of curbs){
-  solid(shell,stone,c.x,.49,c.z,c.w*2,.98,c.d*2)
-  solid(shell,blocks,c.x,1.01,c.z,c.w*2+.038,.10,c.d*2+.038)
+  solid(shell,stone,c.x,(c.h+c.low)/2,c.z,c.w*2,c.h-c.low,c.d*2)
+  solid(shell,blocks,c.x,c.h+.02,c.z,c.w*2+.038,.10,c.d*2+.038)
  }
  for(const d of doors){
-  const g=group(shell,d.x,lift,d.z)
+  const g=group(shell,d.x,d.y,d.z)
   if(!d.across)g.rotation.y=PI/2
   solid(g,stone,0,6.35,0,4,3.3,.64)
+  if(d.low!==undefined){
+   // Lamps bracket the lower landing. The rail drops with the treads.
+   for(const s of [-1,1]){
+    const x=d.x+d.dx*2.37+d.dz*s*1.96,z=d.z+d.dz*2.37+d.dx*s*1.96
+    const post=group(shell,x,d.low,z)
+    solid(post,blocks,0,.97,0,.36,1.94,.36)
+    for(const y of [.23,1.78,1.96])box(post,brass,0,y,0,.42,.08,.42)
+    cyl(post,ember,0,2.18,0,.1,.14,.39,8)
+    cyl(post,dark,0,2.45,0,.014,.27,.19,6)
+    line(shell,brass,[x,d.low+1.95,z],[x-2.31*d.dx,d.y+1.14,z-2.31*d.dz],.05)
+   }
+  }
   for(const s of [-1,1]){
    solid(g,blocks,2.24*s,1.54,0,.48,3.08,1.09)
    for(const y of [.25,2.95])solid(g,brass,2.24*s,y,0,.62,.18,1.21)
@@ -109,11 +122,11 @@ export function catacombs(scene){
    const u=c.x-x,v=c.z-z,w=c.w*2,d=c.d*2,h=c.h
    if(c.kind==='merchant')continue
    if(c.kind==='blind'){rifleBlind(g,c,r,kit);continue}
-   if(type===6&&v<0){
+   if(type===6&&d<2){
     for(const s of [-1,1])for(let j=0;j<6;j++){
      const top=.14+(j%3)*.06
-     cyl(g,j%3?accent:brass,u+s*(.65+j*.26),h+top/2,v,.052,.09,top,8)
-     cyl(g,brass,u+s*(.65+j*.26),h+top,v,.034,.05,.095,8)
+     cyl(g,j%3?accent:brass,u+s*(.23+j*.21),h+top/2,v,.052,.09,top,8)
+     cyl(g,brass,u+s*(.23+j*.21),h+top,v,.034,.05,.095,8)
     }
     light(x-1.38,r.y+2.25,z-3.7,16,6,0xffc179)
    }
@@ -137,7 +150,7 @@ export function catacombs(scene){
     solid(g,timber?dark:blocks,u,h-.11,v,w+.1,.21,d+.1)
     if(type===10&&h>3)for(let j=1;j<7;j++){
      solid(g,wood,u,j*.49,v,w+.12,.1,d)
-     for(let k=0;k<21;k++)solid(g,[wine,ink,wood][(j+k)%3],u,j*.49+.22,v-2.72+k*.265,w+.04,.33,.23)
+     for(let k=0;k<21;k++)solid(g,[wine,ink,wood][(j+k)%3],u,j*.49+.22,v-2.49+k*.247,w+.04,.33,.23)
     }
     if(!timber&&h<1.5){
      box(g,brass,u,h+.025,v,w*.14,.045,d*.7)
@@ -212,7 +225,26 @@ export function catacombs(scene){
    light(x+u,r.y+2.17,z+v,33,10,0xff9849)
   }
   if(i===throne){
-   for(let j=-6;j<=6;j++)cyl(g,brass,j*.8,3,-7.18,.24,.24,4.1+Math.abs(j)*.46)
+   // A broken corona frames the dawn arch opposite the only entrance.
+   const apse=group(g)
+   apse.rotation.y=Math.atan2(-r.dx,-r.dz)
+   for(const s of [-1,1])for(let j=0;j<6;j++){
+    const h=6.94-j*.62
+    cyl(apse,dark,s*(2.45+j*.65),h/2,-7.25,.26,.36,h,8)
+    for(const y of [1,h-.38])cyl(apse,brass,s*(2.45+j*.65),y,-7.25,.32,.32,.13,8)
+    mesh(apse,new T.OctahedronGeometry(.25),accent,s*(2.45+j*.65),h,-7.25).scale.y=2
+   }
+   for(const rad of [2.23,2.44,2.66])ring(apse,rad===2.44?accent:brass,0,4.46,-7.16,rad,.048)
+   for(let k=-7;k<=7;k++){
+    const a=k*.215
+    line(apse,brass,[2.69*Math.sin(a),4.46+2.69*Math.cos(a),-7.16],
+     [3.24*Math.sin(a),4.46+3.24*Math.cos(a),-7.16],k%2?.048:.084)
+   }
+   for(let j=0;j<14;j++){
+    const a=j*PI/7
+    mesh(g,new T.ConeGeometry(.31,1.63,5),brass,3.3*Math.sin(a),6.37,-3.3*Math.cos(a))
+   }
+   light(x+r.dx*6,4.9,z+r.dz*6,67,9,0xcf1d15,true)
   }
   compact(g)
   light(x,r.y+4.42,z,kind==='boss'?97:76,13,color,true)

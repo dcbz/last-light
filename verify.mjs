@@ -4273,11 +4273,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    for(const g of [host,guest]){
     assert(!g.open(8,24))
     assert(!g.walkable[g.idx(8,24)])
-    assert(!g.hunters.visible(new g.hero.constructor(7,2,24),new g.hero.constructor(9,2,24)))
+    assert(!g.hunters.visible(new g.hero.constructor(7,D.rooms[12].y+1.6,24),new g.hero.constructor(9,D.rooms[12].y+1.6,24)))
     const ai={x:7,z:24}
     for(let j=0;j<30;j++)g.moveBy(ai,.08,0,.34)
     assert(ai.x<8)
-    g.hero.set(7,1.65,24)
+    g.hero.set(7,D.rooms[12].y+1.65,24)
     for(let j=0;j<30;j++)g.moveBy(g.hero,.08,0,.34)
     assert(g.hero.x>9)
     for(let j=0;j<30;j++)g.moveBy(g.hero,-.08,0,.34)
@@ -4286,7 +4286,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    }
    solve(chapel);sync()
    for(const g of [host,guest])assert(g.open(8,24)&&g.walkable[g.idx(8,24)])
-   host.hero.set(0,1.65,24)
+   host.hero.set(0,D.rooms[12].y+1.65,24)
    for(const i of [0,1,2]){
     const e=host.monsters[i],p=e.g.position
     move(p.x,p.z+1.6);sync()
@@ -4307,7 +4307,8 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert.equal(host.mission.state.picks[shop.i],0)
    assert.equal(guest.mission.state.coins,before-3+Number(shop.choices[0]===22))
    assert.deepEqual(host.mission.perks,guest.mission.perks)
-   move(48,-19);sync()
+   const crown=D.rooms[D.throne]
+   move(crown.x,crown.z+2.4);sync()
    assert(host.mission.state.awakened&&guest.mission.state.awakened)
    const lord=host.monsters[7]
    for(let i=0;i<10;i++)cycle(4)
@@ -4387,6 +4388,8 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    for(const bit of [32,64,128])activate(bit)
    const henge=D.rooms.find(r=>r.type===13)
    assert(D.earned(henge,guest.mission.state))
+   for(const id of henge.guards)if(host.monsters[id].hp)host.kill(host.monsters[id],"stake")
+   clearThralls();sync()
    move(...D.altarSite(henge,1));sync()
    guest.stake();sync()
    assert.equal(host.mission.state.picks[henge.i],1)
@@ -4408,17 +4411,17 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    }
    console.log('Co-op gate entry, containment, pathfinding, 12 room rites, unlocks and backtracking passed')
    console.log('Shared map, separate broods, rifle patrol, sunlight, bell, sluice, vigil and sigil rewards passed')
-   move(48,-30);sync()
+   move(...D.exit);sync()
    assert(host.stats().escaped&&guest.stats().escaped&&guest.stats().bossSlain)
    assert.equal(guest.stats().rites,3)
    host.destroy();guest.destroy();HA.end();HB.end();pumps=[]
    // Exercise alternate contracts without spawning another full hunt.
    // This uses the actual task geometry and checks proximity sites against
-   // the seeded cover. The four plans together deal every room variant.
+   // the seeded cover. The five plans together deal every room variant.
    const {Scene,Vector3}=await import('./docs/three.js')
    const {rites}=await import('./docs/descent-tasks.js')
    const done=new Set()
-   for(const seed of [1,2,5,9]){
+   for(const seed of [1,2,5,9,21]){
     D.generate(seed)
     const hero=new Vector3(),shots=[],quiet=()=>{}
     const s={stages:Array(16).fill(0),visited:65535,events:255,vigil:7,clock:0,orbit:0}

@@ -1,12 +1,12 @@
 import * as T from './three.js'
 import {group,box,mesh,compact,lit,hardware,PI} from './scene.js'
-import {rooms,doors,lift,throne,hidden,sector} from './descent.js'
+import {rooms,doors,throne,hidden,sector} from './descent.js'
 
 // Sight, shots, flasks and movement share the same mutable partition.
 // Keep its reference when the portcullis retracts into the masonry.
 export function barriers(){
  return doors.map((d,index)=>({
-  kind:'portcullis',index,x:d.x,z:d.z,w:d.across?2:.15,d:d.across?.15:2,h:lift+4.8,
+  kind:'portcullis',index,x:d.x,z:d.z,w:d.across?2:.15,d:d.across?.15:2,low:d.y,h:d.y+4.8,
   raised:true,routeBox:new T.Box3()
  }))
 }
@@ -27,7 +27,7 @@ export function portcullises({scene,hero,colliders,reshape,sound},state){
  const gates=colliders.filter(c=>c.kind==='portcullis').map(c=>{
   const d=doors[c.index],g=model.clone()
   scene.add(g);g.visible=false
-  g.position.set(d.x,lift+4.8,d.z)
+  g.position.set(d.x,d.y+4.8,d.z)
   if(!d.across)g.rotation.y=PI/2
   return {c,g,d,ends:1<<d.i|1<<d.j}
  })
@@ -43,7 +43,7 @@ export function portcullises({scene,hero,colliders,reshape,sound},state){
    c.raised=!c.locked
    if(c.raised)c.routeBox.makeEmpty()
    else{
-    c.routeBox.min.set(c.x-c.w,0,c.z-c.d)
+    c.routeBox.min.set(c.x-c.w,c.low,c.z-c.d)
     c.routeBox.max.set(c.x+c.w,c.h,c.z+c.d)
    }
    changed.push(c)
@@ -59,8 +59,8 @@ export function portcullises({scene,hero,colliders,reshape,sound},state){
    const sealed=d.j===hidden&&!state.secret||d.j===throne&&state.count<3
    const shut=!sealed&&!c.raised&&!(outside&&Math.hypot(hero.x-d.x,hero.z-d.z)<3)
    const was=g.visible
-   g.position.y=shut?Math.max(lift,g.position.y-dt*11):Math.min(lift+4.8,g.position.y+dt*7)
-   g.visible=g.position.y<lift+4.8
+   g.position.y=shut?Math.max(d.y,g.position.y-dt*11):Math.min(d.y+4.8,g.position.y+dt*7)
+   g.visible=g.position.y<d.y+4.8
    if(was!==g.visible&&Math.hypot(hero.x-d.x,hero.z-d.z)<9)sound(shut?'thud':'bell',g.position)
   }
  }

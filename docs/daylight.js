@@ -31,9 +31,9 @@ export function daylight(beams){
   return true
  }
  function overhead(x,y,z){
-  if(y>4.6)return false
   for(const a of beams){
    const {x0=0,z0=a.z,dx=1,dz=0,ground=0}=a
+   if(y>ground+4.6)continue
    const u=(x-x0)*dx+(z-z0)*dz,v=(z-z0)*dx-(x-x0)*dz
    if(u>a.start-.29&&u<a.end+.29&&Math.abs(v)<1.01&&
     Math.abs(y-ground-a.y+(u-a.start)*a.fall)<1.25)return true

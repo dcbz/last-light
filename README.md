@@ -8,7 +8,7 @@ Hunt vampire lords solo or with a second hunter in WebGL 2. St. Vesper Cathedral
 
 ## The Descent
 
-Choose **The Descent** on the main menu or in a paired co-op lobby. Select a difficulty and choose **Begin descent** for a randomized 16-room hunt. The north-up map fills in as either hunter explores. Hold **Tab** or tap the map to expand it. Your arrow is red, your partner is blue, and a question mark marks an unexplored doorway. A cracked violet rune hides an extra room.
+Choose **The Descent** on the main menu or in a paired co-op lobby. Select a difficulty and choose **Begin descent** for a randomized 16-room hunt. The north-up map fills in as either hunter explores. Hold **Tab** or tap the map to expand it. Your arrow is red, your partner is blue, and question marks hide unexplored rooms. Chevrons point downhill. Follow the stairwells and branch off for the three seals. The crown appears when you find the boss gate and turns gold when it opens. A cracked violet rune hides an extra room.
 
 Stairs lead between chambers. On entering a challenge room, the grates drop and the map shows locked passages in red. Complete the room’s rite and defeat the remaining enemies to reopen the exits. A partner can still enter from outside. Either hunter can advance the shared objective. Cleared rooms stay open for backtracking.
 

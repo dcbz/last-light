@@ -3,7 +3,7 @@ import {V,PI,group,mesh,cyl,box,lit,glow,hardware,compact,limestone} from './sce
 import {portcullises} from './descent-doors.js'
 import {rites} from './descent-tasks.js'
 import {encounters} from './descent-events.js'
-import {lift,altarSite,earned,rooms,doors,hidden,throne,sector,seals} from './descent.js'
+import {exit as dawn,altarSite,earned,rooms,doors,hidden,throne,sector,seals} from './descent.js'
 import {relics,powers,shot} from './descent-relics.js'
 import {bossMagic} from './boss-magic.js'
 import {keepers} from './keepers.js'
@@ -19,14 +19,15 @@ export function descentRun(options){
  const state={},boss=()=>enemies[7],replica=!!huntlink?.replica
  const stone=limestone(0x82746c),gold=hardware(0xffbf5e),iron=hardware(0x423740)
  const daylight=lit(0xffe8b6),red=lit(0xff3812),violet=lit(0xd782ff)
- const exit=group(scene,48,0,-30)
+ const crown=rooms[throne],exit=group(scene,dawn[0],crown.y,dawn[1])
+ exit.rotation.y=Math.atan2(crown.dx,crown.dz)
  for(const s of [-1,1])box(exit,daylight,s*1.6,2,0,.09,4,.11)
  mesh(exit,new T.TorusGeometry(1.6,.08,6,40,PI),daylight,0,4,0)
  glow(exit,0,2,0,0xffbc69,7,9,.95)
  const exchange=rooms.find(r=>r.kind==='shop')
  const merchant=keepers(scene,{shop:{x:exchange.x-1.38,z:exchange.z-5.35,yaw:.17}})
  merchant.cast[0].root.position.y=exchange.y
- const altars=[],gates=[],targets=[]
+ const altars=[],gates=[],targets=[],locks=[]
  for(const room of rooms)if(room.choices){
   for(const [k,index] of room.choices.entries()){
    const [x,z]=altarSite(room,k),g=group(scene,x,room.y,z)
@@ -42,11 +43,11 @@ export function descentRun(options){
   }
  }
  for(const d of doors)if(d.j===throne||d.j===hidden){
-  const secret=d.j===hidden,g=group(scene,d.x,lift,d.z)
+  const secret=d.j===hidden,g=group(scene,d.x,d.y,d.z)
   if(!d.across)g.rotation.y=PI/2
   if(secret){
    box(g,stone,0,2.4,0,4.1,4.8,.51)
-   const p=rooms[d.i],mark=group(scene,d.x+(p.x-d.x)*.06,lift+1.64,d.z+(p.z-d.z)*.06)
+   const p=rooms[d.i],mark=group(scene,d.x+(p.x-d.x)*.06,d.y+1.64,d.z+(p.z-d.z)*.06)
    mark.rotation.y=g.rotation.y
    box(mark,violet,0,0,0,.72,.72,.05).rotation.z=PI/4
    box(mark,iron,0,0,0,.56,.56,.063).rotation.z=PI/4
@@ -56,9 +57,22 @@ export function descentRun(options){
   }else{
    for(let i=-5;i<=5;i++)box(g,iron,i*.36,2.45,0,.15,4.9,.3)
    for(const y of [.5,2,3.8])box(g,gold,0,y,0,4,.14,.38)
-   for(const x of [-1,0,1])box(g,red,x,2,0,.44,.44,.4).rotation.z=PI/4
   }
   compact(g)
+  if(!secret){
+   // A three-point crown, visible from the approach above the grille.
+   // Keep each jewel separate so its seal can light on either client.
+   const crest=group(scene,d.x,d.y+3.42,d.z)
+   crest.rotation.y=Math.atan2(-crown.dx,-crown.dz)
+   box(crest,gold,0,-.34,.26,2.45,.14,.18)
+   for(const s of [-1,0,1]){
+    const h=s?.67:1.14
+    const spike=mesh(crest,new T.ConeGeometry(.35,h,4),gold,s*.81,h/2-.32,.26)
+    spike.rotation.z=-s*.28
+    const gem=mesh(crest,new T.OctahedronGeometry(.22),red,s*.99,h-.24,.26)
+    gem.scale.y=1.35;locks.push(gem)
+   }
+  }
   gates.push({g,secret,door:d})
  }
  const team=()=>{
@@ -79,6 +93,7 @@ export function descentRun(options){
    if(open&&g.visible)reshape(c=>c.gate===door.j)
    g.visible=!open
   }
+  for(const [i,gem] of locks.entries())gem.material=i<state.count?daylight:red
   targets[0].g.visible=!state.secret
   exit.visible=state.escape
   grates.sync()
@@ -296,8 +311,8 @@ export function descentRun(options){
   if(state.escape)return ['Extract through the dawn arch',exit.position]
   if(state.awakened)return ['Slay '+boss().kind,boss().g.position]
   const label=state.count+'/3 seals  ·  '+state.coins+(state.coins===1?' coin':' coins')
-  if(here.kind==='entry'&&state.picks[here.i]<0)return ['Choose a starting relic',destination.set(0,1.45,24)]
-  if(state.count===3&&rooms[throne].links.some(i=>state.visited>>i&1))return ['Gate open  ·  '+state.coins+' coins',destination.set(48,1,-24)]
+  if(here.kind==='entry'&&state.picks[here.i]<0)return ['Choose a starting relic',destination.set(here.x,here.y+1.45,here.z)]
+  if(state.count===3&&rooms[throne].links.some(i=>state.visited>>i&1))return ['Gate open  ·  '+state.coins+' coins',destination.set(crown.x,crown.y+1,crown.z)]
   let target,best=Infinity
   for(const r of rooms)if(r.kind==='seal'&&state.visited>>r.i&1&&!flag(r.guard)){
    const p=enemies[r.guard].g.position,d=distance(hero,p)
@@ -312,7 +327,7 @@ export function descentRun(options){
    const gap=distance(hero,d)
    if(gap<best){best=gap;target=d}
   }
-  return [label,target?destination.set(target.x,lift+1.45,target.z):hero]
+  return [label,target?destination.set(target.x,target.y+1.45,target.z):hero]
  }
  // Full snapshot, including already spent altars. A lost update cannot
  // lose a choice or replay a purchase on the guest.

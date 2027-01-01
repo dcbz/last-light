@@ -148,7 +148,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  let hurtAngle=0,muzzle=0,muzzleMax=1,muzzleSide=false,lastSector=-1,crackle=0
  const barrelMat=std(0x151820,.6),uvMat=lit(0x81eaff)
  const [originX,originZ,maxX,maxZ]=extent,gridW=Math.round((maxX-originX)*2),gridH=Math.round((maxZ-originZ)*2),total=gridW*gridH,dirs=[-1,1,-gridW,gridW,1-gridW,gridW-1,-1-gridW,gridW+1]
- const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int16Array(total)
+ const walkable=new Uint8Array(total),field=new Int16Array(total),queue=new Int32Array(total)
  const sun=daylight(breaches),shade=new Uint8Array(total)
  let cell=-1,revision=0
  function updateShade(path){
@@ -930,7 +930,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    best=origin.distanceTo(pt);target=part=null;normal.copy(columnNormal);surface='stone'
   }
  }
- if(descent)for(const c of stairs)test(c.x,c.h/2,c.z,c.w,c.h/2,c.d,null,'stone')
+ if(descent)for(const c of stairs)test(c.x,(c.h+c.low)/2,c.z,c.w,(c.h-c.low)/2,c.d,null,'stone')
  if(builtAs==='abbessberg')for(const c of treads)test(c.x,c.h/2,c.z,c.w,c.h/2,c.d,null,'stone')
  const b=mission.bell
  if(b)test(b.x,b.y,b.z,.78,.78,.79,mission)
@@ -965,7 +965,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   test(center.x,center.y,center.z,half.x,half.y,half.z,null)
   if(best<old)part=a
  }
- for(const [k,low,high] of [['x',originX,maxX],['z',originZ,maxZ],['y',builtAs==='graveyard'?-5:-4.5,14]]){
+ for(const [k,low,high] of [['x',originX,maxX],['z',originZ,maxZ],['y',builtAs==='graveyard'?-5:-4.5,descent?24:14]]){
  let t=((aimDir[k]>0?high:low)-origin[k])/aimDir[k]
  if(t>0&&t<best){best=t;target=part=null;normal.set(0,0,0);normal[k]=-Math.sign(aimDir[k]);surface='stone'}
  }

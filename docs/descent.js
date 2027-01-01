@@ -1,3 +1,5 @@
+import {maze,directions,start,throne,hidden} from './descent-maze.js'
+export {start,throne,hidden}
 import {depth} from './descent-depth.js'
 import {lightPath as beam,inLight as exposed} from './vesper.js'
 import {relics} from './descent-relics.js'
@@ -9,11 +11,10 @@ export const courtX=[],courtBays=[],cryptX=[],cryptZ=[],ossuaryX=[],ossuaryZ=[]
 export const extensions=[],vaultPiers=[],boundaries=[],sconces=[],portals=[],relic=[0,24]
 export const extent=[-10,-34,58,34],navclip=-1e9
 export const annex=()=>null,heightAboveFloor=p=>p.y-floorY(p.x,p.z)
-// A single flight per edge. The high side has a level landing under the
-// arch. The low side uses a continuous grade for camera and foot motion.
-export const steps=5,rise=.18,tread=.34,lift=steps*rise,run=(steps+.5)*tread
-export const landings=[0,-.14,-.28,lift,lift-.14,lift-.28]
-export const stairs=[],curbs=[]
+// Each level change is a full flight on the downhill side. The landing
+// belongs to both rooms and the camera follows a continuous tread grade.
+export const steps=8,rise=.18,tread=.29,lift=steps*rise,run=(steps+.5)*tread
+export const landings=[],stairs=[],curbs=[],exit=[]
 // Rendering uses room-local dimensions. Projectile and sight tests need
 // the absolute bottom and top of each obstacle.
 export const obstacles=()=>cover.map(c=>({...c,low:rooms[c.i].y,h:c.h+rooms[c.i].y}))
@@ -36,10 +37,10 @@ export function inLight(a,p){
 export function floorY(x,z){
  const r=rooms[sector(x,z)]
  const u=x-r.x,v=z-r.z
- if(!r.y&&Math.max(Math.abs(u),Math.abs(v))>=8-run){
+ if(r.flights.length&&Math.max(Math.abs(u),Math.abs(v))>=8-run){
   for(const d of r.flights){
    const along=(x-d.x)*d.dx+(z-d.z)*d.dz
-   if(along>=0&&along<=run&&Math.abs(d.across?u:v)<=2)return Math.min(lift,(run-along)*rise/tread)
+   if(along>=0&&along<=run&&Math.abs(d.across?u:v)<=2)return Math.min(d.y,r.y+(run-along)*rise/tread)
   }
  }
  return r.y-(r.type===15?depth(u,v):0)
@@ -47,12 +48,27 @@ export function floorY(x,z){
 export function altarSite(r,k){
  return [r.x+(k-1)*2.85,r.z+(r.type===14?-3.15:r.type===13?1.8:k===1?-.8:.55)]
 }
-export const inside=(x,z)=>x>=-8&&x<=56&&z>=-32&&z<=32
-export const sector=(x,z)=>Math.max(0,Math.min(3,Math.floor((x+8)/16)))+4*Math.max(0,Math.min(3,Math.floor((z+32)/16)))
+// Index only occupied plots. Sector is also queried for off-map effects
+// and exact wall seams, so fall back to the closest plot at a boundary.
+const plots=new Map(),key=(x,z)=>x+z*16
+function plot(x,z){
+ if(x< -56||x>=56||z< -64||z>=32)return
+ return plots.get(key(Math.floor((x+8)/16),Math.floor((z-16)/16)))
+}
+export const inside=(x,z)=>plot(x,z)!==undefined
+export function sector(x,z){
+ const i=plot(x,z)
+ if(i!==undefined)return i
+ let best=Infinity,room=start
+ for(const r of rooms){
+  const d=(x-r.x)**2+(z-r.z)**2
+  if(d<best){room=r.i;best=d}
+ }
+ return room
+}
 export const inTorchlight=(x,z)=>Math.hypot(x-rooms[sector(x,z)].x,z-rooms[sector(x,z)].z)<5
-export const start=12,throne=3
 export const rooms=[],walls=[],cover=[],floors=[],names=[],spawns=[],graves=[],patrols=[],doors=[]
-export let seed,hidden
+export let seed
 export const rifleSites=[]
 export const bell=1,sluice=2,lantern=4,chalice=8,font=16,sigils=32|64|128
 export const earned=(r,s)=>r.trial==='vigil'?s.vigil>=7:r.trial==='sigils'?(s.events&sigils)===sigils:
@@ -69,16 +85,16 @@ const plans=[
  ['Cinder Kiln','seal',[col(-4,-4),col(4,4),[-4,3,.82,1.62,1],[4,-3,.82,1.62,1]]],
  ['Salt Sepulchre','seal',[tomb(-3.6,-3.6),tomb(3.6,3.6),tomb(-3.6,3.6),tomb(3.6,-3.6)]],
  ['Veil of Bells','seal',[col(-4,0),col(4,0),[-3,4,2,.5,1],[3,-4,2,.5,1]]],
- ['Tithe Exchange','shop',[[-4.28,0,.75,3,1.25],[4.28,0,.75,3,1.25],[0,-4.25,2.3,.51,1.04]]],
+ ['Tithe Exchange','shop',[[-4.28,3.32,.71,1.9,1.25],[4.28,-3.32,.71,1.9,1.25],[-2.92,-4.25,1.5,.51,1.04]]],
  ['Chapel of Wax','gift',[[0,-4,2.6,.64,1.18],col(-5,4),col(5,4)]],
  ['Star Well','gift',quartet(5.7)],
  ['Red Choir','pack',[[-3,-2,2,.45,1],[3,-2,2,.45,1],[-3,2,2,.45,1],[3,2,2,.45,1]]],
- ['The Archive','pack',[[-4,-2,.58,3,3.8],[4,2,.58,3,3.8],[-2,4,1.25,.65,1.12]]],
+ ['The Archive','pack',[[-4,-3.7,.56,2.64,3.8],[4,3.7,.56,2.64,3.8],[-2,4,1.25,.65,1.12]]],
  ['Thornwood Pines','pack',[...quartet(3.6),col(0,0)]],
  ['Blackthorn Graves','pack',[tomb(-3.7,-2.9),tomb(3.7,2.9),tomb(2.4,-4.36),tomb(-2.4,4.36)]],
  ['The Henge','pack',[[-3.6,-3,.7,.55,4],[3.6,3,.75,.53,3.6],[3.6,-3,.63,.5,3],[-3.6,3,.68,.55,3.9],[0,0,1.16,1.16,1.1]]],
  ['Black Forge','pack',[[0,0,1.65,1.65,3.6],[-5,-4,.8,1.4,1],[5,4,.8,1.4,1]]],
- ['Drowned Cloister','pack',[col(-4,3),col(4,-3),col(-4,-3),col(4,3),[-2,0,.46,2,1],[2,0,.46,2,1]]]
+ ['Drowned Cloister','pack',[col(-4,3),col(4,-3),col(-4,-3),col(4,3),[-2,0,.46,1.22,1],[2,0,.46,1.22,1]]]
 ]
 export function generate(value){
  if(seed===value)return
@@ -92,44 +108,38 @@ export function generate(value){
   return a
  }
  for(const a of [rooms,walls,cover,floors,names,spawns,graves,patrols,doors,rifleSites,stairs,curbs])a.length=0
- hidden=random()<.5?0:15
- for(let i=0;i<16;i++){
-  const x=i%4*16,z=Math.floor(i/4)*16-24
-  // The grid is bipartite, including the two loop connections.
-  const y=(i%4+Math.floor(i/4))%2?0:lift
-  rooms.push({i,x,y,z,links:[],flights:[],distance:Infinity})
+ plots.clear()
+ const {nodes,edges}=maze(random,shuffle)
+ const end=nodes[throne].distance
+ // Every third door opens onto a level gallery. The first and last
+ // descent always change elevation, even on a shortcut route.
+ const tiers=[0]
+ for(let i=1;i<=end;i++)tiers.push(tiers[i-1]+Number(i%3!==0||i===end))
+ landings.length=0
+ for(const r of nodes){
+  const {i,distance}=r
+  plots.set(key(r.x,r.z),i)
+  const x=r.x*16,z=24+r.z*16,tier=tiers[end]-tiers[Math.min(distance,end)],y=tier*lift
+  rooms.push({...r,x,y,z,tier,flights:[]})
   floors.push([x-8,z-8,x+8,z+8])
+  if(!landings.includes(y))landings.push(y,y-.14,y-.28)
  }
- const connect=(i,j)=>{
+ extent.splice(0,4,Math.min(...rooms.map(r=>r.x))-10,Math.min(...rooms.map(r=>r.z))-10,
+  Math.max(...rooms.map(r=>r.x))+10,Math.max(...rooms.map(r=>r.z))+10)
+ for(const [i,j] of edges){
   const a=rooms[i],b=rooms[j]
-  a.links.push(j);b.links.push(i)
-  doors.push({i,j,x:(a.x+b.x)/2,z:(a.z+b.z)/2,across:a.x===b.x})
+  doors.push({i,j,x:(a.x+b.x)/2,y:Math.max(a.y,b.y),z:(a.z+b.z)/2,across:a.x===b.x})
  }
- // Grow the spanning tree from both exits. Neither locked leaf can
- // separate any ordinary room from the start. Add two return routes.
- const reached=new Set([start,8,13]),edges=[]
- connect(start,8);connect(start,13)
- for(const {i} of rooms)for(const j of [i+1,i+4]){
-  if(j>=16||j===i+1&&i%4===3||[i,j].some(k=>[start,throne,hidden].includes(k)))continue
-  edges.push([i,j])
- }
- shuffle(edges)
- while(reached.size<14){
-  const at=edges.findIndex(([i,j])=>reached.has(i)!==reached.has(j))
-  const [i,j]=edges.splice(at,1)[0]
-  connect(i,j);reached.add(i);reached.add(j)
- }
- for(const [i,j] of edges.slice(0,2))connect(i,j)
- connect(random()<.5?2:7,throne)
- connect(hidden?(random()<.5?11:14):(random()<.5?1:4),hidden)
- const queue=[start]
- rooms[start].distance=0
- for(const i of queue)for(const j of rooms[i].links)if(!Number.isFinite(rooms[j].distance)){
-  rooms[j].distance=rooms[i].distance+1;queue.push(j)
- }
- const pool=shuffle(queue.filter(i=>![start,throne,hidden].includes(i))).sort((a,b)=>rooms[a].distance-rooms[b].distance)
- const take=i=>pool.splice(i,1)[0]
- const order=[start,throne,hidden,...shuffle([take(2),take(5),take(9)]),take(4),take(0),take(6),...shuffle(pool)]
+ const crown=rooms[throne],approach=rooms[crown.links[0]]
+ crown.dx=(crown.x-approach.x)/16;crown.dz=(crown.z-approach.z)/16
+ exit.splice(0,2,crown.x+6*crown.dx,crown.z+6*crown.dz)
+ // Distribute the seals across distances, with one at the end of a
+ // side branch. Put the shop and rewards off the entry landings.
+ const pool=shuffle(rooms.filter(r=>![start,throne,hidden].includes(r.i))).sort((a,b)=>a.distance-b.distance)
+ const take=i=>pool.splice(i,1)[0].i
+ const branch=pool.findLastIndex(r=>r.links.length===1&&r.distance>2)
+ const keys=shuffle([take(branch<0?11:branch),take(2),take(5)])
+ const order=[start,throne,hidden,...keys,take(4),take(0),take(5),...shuffle(pool.map(r=>r.i))]
  // Shuffle encounters independently of architecture. Deal the whole deck
  // so a run always has a mix, even when both exterior routes are skipped.
  const vampires=shuffle([3,4,5,6])
@@ -167,7 +177,7 @@ export function generate(value){
   names[i]=label
   for(const [k,guard] of guards.entries()){
    const sign=k?-1:1
-   spawns[guard]=[x,z+sign*2.6]
+   spawns[guard]=[x,guard===7?z:r.trial==='tithe'&&sign>0?z+4.64:z+sign*2.6]
    patrols[guard]=guard===7?[]:[{x:x+1,z:z+sign*3.25},{x:x-1,z:z+sign*3.25,action:'listen',fx:x,fz:z}]
   }
   if(rifles){
@@ -193,26 +203,25 @@ export function generate(value){
   }
  }
  for(const d of doors){
-  const low=rooms[rooms[d.i].y?d.j:d.i]
+  if(rooms[d.i].tier===rooms[d.j].tier)continue
+  const low=rooms[rooms[d.i].tier<rooms[d.j].tier?d.i:d.j]
   const dx=(low.x-d.x)/8,dz=(low.z-d.z)/8
-  Object.assign(d,{dx,dz})
+  Object.assign(d,{dx,dz,low:low.y})
   low.flights.push(d)
   for(let k=0;k<steps;k++){
    const offset=(k+.5)*tread
-   stairs.push({dx,dz,x:d.x+dx*offset,z:d.z+dz*offset,w:dx?tread/2:2,d:dz?tread/2:2,h:(steps-k)*rise})
+   stairs.push({dx,dz,x:d.x+dx*offset,z:d.z+dz*offset,w:dx?tread/2:2,d:dz?tread/2:2,low:low.y,h:d.y-k*rise})
   }
   for(const s of [-1,1]){
    const x=d.x+dx*run/2+dz*s*1.96,z=d.z+dz*run/2+dx*s*1.96
-   curbs.push({kind:'stringer',x,z,w:dx?run/2:.12,d:dz?run/2:.12,h:lift+.16})
+   curbs.push({kind:'stringer',x,z,w:dx?run/2:.12,d:dz?run/2:.12,low:low.y,h:d.y+.16})
   }
  }
- // Only exterior masonry can be breached. At most ten of the twelve
- // perimeter bays can be non-combat, open-air or flooded rooms.
  const solids=obstacles()
- const sites=shuffle(rooms.filter(r=>!r.outside&&r.type!==15&&['pack','seal'].includes(r.kind)&&
-  (r.x===0||r.x===48||Math.abs(r.z)===24)))
+ for(const r of rooms)r.exterior=directions.filter(([u,v])=>!inside(r.x+16*u,r.z+16*v))
+ const sites=shuffle(rooms.filter(r=>!r.outside&&r.type!==15&&['pack','seal'].includes(r.kind)&&r.exterior.length))
  for(const r of sites.slice(0,2)){
-  const dx=r.x===0?1:r.x===48?-1:0,dz=dx?0:r.z<0?1:-1
+  const [u,v]=shuffle(r.exterior)[0],dx=-u,dz=-v
   r.sun={dx,dz,wall:dx?(dx>0?'west':'east'):(dz>0?'north':'south')}
   // Pick the clearest firing lane, favouring the centre on ties.
   let best=-1
@@ -222,12 +231,15 @@ export function generate(value){
    if(path.end>best){best=path.end;Object.assign(r.sun,{x,z})}
   }
  }
- for(const {i,x,z,links} of rooms){
-  for(const [dx,dz] of [[1,0],[0,1],...(x===0?[[-1,0]]:[]),...(z===-24?[[0,-1]]:[])]){
-   const gap=links.some(j=>rooms[j].x===x+16*dx&&rooms[j].z===z+16*dz)
+ for(const {i,x,y,z,links} of rooms){
+  for(const [dx,dz] of directions){
+   const j=plot(x+16*dx,z+16*dz),neighbor=rooms[j]
+   if(neighbor&&j<i)continue
+   const gap=links.includes(j),exterior=!neighbor
+   const low=Math.min(y,neighbor?.y??y),h=Math.max(y,neighbor?.y??y)+8
    for(const s of gap?[-1,1]:[0]){
     const span=gap?3:8
-    walls.push({kind:'wall',x:x+dx*8+dz*s*5,z:z+dz*8+dx*s*5,w:dx?.32:span,d:dz?.32:span,h:8+lift})
+    walls.push({kind:'wall',i,exterior,x:x+dx*8+dz*s*5,z:z+dz*8+dx*s*5,w:dx?.32:span,d:dz?.32:span,low,h})
    }
   }
  }

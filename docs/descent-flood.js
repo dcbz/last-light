@@ -92,7 +92,7 @@ export function cistern(scene,kit,r,g){
    line(g,wood,[j*1.89,5.27,s*3],[j*3.55,3.71,s*3],.14)
    const u=4.6*j,v=7.38*s
    // Counter-rotating paddle wheels set into the far wall.
-   const wheel=group(scene,r.x+u,1.48,r.z+v)
+   const wheel=group(scene,r.x+u,r.y+1.48,r.z+v)
    wheels.push({wheel,sign:j*s})
    for(const radius of [1.38,1.72])ring(wheel,brass,0,0,0,radius,.085)
    for(let k=0;k<12;k++){

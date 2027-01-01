@@ -3,7 +3,7 @@ import {PI,group,compact,box,cyl,mesh,glow,pool,lit,std,tex,limestone} from './s
 import {archivolt} from './masonry.js'
 import {moonrise} from './moonrise.js'
 import {pineStand,glyph} from './thornwood.js'
-import {rooms,cover,sector,seed} from './descent.js'
+import {rooms,cover,seed} from './descent.js'
 import {handheld} from './touch.js'
 
 const sides=[-1,1],{cos,sin,hypot,abs,min,max}=Math
@@ -11,8 +11,8 @@ const sides=[-1,1],{cos,sin,hypot,abs,min,max}=Math
 // Break the silhouette only on the outside edge of the floor. Interior
 // walls still separate chambers and support adjoining vaults.
 export function parapet(shell,c,{solid,stone,blocks,dark}){
- if(!(c.x===-8||c.x===56||abs(c.z)===32)||!rooms[sector(c.x,c.z)].outside)return false
- const g=group(shell,c.x,rooms[sector(c.x,c.z)].y,c.z)
+ if(!c.exterior||!rooms[c.i].outside)return false
+ const g=group(shell,c.x,rooms[c.i].y,c.z)
  if(c.d>c.w)g.rotation.y=PI/2
  solid(g,stone,0,.52,0,16,1.04,.64)
  solid(g,blocks,0,1.1,0,16,.15,.72)
@@ -79,8 +79,9 @@ export function courtyards(scene,kit){
   const forest=group(g,0,-.66,0),stones=group(g)
   const {fir,bough,finish}=pineStand(forest,bark,random)
   for(const c of props)if(c.kind==='tree')fir(c.x-x,c.z-z,c.w,false)
+  const outer=(u,v)=>r.exterior.some(([a,b])=>a===u&&b===v)
   for(const [u,v] of [[1,0],[-1,0],[0,-1],[0,1]]){
-   if(x+8*u!==-8&&x+8*u!==56&&abs(z+8*v)!==32){
+   if(!outer(u,v)){
     // Recessed memorial bays on the interior walls, either side of the
     // opening. Keep all relief behind the edge of the traversable lane.
     const wall=group(stones,u*7.66,0,v*7.66)
@@ -119,8 +120,8 @@ export function courtyards(scene,kit){
   finish()
   // Clip branches inside the wall thickness so no needles or roots
   // poke through into the next room. Leave the outer tree line intact.
-  const left=x===0?-Infinity:-8,right=x===48?Infinity:8
-  const north=z===-24?-Infinity:-8,south=z===24?Infinity:8
+  const left=outer(-1,0)?-Infinity:-8,right=outer(1,0)?Infinity:8
+  const north=outer(0,-1)?-Infinity:-8,south=outer(0,1)?Infinity:8
   for(const o of forest.children){
    const p=o.geometry.attributes.position
    for(let i=0;i<p.count;i++){

@@ -9,7 +9,7 @@ import {kit} from './docs/gear.js'
 
 const layout=()=>JSON.stringify([D.doors,D.rooms,D.cover,D.stairs,D.curbs,D.spawns,D.rifleSites])
 const tasks=new Set(),sides=new Set(),layouts=new Set(),offers=new Set()
-const {boss,exit}=huntStage('descent',0)
+const crowns=new Set(),profiles=new Set()
 assert.equal(relics.length,30)
 assert.equal(new Set(relics.map(r=>r[2])).size,30)
 for(let seed=1;seed<=2048;seed++){
@@ -18,6 +18,19 @@ for(let seed=1;seed<=2048;seed++){
  D.generate(seed+1337);D.generate(seed)
  assert.equal(layout(),plan)
  const {rooms,doors,spawns,hidden,throne,start}=D
+ const {boss,exit}=huntStage('descent',0)
+ const last=rooms[throne]
+ crowns.add(last.x+','+last.z)
+ profiles.add(rooms.map(r=>r.x+','+r.z).sort().join('|'))
+ assert(last.distance>=7&&last.y===0)
+ assert.equal(D.sector(...exit),throne)
+ assert(rooms[start].y>=7)
+ assert(new Set(rooms.map(r=>r.y)).size>=6)
+ assert(rooms.some(r=>r.links.length>=3))
+ assert(rooms.filter(r=>r.links.length===1).length>=3)
+ const [x0,z0,x1,z1]=D.extent
+ assert((x1-x0-4)*(z1-z0-4)>16*16*16)
+
  layouts.add(JSON.stringify(rooms.map(r=>r.links.slice().sort())))
  assert.equal(new Set(rooms.map(r=>r.type)).size,16)
  const challenges=rooms.filter(r=>r.task)
@@ -27,19 +40,20 @@ for(let seed=1;seed<=2048;seed++){
  for(const task of ['spirit','vigil','pumps','witchlight','bells'])assert(rooms.some(r=>r.task===task))
  assert.equal(rooms[hidden].links.length,1)
  assert.equal(rooms[throne].links.length,1)
- assert.equal(doors.length,17)
- assert.equal(D.stairs.length,D.steps*doors.length)
+ assert([15,16].includes(doors.length))
+ assert.equal(D.stairs.length,D.steps*doors.filter(d=>d.low!==undefined).length)
  for(const d of doors){
-  assert.equal(Math.abs(rooms[d.i].y-rooms[d.j].y),D.lift)
+  if(d.low===undefined){assert.equal(rooms[d.i].y,rooms[d.j].y);continue}
+  assert(Math.abs(Math.abs(rooms[d.i].y-rooms[d.j].y)-D.lift)<1e-6)
   for(const offset of [-1.3,0,1.3]){
-   let previous=D.lift
+   let previous=d.y
    for(let k=-2;k<=22;k++){
     const s=k*D.run/20,x=d.x+d.dx*s+d.dz*offset,z=d.z+d.dz*s+d.dx*offset
     const y=D.floorY(x,z)
-    assert(y<=previous+1e-6&&y>=previous-.06,'Uneven crossing on seed '+seed)
+    assert(y<=previous+1e-6&&y>=previous-.08,'Uneven crossing on seed '+seed+' '+JSON.stringify({d,k,x,z,y,previous}))
     previous=y
    }
-   assert.equal(previous,0)
+   assert.equal(previous,d.low)
   }
  }
  assert.deepEqual(spawns[7],boss)
@@ -65,6 +79,14 @@ for(let seed=1;seed<=2048;seed++){
  assert.equal(discovery({visited:seen,secret:true}).fringe,1<<hidden)
  assert.equal(discovery({visited:65535,secret:true}).paths.length,doors.length)
  assert(!chart({},null).m.includes('CROWN'))
+ const approach=1<<last.links[0]
+ assert(chart({visited:approach,count:2},null).m.includes('LOCKED'))
+ assert(chart({visited:approach,count:3},null).m.includes('CROWN'))
+ const {dx,dy,scale}=chart({visited:65535,secret:true},null)
+ for(const r of rooms){
+  assert(Math.abs(r.x*6.25*scale+dx-256)+43*scale<216)
+  assert(Math.abs(r.z*6.25*scale+dy-215)+40*scale<215)
+ }
  assert.deepEqual(rooms.flatMap(r=>r.guards).sort(),[0,1,2,3,4,5,6,7])
  assert.deepEqual(rooms.flatMap(r=>Array.from({length:r.brood},(_,k)=>k+r.slot)).sort(),[0,1,2,3,4])
  assert.equal(rooms.filter(r=>r.sun).length,2)
@@ -89,11 +111,12 @@ for(let seed=1;seed<=2048;seed++){
  assert.equal(rooms.filter(r=>r.trial).length,3)
  assert(rooms.find(r=>r.type===11).rifles)
  assert([3,4].includes(D.rifleSites.length))
- if(seed>128)continue
- const w=136,n=w*w,mask=new Uint8Array(n),index=(x,z)=>Math.floor((x+10)*2)+w*Math.floor((z+34)*2)
+ if(seed>256)continue
+ const w=(x1-x0)*2,h=(z1-z0)*2,n=w*h,mask=new Uint8Array(n),index=(x,z)=>Math.floor((x-x0)*2)+w*Math.floor((z-z0)*2)
+ for(let k=0;k<n;k++)if(!D.inside(x0+(k%w)*.5+.25,z0+Math.floor(k/w)*.5+.25))mask[k]=1
  function block(x,z,u,v){
-  for(let i=0;i<w;i++)if(Math.abs(i/2-9.75-x)<u+.32)
-   for(let j=0;j<w;j++)if(Math.abs(j/2-33.75-z)<v+.32)mask[i+w*j]=1
+  for(let i=0;i<w;i++)if(Math.abs(i/2+x0+.25-x)<u+.32)
+   for(let j=0;j<h;j++)if(Math.abs(j/2+z0+.25-z)<v+.32)mask[i+w*j]=1
  }
  for(const c of [...D.walls,...D.cover,...D.curbs])block(c.x,c.z,c.w,c.d)
  for(const locked of [true,false]){
@@ -117,7 +140,8 @@ for(let seed=1;seed<=2048;seed++){
 assert.equal(tasks.size,18)
 assert.equal(sides.size,4)
 assert.equal(offers.size,30)
-assert(layouts.size>500)
+assert(layouts.size>500&&profiles.size>1000&&crowns.size>=15)
+console.log(profiles.size,"distinct footprints,",crowns.size,"boss positions")
 const b=powers([{i:0,choices:[0]},{i:1,choices:[0]},{i:2,choices:[7]}],[0,0,0])
 assert.deepEqual(b,{lead:2,ice:1})
 assert.equal(shot(b,{wet:1},4,'body',false,100,{coins:0,count:0}).toFixed(2),'1.91')
@@ -133,4 +157,4 @@ assert.deepEqual(h.worn,worn)
 assert.equal(settle(h,load,{...stats,escaped:true},()=>.42).loot.length,5)
 assert.equal(h.wins.descent[1],1)
 assert.equal(h.wins.vesper[1],0)
-console.log('Descent passed 2,048 seeds, '+layouts.size+' layouts, stair grades, exterior beams, 128 collision grids, 30 relics, stacking, gear retention and extraction')
+console.log('Descent passed 2,048 seeds, '+layouts.size+' layouts, stair grades, exterior beams, 256 collision grids, 30 relics, stacking, gear retention and extraction')

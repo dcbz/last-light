@@ -72,7 +72,7 @@
   <div id="descentIntro" hidden>
    <h3>Roguelite · Solo or co-op</h3>
    <strong>The Sunken Abbey</strong>
-   <p>Explore 16 rooms in a new layout each run. Finish each rite and clear the room to reopen its gates.</p>
+   <p>Descend a shifting maze of 16 rooms. Finish each rite and clear the room to reopen its gates.</p>
    <p>Collect three keeper seals to face the lord. Relics last one run. Your gear is safe.</p>
   </div>
   <div id="assaultGrounds"><h3>Grounds</h3><div id="buildings" role="group" aria-label="Choose grounds"></div></div>
@@ -271,7 +271,7 @@
 <label class="toggle">Motion stake thrust<input type="checkbox" id="vrStab"></label>
 <p>Tilt the right stick slightly for a slow turn. Full tilt reaches your selected speed. Snap turns rotate 30° per flick. After tracking resumes, center the stick to turn again. With the stake drawn, pull your hand back and thrust at a fallen vampire to drive it in. The left trigger also works.</p>
 <button data-panel="manual">Field manual</button></details></div>
-<div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, gold seals, supply cases, armed traps and sunlight"></svg><details><summary>Map key</summary><p id="runKey" hidden>North is up. The red arrow marks you and the blue dot marks your partner. Question marks lead into unexplored rooms. Hold Tab or tap the map during a hunt to read room names and see what’s left.</p><p id="campaignKey">The red arrow marks your position. Amber walls mark sealed passages. Gold rings mark fallen guards’ seals. Turquoise cartridges mark stocked supply cases. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p></details><button data-panel="paused">Back to pause</button></div>
+<div id="mapView" hidden><h2>Field map</h2><p id="checklist"></p><svg id="fieldMap" viewBox="0 0 512 430" role="img" aria-label="Position, room counts, gold seals, supply cases, armed traps and sunlight"></svg><details><summary>Map key</summary><p id="runKey" hidden>North is up. The red arrow marks you and the blue dot marks your partner. Question marks hide unexplored rooms. Chevrons point downstairs. The crown marks the boss. Hold Tab or tap the map during a hunt to read room names and see what’s left.</p><p id="campaignKey">The red arrow marks your position. Amber walls mark sealed passages. Gold rings mark fallen guards’ seals. Turquoise cartridges mark stocked supply cases. Blue dots show traps, gold lines show sunlight, orange dots mark torches and diamonds mark unfinished objectives.</p></details><button data-panel="paused">Back to pause</button></div>
 <div id="refugeMenu" hidden><h2>Hideout</h2><button class="primary" id="backToHouse">Resume</button><button id="deskShortcut">Plan assault</button><button data-locker>Loadout</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="settings">Settings</button><button data-back>Main menu</button></div>
 <div id="departure" hidden><h2>St. Vesper</h2><p id="ordersBrief"></p><div class="keys" id="packList"></div><button data-vr hidden>Begin in VR</button><button class="primary" id="depart">Begin assault</button><button id="editPlan">Edit plan</button><button id="stay">Back to hideout</button></div>
 <div id="paused" hidden><h2>Paused</h2><p id="pauseStatus" role="status" hidden></p><button id="resume" class="primary">Resume</button><button data-panel="mapView">Field map</button><button data-full><span>Fullscreen</span></button><button data-panel="controls">Controls</button><button data-panel="manual">Field manual</button><button data-panel="settings">Settings</button><button id="retreat">Abandon to hideout</button><button data-back>Abandon to menu</button></div>
@@ -345,7 +345,7 @@
     "./annex.js": "./annex.js?v=6c685f7118af",
     "./architecture.js": "./architecture.js?v=961888a417bd",
     "./armory-bench.js": "./armory-bench.js?v=ff550163796c",
-    "./atmosphere.js": "./atmosphere.js?v=dc1c127a9121",
+    "./atmosphere.js": "./atmosphere.js?v=5af9638dec80",
     "./ballistics.js": "./ballistics.js?v=89e40bc47963",
     "./bark.js": "./bark.js?v=9cba99c4ef82",
     "./bats.js": "./bats.js?v=8a077f631ccc",
@@ -361,7 +361,7 @@
     "./chapter-house.js": "./chapter-house.js?v=75454317cec7",
     "./choreography.js": "./choreography.js?v=0c11edcbdea7",
     "./churchyard.js": "./churchyard.js?v=a51b4b3db6e8",
-    "./contracts.js": "./contracts.js?v=084218c506ec",
+    "./contracts.js": "./contracts.js?v=7b12e942af26",
     "./controls.js": "./controls.js?v=4e89d7eaf58f",
     "./conversation.js": "./conversation.js?v=fe0aebc21e92",
     "./coop-hideout.js": "./coop-hideout.js?v=698ccfb119f9",
@@ -373,31 +373,32 @@
     "./coven.js": "./coven.js?v=d74f68972958",
     "./cultist-model.js": "./cultist-model.js?v=8cf88559468b",
     "./cultists.js": "./cultists.js?v=86c5c44a6ae4",
-    "./daylight.js": "./daylight.js?v=f13b2d062329",
+    "./daylight.js": "./daylight.js?v=4dafecd25e4a",
     "./den-face.js": "./den-face.js?v=b734246cc02d",
     "./den-hands.js": "./den-hands.js?v=55212aace1ef",
     "./den-light.js": "./den-light.js?v=2dc1cfee20ed",
     "./den-mother.js": "./den-mother.js?v=9a35f14851c5",
     "./den-rites.js": "./den-rites.js?v=2f947bb184eb",
     "./den-surfaces.js": "./den-surfaces.js?v=677d2644ae46",
-    "./descent-depth.js": "./descent-depth.js?v=32c0afa4df70",
-    "./descent-doors.js": "./descent-doors.js?v=0db6e39de6e5",
+    "./descent-depth.js": "./descent-depth.js?v=ce592a728899",
+    "./descent-doors.js": "./descent-doors.js?v=f4b410ee7a55",
     "./descent-events.js": "./descent-events.js?v=5cb387b8d7bf",
-    "./descent-flood.js": "./descent-flood.js?v=9e48b1fc5d6b",
-    "./descent-hall.js": "./descent-hall.js?v=39f47282c6bb",
-    "./descent-map.js": "./descent-map.js?v=b4457319ceb6",
-    "./descent-outdoors.js": "./descent-outdoors.js?v=3211fd79335c",
+    "./descent-flood.js": "./descent-flood.js?v=616255234930",
+    "./descent-hall.js": "./descent-hall.js?v=b9299d440bf8",
+    "./descent-map.js": "./descent-map.js?v=2af0da4f0350",
+    "./descent-maze.js": "./descent-maze.js?v=d225897352ac",
+    "./descent-outdoors.js": "./descent-outdoors.js?v=299d27f42643",
     "./descent-relics.js": "./descent-relics.js?v=c9dd768a0b72",
-    "./descent-run.js": "./descent-run.js?v=9ada9c592182",
+    "./descent-run.js": "./descent-run.js?v=f8fd98328782",
     "./descent-tasks.js": "./descent-tasks.js?v=1540d42abcf8",
-    "./descent.js": "./descent.js?v=1ae77d47e55f",
+    "./descent.js": "./descent.js?v=651d8d538f9a",
     "./drain.js": "./drain.js?v=44266bf16c4f",
     "./duel.js": "./duel.js?v=b58193658032",
     "./endgame-arena.js": "./endgame-arena.js?v=677884f29d15",
     "./endgame-boss.js": "./endgame-boss.js?v=059ceb708b0c",
     "./endgame-hall.js": "./endgame-hall.js?v=beaac95c3080",
     "./endgame-mission.js": "./endgame-mission.js?v=e9a041d200e4",
-    "./film.js": "./film.js?v=84450072f5f0",
+    "./film.js": "./film.js?v=459559dd6c93",
     "./finish-metal.js": "./finish-metal.js?v=35a99dd4cbbd",
     "./finish.js": "./finish.js?v=8e6484a1971c",
     "./fledgling-face.js": "./fledgling-face.js?v=309fc3ffd06f",
@@ -407,7 +408,7 @@
     "./floodwater.js": "./floodwater.js?v=8b7251604bac",
     "./foundry.js": "./foundry.js?v=76c67e00fe01",
     "./gadgets.js": "./gadgets.js?v=8e48f2ffa4fe",
-    "./game.js": "./game.js?v=74a5261b4c1a",
+    "./game.js": "./game.js?v=894274118eac",
     "./gear.js": "./gear.js?v=98e63b8be6c3",
     "./gl.js": "./gl.js?v=393e2e7da2bc",
     "./grapple.js": "./grapple.js?v=0c4447f44a44",
@@ -421,7 +422,7 @@
     "./hunter-model.js": "./hunter-model.js?v=289771ba39dc",
     "./hunter-surfaces.js": "./hunter-surfaces.js?v=04d172f45bae",
     "./hunter.js": "./hunter.js?v=cf2a74ec4797",
-    "./illumination.js": "./illumination.js?v=3ee1d5088791",
+    "./illumination.js": "./illumination.js?v=c6831680a07e",
     "./incursions.js": "./incursions.js?v=4ee0ad561c1d",
     "./iona-depth.js": "./iona-depth.js?v=38aed915a802",
     "./iona-tailoring.js": "./iona-tailoring.js?v=9b901e421c27",
@@ -461,7 +462,7 @@
     "./ritual.js": "./ritual.js?v=4706d825e259",
     "./rounded.js": "./rounded.js?v=6f9c53dc02b8",
     "./routes.js": "./routes.js?v=ab253a7127de",
-    "./rtc.js": "./rtc.js?v=29123482b529",
+    "./rtc.js": "./rtc.js?v=c31ba8b9e0b3",
     "./scene.js": "./scene.js?v=99b023bcc39c",
     "./scenery.js": "./scenery.js?v=3217aff69c87",
     "./scorch.js": "./scorch.js?v=dc22c564602c",
