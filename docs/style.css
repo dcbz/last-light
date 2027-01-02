@@ -156,6 +156,12 @@ body{touch-action:auto}
 }
 #world canvas{filter:none}
 #shade{background:radial-gradient(ellipse,transparent 47%,#06080c12 75%,#05050679)}
+#shade::after{
+ content:"";position:absolute;inset:0;
+ background:radial-gradient(ellipse,#ae030400 48%,#ae03042b 62%,#b0080866 72%,#970205bd 88%,#5e0000ed);
+ box-shadow:inset 0 0 13vmin 1vmin #c300044d;
+ opacity:var(--low-health,0);transition:opacity .35s ease-out
+}
 
 #warning{position:absolute;top:50%;left:50%;width:clamp(128px,31vh,335px);aspect-ratio:1;opacity:0;filter:drop-shadow(0 0 5px #ff3600);pointer-events:none}
 #warning:before{content:"";position:absolute;left:50%;top:0;transform:translateX(-50%);width:38px;height:13px;clip-path:polygon(0 100%,50% 0,100% 100%,50% 57%);background:#ffb476}

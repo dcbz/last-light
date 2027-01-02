@@ -1748,7 +1748,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   m.style.opacity=String(Math.min(1,hitTime*9))
   m.style.transform='translate(-50%,-50%) scale('+(.86+.46*T.MathUtils.smoothstep(hitTime,.148,.24))+')'
  }
- $('#direction').style.transform='translate(-50%,-50%) rotate('+(hurtAngle+yaw)+'rad)';$('#direction').style.opacity=damageTime*2;$('#reticle').style.opacity=1-ads;$('#hurt').style.opacity=Math.max(damageTime*1.5,hp<26?.3:0)
+ $('#direction').style.transform='translate(-50%,-50%) rotate('+(hurtAngle+yaw)+'rad)';$('#direction').style.opacity=damageTime*2;$('#reticle').style.opacity=1-ads
+ // Keep the brief hit flash legible over a steady warning from 45 to 10 HP.
+ $('#hurt').style.opacity=damageTime*1.5
+ $('#shade').style.setProperty('--low-health',String(clamp((45-hp)/35,0,1)))
  const warning=$('#warning')
  warning.style.opacity=danger?.hp>0?'1':'0'
  if(danger){

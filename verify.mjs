@@ -1208,6 +1208,27 @@ function solo(id=0,weapon=0){
   }
  }
  const custom=(tool,primary=0,modified=false)=>({tool,primary,secondary:primary===1?0:1,trap:0,modified})
+ {
+  const seed=simulationSeed,e=solo(1,custom(3))
+  const tint=()=>Number(elements['#shade'].style['--low-health'])
+  e.stun=5
+  g.damage(e,55);run(.1)
+  assert.equal(tint(),0)
+  assert(+elements['#hurt'].style.opacity>0)
+  g.damage(e,20);run(.8)
+  assert.equal(+elements['#hurt'].style.opacity,0)
+  assert(tint()>0&&tint()<1)
+  g.damage(e,15);run(.1)
+  assert.equal(tint(),1)
+  activate();run(.1)
+  assert.equal(tint(),0)
+  g.damage(e,30);run(.1)
+  assert(tint()>0)
+  solo()
+  assert.equal(tint(),0)
+  simulationSeed=seed
+  console.log('Low-health edges, independent hit flash, healing and reset passed')
+ }
  for(const p of plans){
   g.start(entries[p.entry],p,p.sites.map(i=>spots[i]));run(.06)
   assert.equal(g.params().trapCount,1)
