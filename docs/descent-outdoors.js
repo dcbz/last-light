@@ -3,6 +3,8 @@ import {PI,group,compact,box,cyl,mesh,glow,pool,lit,std,tex,limestone} from './s
 import {archivolt} from './masonry.js'
 import {moonrise} from './moonrise.js'
 import {pineStand,glyph} from './thornwood.js'
+import {barkGeometry} from './bark.js'
+import {grade} from './descent-terrain.js'
 import {rooms,cover,seed,inside} from './descent.js'
 import {handheld} from './touch.js'
 
@@ -32,7 +34,8 @@ export function parapet(shell,c,{solid,stone,blocks,dark}){
 }
 
 export function rifleBlind(g,c,r,{solid,wood,dark}){
- const p=group(g,c.x-r.x,0,c.z-r.z)
+ const p=group(g,c.x-r.x,c.offset||0,c.z-r.z)
+ if(c.offset)solid(p,wood,0,-c.offset/2-.01,0,c.w*2,c.offset+.02,c.d*2)
  for(let j=0;j<6;j++)solid(p,wood,0,c.h*(j+.5)/6,0,c.w*2-.14,c.h/6-.01,c.d*2)
  for(const s of sides)solid(p,dark,0,c.h/2,s*.82,c.w*2,c.h,.13)
 }
@@ -44,6 +47,7 @@ function trail(g,r,props,earth,random,bough){
  // or altar. Keep the verge low where riflemen break cover.
  for(let i=0;i<a.position.count;i++){
   const x=a.position.getX(i),z=a.position.getZ(i)
+  if(r.type===11)a.position.setY(i,grade(r,x,z))
   let path=abs(hypot(x,z)-2.4),shade=1
   for(const [u,v] of exits)if(x*u+z*v>2)path=min(path,abs(x*v-z*u+.27*sin(x+z)))
   for(const c of props){
@@ -59,6 +63,7 @@ function trail(g,r,props,earth,random,bough){
    for(let j=0;j<6;j++)bough(x,.66,z,j*2.4,size*(.24+random()),size*(.31+random()*.7),size*.42,.24+random()*.41)
   }
  }
+ if(r.type===11)soil.computeVertexNormals()
  soil.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  mesh(g,soil,earth).receiveShadow=true
 }
@@ -116,6 +121,20 @@ export function courtyards(scene,kit){
     fir(u*d+v*j,v*d-u*j,.25+random()*.38,true)
    }
   }
+  // A split trunk caught between the northern pines. Its underside
+  // frames the path from the landing to the mourner.
+  if(type===11){
+   const a=r.spans.find(p=>p.style==='windfall'),log=barkGeometry(random)
+   const pt=(x,y,z)=>new T.Vector3(x,a.low+y,a.v+z)
+   const end=a.length/2
+   log.limb([pt(-end,.39,0),pt(-1.8,.4,.13),pt(.55,.31,-.06),pt(end,.41,-.08)],[.41,.37,.3,.24],11,3)
+   for(let k=-4;k<=4;k++){
+    const x=k*.87,s=k%2?1:-1
+    log.limb([pt(x,.41,0),pt(x+.15,.81,s*.42),pt(x+.32,1.11,s*.99)],[.14,.092,.029],6)
+    for(let j=0;j<5;j++)bough(x+.23,a.low+1.52,a.v+s*.54,s*1.57+.7*j,.61,-.41,.32,.52)
+   }
+   mesh(stones,log.build(),bark)
+  }
   trail(g,r,props,earth,random,bough)
   finish()
   // Clip branches inside the wall thickness so no needles or roots
@@ -132,6 +151,7 @@ export function courtyards(scene,kit){
      else b=Math.sign(b)*8
     }
     p.setX(i,a);p.setZ(i,b)
+    if(p.getY(i)<1.6)p.setY(i,p.getY(i)+grade(r,a,b))
    }
   }
   function votive(u,y,v){
@@ -144,11 +164,13 @@ export function courtyards(scene,kit){
    light(x+u,r.y+y+.37,z+v,15,6,0xff9849)
   }
   for(const [j,c] of props.entries()){
-   if(c.kind==='tree')continue
+   if(c.kind==='tree'||c.kind==='springer')continue
    if(c.kind==='blind'){rifleBlind(stones,c,r,kit);continue}
    const u=c.x-x,v=c.z-z,{h}=c
    const across=type===12&&c.w>c.d,w=across?c.d:c.w,d=across?c.w:c.d
-   const p=group(stones,u,0,v)
+   const offset=c.offset||0
+   const p=group(stones,u,offset,v)
+   if(offset)solid(p,slates,0,-offset/2-.03,0,c.w*2,offset+.06,c.d*2)
    if(across)p.rotation.y=PI/2
    // Recess the core into both end caps. Two faces at h used to
    // compete for the same depth across almost the entire ledger.
@@ -160,16 +182,16 @@ export function courtyards(scene,kit){
     box(p,brass,0,h+.02,0,.14,.04,1.8)
     for(const side of sides)box(p,brass,side*.2475,h+.02,-.35,.355,.04,.14)
     mesh(p,new T.TorusGeometry(.31,.031,6,28),brass,0,h+.024,-.35).rotation.x=PI/2
-    votive(u+(across?1.05:.4),h,v+(across?-.4:1.05))
+    votive(u+(across?1.05:.4),h+offset,v+(across?-.4:1.05))
    }else if(h>2){
     for(const sign of sides){
      const face=group(p,0,h*.55,sign*(d-.052))
      face.rotation.y=sign===1?0:PI
      glyph(rune,face,0,0,0,.87,j%3)
      for(const s of sides)box(face,brass,s*(w-.14),0,0,.034,h-.98,.04)
-     glow(g,u,h*.55,v+sign*d,0x58ffdb,1.7,2.43,.28)
+     glow(g,u,offset+h*.55,v+sign*d,0x58ffdb,1.7,2.43,.28)
     }
-    light(c.x,r.y+h*.55,c.z-Math.sign(v),11,6,0x54ffd3,true)
+    light(c.x,r.y+offset+h*.55,c.z-Math.sign(v),11,6,0x54ffd3,true)
    }else{
     const circle=group(p,0,h+.016,0);circle.rotation.x=-PI/2
     for(const radius of [.61,1])mesh(circle,new T.TorusGeometry(radius,.021,5,48),rune)
@@ -177,7 +199,7 @@ export function courtyards(scene,kit){
      const mark=group(circle);mark.rotation.z=i*PI*2/9
      glyph(rune,mark,0,.81,0,.14,i%3)
     }
-    pool(g,u,v,5,5,0x38ffda,.33,h+.03)
+    pool(g,u,v,5,5,0x38ffda,.33,offset+h+.03)
    }
   }
   for(const s of sides){
@@ -190,7 +212,7 @@ export function courtyards(scene,kit){
      box(cross,dark,0,3.03,0,1.84,.17,.14)
      mesh(cross,new T.TorusGeometry(.63,.068,6,32),dark,0,3.03,0)
     }
-   }else if(type===11)votive(s*3.6-.46,0,s*3.6-1.16)
+   }else if(type===11)votive(s*3.6-.46,grade(r,s*3.6-.46,s*3.6-1.16),s*3.6-1.16)
    light(x+s*2,r.y+5.81,z-s*1.9,84,13,0x9acbff,true)
   }
   compact(stones)

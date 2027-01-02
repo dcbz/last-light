@@ -4613,6 +4613,32 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     assert.equal(g.mission.state.locks,0)
     for(const d of D.doors)assert(g.open(d.x,d.z))
    }
+   // Traverse both staircases and the covered lane, using the actual
+   // player radius. The gallery gives a line of fire over its parapet.
+   for(const run of [host,guest]){
+    for(const r of D.rooms.filter(r=>r.gallery)){
+     const x=r.x+r.gallery,p=new V(x,r.y,r.z+5.15)
+     for(let j=0;j<103;j++){
+      run.moveBy(p,0,-.1,.34,true)
+      const h=D.floorY(p.x,p.z)
+      assert(Math.abs(p.y-h)<.061)
+      p.y=h
+     }
+     assert(Math.abs(p.z-r.z+5.15)<.001)
+     const low=new V(r.x,r.y+1.45,r.z),high=new V(x,D.floorY(x,r.z)+1.65,r.z)
+     assert(!run.hunters.visible(low,high.clone().setY(low.y)))
+     assert(run.hunters.visible(high,low.clone().setY(high.y)))
+     assert(!run.hunters.visible(low,low.clone().setY(r.y+6)))
+     for(let j=0;j<30;j++)run.moveBy(high,-Math.sign(r.gallery)*.08,0,.34,true)
+     assert(Math.abs(high.x-x)<.7,'Stepped through a gallery wall')
+    }
+    const crypt=D.rooms.find(r=>r.type===4)
+    const p=new V(crypt.x-5,crypt.y+1.65,crypt.z)
+    assert(run.hunters.visible(p,p.clone().setX(crypt.x+5)))
+    for(let j=0;j<100;j++)run.moveBy(p,.1,0,.34,true)
+    assert(Math.abs(p.x-crypt.x-5)<.001)
+   }
+   console.log('Both hunters can cross the covered walk, climb the galleries and shoot over cover')
    console.log('Co-op gate entry, containment, pathfinding, 12 room rites, unlocks and backtracking passed')
    console.log('Shared map, separate broods, rifle patrol, sunlight, bell, sluice, vigil and sigil rewards passed')
    console.log('Guest sweep, host thrust, overhead objectives, closed gate and one-shot counterattack passed')

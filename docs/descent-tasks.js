@@ -12,8 +12,9 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
  const ring=(g,m,r,w=.035,y=0)=>mesh(g,new T.TorusGeometry(r,w,6,40),m,0,y,0)
  const sequences=rooms.map(r=>{
   const steps=[]
+  const plates=r.gallery?[[r.gallery,-1.13],[0,-3.85],[r.gallery,1.13]]:circuit
   function stage(kind,label,[u,v],height=0,seconds=0,shoot=false){
-   const x=r.x+u,z=r.z+v,y=height?r.y+height:floorY(x,z)+.055
+   const x=r.x+u,z=r.z+v,y=floorY(x,z)+(height||.055)
    const g=group(scene,x,y,z),art=group(g)
    const color=kind==='rune'||kind==='lamp'?violet:shoot||kind==='drain'?amber:blue
    const light=lit(color)
@@ -21,6 +22,8 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
    if(shoot)targets.push(t)
    steps.push(t)
    if(!height){
+    const size=r.gallery&&(kind==='plate'||kind==='drain')?.64:1
+    art.scale.setScalar(size)
     for(const radius of [1.12,1.29])ring(art,light,radius,.022).rotation.x=PI/2
     for(let i=0;i<12;i++){
      const a=i*PI/6
@@ -90,8 +93,8 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
     for(const p of [[-4,-3.17],[4,3.17],[0,-5.75]])shot('seal','Strike or shoot the tower seal',p,2.84)
     break
    case 'relic':
-    stage('book','Recover the lost relic',[5.6,3.1],1.3)
-    stage('rest','Return the relic to its shrine',[-5.6,-3],0,1.75)
+    stage('book','Recover the lost relic',[5.86,5.61],1.3)
+    stage('rest','Return the relic to its shrine',[-5.86,-5.61],0,1.75)
     break
    case 'font':
     stage('rune','Consecrate the font',[0,-4],0,4)
@@ -103,7 +106,7 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
     shot('heart','Strike or shoot the altar heart',[0,-4.4],2.3)
     break
    case 'cache':
-    stage('casket','Recover the archivist’s cache',[5.5,5.2],1.2)
+    stage('casket','Recover the archivist’s cache',[r.gallery,0],1.2)
     break
    case 'spirit':
     stage('guide','Walk beside the mourner',route[0],1.55,10)
@@ -113,37 +116,40 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
     for(const a of [-1,1])stage('pump','Stay by the pump to turn it',[a*4.1,a*1.5],1.25,2.6)
     break
    case 'burial':
-    stage('casket','Collect the canoness’s casket',[-5.6,-3.1],1.23)
-    stage('rest','Return her to the blue tomb',[5.6,3],0,2)
+    stage('casket','Collect the canoness’s casket',[-5.86,-5.61],1.23)
+    stage('rest','Return her to the blue tomb',[5.86,5.61],0,2)
     break
    case 'pyres':
     for(const p of [[-4,-1],[4,1],[0,-4.8]])shot('pyre','Strike or shoot the funeral pyre',p,1.95)
     break
    case 'bells':
-    for(const p of [[-3,-4],[3,4],[-3,4],[3,-4],[0,0]])shot('bell','Strike or shoot the lit bell',p,3.16)
+    for(const [u,v] of [[-3,-4],[3,4],[-3,4],[3,-4],[0,0]]){
+     const high=r.gallery*u>0
+     shot('bell','Strike or shoot the lit bell',high?[r.gallery,v*.36]:[u,v],high?2.36:3.16)
+    }
     break
    case 'witchlight':
-    for(const p of [[-4,0],[4,0],[0,4.3]]){
+    for(const p of [[-2.86,0],[2.86,0],[0,4.3]]){
      stage('rune','Charge the violet circle',p,0,1.65)
      shot('lamp','Strike or shoot the witchlight',[0,-4],3.1)
     }
     break
    case 'orrery':
-    for(const p of [[-4,-3],[4,3]])stage('book','Recover the star charts',p,1.35)
+    for(const p of [[-4.54,-5.18],[4.54,5.18]])stage('book','Recover the star charts',p,1.35)
     stage('orrery','Set the charts under the orrery',[0,0],0,1)
     for(let i=0;i<3;i++)shot('lens','Strike or shoot the moving lens',[0,0],2.95)
     break
    case 'drains':
-    for(const p of circuit)stage('drain','Run to the brass drain',p)
+    for(const p of plates)stage('drain','Run to the brass drain',p)
     break
    case 'rescue':{
-    const cage=group(scene,r.x,r.y+2.85,r.z+4.95)
+    const cage=group(scene,r.x,r.y+4.38,r.z+4.95)
     for(let j=0;j<12;j++)cyl(cage,iron,.73*Math.sin(j*PI/6),0,.73*Math.cos(j*PI/6),.042,.042,2)
     for(const y of [-1,-.74,.74,1])ring(cage,brass,.74,.059,y).rotation.x=PI/2
     cyl(cage,iron,0,1.36,0,.07,.82,.68)
-    cyl(cage,brass,0,2.32,0,.04,.04,1.66)
+    cyl(cage,brass,0,2.57,0,.04,.04,2.18)
     compact(cage)
-    for(const p of circuit)stage('plate','Keep the plate clear',p,0,2.3)
+    for(const p of plates)stage('plate','Keep the plate clear',p,0,2.3)
     stage('guide','Free the captive spirit',[0,4.95],1.5).cage=cage
     break
    }
@@ -167,8 +173,10 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
   if(!(s.visited>>r.i&1)||r.task==='bells'&&!(s.events&bell))return
   return sequences[r.i][Math.floor(s.stages[r.i])]
  }
+ // A hunter or thrall below the gallery cannot hold the plate above.
+ const sameLevel=(p,t)=>Math.abs(floorY(p.x,p.z)-floorY(t.g.position.x,t.g.position.z))<.84
  function blocked(t){
-  return t.kind==='plate'&&horde.crowd.some(e=>e.live&&distance(e.g.position,t.g.position)<1.55)
+  return t.kind==='plate'&&horde.crowd.some(e=>e.live&&distance(e.g.position,t.g.position)<1.55&&sameLevel(e.g.position,t))
  }
  function goal(r){
   const t=current(r)
@@ -185,7 +193,8 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
   if(kind==='pump')art.rotation.z=-f*PI*4
   if(kind==='guide'&&t.seconds){
    const a=f*(route.length-1),j=Math.floor(a),p=route[j],q=route[j+1]
-   g.position.set(r.x+p[0]+(q[0]-p[0])*(a-j),t.y+.09*Math.sin(time*3),r.z+p[1]+(q[1]-p[1])*(a-j))
+   const x=r.x+p[0]+(q[0]-p[0])*(a-j),z=r.z+p[1]+(q[1]-p[1])*(a-j)
+   g.position.set(x,floorY(x,z)+1.55+.09*Math.sin(time*3),z)
    art.rotation.y=time
   }
   if(kind==='lens'){
@@ -199,7 +208,7 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
   for(const r of rooms){
    const active=current(r)
    for(const t of sequences[r.i]){
-    if(t.cage)t.cage.position.y=r.y+2.85+Math.min(3,s.stages[r.i])*.56
+    if(t.cage)t.cage.position.y=r.y+4.38+Math.min(3,s.stages[r.i])*.56
     if(t.g.visible&&t!==active&&s.stages[r.i]>t.index){
      burst(t.g.position,2,14,1.6)
      sound(t.kind==='bell'?'bell':t.seal?'glass':'bless',t.g.position)
@@ -229,7 +238,7 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
     continue
    }
    const range=t.kind==='guide'&&t.seconds?2.75:t.kind==='pump'?1.65:1.29
-   if(blocked(t)||!team().some(p=>!p.down&&distance(p,t.g.position)<range)){
+   if(blocked(t)||!team().some(p=>!p.down&&distance(p,t.g.position)<range&&sameLevel(p,t))){
     if(r.task==='font')s.stages[r.i]=Math.max(0,s.stages[r.i]-dt*.32)
     continue
    }

@@ -1,5 +1,6 @@
 import {maze,directions,start,throne,hidden} from './descent-maze.js'
 export {start,throne,hidden}
+import {grade,landscape,terrainSolids} from './descent-terrain.js'
 import {depth} from './descent-depth.js'
 import {lightPath as beam,inLight as exposed} from './vesper.js'
 import {dealRelics} from './descent-relics.js'
@@ -17,14 +18,25 @@ export const steps=8,rise=.18,tread=.29,lift=steps*rise,run=(steps+.5)*tread
 export const landings=[],stairs=[],curbs=[],exit=[]
 // Rendering uses room-local dimensions. Projectile and sight tests need
 // the absolute bottom and top of each obstacle.
-export const obstacles=()=>cover.map(c=>({...c,low:rooms[c.i].y,h:c.h+rooms[c.i].y}))
+export const terrain=[]
+export const obstacles=()=>cover.flatMap(c=>{
+ const r=rooms[c.i],low=r.y
+ if(c.kind!=='rail')return [{...c,low,h:low+c.h+(c.offset||0)}]
+ // Stepped parapets stop a low shot but remain below the eye of a
+ // hunter on the gallery. The movement mask uses the same footprint.
+ const run=c.d*2/13
+ return Array.from({length:13},(_,j)=>{
+  const z=c.z+(j-6)*run
+  return {...c,z,d:run/2,low,h:low+.72+grade(r,r.gallery,z-r.z)}
+ })
+})
 // Project cover into the inward-facing window frame. Stop short of the
 // opposite doorway even if there is an unobstructed shot across the hall.
 export function lightPath(y,z,colliders,x){
  const r=rooms[sector(x,z)],{dx,dz}=r.sun
  const local=[]
  for(const c of colliders){
-  if(c.i!==r.i)continue
+  if(c.i!==r.i||c.kind==='lintel')continue
   const a=c.x-x,b=c.z-z
   local.push({x:a*dx+b*dz,z:b*dx-a*dz,w:dx?c.w:c.d,d:dx?c.d:c.w,h:c.h-r.y})
  }
@@ -43,13 +55,18 @@ export function floorY(x,z){
    if(along>=0&&along<=run&&Math.abs(d.across?u:v)<=2)return Math.min(d.y,r.y+(run-along)*rise/tread)
   }
  }
- return r.y-(r.type===15?depth(u,v):0)
+ return r.y+(r.type===15?-depth(u,v):grade(r,u,v))
 }
 export function altarSite(r,k){
  // Face the original three plinths across the aisle. The henge and
  // smelter have a solid centre, so use the opposite side of the cover.
- if(k===3)return [r.x,r.z+(r.type===13?-2.85:r.type===14?3.15:2.55)]
- return [r.x+(k-1)*2.85,r.z+(r.type===14?-3.15:r.type===13?1.8:k===1?-.8:.55)]
+ if(r.type===0&&k===1)return [r.x-1.17,r.z-1.46]
+ if(r.type===0&&k===3)return [r.x+.6,r.z+2.55]
+ if(r.type===13)return [r.x+(k===3?0:(k-1)*1.64),r.z+(k===3?-1.86:1.86)]
+ if(r.type===2&&k===3)return [r.x,r.z+1.32]
+ if(r.gallery&&k!==3)return [r.x+(k-1)*1.43,r.z+(k===1?-1.72:.85)]
+ if(k===3)return [r.x,r.z+(r.type===14?3.15:2.55)]
+ return [r.x+(k-1)*2.85,r.z+(r.type===14?-3.15:k===1?-.8:.55)]
 }
 // Index only occupied plots. Sector is also queried for off-map effects
 // and exact wall seams, so fall back to the closest plot at a boundary.
@@ -86,7 +103,7 @@ const plans=[
  ['Crown of Ash','boss',quartet(4.8)],
  ['Blind Sacristy','secret',[tomb(-5,1),tomb(5,1)]],
  ['Cinder Kiln','seal',[col(-4,-4),col(4,4),[-4,3,.82,1.62,1],[4,-3,.82,1.62,1]]],
- ['Salt Sepulchre','seal',[tomb(-3.6,-3.6),tomb(3.6,3.6),tomb(-3.6,3.6),tomb(3.6,-3.6)]],
+ ['Salt Sepulchre','seal',[[-3.6,-3.27,.78,1.11,1.12],[3.6,3.27,.78,1.11,1.12],tomb(-3.6,3.6),tomb(3.6,-3.6)]],
  ['Veil of Bells','seal',[col(-4,0),col(4,0),[-3,4,2,.5,1],[3,-4,2,.5,1]]],
  ['Tithe Exchange','shop',[[-4.28,3.32,.71,1.9,1.25],[4.28,-3.32,.71,1.9,1.25],[-2.92,-4.25,1.5,.51,1.04]]],
  ['Chapel of Wax','gift',[[0,-4,2.6,.64,1.18],col(-5,4),col(5,4)]],
@@ -103,7 +120,7 @@ const plans=[
 // Tall obstructions change firing lanes, low ones still permit a shot.
 const variants={
  3:[col(-4,-4),col(4,4),[-3,3.55,1.92,.67,1.15],[3,-3.55,1.92,.67,1.15],col(-5.6,5.7)],
- 4:[[-3.45,-3.95,.78,1.52,2.47],[3.45,3.95,.78,1.52,2.47],[-4,3.84,1.86,.69,1.08],[4,-3.84,1.86,.69,1.08]],
+ 4:[[-3.45,-3.25,.78,1.08,2.47],[3.45,3.25,.78,1.08,2.47],[-4,3.84,1.86,.69,1.08],[4,-3.84,1.86,.69,1.08]],
  5:[col(-4.7,-1.5),col(4.7,1.5),col(4.7,-4),col(-4.7,4),[-2.95,2.03,1.11,.45,1],[2.95,-2.03,1.11,.45,1]],
  9:[[-3.28,-2.45,1.58,.48,1.18],[3.55,-3.15,.48,1.9,1.18],[-3.55,3.15,.48,1.9,1.18],[3.28,2.45,1.58,.48,1.18]],
  10:[[-4.18,3.54,.57,2.43,4.35],[4.18,-3.54,.57,2.43,4.35],[-3.2,-2.14,1.5,.6,1.12],[3.2,2.14,1.5,.6,1.12]],
@@ -206,7 +223,11 @@ export function generate(value){
    }
   }
   graves[i]=[[-6,-6],[6,6],[-6,6],[6,-6],[0,6],[0,-6],[-6,0],[6,0]].map(([u,v])=>({x:x+u,z:z+v}))
-  for(const [u,v,w,d,h] of props)cover.push({kind:type===11?'tree':h===8?'pier':'tomb',i,x:x+u,z:z+v,w,d,h})
+  landscape(r,cover,value)
+  for(const [u,v,w,d,h] of props){
+   if(r.gallery&&Math.abs(u-r.gallery)<w+1.38)continue
+   cover.push({kind:type===11?'tree':h===8?'pier':'tomb',i,x:x+u,z:z+v,w,d,h})
+  }
   if(outside)for(const u of [-6.91,6.91])for(const v of [-6.9,6.9])
    cover.push({kind:'tree',i,x:x+u,z:z+v,w:.44,d:.44,h:9})
   if(kind==='shop')cover.push({kind:'merchant',i,x:x-1.38,z:z-5.35,w:.5,d:.41,h:1.8})
@@ -226,7 +247,17 @@ export function generate(value){
    curbs.push({kind:'stringer',x,z,w:dx?run/2:.12,d:dz?run/2:.12,low:low.y,h:d.y+.16})
   }
  }
- const solids=obstacles()
+ // Bury the foot of each prop in its terrace. Use the highest corner
+ // for low cover so the upper landing never swallows a grave or a pew.
+ for(const c of cover){
+  if(c.h>=8||c.kind==='rail'||c.kind==='tree')continue
+  const r=rooms[c.i],u=c.x-r.x,v=c.z-r.z
+  let y=grade(r,u,v)
+  for(const a of [-c.w,0,c.w])for(const b of [-c.d,0,c.d])y=Math.max(y,grade(r,u+a,v+b))
+  c.offset=y
+ }
+ terrain.length=0;terrain.push(...terrainSolids(rooms))
+ const solids=[...obstacles(),...terrain]
  for(const r of rooms)r.exterior=directions.filter(([u,v])=>!inside(r.x+16*u,r.z+16*v))
  const sites=shuffle(rooms.filter(r=>!r.outside&&r.type!==15&&['pack','seal'].includes(r.kind)&&r.exterior.length))
  for(const r of sites.slice(0,2)){

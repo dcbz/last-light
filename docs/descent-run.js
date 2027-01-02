@@ -3,7 +3,7 @@ import {V,PI,group,mesh,cyl,box,lit,glow,hardware,compact,limestone} from './sce
 import {portcullises} from './descent-doors.js'
 import {rites} from './descent-tasks.js'
 import {encounters} from './descent-events.js'
-import {exit as dawn,altarSite,earned,rooms,doors,hidden,throne,sector,seals,sigils} from './descent.js'
+import {exit as dawn,floorY,altarSite,earned,rooms,doors,hidden,throne,sector,seals,sigils} from './descent.js'
 import {relics,powers,shot,blade,handSize,meleeRelic} from './descent-relics.js'
 import {bossMagic} from './boss-magic.js'
 import {keepers} from './keepers.js'
@@ -26,14 +26,14 @@ export function descentRun(options){
  glow(exit,0,2,0,0xffbc69,7,9,.95)
  const exchange=rooms.find(r=>r.kind==='shop')
  const merchant=keepers(scene,{shop:{x:exchange.x-1.38,z:exchange.z-5.35,yaw:.17}})
- merchant.cast[0].root.position.y=exchange.y
+ merchant.cast[0].root.position.y=floorY(exchange.x-1.38,exchange.z-5.35)
  const altars=[],gates=[],targets=[],locks=[]
  // Host only. Retreat, a lost escort, or a second hunter crossing the
  // threshold must never restart a counterattack.
  let rallied=0
  for(const room of rooms)if(room.choices){
   for(const [k,index] of room.choices.entries()){
-   const [x,z]=altarSite(room,k),g=group(scene,x,room.y,z)
+   const [x,z]=altarSite(room,k),g=group(scene,x,floorY(x,z),z)
    const plinth=group(g)
    cyl(plinth,stone,0,.43,0,.21,.38,.86,8)
    for(const y of [.12,.8,.91])cyl(plinth,gold,0,y,0,.4,.4,.066,8)
@@ -260,8 +260,8 @@ export function descentRun(options){
  function exposed(seat){
   const dx=seat.x-mark.x,dz=seat.z-mark.z,d=distance(seat,mark)
   if(state.lord===5)return d<reach()
-  if(state.lord===4)return d<reach()&&!(seat===hero?seat.y<1.3:seat.low)
-  if(!hunters.visible(origin.copy(mark).setY(1.42),seat))return false
+  if(state.lord===4)return d<reach()&&!(seat===hero?seat.y-floorY(seat.x,seat.z)<1.3:seat.low)
+  if(!hunters.visible(origin.copy(mark).setY(mark.y+1.42),seat))return false
   if(state.lord===3)return d<reach()
   return state.lord===2?Math.abs(dx*axis.z-dz*axis.x)<1.05&&Math.abs(dx*axis.x+dz*axis.z)<8:d<(state.lord?3.1:2.1)
  }
@@ -291,7 +291,8 @@ export function descentRun(options){
     const seats=team().filter(a=>location(a)===location(p))
     if(seats.length){
      const aim=seats[serial++%seats.length]
-     mark.copy([1,3,4].includes(state.lord)?p:aim).setY(0)
+     mark.copy([1,3,4].includes(state.lord)?p:aim)
+     mark.y=floorY(mark.x,mark.z)
      axis.subVectors(aim,p).setY(0).normalize()
      if(!axis.lengthSq())axis.z=1
      state.span=e.chant=state.chant=(2.4-.23*state.phase)/(1+.1*state.level)
@@ -352,7 +353,7 @@ export function descentRun(options){
   if(state.escape)return ['Extract through the dawn arch',exit.position]
   if(state.awakened)return ['Slay '+boss().kind,boss().g.position]
   const label=state.count+'/3 seals  ·  '+state.coins+(state.coins===1?' coin':' coins')
-  if(here.kind==='entry'&&state.picks[here.i]<0)return ['Choose a starting relic',destination.set(here.x,here.y+1.45,here.z)]
+  if(here.kind==='entry'&&state.picks[here.i]<0)return ['Choose a starting relic',destination.set(here.x,floorY(here.x,here.z)+1.45,here.z)]
   if(state.count===3&&rooms[throne].links.some(i=>state.visited>>i&1))return ['Gate open  ·  '+state.coins+' coins',destination.set(crown.x,crown.y+1,crown.z)]
   let target,best=Infinity
   for(const r of rooms)if(r.kind==='seal'&&state.visited>>r.i&1&&!flag(r.guard)){
@@ -368,7 +369,7 @@ export function descentRun(options){
    const gap=distance(hero,d)
    if(gap<best){best=gap;target=d}
   }
-  return [label,target?destination.set(target.x,target.y+1.45,target.z):hero]
+  return [label,target?destination.set(target.x,floorY(target.x,target.z)+1.45,target.z):hero]
  }
  // Full snapshot, including already spent altars. A lost update cannot
  // lose a choice or replay a purchase on the guest.
@@ -387,7 +388,7 @@ export function descentRun(options){
   if(chant&&!state.chant)sound(cues[state.lord],boss())
   Object.assign(state,{visited,stages,clock,orbit,events:bits,vigil,cleared,dead,coins,secret:!!secret,awakened:!!awake,escape:!!escape,phase,chant,castProgress,picks})
   events.sync(previous);tasks.sync()
-  after=tail;mark.set(x,0,z);axis.set(u,0,v)
+  after=tail;mark.set(x,floorY(x,z),z);axis.set(u,0,v)
   refresh()
  }
  function summary(){

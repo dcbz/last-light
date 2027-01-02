@@ -102,7 +102,8 @@ for(let seed=1;seed<=2048;seed++){
  assert.deepEqual(rooms.flatMap(r=>r.guards).sort(),[0,1,2,3,4,5,6,7])
  assert.deepEqual(rooms.flatMap(r=>Array.from({length:r.brood},(_,k)=>k+r.slot)).sort(),[0,1,2,3,4])
  assert.equal(rooms.filter(r=>r.sun).length,2)
- const solids=D.obstacles()
+ const solids=[...D.obstacles(),...D.terrain]
+ assert(solids.every(c=>c.h>c.low&&c.w>0&&c.d>0&&[c.x,c.z,c.h,c.low].every(Number.isFinite)))
  for(const r of rooms)if(r.sun){
   const {x,z,dx,dz,wall}=r.sun
   sides.add(wall)
@@ -123,7 +124,28 @@ for(let seed=1;seed<=2048;seed++){
  assert.equal(rooms.filter(r=>r.trial).length,3)
  assert(rooms.find(r=>r.type===11).rifles)
  assert([3,4].includes(D.rifleSites.length))
- if(seed>256)continue
+
+ const summits=[]
+ for(const c of D.terrain){
+  const r=rooms[c.i]
+  assert(c.low<c.h&&c.w>0&&c.d>0,c.kind+' '+r.label)
+  if(c.kind==='lintel'){
+   for(let x=-c.w;x<=c.w;x+=.24)for(let z=-c.d;z<=c.d;z+=.24)
+    assert(c.low-D.floorY(c.x+x,c.z+z)>2.15,'Headroom at '+r.label+' seed '+seed)
+  }
+  if(c.top)summits.push(c)
+ }
+ assert(summits.length>=15)
+ for(const r of rooms)if(r.gallery){
+  let y=r.y
+  for(let j=-105;j<=105;j++){
+   const h=D.floorY(r.x+r.gallery,r.z+j*.05)
+   assert(Math.abs(h-y)<.031)
+   if(j===0)assert(h-r.y>1.6)
+   y=h
+  }
+  assert.equal(y,r.y)
+ }
  const w=(x1-x0)*2,h=(z1-z0)*2,n=w*h,mask=new Uint8Array(n),index=(x,z)=>Math.floor((x-x0)*2)+w*Math.floor((z-z0)*2)
  for(let k=0;k<n;k++)if(!D.inside(x0+(k%w)*.5+.25,z0+Math.floor(k/w)*.5+.25))mask[k]=1
  function block(x,z,u,v){
@@ -142,7 +164,13 @@ for(let seed=1;seed<=2048;seed++){
    if(r.choices)for(const side of [0,1,2,3])
     assert.equal(mask[index(...D.altarSite(r,side))]===2,reachable,seed+' '+r.label)
    for(const j of r.links)if(reachable&&(!locked||j!==hidden&&j!==throne))
-    assert.equal(mask[index((r.x+rooms[j].x)/2,(r.z+rooms[j].z)/2)],2)
+    assert.equal(mask[index((r.x+rooms[j].x)/2,(r.z+rooms[j].z)/2)],2,seed+" "+r.label+" to "+rooms[j].label)
+  }
+  if(!locked)for(const c of summits){
+   let reached=false
+   for(let x=c.x-c.w;x<c.x+c.w;x+=.25)for(let z=c.z-c.d;z<c.z+c.d;z+=.25)
+    if(mask[index(x,z)]===2&&Math.abs(D.floorY(x,z)-c.h)<.015)reached=true
+   assert(reached,seed+' blocked terrace at '+rooms[c.i].label)
   }
   for(const {x,z} of D.rifleSites)assert.equal(mask[index(x,z)],2)
   assert.equal(mask[index(...exit)]===2,!locked)
@@ -175,4 +203,4 @@ assert.deepEqual(h.worn,worn)
 assert.equal(settle(h,load,{...stats,escaped:true},()=>.42).loot.length,5)
 assert.equal(h.wins.descent[1],1)
 assert.equal(h.wins.vesper[1],0)
-console.log('Descent passed 2,048 seeds, '+layouts.size+' layouts, stair grades, exterior beams, 256 collision grids, 42 relics, stacking, gear retention and extraction')
+console.log('Descent passed 2,048 seeds, '+layouts.size+' layouts, stair grades, walkable summits, overhead clearance, exterior beams, 2,048 collision grids, 42 relics, stacking, gear retention and extraction')

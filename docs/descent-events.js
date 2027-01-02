@@ -22,7 +22,7 @@ export function encounters({scene,shutters,hero,enemies,horde,hunters,sound,say,
  for(const r of rooms){
   const {x,z,type}=r
   function item(bit,u,y,v,label){
-   const g=group(scene,x+u,r.y+y,z+v)
+   const g=group(scene,x+u,floorY(x+u,z+v)+y,z+v)
    const t={bit,r,g,label,seal:true}
    items.push(t);targets.push(t)
    return g

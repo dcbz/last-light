@@ -35,7 +35,7 @@ export function interiors(kit,{wine,ivory,ember}){
    }
   }
  }
- function prop(g,r,x,z,w,d,h){
+ function prop(g,r,x,z,w,d,h,lift){
   if(r.type===10&&h>3){
    const p=group(g,x,0,z);p.rotation.y=PI/2
    shelves(p,d,h,w,Math.floor(h/.5),24)
@@ -64,7 +64,7 @@ export function interiors(kit,{wine,ivory,ember}){
     solid(p,blocks,0,h*.86,s*b*.5,a,.17,.15)
    }
    for(let j=-5;j<=5;j++)box(p,ember,j*a*.08,h,0,.096,.05,b*.77)
-   light(r.x+x,r.y+h+.4,r.z+z,16,6,0xff5514)
+   light(r.x+x,r.y+lift+h+.4,r.z+z,16,6,0xff5514)
    return true
   }
   if(r.type===4&&h>2){
@@ -106,8 +106,8 @@ export function interiors(kit,{wine,ivory,ember}){
   }
   if(type===9){
    // A processional aisle, with a vaulted choir over the pews.
-   box(g,runner,0,.004,0,1.88,.008,10.73)
-   for(const s of sides)box(g,brass,s*.91,.01,0,.022,.006,10.7)
+   box(g,runner,0,.904,0,1.28,.008,7.2)
+   for(const s of sides)box(g,brass,s*.628,.91,0,.022,.006,7.2)
    for(const v of [-4,0,4]){
     archivolt(g,blocks,-7.25,3.6,v,7.25,v,4.2,.2)
     for(const s of sides){
@@ -126,6 +126,7 @@ export function interiors(kit,{wine,ivory,ember}){
   if(type===10||type===5){
    for(const s of sides){
     // Side galleries above the shelves, or a timber bell loft.
+    if(s*r.gallery>0)continue
     const u=5.62*s
     solid(g,wood,u,4.56,0,3.86,.29,15.36)
     for(const h of [4.36,5.53])solid(g,wood,3.74*s,h,0,.19,.15,15.36)

@@ -1,5 +1,5 @@
 import {solidBox,hitSolid} from './solids.js'
-import {floorY} from './layout.js'
+import {floorY,navclip} from './layout.js'
 import * as T from './three.js'
 import {V,group,cyl,box,oval,lit,std,glow,compact} from './scene.js'
 
@@ -75,7 +75,7 @@ export function holyWater(scene,obstacles,splash,predict=false){
   }
   if(crowd?.some(e=>e.live&&next.distanceTo(e.chest)<.82))flight=0
   p.copy(next);bottle.rotation.z+=dt*14;bottle.rotation.x+=dt*9
-  if(p.y>floorY(p.x,p.z)+.09&&p.x> -9.83&&flight>0){streak(p,v,.94-flight);return}
+  if(p.y>floorY(p.x,p.z)+.09&&p.x>navclip-.34&&flight>0){streak(p,v,.94-flight);return}
   flight=0;bottle.visible=trail.visible=false
   // A replica predicts the flying glass only. Use the host contact
   // for the pool, sound and damage feedback even if our target moved.

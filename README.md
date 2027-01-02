@@ -12,6 +12,8 @@ Choose **The Descent** on the main menu or in a paired co-op lobby. Select a dif
 
 Stairs lead between chambers. On entering a challenge room, the grates drop and the map shows locked passages in red. Complete the room’s rite and defeat the remaining enemies to reopen the exits. A partner can still enter from outside. Either hunter can advance the shared objective. Cleared rooms stay open for backtracking.
 
+In the Archive and Veil of Bells, climb either end of the raised gallery for a firing line over the parapet. The lower lane gives you cover from the other side. Follow the bells or plates up the stairs when they light up. In Salt Sepulchre, carry the casket between the two burial terraces through the covered walk or around its columns. Watch the high ground in Thornwood Pines for riflemen.
+
 Each floor deals twelve different rites. Walk beside the mourner through the pines, hold the graveyard circle, keep thralls off the rescue plates, or race between brass drains before time runs out. Stay by each pump to turn it, then shoot the blue sluice wheel to bless the flood. Shoot the glowing bell in sequence. In the chapel, stand on each violet rune to expose the witchlight. Follow the waypoint as each stage changes.
 
 Approach each of the four plinths at an altar to compare effects. The green crossed blades always offer a cane sword relic. Press **E** or tap **Take** to commit to one for the team. Relics stack for this run. Try Rain of Salt with Frost Rosary, or save three vampire coins for the exchange. Recharging supply cases inside challenge rooms restore ammunition and gear. Shoot the exterior sun grilles to burn undead crossing the beam.

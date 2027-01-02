@@ -1,11 +1,12 @@
 import * as T from './three.js'
 import {group,compact,mesh,line,box,cyl,glow,pool,lit,std,PI} from './scene.js'
+import {crossings} from './descent-crossings.js'
 import {barriers} from './descent-doors.js'
 import {cistern} from './descent-flood.js'
 import {interiors} from './descent-interiors.js'
 import {masonry} from './stonework.js'
 import {courtyards,parapet,rifleBlind} from './descent-outdoors.js'
-import {extent,tread,stairs,curbs,obstacles,sector,rooms,walls,cover,doors,throne,hidden} from './descent.js'
+import {extent,terrain,tread,stairs,curbs,obstacles,sector,rooms,walls,cover,doors,throne,hidden} from './descent.js'
 
 export const hues={boss:0xff3b21,entry:0xffd381,seal:0xff5930,gift:0xffc345,shop:0x50ffcf,secret:0xb678ff,guard:0xbacbff,pack:0x81b6dd}
 const lightColors={3:0xff692c,4:0x88b7f2,5:0xff9964,7:0xba8fff,8:0x66ccff,9:0xff4f48,10:0xffcb81,14:0xff6928}
@@ -15,7 +16,7 @@ export function catacombs(scene){
   kind:'wall',gate:d.j,x:d.x,z:d.z,w:d.across?2:.23,d:d.across?.23:2,low:d.y,h:5+d.y,
   routeBox:new T.Box3().setFromCenterAndSize(new T.Vector3(d.x,2.5+d.y,d.z),new T.Vector3(d.across?4:.46,5,d.across?.46:4))
  }))
- const kit=masonry(scene,walls,[...obstacles(),...gates,...curbs,...barriers()])
+ const kit=masonry(scene,walls,[...obstacles(),...gates,...curbs,...terrain,...barriers()])
  const {solid,light,stone,slates,blocks,dark,brass,wood,flag}=kit
  scene.background=new T.Color(0x231b29)
  scene.fog=new T.FogExp2(0x352535,.035)
@@ -73,6 +74,7 @@ export function catacombs(scene){
    for(const s of [-1,1])box(g,mark,s*2.17,1.84,.58*sign,.047,1.95,.045)
   }
  }
+ crossings(shell,kit)
  compact(shell)
  for(const r of rooms){
   const {i,x,z,type,kind}=r,g=group(scene,x,r.y,z),color=lightColors[type]??hues[kind],accent=lit(color)
@@ -127,9 +129,12 @@ export function catacombs(scene){
   }
   for(const c of cover.filter(c=>c.i===i)){
    const u=c.x-x,v=c.z-z,w=c.w*2,d=c.d*2,h=c.h
-   if(c.kind==='merchant')continue
+   if(c.kind==='merchant'||c.kind==='rail'||c.kind==='springer')continue
    if(c.kind==='blind'){rifleBlind(g,c,r,kit);continue}
-   if(h<8&&fittings.prop(g,r,u,v,w,d,h))continue
+   const lift=c.offset||0
+   if(lift)solid(g,stone,u,lift/2-.03,v,w,lift+.06,d)
+   const base=lift?group(g,0,lift,0):g
+   if(h<8&&fittings.prop(base,r,u,v,w,d,h,lift))continue
    if(type===6&&d<2){
     for(const s of [-1,1])for(let j=0;j<6;j++){
      const top=.14+(j%3)*.06
@@ -154,15 +159,15 @@ export function catacombs(scene){
     for(const s of [-1,1])for(const t of [-1,1])cyl(g,slates,u+.55*s,2.13,v+.55*t,.14,.16,3,8)
    }else{
     const timber=[6,9,10].includes(type)
-    solid(g,timber?wood:slates,u,(h-.2)/2,v,w,h-.2,d)
-    solid(g,timber?dark:blocks,u,h-.105,v,w+.1,.21,d+.1)
+    solid(base,timber?wood:slates,u,(h-.2)/2,v,w,h-.2,d)
+    solid(base,timber?dark:blocks,u,h-.105,v,w+.1,.21,d+.1)
     if(!timber&&h<1.5&&type!==14){
-     box(g,brass,u,h+.025,v,w*.14,.045,d*.7)
-     for(const side of [-1,1])box(g,brass,u+side*w*.195,h+.025,v-d*.15,w*.25,.045,d*.11)
+     box(base,brass,u,h+.025,v,w*.14,.045,d*.7)
+     for(const side of [-1,1])box(base,brass,u+side*w*.195,h+.025,v-d*.15,w*.25,.045,d*.11)
     }
     if(type===14&&h<2){
-     for(let k=-2;k<=2;k++)box(g,ember,u+k*.2,h+.04,v,.085,.08,d*.66)
-     light(x+u,r.y+h+.5,z+v,10,5,0xff5618)
+     for(let k=-2;k<=2;k++)box(base,ember,u+k*.2,h+.04,v,.085,.08,d*.66)
+     light(x+u,r.y+lift+h+.5,z+v,10,5,0xff5618)
     }
    }
   }

@@ -309,8 +309,8 @@ console.log('1,024 connected plans plus fallback:',shape.size,'maze patterns and
  const {cultists}=await import('./docs/cultists.js')
  for(const seed of [1,2,3,5]){
   L.useBuilding('descent',seed)
-  const hero=new T.Vector3(),colliders=[...D.obstacles(),...D.curbs]
-  const open=(x,z,r)=>!colliders.some(c=>Math.abs(c.x-x)<c.w+r&&Math.abs(c.z-z)<c.d+r)
+  const hero=new T.Vector3(),colliders=[...D.obstacles(),...D.curbs,...D.terrain]
+  const open=(x,z,r)=>!colliders.some(c=>!c.base&&Math.abs(c.x-x)<c.w+r&&Math.abs(c.z-z)<c.d+r)
   const boxes=colliders.map(solidBox),line=new T.Ray(),at=new T.Vector3()
   const visible=(a,b)=>{
    line.origin.copy(a);line.direction.subVectors(b,a).normalize()
