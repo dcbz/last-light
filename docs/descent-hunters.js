@@ -26,16 +26,15 @@ export function specialists(options,state,targets,team){
   const {speed,radius,wind,mark,height}=e
   e.bounds=dog?[.415,.41,.436]:[bearer?.424:.358,witch?.847:.982,.358]
   if(dog)e.muzzle=new V()
-  const animate=sculpt(scene,e,targets)
+  const animate=sculpt(scene,e,targets,hero)
   targets.push(e)
   const dead=[],goal=new V(),origin=new V(),previous=new V(),remote=new V()
   let mode,time,delay,flinch,death,wave,gas,age,wall,step
   function pose(dt){
    const progress=mode===strike?Math.min(1,time/.42):0
-   const leap=dog?Math.sin(progress*PI)*.89+Math.abs(e.bank):0
+   const leap=dog?(Math.sin(progress*PI)*.89+Math.abs(e.bank))*(e.hp?1:Math.max(0,death*2-1)):0
    const floor=ground(p)
    p.y=floor+height+leap
-   if(e.muzzle)e.muzzle.set(0,.134,.658).applyQuaternion(g.quaternion).add(p)
    e.casting=mode===cast||mode===strike
    e.frozen=mode===stone
    e.cloud=mode===smoke
@@ -211,7 +210,7 @@ export function specialists(options,state,targets,team){
   function tick(dt){
    if(!e.hp&&!death)return
    flinch=Math.max(0,flinch-dt*5)
-   death=Math.max(0,death-dt*2.45)
+   death=Math.max(0,death-dt*1.08)
    e.wet=Math.max(0,e.wet-dt)
    step=0
    if(replica&&e.hp){

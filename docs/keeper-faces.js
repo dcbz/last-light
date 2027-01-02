@@ -36,7 +36,7 @@ const profiles={
  shop:{depth:shop,eyes:[[376,538,453,515],[738,902,820,515]],
   file:'keepers.webp',uv:(x,y)=>[(1340+.88*(x-635))/1774,1-(330+.81*(y-520))/887],iris:[.084,.155]}
 }
-export function portraitHead(anchor,id,dress){
+export function portraitHead(anchor,id,dress,mask){
  const profile=profiles[id],{eyes}=profile
  const iona=id==='training'
 
@@ -194,7 +194,7 @@ export function portraitHead(anchor,id,dress){
    const k=j*41+i
    if(i*j)ix.push(k-42,k-1,k-41,k-1,k,k-41)
   }
-  const cap=surface(g,m,p,uv,ix)
+  const cap=surface(g,mask?.eye??m,p,uv,ix)
   cap.name=id+' · cornea'
   cap.geometry.morphAttributes.position=[new T.Float32BufferAttribute(closed,3)]
   cap.updateMorphTargets()
@@ -205,10 +205,10 @@ export function portraitHead(anchor,id,dress){
   }
  }
 
- const g=group(anchor,0,100,22),m=skin()
+ const g=group(anchor,0,100,22),m=mask?.face??skin()
  if(!iona)g.scale.set(id==='shop'?1.08:1.02,id==='shop'?1.01:.98,1)
  const detail=dress(g,id)
- const low=buildFace(g,m,8),high=buildFace(g,m,handheld?14:iona?21:19)
+ const low=buildFace(g,m,8),high=buildFace(g,m,mask?(handheld?10:14):handheld?14:iona?21:19)
  const sockets=[eyeSocket(g,0),eyeSocket(g,1)]
  const p=[],uv=[],ix=[]
  for(let j=0;j<2;j++)for(let i=0;i<=40;i++){

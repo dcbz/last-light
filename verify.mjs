@@ -4845,6 +4845,45 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     guest.x+=1;run(56);assert(dog.casting&&dog.mark.x===guest.x)
     hero.x-=3;guest.x-=4;run(70);assert.equal(hits.length,0,'pounce tracked a dodge')
     console.log('Saint gaze, Witch resurrection, broken chains, incense and Bloodhound dodge passed')
+    // Exercise the same joints the renderer uses, including the hidden
+    // alternate indices. The co-op target for the locks is tested above.
+    function budget(root){
+     let triangles=0,draws=0
+     root.updateWorldMatrix(true,true)
+     root.traverseVisible(o=>{
+      assert(o.matrixWorld.elements.every(Number.isFinite),'nonfinite '+o.name)
+      if(!o.isMesh)return
+      const g=o.geometry
+      triangles+=Math.min(g.drawRange.count,g.index?.count??g.attributes.position.count)/3
+      draws++
+     })
+     return {triangles,draws}
+    }
+    for(const id of ['hound','bearer','confessor','saint','witch']){
+     const e=start(id),rig=e.g.getObjectByName(e.kind)
+     yaw=0;guest.yaw=0;run(2)
+     const near=budget(rig)
+     const find=name=>rig.getObjectByName(name)
+     const joint=find(id==='hound'?'Mandible':id==='saint'?'Scapula 1':id==='bearer'?'Lid':id==='confessor'?'Thurible':'Vesper bell 3')
+     const before=joint.matrix.clone()
+     if(id==='saint'){
+      run(20);budget(rig)
+      assert(before.equals(joint.matrix),'observed Saint moved')
+      yaw=guest.yaw=Math.PI
+     }
+     for(let j=0;j<180&&!e.casting;j++)run(1)
+     assert(e.casting,id+' never wound up')
+     run(Math.round(50*e.wind)+8);budget(rig)
+     assert(!before.equals(joint.matrix),id+' attack only moved the root')
+     hero.x+=11;run(2)
+     const far=budget(rig)
+     console.log(id,'detail',near,far)
+     assert(far.triangles<near.triangles*.63&&far.triangles>1000,id+' detail range')
+     assert(near.draws<110,id+' draw budget')
+     e.hit(999);run(18)
+     assert(e.g.visible&&rig.scale.x===.001,id+' missing collapse')
+     run(46);assert(!e.g.visible,id+' never settled')
+    }
    }
    const done=new Set()
    for(const seed of [1,2,4,5,6,7,9,21]){
