@@ -338,7 +338,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(huntlink&&huntlink.replica)return
   if(gameOver||victim||grip.enemy&&grip.enemy!==e)return
   const p=e.g.position
-  if(cane.blocking&&guarded(hero,yaw,e)){blockImpact();return 0}
+  if(cane.blocking&&guarded(hero,yaw,e)){bladeReward(null,0,8*perk("buckler"));blockImpact();return 0}
   hurtAngle=Math.atan2(p.x-hero.x,hero.z-p.z)
   const collar=grip.enemy===e?(bonuses.shell||0):0
   const hit=incoming(amount,operation.hit*.88**perk("armor"),bonuses,collar)
@@ -402,7 +402,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   }
  }
  const arts=skillEffects(scene),hostile=covenFX(scene)
- const makePush=origin=>shove({hero:origin,enemies:monsters,horde,hunters,moveBy,sound,show:arts.show})
+ const makePush=origin=>shove({hero:origin,radius:()=>2.35+.75*perk("ram"),enemies:monsters,horde,hunters,moveBy,sound,show:arts.show})
  const push=makePush(hero)
  const guestEye=huntlink&&!huntlink.replica?new V():null
  const guestPush=guestEye&&makePush(guestEye)
@@ -1143,7 +1143,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    if(e.id!==7)e.wet=5
    if(descent)e.wet+=3*perk('soak')
    scorch(e,p)
-   wound(e,24+28*perk("salt"),.53);caught++
+   wound(e,24+28*perk("salt"),.53+perk("chill"));caught++
   }
   if(!guest)splashNotice(swept,caught)
   emit('splash',+guest,p.toArray(),swept,caught)
@@ -1174,18 +1174,38 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   sound(kind);emit(kind,...forward.toArray())
   if(!huntlink?.replica&&cut(hero,forward,kind))showHit()
  }
+ // Relic choices are shared, but only the hunter who made contact
+ // receives the heal or ward. Wards refresh instead of accumulating.
+ function bladeReward(seat,heal,ward){
+  if(!heal&&!ward)return
+  ward=Math.min(49,ward)
+  if(seat){
+   huntlink.heal(heal)
+   huntlink.ward(ward)
+  }else{
+   hp=Math.min(100,hp+heal)
+   shield=Math.max(shield,ward)
+  }
+ }
  // Resolve the same blade volume for either seat. The point is tested
  // against solid cover before selecting the nearest body for a thrust.
  function cut(origin,forward,kind,seat){
-  const wide=kind==='sweep',reach=wide?2.5:2.25,amount=wide?82:37
+  const wide=kind==='sweep',reach=(wide?2.5:2.25)+.45*perk('reach'),base=wide?82:60
+  const health=seat?.hp??hp
+  let remaining=1+perk('pierce'),foes=0,finishes=0
   const hits=[],delta=new V()
   function test(e,p,r=.3){
    delta.subVectors(p,origin)
    const d=delta.length()
    if(d>reach+r-.3||!d)return
    const along=delta.dot(forward)
-   if(along<=0||Math.abs(delta.y-d*forward.y)>r+.65)return
-   if(wide?along<sweepCos*d:d*d-along*along>(r+.4)**2)return
+   if(along<=0)return
+   // Let the point dip to meet a hunched runner below the reticle.
+   // Keep lateral precision, actual blade length and cover checks.
+   const below=along*forward.y-delta.y
+   const dip=!wide&&e.thrall?clamp(below,0,.4):0
+   if(Math.abs(delta.y+dip-d*forward.y)>r+.65)return
+   if(wide?along<sweepCos*d:d*d-along*along-dip*(2*below-dip)>(r+.4)**2)return
    if(!hunters.visible(origin,p))return
    hits.push({e,p,d})
   }
@@ -1206,7 +1226,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   // lower lip. Check the same sight line and reach as a body hit.
   objectives((center,w,h,d,e,material,panel)=>{
    const offset=delta.subVectors(center,origin)
-   if(offset.lengthSq()>16||offset.dot(forward)<=0)return
+   if(offset.lengthSq()>(reach+1.5)**2||offset.dot(forward)<=0)return
    const p=new V(center.x-clamp(offset.x,-w,w),center.y-clamp(offset.y,-h,h),center.z-clamp(offset.z,-d,d))
    test(panel||e,p.distanceToSquared(origin)<.04?center.clone():p)
   })
@@ -1222,15 +1242,28 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    else if(e.seal)mission.shatter(e,seat)
    else if(e.part)breach(e)
    else if(e.ward){burst(p,2,7,1.7);sound('impact')}
-   else if(e.fledgling||e.cultist)e.hit(amount,dir)
-   else if(e.thrall)horde.shoot(e,'body',p,dir,wide?4.1:2.9,wide?2:1)
    else{
-    if(!mission.mother)flesh(e,e.torso,p,'body',dir,wide?1.35:.85)
-    else blood.hit(p,dir,1)
-    wound(e,amount,wide?.39:.1)
+    foes++
+    if(e.thrall){
+     // Thralls use body-hit units, not the vampire HP scale.
+     const units=2+perk(wide?'cleaver':'needle')
+     if(horde.shoot(e,'body',p,dir,wide?4.1:3.3,units))finishes++
+    }else{
+     const amount=base*(mission.bladePower?.(e,wide,health)??1)
+     if(e.fledgling||e.cultist){
+      if(e.hit(amount,dir))finishes++
+     }else{
+      if(!mission.mother)flesh(e,e.torso,p,'body',dir,wide?1.35:.98)
+      else blood.hit(p,dir,1)
+      wound(e,amount,wide?.39:.16)
+      if(e.state==='down')finishes++
+      else if(!wide&&e.id!==7&&perk('baptism'))e.wet=Math.max(e.wet||0,4*perk('baptism'))
+     }
+    }
    }
-   if(!wide)break
+   if(!wide&&(e===mission||e.seal||e.part||e.ward||--remaining<=0))break
   }
+  bladeReward(seat,finishes*3*perk('leech'),wide&&foes>=2?12*perk('dance'):0)
   return struck.size
  }
  function shotPoint(point,target,surface){
@@ -2147,7 +2180,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    return kills
   },
   remote,reward:emit,hitScale:()=>operation.hit*.88**perk('armor'),equipment:()=>({...loadout,bonuses}),
-  defend:(s,e,pose)=>pose?.[0]===5&&pose[2]===1&&guarded(s,s.yaw,e),
+  defend(s,e,pose){
+   if(pose?.[0]!==5||pose[2]!==1||!guarded(s,s.yaw,e))return false
+   bladeReward(s,0,8*perk('buckler'))
+   return true
+  },
   // Pose 5 carries guard and wind-up in the aim and reload channels.
   pose:()=>cane.equipped
    ?[5,+pitch.toFixed(3),Number(cane.blocking),cane.action==='sweep'&&!cane.contact?1:+(cane.hold/windup).toFixed(2),Number(stride.low||stride.sliding)]

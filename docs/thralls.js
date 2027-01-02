@@ -103,7 +103,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
   }
   return part
  }
- // A heavy sweep counts as two body hits. Only a lethal projectile may
+ // Both cane strikes count as two body hits. Only a lethal projectile may
  // sever a limb. Shoves and stakes use the intact collapse path.
  function shoot(e,zone,point=e.chest,dir=null,force=2.85,hits=1){
   if(!e.live)return false

@@ -569,6 +569,8 @@ function flush(){ // drain reply waves too: an admit is a second hop
  assert.deepEqual(wire({type:'input',i}).i,i)
  const sword={mv:[0,0],aim:0,pose:[5,.1,1,0,0],events:[['poke',0,0,-1],['sweep',1,0,0],['dodge']]}
  assert.deepEqual(wire({type:'input',i:sword}).i,sword)
+ assert.equal(wire({type:'input',i:{...sword,use:64}}).i.use,64)
+ assert(!wire({type:'input',i:{...sword,use:65}}))
  for(const event of [['poke',1,0,-1],['sweep',0,0,-1,99],['bladeHit'],['guard']])
   assert(!wire({type:'input',i:{...sword,events:[event]}}))
  assert(!wire({type:'input',i:{...i,weapons:[[5,false,true]]}}))

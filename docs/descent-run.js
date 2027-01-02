@@ -4,7 +4,7 @@ import {portcullises} from './descent-doors.js'
 import {rites} from './descent-tasks.js'
 import {encounters} from './descent-events.js'
 import {exit as dawn,altarSite,earned,rooms,doors,hidden,throne,sector,seals,sigils} from './descent.js'
-import {relics,powers,shot} from './descent-relics.js'
+import {relics,powers,shot,blade,handSize,meleeRelic} from './descent-relics.js'
 import {bossMagic} from './boss-magic.js'
 import {keepers} from './keepers.js'
 import {lords} from './contracts.js'
@@ -38,11 +38,21 @@ export function descentRun(options){
    cyl(plinth,stone,0,.43,0,.21,.38,.86,8)
    for(const y of [.12,.8,.91])cyl(plinth,gold,0,y,0,.4,.4,.066,8)
    compact(plinth)
-   const gem=group(g,0,1.42,0),color=index<10?0xff693e:index<13?0x5fdaff:index<17?0xbed0ff:0xffcf4b
-   mesh(gem,new T.OctahedronGeometry(.197),lit(color)).scale.y=1.4
+   const gem=group(g,0,1.42,0),melee=meleeRelic(index),color=melee?0x80ffb1:index<10?0xff693e:index<13?0x5fdaff:index<17?0xbed0ff:0xffcf4b
+   if(melee){
+    const edge=lit(color)
+    for(const side of [-1,1]){
+     const sword=group(gem,0,0,.025*side);sword.rotation.z=side*.74
+     box(sword,gold,0,-.253,0,.038,.18,.039)
+     box(sword,gold,0,-.17,0,.188,.041,.052)
+     box(sword,edge,0,.05,0,.046,.41,.026)
+     cyl(sword,edge,0,.292,0,0,.032,.084,4)
+    }
+    compact(gem)
+   }else mesh(gem,new T.OctahedronGeometry(.197),lit(color)).scale.y=1.4
    mesh(gem,new T.TorusGeometry(.3,.024,6,20),gold)
    glow(gem,0,0,0,color,1.5,1.5,.65)
-   altars.push({room,k,index,g,gem,token:1+room.i*3+k})
+   altars.push({room,k,index,g,gem,token:1+room.i*handSize+k})
   }
  }
  for(const d of doors)if(d.j===throne||d.j===hidden){
@@ -174,6 +184,7 @@ export function descentRun(options){
    if(r.brood&&flier.members.slice(r.slot,r.slot+r.brood).some(f=>f.hp))continue
    if(r.task&&horde.crowd.some(e=>e.live&&e.encounter===r.i))continue
    state.cleared|=1<<r.i
+   if(r.task&&b.prayer)bless(6*b.prayer,0)
    if(r.kind==='seal'){
     stats().seals++
     say(stats().seals===3?'Three seals  ·  Crown open':'Seal claimed  ·  Choose a relic',2)
@@ -323,7 +334,7 @@ export function descentRun(options){
   merchant.cast[0].root.visible=distance(hero,exchange)<20
   if(merchant.cast[0].root.visible)merchant.animate(time,hero)
   for(const a of altars)if(a.g.visible){
-   a.gem.rotation.y=time*1.7+a.k
+   a.gem.rotation.y=meleeRelic(a.index)?Math.atan2(hero.x-a.g.position.x,hero.z-a.g.position.z):time*1.7+a.k
    a.gem.position.y=1.4+.089*Math.sin(time*2.2+a.k)
   }
  }
@@ -386,7 +397,7 @@ export function descentRun(options){
  return {state,reset,tick,goal,claimed:id=>state.cleared>>rooms.find(r=>r.guard===id).i&1,escaped,defeated,fight,targets,shatter,ring,hint,summary,
   runSnapshot:snapshot,mirrorRun:mirror,offer,nearCord:()=>!!offer(),nearTomb:()=>false,nearFont:()=>false,splash:events.splash,flooded:events.flooded,
   atExit:()=>state.escape&&team().some(s=>distance(s,exit.position)<1.8),
-  get perks(){return b},power:(...args)=>shot(b,...args,state),
+  get perks(){return b},power:(...args)=>shot(b,...args,state),bladePower:(...args)=>blade(b,...args,state),
   slay(p){
    if(replica)return
    if(b.feast)bless(b.feast*2,0)

@@ -2,7 +2,7 @@ import {maze,directions,start,throne,hidden} from './descent-maze.js'
 export {start,throne,hidden}
 import {depth} from './descent-depth.js'
 import {lightPath as beam,inLight as exposed} from './vesper.js'
-import {relics} from './descent-relics.js'
+import {dealRelics} from './descent-relics.js'
 // Pure floor plan. Only this generator consumes the layout stream, so a
 // different framerate, loadout or quality setting cannot change a doorway.
 export const name='The Descent',id='descent',playable=true
@@ -46,6 +46,9 @@ export function floorY(x,z){
  return r.y-(r.type===15?depth(u,v):0)
 }
 export function altarSite(r,k){
+ // Face the original three plinths across the aisle. The henge and
+ // smelter have a solid centre, so use the opposite side of the cover.
+ if(k===3)return [r.x,r.z+(r.type===13?-2.85:r.type===14?3.15:2.55)]
  return [r.x+(k-1)*2.85,r.z+(r.type===14?-3.15:r.type===13?1.8:k===1?-.8:.55)]
 }
 // Index only occupied plots. Sector is also queried for off-map effects
@@ -207,14 +210,6 @@ export function generate(value){
   if(outside)for(const u of [-6.91,6.91])for(const v of [-6.9,6.9])
    cover.push({kind:'tree',i,x:x+u,z:z+v,w:.44,d:.44,h:9})
   if(kind==='shop')cover.push({kind:'merchant',i,x:x-1.38,z:z-5.35,w:.5,d:.41,h:1.8})
-  if(r.trial||['entry','gift','secret','shop','seal'].includes(kind)){
-   // Give the first altar three distinct play styles. Later draws can
-   // reinforce any of them, including duplicates from earlier altars.
-   if(kind==='entry'){
-    const draw=(first,n)=>first+Math.floor(random()*n)
-    r.choices=[draw(0,10),draw(10,15),draw(25,relics.length-25)]
-   }else r.choices=shuffle(Array.from({length:relics.length},(_,j)=>j)).slice(0,3)
-  }
  }
  for(const d of doors){
   if(rooms[d.i].tier===rooms[d.j].tier)continue
@@ -257,5 +252,7 @@ export function generate(value){
    }
   }
  }
+ // Loot consumes the seeded stream only after every layout decision.
+ dealRelics(rooms,shuffle)
 }
 generate(1)

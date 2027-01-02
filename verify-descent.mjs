@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import * as D from './docs/descent.js'
 import {daylight} from './docs/daylight.js'
 import {discovery,chart} from './docs/descent-map.js'
-import {relics,powers,shot} from './docs/descent-relics.js'
+import {relics,powers,shot,blade,meleeRelic} from './docs/descent-relics.js'
 import {huntStage} from './docs/contracts.js'
 import {settle,hunter,buy,restock} from './docs/progression.js'
 import {kit} from './docs/gear.js'
@@ -11,11 +11,14 @@ const layout=()=>JSON.stringify([D.doors,D.rooms,D.cover,D.stairs,D.curbs,D.spaw
 const tasks=new Set(),sides=new Set(),layouts=new Set(),offers=new Set()
 const crowns=new Set(),profiles=new Set()
 const footprints=new Map()
-assert.equal(relics.length,30)
-assert.equal(new Set(relics.map(r=>r[2])).size,30)
+assert.equal(relics.length,42)
+assert.equal(new Set(relics.map(r=>r[2])).size,relics.length)
 for(let seed=1;seed<=2048;seed++){
  D.generate(seed)
  const plan=layout()
+ const hand=D.rooms.filter(r=>r.choices).sort((a,b)=>a.distance-b.distance)
+ const swords=hand.slice(0,8).map(r=>r.choices[3])
+ assert.equal(new Set(swords).size,swords.length)
  D.generate(seed+1337);D.generate(seed)
  assert.equal(layout(),plan)
  const {rooms,doors,spawns,hidden,throne,start}=D
@@ -71,7 +74,9 @@ for(let seed=1;seed<=2048;seed++){
    assert.equal(Math.abs(r.x-rooms[j].x)+Math.abs(r.z-rooms[j].z),16)
   }
   if(r.choices){
-   assert.equal(new Set(r.choices).size,3)
+   assert.equal(r.choices.length,4)
+   assert.equal(new Set(r.choices).size,4)
+   assert.deepEqual(r.choices.map(meleeRelic),[false,false,false,true])
    for(const id of r.choices)offers.add(id)
   }
  }
@@ -134,7 +139,7 @@ for(let seed=1;seed<=2048;seed++){
   for(const r of rooms){
    const reachable=!locked||r.i!==hidden&&r.i!==throne
    for(const id of r.guards)assert.equal(mask[index(...spawns[id])]===2,reachable,seed+' '+r.label)
-   if(r.choices)for(const side of [0,1,2])
+   if(r.choices)for(const side of [0,1,2,3])
     assert.equal(mask[index(...D.altarSite(r,side))]===2,reachable,seed+' '+r.label)
    for(const j of r.links)if(reachable&&(!locked||j!==hidden&&j!==throne))
     assert.equal(mask[index((r.x+rooms[j].x)/2,(r.z+rooms[j].z)/2)],2)
@@ -147,12 +152,17 @@ for(let seed=1;seed<=2048;seed++){
 for(const type of [3,4,5,9,10,11,12,14])assert(footprints.get(type).size>=2,'Missing alternate layout '+type)
 assert.equal(tasks.size,18)
 assert.equal(sides.size,4)
-assert.equal(offers.size,30)
+assert.equal(offers.size,relics.length)
 assert(layouts.size>500&&profiles.size>1000&&crowns.size>=15)
 console.log(profiles.size,"distinct footprints,",crowns.size,"boss positions")
 const b=powers([{i:0,choices:[0]},{i:1,choices:[0]},{i:2,choices:[7]}],[0,0,0])
 assert.deepEqual(b,{lead:2,ice:1})
 assert.equal(shot(b,{wet:1},4,'body',false,100,{coins:0,count:0}).toFixed(2),'1.91')
+const state={coins:3,count:2},foe={id:2,hp:100,maxHp:100}
+assert.equal(shot({opener:1},foe,9,'body',false,100,state),1.45)
+assert.equal(blade({needle:1,first:1,lead:2},foe,false,100,state),1.35)
+assert.equal(blade({needle:1,cleaver:1},foe,true,100,state),1.4)
+assert.equal(blade({ice:1,close:1},{...foe,wet:2},false,100,state).toFixed(2),'1.90')
 assert.deepEqual(powers(D.rooms,Array(16).fill(-1)),{})
 const h=hunter(),load=kit(0)
 restock(h,()=>0)
@@ -165,4 +175,4 @@ assert.deepEqual(h.worn,worn)
 assert.equal(settle(h,load,{...stats,escaped:true},()=>.42).loot.length,5)
 assert.equal(h.wins.descent[1],1)
 assert.equal(h.wins.vesper[1],0)
-console.log('Descent passed 2,048 seeds, '+layouts.size+' layouts, stair grades, exterior beams, 256 collision grids, 30 relics, stacking, gear retention and extraction')
+console.log('Descent passed 2,048 seeds, '+layouts.size+' layouts, stair grades, exterior beams, 256 collision grids, 42 relics, stacking, gear retention and extraction')

@@ -2599,11 +2599,11 @@ assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stat
  tap('Digit3');run(.45)
  assert(g.cane.equipped&&g.sword.g.visible&&g.arsenal.every(a=>!a.g.visible))
  press(0);run(.05);release(0);run(.4)
- assert.deepEqual([e.hp,wing.hp,back.hp],[113,150,150])
+ assert.deepEqual([e.hp,wing.hp,back.hp],[90,150,150])
  press(0);run(.3)
- assert.equal(e.hp,113)
+ assert.equal(e.hp,90)
  run(1.1);release(0);run(.22)
- assert.deepEqual([e.hp,wing.hp,back.hp],[31,68,150])
+ assert.deepEqual([e.hp,wing.hp,back.hp],[8,68,150])
  assert.deepEqual(g.params().ammo,rounds)
  assert.equal(g.stats().shots,0)
  press(2);run(.1)
@@ -2612,7 +2612,7 @@ assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stat
  g.damage(back,20);assert(g.params().hp<100)
  press(0);release(0);run(.2)
  assert(back.stagger&&e.stagger&&wing.stagger)
- assert.equal(e.hp,31)
+ assert.equal(e.hp,8)
  release(2);if(mobile){press(2);release(2)}
  run(.6);assert(!g.cane.blocking)
  const p=g.hero.clone()
@@ -2646,7 +2646,7 @@ assert(result?.escaped&&result.bossSlain,JSON.stringify({result,hero:g.hero,stat
  if(mobile){button('fire','down');button('fire','up')}
  else{press(0);release(0)}
  run(.4)
- assert.deepEqual(pair.map(f=>f.hp),[1,2])
+ assert.deepEqual(pair.map(f=>f.hp),[0,2])
  if(mobile)button('fire','down')
  else press(0)
  run(.6)
@@ -4267,9 +4267,9 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     gb.change(0,true);advance(9)
     assert.equal(HA.debug.host.rx.pose[0],5)
     gb.trigger(true);gb.trigger(false);advance(7)
-    assert.equal(e.hp,113)
+    assert.equal(e.hp,90)
     gb.trigger(true);advance(18);gb.trigger(false)
-    assert.equal(e.hp,31)
+    assert.equal(e.hp,8)
     gb.aimInput(true);advance(3)
     s.grace=0
     const hp=s.hp
@@ -4367,11 +4367,48 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    sync()
    const gate=D.doors.find(d=>d.j===D.throne),secret=D.doors.find(d=>d.j===D.hidden)
    for(const run of [host,guest])assert(!run.open(gate.x,gate.z)&&!run.open(secret.x,secret.z))
-   move(0,24.25);sync()
+   const threshold=D.rooms[D.start]
+   move(...D.altarSite(threshold,3));sync()
+   assert(!host.mission.ring(seat,1+4*D.start),'accepted another plinth from across the room')
    guest.stake();sync()
-   assert.equal(host.mission.state.picks[12],1)
+   assert.equal(host.mission.state.picks[12],3)
    assert.deepEqual(host.mission.perks,guest.mission.perks)
-   assert(!host.mission.ring(seat,38))
+   assert.equal(guest.mission.perks.leech,1)
+   assert(!host.mission.ring(seat,4+4*D.start))
+   seat.hp=71
+   const runner=host.horde.spawn(seat.x,seat.z-1.45)
+   runner.age=1;runner.stun=5;sync()
+   // A level thrust still catches the runner as its shoulders drop.
+   SB.input({mv:[0,0],aim:0,pose:[5,0,0,0,0],events:[['poke',0,0,-1]]});cf();sync()
+   assert(!runner.live)
+   assert.equal(seat.hp,74)
+   assert.equal(guest.params().hp,74)
+   assert.equal(host.params().hp,100)
+   seat.hp=100
+   // Test combinations in the empty entry before starting the first rite.
+   const buffs=host.mission.perks
+   const bladeTarget=(x,d)=>{
+    const f=host.horde.spawn(x,seat.z-d)
+    f.hp=3;f.age=1
+    return f
+   }
+   const far=bladeTarget(0,2.52),ahead=new V(0,0,-1)
+   assert.equal(host.cut(guest.hero,ahead,'poke'),0)
+   buffs.reach=1
+   assert.equal(host.cut(guest.hero,ahead,'poke'),1)
+   assert.equal(far.hp,1)
+   const near=bladeTarget(0,1.4)
+   buffs.pierce=buffs.needle=1
+   assert.equal(host.cut(guest.hero,ahead,'poke'),2)
+   assert(!near.live&&!far.live)
+   const pair=[bladeTarget(-1,1),bladeTarget(1,1)]
+   buffs.cleaver=buffs.dance=1
+   host.cut(guest.hero,ahead,'sweep',seat)
+   assert(pair.every(f=>!f.live))
+   assert.equal(seat.shield,12)
+   assert.equal(host.params().shield,0)
+   for(const k of ['reach','pierce','needle','cleaver','dance'])delete buffs[k]
+   seat.shield=0
    const rune=host.mission.targets[0].g.position,from=D.rooms[secret.i]
    move(rune.x+(from.x-rune.x)*.25,rune.z+(from.z-rune.z)*.25);sync()
    const dir=rune.clone().sub(guest.hero).normalize().toArray()
@@ -4430,11 +4467,22 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    }
    solve(chapel);sync()
    for(const g of [host,guest])assert(g.open(8,24)&&g.walkable[g.idx(8,24)])
+   move(...D.altarSite(chapel,3));sync()
+   guest.stake();sync()
+   assert.equal(host.mission.perks.needle,1)
+   assert.equal(guest.mission.perks.needle,1)
    host.hero.set(0,D.rooms[12].y+1.65,24)
    for(const i of [0,1,2]){
     const e=host.monsters[i],p=e.g.position
     move(p.x,p.z+1.6);sync()
     assert(e.hp>150&&!guest.monsters[i].sealed&&e.followGuest)
+    if(!i){
+     clearThralls()
+     const before=e.hp,direction=e.torso.getWorldPosition(new V()).sub(guest.hero).normalize()
+     SB.input({mv:[0,0],aim:0,pose:[5,0,0,0,0],events:[['poke',...direction.toArray()]]});cf();sync()
+     assert.equal(before-e.hp,81,'guest jab missed the shared Needlepoint bonus')
+     console.log('Fourth plinth, shared melee bonuses and attacker-only healing passed')
+    }
     host.wound(e,1000,.1)
     e.clock=0
     SB.input({mv:[0,0],aim:0,stake:i+1});cf();sync()

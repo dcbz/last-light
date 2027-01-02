@@ -14,7 +14,7 @@ Stairs lead between chambers. On entering a challenge room, the grates drop and 
 
 Each floor deals twelve different rites. Walk beside the mourner through the pines, hold the graveyard circle, keep thralls off the rescue plates, or race between brass drains before time runs out. Stay by each pump to turn it, then shoot the blue sluice wheel to bless the flood. Shoot the glowing bell in sequence. In the chapel, stand on each violet rune to expose the witchlight. Follow the waypoint as each stage changes.
 
-Approach the three stones at an altar to compare their effects. Press **E** or tap **Take** to commit to one for the team. Relics stack for this run. Try Rain of Salt with Frost Rosary, or save three vampire coins for the exchange. Recharging supply cases inside challenge rooms restore ammunition and gear. Shoot the exterior sun grilles to burn undead crossing the beam.
+Approach each of the four plinths at an altar to compare effects. The green crossed blades always offer a cane sword relic. Press **E** or tap **Take** to commit to one for the team. Relics stack for this run. Try Rain of Salt with Frost Rosary, or save three vampire coins for the exchange. Recharging supply cases inside challenge rooms restore ammunition and gear. Shoot the exterior sun grilles to burn undead crossing the beam.
 
 Clear all three keeper rooms to open the crown gate, defeat the lord through three phases and leave through the dawn arch.
 
@@ -340,6 +340,10 @@ Choose two different weapons. Fit one mod to your primary at the armory or in th
 ## Cane sword
 
 Both hunters carry a cane sword alongside their two firearms in campaign hunts and The Descent. Press **3** or cycle to it with **Swap**. Tap Fire for a quick thrust at the nearest enemy in reach. Hold for 0.32 seconds to commit to one heavy sweep across the enemies in front of you. Release and press again for another swing.
+
+A thrust deals 60 base damage and a sweep deals 82 per target. Either kills a normal thrall in one hit. Nightmare thralls take two hits unless you have the matching damage relic. Aim at a nearby crystal, bell or sun grille to strike it with the blade.
+
+In The Descent, each altar offers four choices. The green crossed blades mark the melee relic. Try Skewer to jab through a second enemy, pair Baptism with Frost rosary for extra damage against soaked guards, or take Silver guard to gain a ward when you block. Both hunters share the relics. Healing and wards earned with the blade go to the hunter who performed the action.
 
 Hold **right mouse** to block attacks from the front. On touch, tap **Block**. Press Fire while guarding to shove in all directions. Move and press **Space** (or tap the **Dodge** button while moving) to dash about 2.3 metres. Walls stop a dodge. Standing still keeps the normal shove, and Space still breaks a grab.
 

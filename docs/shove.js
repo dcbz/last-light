@@ -8,7 +8,7 @@ const windup=.115,duration=.49,recovery=.75,thrallStun=.86
 
 // One contact beat for the weapon animation, sound and crowd impulse.
 // Each displacement is swept in small steps through the movement map.
-export function shove({hero,enemies,horde,hunters,moveBy,sound,show}){
+export function shove({hero,enemies,horde,hunters,moveBy,sound,show,radius=()=>2.35}){
  const pivot=new V(),offsetGrip=new V()
  const offset=new V(),center=new V(),impulses=[]
  let age=recovery
@@ -21,11 +21,11 @@ export function shove({hero,enemies,horde,hunters,moveBy,sound,show}){
   age=0;sound('push')
   return true
  }
- function contact(e){
+ function contact(e,reach){
   if(e.thrall?!e.live||e.age<.53:e.hp<=0||e.ward||e.anchor||e.state==='down'||e.state==='swarm'||e.state==='jump'||e.state==='dive'||e.state==='drop'||heightAboveFloor(e.g.position)>.32)return
   offset.subVectors(e.g.position,hero).setY(0)
   const distance=offset.length()
-  if(distance>2.35)return
+  if(distance>reach)return
   // Push radially, even with the camera pointed straight up or down.
   if(distance)offset.divideScalar(distance)
   else offset.set(e.id%2?1:-1,0,0)
@@ -68,10 +68,11 @@ export function shove({hero,enemies,horde,hunters,moveBy,sound,show}){
   age+=dt
   if(age>=recovery-1e-8)age=recovery
   if(before<windup&&age>=windup){
-   show?.('shove',hero,2.35,.39)
+   const reach=radius()
+   show?.('shove',hero,reach,.39)
    const first=impulses.length
-   for(const e of enemies)contact(e)
-   for(const e of horde.crowd)contact(e)
+   for(const e of enemies)contact(e,reach)
+   for(const e of horde.crowd)contact(e,reach)
    if(impulses.length>first)sound('thud',impulses[first].e)
   }
   // Each impulse carries its own clock: a long topple slide can outlive

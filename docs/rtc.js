@@ -1,10 +1,11 @@
+import {handSize} from './descent-relics.js'
 import {seals} from './descent.js'
 import {combatKit} from './coop-kit.js'
 import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible world layouts and wire formats out of the lobby.
-const prefix='lastlight-v12-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v13-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -76,7 +77,7 @@ function validWorld(w){
    w.descent.slice(3,6).every(bit)&&[1,2,3].includes(w.descent[6])&&unit(w.descent[8])&&
    w.descent[9]>=0&&w.descent[9]<=.8&&Number.isInteger(w.descent[14])&&w.descent[14]>=0&&w.descent[14]<=65535&&
    Number.isInteger(w.descent[15])&&w.descent[15]>=0&&w.descent[15]<=255&&w.descent[16]>=0&&w.descent[16]<=7&&
-   w.descent.slice(17,33).every(n=>[-1,0,1,2].includes(n))&&w.descent.slice(33).every(n=>n>=0&&n<=12))&&
+   w.descent.slice(17,33).every(n=>Number.isInteger(n)&&n>=-1&&n<handSize)&&w.descent.slice(33).every(n=>n>=0&&n<=12))&&
   (!w.journey||numbers(w.journey,5)&&Number.isInteger(w.journey[0])&&w.journey[0]>=0&&w.journey[0]<=4&&
    Number.isInteger(w.journey[1])&&w.journey[1]>=0&&w.journey[2]>=0&&bit(w.journey[3])&&bit(w.journey[4]))&&
   (w.echo==null||numbers(w.echo,4)&&Number.isInteger(w.echo[0])&&w.echo[0]>=0&&w.echo[0]<=7&&
@@ -121,7 +122,7 @@ export function decodePacket(data,host){
   case 'input':
    if(host&&numbers(m.i?.mv,2)&&Number.isFinite(m.i.aim)&&stance(m.i.pose)&&actions(m.i.events,true)&&
     (m.i.id==null||Number.isSafeInteger(m.i.id))&&
-    (m.i.use==null||typeof m.i.use==='boolean'||Number.isInteger(m.i.use)&&m.i.use>=0&&m.i.use<=48)&&
+    (m.i.use==null||typeof m.i.use==='boolean'||Number.isInteger(m.i.use)&&m.i.use>=0&&m.i.use<=16*handSize)&&
     (m.i.stake==null||Number.isInteger(m.i.stake)&&m.i.stake>=0&&m.i.stake<=10)&&
     (m.i.pace==null||Number.isFinite(m.i.pace)&&m.i.pace>=0)&&
     (!m.i.weapons||rows(m.i.weapons,r=>Array.isArray(r)&&(r.length===2||r.length===3&&typeof r[2]==='boolean')&&
