@@ -1,3 +1,4 @@
+import {flames,flicker,sway} from './fire.js'
 import * as T from './three.js'
 import {std,surface,tex,hardware,group,mesh,cyl,oval,line,compact,glow,lit,pool} from './scene.js'
 import {illumination,lampCount} from './illumination.js'
@@ -209,7 +210,7 @@ export function choir(scene){
   lights.push(l)
   cyl(parent,brass,x,y-.48,z,.41,.14,.55)
   cyl(parent,dark,x,y-.24,z,.44,.42,.12)
-  for(let i=-1;i<=1;i++)mesh(parent,spark,ember,x+i*.16,y,z).scale.set(.14,i?.32:.54,.13)
+  l.flame=[x,y-.18,z,1.57]
   l.halo=glow(parent,x,y,z,0xff5c1c,3.6,4.8,.47)
  }
  for(const [x,z,dx,dz] of sconces){
@@ -261,6 +262,7 @@ export function choir(scene){
    l.halo.removeFromParent();compact(p)
    for(const o of p.children)o.castShadow=o.material===slates
    p.add(l.halo)
+   flames(p,[l.flame],clock)
    // Only perimeter fires bake a permanent bounce. The pier lamps
    // extinguish with the stone and shine down from above the cover.
    l.pier=p;l.flame=null;l.visible=()=>1
@@ -330,6 +332,7 @@ export function choir(scene){
  }
  for(const l of lights)if(!l.pier)scene.add(l.halo)
  compact(g)
+ flames(scene,lights.filter(l=>!l.pier).map(l=>l.flame),clock)
  for(const o of g.children)o.castShadow=false
  const lamps=Array.from({length:lampCount},()=>{
   const l=new T.PointLight(0,0,10,2);scene.add(l);return l
@@ -344,7 +347,7 @@ export function choir(scene){
    clock.value=t
    firelight.direction.set(0,0,0);firelight.warm=firelight.cold=0
    for(const l of lights){
-    const flutter=.979+.058*Math.sin(t*7+l.phase)+.032*Math.cos(t*19.4+l.phase)
+    const flutter=flicker(t,l.phase)
     l.halo.material.opacity=flutter*.49
     if(l.pier&&!l.pier.visible){l.power=0;l.range=1e4;continue}
     l.power=l.p*flutter
@@ -364,6 +367,7 @@ export function choir(scene){
     if(l.mask)mask.copy(l.mask);else mask.set(0,0,0,0)
     lamp.userData.clearPath=l.visible
     lamp.position.set(l.x,l.y,l.z)
+    sway(lamp,mask,t,l)
     lamp.color.setHex(l.color);lamp.distance=l.r
     lamp.intensity=l.power*smoothstep(cutoff-l.range,0,1.55)
    }

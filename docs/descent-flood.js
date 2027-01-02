@@ -51,7 +51,7 @@ function channel(scene,lamps,r){
 }
 
 export function cistern(scene,kit,r,g){
- const {solid,slates,blocks,wood,dark,brass,light,lamps}=kit
+ const {solid,slates,blocks,wood,dark,brass,light,torch,lamps}=kit
  const wheels=[],lampsByWater=[],glass=lit(0x7bffff),wick=lit(0xffbf58)
  const ring=(parent,m,x,y,z,r,w)=>mesh(parent,new T.TorusGeometry(r,w,6,32),m,x,y,z)
  causeway(g,kit)
@@ -71,7 +71,9 @@ export function cistern(scene,kit,r,g){
    }
    const v=z-.8*Math.sign(z)
    box(g,dark,x,2,v,.43,.81,.32)
-   cyl(g,wick,x,2,v-.22*Math.sign(z),.109,.162,.56,8)
+   cyl(g,brass,x,1.79,v-.22*Math.sign(z),.21,.097,.17,8)
+   cyl(g,wick,x,1.88,v-.22*Math.sign(z),.135,.135,.021,8)
+   torch(r.x+x,r.y+1.89,r.z+v-.22*Math.sign(z),.94)
    light(r.x+x,r.y+2,r.z+v-.55*Math.sign(z),21,8,0xff9b43)
   }else{
    if(c.kind==='blind'){rifleBlind(g,c,r,kit);continue}
@@ -116,7 +118,7 @@ export function cistern(scene,kit,r,g){
    lampsByWater.push(light(r.x+5.48*j,r.y+1.46,r.z+5.79*s,31,9,0x59eaff,true))
   }
  }
- light(r.x,r.y+4.9,r.z,94,12,0xa6dcff,true)
+ light(r.x,r.y+4.9,r.z,68,11,0xa6dcff,true)
  compact(g)
  const water=channel(scene,lamps,r)
  return (time,eye,holy=false)=>{

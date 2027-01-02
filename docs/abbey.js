@@ -4,7 +4,7 @@ import {pier,archivolt} from './masonry.js'
 import {vaultWorks} from './vault-works.js'
 import {heights,sector,floorY} from './abbessberg.js'
 
-export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cover,portals,sconces}){
+export function abbey(scene,{solid,torch,wick,light,stone,slates,wood,blocks,dark,brass,cover,portals,sconces}){
  const g=group(scene),fixtures=group(scene),cold=0x64d9ff,amber=0xffaa52
  const wax=prop('wax',0xffe7b5,.52),flame=lit(0xffb13e),jade=lit(0x5eced9)
  flame.color.multiplyScalar(4.5)
@@ -21,21 +21,21 @@ export function abbey(scene,{solid,light,stone,slates,wood,blocks,dark,brass,cov
  const arch=(p,x,y,z,X,Z,h,w=.16)=>archivolt(p,blocks,x,y,z,X,Z,h,w)
  function candle(p,x,y,z,h){
   cyl(p,wax,x,y+h*.5,z,.045,.052,h,6)
-  cyl(p,flame,x,y+h+.06,z,.004,.037,.14,6)
+  wick(p,x,y+h,z)
  }
  function votives(p,x,y,z){
   for(let i=-2;i<=2;i++)candle(p,x+i*.118,y,z+(i%2)*.083,.13+.08*((i+3)*3%5))
  }
- // Pierced iron wall lanterns. The emitting glass is visible even after
- // the moving light slots have passed to lamps closer to the player.
+ // Pierced baskets on the open wall brackets.
  for(const [x,z,dx,dz] of sconces){
   const p=group(fixtures,x,2.44,z);p.rotation.y=Math.atan2(dx,dz)
   box(p,iron,0,-.26,-.13,.23,.85,.17)
   line(p,brass,[0,-.61,-.18],[0,-.28,.26],.06)
   cyl(p,iron,0,-.3,.29,.2,.1,.17,8)
-  cyl(p,flame,0,.01,.29,.134,.126,.48,8)
-  cyl(p,brass,0,.34,.29,.055,.235,.2,8)
-  for(let i=0;i<6;i++)cyl(p,iron,.138*Math.cos(i*PI/3),0,.29+.138*Math.sin(i*PI/3),.015,.015,.54,5)
+  cyl(p,flame,0,-.15,.29,.132,.126,.12,8)
+  band(p,brass,0,.085,.29,.149,.017)
+  torch(x+dx*.29,2.34,z+dz*.29,1.03)
+  for(let i=0;i<6;i++)cyl(p,iron,.138*Math.cos(i*PI/3),-.064,.29+.138*Math.sin(i*PI/3),.015,.015,.35,5)
   glow(scene,x+dx*.49,2.47,z+dz*.49,amber,2.1,2.85,.42)
   light(x+dx*.6,2.53,z+dz*.6,13,8.7,0xffb56b)
  }

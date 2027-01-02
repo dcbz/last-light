@@ -2,72 +2,7 @@ import * as T from './three.js'
 import {mesh,line,cyl,std,lit,PI,group} from './scene.js'
 
 import {sconces,ossuaryX,ossuaryZ} from './layout.js'
-// One camera-facing quad per flame, batched with the rising sparks.
-// Noise is sampled in the moving column, so the tongue stretches and
-// breaks up while the base stays attached to the basket.
-function flames(parent,places){
- const geo=new T.BufferGeometry(),vertices=[],uv=[],seeds=[],indices=[],shapes=[]
- for(const [i,[x,y,z,size=1,cold=0]] of places.entries()){
-  const k=i*4
-  for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-   vertices.push(x,y,z);uv.push(u,v);seeds.push(5.73*i);shapes.push(size,cold)
-  }
-  indices.push(k,k+1,k+2,k,k+2,k+3)
- }
- geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
- geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- geo.setAttribute('seed',new T.Float32BufferAttribute(seeds,1))
- geo.setAttribute('shape',new T.Float32BufferAttribute(shapes,2))
- geo.setIndex(indices)
- const clock={value:0}
- const mat=new T.ShaderMaterial({
-  uniforms:{clock},transparent:true,blending:T.AdditiveBlending,depthWrite:false,
-  vertexShader:`
-   attribute float seed;attribute vec2 shape;
-   varying vec2 q;varying float phase,cold;
-   void main(){
-    phase=seed;cold=shape.y;q=vec2(uv.x-.5,uv.y*1.55-.08);
-    vec4 p=modelViewMatrix*vec4(position,1.);
-    // Hold the flame upright even when the hunter looks up from below.
-    vec3 up=mat3(viewMatrix)*vec3(0.,1.,0.);
-    // Keep a little thickness when seen from underneath the basket.
-    vec3 axis=normalize(mix(up,vec3(0.,1.,0.),.26*abs(up.z)));
-    p.xyz+=(vec3(q.x,0.,0.)+axis*q.y)*shape.x;
-    gl_Position=projectionMatrix*p;
-   }`,
-  fragmentShader:`
-   varying vec2 q;varying float phase,cold;uniform float clock;
-   float hash(vec2 a){a=fract(a*vec2(.1031,.1030));a+=dot(a,a.yx+33.33);return fract((a.x+a.y)*a.x);}
-   float noise(vec2 a){
-    vec2 i=floor(a),f=fract(a);f=f*f*(3.-2.*f);
-    return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
-   }
-   void main(){
-    float t=clock+phase,y=max(0.,q.y);
-    float x=q.x+.091*y*sin(t*7.-y*9.)+.063*y*cos(t*12.-y*12.);
-    vec2 flow=vec2(x*8.+phase,y*4.-t*4.);
-    float n=noise(flow)+.44*noise(flow*2.45);
-    float f=1.-length(vec2(x*5.6,(y-.1)*1.67))+(n-.61)*(.31+y*.74)-.47*y;
-    float edge=smoothstep(-.072,.02,q.y)*smoothstep(-.07,.13,f);
-    vec3 c=mix(vec3(1.95,.135,.004),vec3(3.8,1.6,.12),smoothstep(.06,.55,f));
-    c+=vec3(1.4,1.8,1.)*smoothstep(.55,.94,f);
-    vec3 blue=mix(vec3(.01,.089,.85),vec3(.27,1.35,2.8),smoothstep(.0,.62,f));
-    c=mix(c,blue+vec3(1.5,1.,.7)*smoothstep(.56,.98,f),cold);
-    float sparks=0.;
-    for(int i=0;i<5;i++){
-     float k=float(i)*14.91+phase;
-     float age=fract(t*(.55+.12*sin(k))+k);
-     vec2 b=q-vec2(.19*sin(k+t+age*3.)+.1*age*cos(k),age*1.36);
-     sparks+=(1.-age)*(1.-smoothstep(.0,.014,length(b*vec2(1.,.41))));
-    }
-    float plume=exp(-10.*length(vec2(x*1.23,y-.21)))*smoothstep(-.08,.08,q.y);
-    vec3 glow=mix(vec3(1.,.34,.05),vec3(.12,.45,1.),cold)*plume;
-    gl_FragColor=vec4(c*edge+glow+mix(vec3(3.,.63,.055),vec3(.38,1.15,2.),cold)*sparks,1.);
-   }`
- })
- mesh(parent,geo,mat)
- return clock
-}
+import {flames} from './fire.js'
 
 export function ossuary({skull,colliders,env,fx,block,support,stone,rock,iron,brass,wood,arch,lights}){
  support(rock,31,5.66,-9,16.12,.48,32.1)

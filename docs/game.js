@@ -126,6 +126,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   pad?.dispose?.()
   // Reclaim this world's GPU memory on the shared context before the next
   // ground builds; the renderer itself survives for the page lifetime.
+  lighting.dispose()
   disposeWorld(scene,rig)
   return true
  }

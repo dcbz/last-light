@@ -4386,6 +4386,30 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    const move=(x,z)=>{seat.x=x;seat.z=z;guest.hero.set(x,1.65+D.floorY(x,z),z)}
    const sync=()=>{cycle(4);cycle(4);cycle(4)}
    sync()
+   // Both seats must sample the same grade and climate. Check raised
+   // floors, flights, the flooded basin and outdoor plots in world space.
+   const {airMap,descentOrigin,groves,lampMist}=host.scene.userData
+   const {width,data}=airMap.image
+   assert.equal(groves.length,3)
+   assert.deepEqual(data,guest.scene.userData.airMap.image.data)
+   assert.equal(lampMist.centers.length,10)
+   const tile=lampMist.shadows.image
+   assert.equal(tile.data.length,2*tile.width*tile.height)
+   assert(tile.data.some((v,i)=>i%2&&v===0&&tile.data[i-1]===255),'low cover casts no floor shadows')
+   for(const r of D.rooms)for(const u of [-6,0,3])for(const v of [-6,0,3]){
+    const x=r.x+u+.125,z=r.z+v+.125
+    const k=4*(Math.floor((z+descentOrigin.y)*4)*width+Math.floor((x+descentOrigin.x)*4))
+    assert(Math.abs(D.floorY(x,z)+2-data[k]/10)<.051)
+    assert.equal(!!data[k+1],r.outside)
+    assert.equal(!!data[k+2],r.type===15)
+    assert.equal(!!data[k+3],r.type===3||r.type===14)
+   }
+   for(const run of [host,guest]){
+    const fire=run.scene.getObjectByName('Torch fire and smoke')
+    assert(fire.material.uniforms.clock.value>0)
+    assert(run.scene.getObjectByName('Candle flames').count>0)
+   }
+   console.log('Paired Descent terrain fog, fire batches and low-cover shadows passed')
    const gate=D.doors.find(d=>d.j===D.throne),secret=D.doors.find(d=>d.j===D.hidden)
    for(const run of [host,guest])assert(!run.open(gate.x,gate.z)&&!run.open(secret.x,secret.z))
    const threshold=D.rooms[D.start]

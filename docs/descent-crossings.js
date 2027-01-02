@@ -6,7 +6,7 @@ import {terrain,obstacles,rooms} from './descent.js'
 // All world-space meshes below join the existing shell batches. Keep
 // the steps in register with the shot volumes, including on a low tier.
 export function crossings(shell,kit){
- const {solid,stone,slates,blocks,flag,brass,wood,dark,light}=kit
+ const {solid,stone,slates,blocks,flag,brass,wood,dark,light,torch}=kit
  const flame=lit(0xffbf65),frost=lit(0x8fcfff),red=std(0x701727),ink=std(0x241824)
  for(const c of terrain){
   const r=rooms[c.i]
@@ -28,7 +28,7 @@ export function crossings(shell,kit){
   if(Math.abs(z-rooms[c.i].z)<.1||Math.abs(z-rooms[c.i].z)>4.3){
    solid(shell,blocks,x,h-.5,z,.33,1.28,.31)
    cyl(shell,brass,x,h+.16,z,.21,.21,.12,8)
-   cyl(shell,flame,x,h+.33,z,.053,.12,.24,6)
+   torch(x,h+.22,z,.37)
    cyl(shell,dark,x,h+.52,z,.011,.18,.15,6)
    light(x,h+.38,z,8,4,0xffad59)
   }

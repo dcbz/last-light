@@ -26,11 +26,13 @@ export function film(renderer,pref){
  })
  const empty=Array.from({length:lampCount},()=>new T.Vector4())
  const unlit=empty.map(()=>new T.Color(0))
+ const blankGroves=Array.from({length:3},()=>new T.Vector3())
  const aerial=pass({
+  groves:{value:blankGroves},
   flare:{value:new T.Vector4(0,0,0,0)},barrel:{value:new T.Vector3()},roseLight:{value:null},scatter:{value:false},lampTiles:{value:null},lampMask:{value:empty},lampCenter:{value:empty},
   lampFlux:{value:unlit},
   frame:{value:world.texture},depthMap:{value:world.depthTexture},mist:{value:weather()},
-  inverseLens:{value:null},viewWorld:{value:null},darkness:{value:0},field:{value:null},fieldOrigin:{value:new T.Vector2()},localLight:{value:false},choir:{value:false},cemetery:{value:false},flooded:{value:false},occlusion:{value:false}
+  inverseLens:{value:null},viewWorld:{value:null},darkness:{value:0},field:{value:null},descent:{value:false},airMap:{value:null},fieldOrigin:{value:new T.Vector2()},localLight:{value:false},choir:{value:false},cemetery:{value:false},flooded:{value:false},occlusion:{value:false}
  },`
   #define LAMP_COUNT ${lampCount}
   uniform vec4 flare;
@@ -158,6 +160,9 @@ export function film(renderer,pref){
    u.choir.value=!!scene.userData.choir
    u.cemetery.value=!!cemetery
    u.flooded.value=!!flooded
+   u.groves.value=scene.userData.groves??blankGroves
+   u.descent.value=!!scene.userData.airMap
+   u.airMap.value=scene.userData.airMap??u.mist.value
    u.localLight.value=!!lightField
    if(scene.userData.descentOrigin)u.fieldOrigin.value.copy(scene.userData.descentOrigin)
    else u.fieldOrigin.value.set(scene.userData.choir||cemetery||flooded?38:16,40)

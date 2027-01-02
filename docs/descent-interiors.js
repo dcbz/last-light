@@ -7,7 +7,7 @@ const sides=[-1,1]
 // The frames sit above head height. The shelving, stalls and kilns below
 // are built directly on the footprints used by aim, navigation and cover.
 export function interiors(kit,{wine,ivory,ember}){
- const {solid,brass,blocks,slates,dark,wood,light}=kit
+ const {solid,brass,blocks,slates,dark,wood,light,torch,wick}=kit
  const vestment=std(0xb45955),glass=lit(0xffa29c),coal=lit(0xff5416)
  vestment.map=tex('vestment.webp');vestment.side=T.DoubleSide
  glass.map=tex('rose.png')
@@ -64,6 +64,10 @@ export function interiors(kit,{wine,ivory,ember}){
     solid(p,blocks,0,h*.86,s*b*.5,a,.17,.15)
    }
    for(let j=-5;j<=5;j++)box(p,ember,j*a*.08,h,0,.096,.05,b*.77)
+   for(const side of sides){
+    const offset=a*.24*side
+    torch(r.x+x+(d>w?0:offset),r.y+lift+h+.025,r.z+z+(d>w?offset:0),1.39)
+   }
    light(r.x+x,r.y+lift+h+.4,r.z+z,16,6,0xff5514)
    return true
   }
@@ -98,7 +102,7 @@ export function interiors(kit,{wine,ivory,ember}){
      for(const k of [-1,0,1]){
       const height=k?.42:.67
       cyl(g,ivory,u+.197*k,h+height*.5,v,.069,.088,height,8)
-      cyl(g,ember,u+.197*k,h+height+.074,v,.009,.044,.17,6)
+      wick(g,u+.197*k,h+height,v)
      }
     }
    }
@@ -193,7 +197,7 @@ export function interiors(kit,{wine,ivory,ember}){
     for(let k=-5;k<=5;k++){
      const height=.24+.61*Math.cos(k*2.3+j+u)**2
      cyl(face,ivory,u+k*.25,h+.08+height/2,-7.38,.077,.094,height,7)
-     cyl(face,ember,u+k*.25,h+.142+height,-7.38,.009,.038,.14,5)
+     wick(face,u+k*.25,h+.08+height,-7.38)
     }
    }
    return true

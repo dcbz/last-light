@@ -69,7 +69,7 @@ function trail(g,r,props,earth,random,bough){
 }
 
 export function courtyards(scene,kit){
- const {solid,light,blocks,slates,brass,dark}=kit
+ const {solid,light,torch,blocks,slates,brass,dark}=kit
  const sky=moonrise(scene,.89),yards=[],mist=new T.Color(0x4c678a),indoor=scene.fog.color.clone()
  const bark=std(0xb9b3a7)
  bark.map=tex('yew.webp');bark.normalMap=tex('yew-n.webp',false)
@@ -157,11 +157,12 @@ export function courtyards(scene,kit){
   function votive(u,y,v){
    const p=group(stones,u,y,v)
    for(const h of [.07,.47])cyl(p,dark,0,h,0,.19,.19,.095,6)
-   cyl(p,fire,0,.27,0,.117,.12,.34,6)
+   cyl(p,fire,0,.128,0,.069,.077,.026,6)
+   torch(x+u,r.y+y+.14,z+v,.46)
    cyl(p,brass,0,.59,0,.04,.22,.18,6)
    for(const s of sides)for(const t of sides)box(p,dark,.1*s,.27,.1*t,.03,.36,.03)
    glow(g,u,y+.26,v,0xff9e44,1.85,1.85,.68)
-   light(x+u,r.y+y+.37,z+v,15,6,0xff9849)
+   light(x+u,r.y+y+.37,z+v,10,5,0xff9849)
   }
   for(const [j,c] of props.entries()){
    if(c.kind==='tree'||c.kind==='springer')continue
@@ -213,7 +214,7 @@ export function courtyards(scene,kit){
      mesh(cross,new T.TorusGeometry(.63,.068,6,32),dark,0,3.03,0)
     }
    }else if(type===11)votive(s*3.6-.46,grade(r,s*3.6-.46,s*3.6-1.16),s*3.6-1.16)
-   light(x+s*2,r.y+5.81,z-s*1.9,84,13,0x9acbff,true)
+   light(x+s*2,r.y+5.81,z-s*1.9,61,12,0x90beff,true)
   }
   compact(stones)
  }

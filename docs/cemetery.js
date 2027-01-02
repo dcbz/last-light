@@ -11,7 +11,7 @@ import {walls,portals,stairs,chute,halfSpan,cover,floors,sconces,ceilings,floorY
 
 export function cemetery(scene){
  const kit=masonry(scene,walls,cover)
- const {solid,light,stone,slates,blocks,brass,dark,flag}=kit
+ const {solid,torch,light,stone,slates,blocks,brass,dark,flag}=kit
  const assets={...kit,cover,walls,portals,sconces}
  scene.userData.cemetery=true
  scene.fog=new T.FogExp2(0x4c678a,.045)
@@ -103,7 +103,8 @@ export function cemetery(scene){
    for(const h of [-1.68,-.63])cyl(p,brass,0,h,0,.12,.14,.09,8)
   }else line(p,dark,[-dx*.35,-.68,-dz*.35],[0,-.29,0],.069)
   cyl(p,dark,0,-.297,0,.22,.085,.185,6)
-  cyl(p,glass,0,.01,0,.185,.14,.48,6)
+  cyl(p,glass,0,-.17,0,.145,.14,.057,6)
+  torch(x,y-.14,z,.59)
   cyl(p,dark,0,.38,0,.04,.27,.29,6)
   for(let i=0;i<6;i++)cyl(p,dark,.17*Math.sin(i*PI/3),0,.17*Math.cos(i*PI/3),.023,.021,.56,5)
   glow(scene,x+.17*dx,y,z+.17*dz,0xff943c,2.35,2.7,.44)

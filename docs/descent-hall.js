@@ -4,9 +4,10 @@ import {crossings} from './descent-crossings.js'
 import {barriers} from './descent-doors.js'
 import {cistern} from './descent-flood.js'
 import {interiors} from './descent-interiors.js'
+import {fieldSize} from './illumination.js'
 import {masonry} from './stonework.js'
 import {courtyards,parapet,rifleBlind} from './descent-outdoors.js'
-import {extent,terrain,tread,stairs,curbs,obstacles,sector,rooms,walls,cover,doors,throne,hidden} from './descent.js'
+import {extent,terrain,floorY,tread,stairs,curbs,obstacles,sector,rooms,walls,cover,doors,throne,hidden} from './descent.js'
 
 export const hues={boss:0xff3b21,entry:0xffd381,seal:0xff5930,gift:0xffc345,shop:0x50ffcf,secret:0xb678ff,guard:0xbacbff,pack:0x81b6dd}
 const lightColors={3:0xff692c,4:0x88b7f2,5:0xff9964,7:0xba8fff,8:0x66ccff,9:0xff4f48,10:0xffcb81,14:0xff6928}
@@ -17,10 +18,10 @@ export function catacombs(scene){
   routeBox:new T.Box3().setFromCenterAndSize(new T.Vector3(d.x,2.5+d.y,d.z),new T.Vector3(d.across?4:.46,5,d.across?.46:4))
  }))
  const kit=masonry(scene,walls,[...obstacles(),...gates,...curbs,...terrain,...barriers()])
- const {solid,light,stone,slates,blocks,dark,brass,wood,flag}=kit
+ const {solid,light,torch,wick,stone,slates,blocks,dark,brass,wood,flag}=kit
  scene.background=new T.Color(0x231b29)
- scene.fog=new T.FogExp2(0x352535,.035)
- scene.add(new T.HemisphereLight(0xd3dfff,0x87706b,1.65))
+ scene.fog=new T.FogExp2(0x242334,.038)
+ scene.add(new T.HemisphereLight(0xb3cbff,0x765b60,1.23))
  let flood
  const yards=courtyards(scene,kit)
  const shell=group(scene),ember=lit(0xffb556),ivory=std(0xe1c891),wine=std(0x73172a),ink=std(0x201931)
@@ -53,8 +54,11 @@ export function catacombs(scene){
     const post=group(shell,x,d.low,z)
     solid(post,blocks,0,.97,0,.36,1.94,.36)
     for(const y of [.23,1.78,1.96])box(post,brass,0,y,0,.42,.08,.42)
-    cyl(post,ember,0,2.18,0,.1,.14,.39,8)
-    cyl(post,dark,0,2.45,0,.014,.27,.19,6)
+    cyl(post,dark,0,2.065,0,.205,.13,.155,8)
+    cyl(post,ember,0,2.14,0,.148,.14,.026,8)
+    torch(x,d.low+2.15,z,.89)
+    // A short throw keeps the steps lit without bleaching the arch.
+    light(x,d.low+2.42,z,5,4.6,0xff963f)
     line(shell,brass,[x,d.low+1.95,z],[x-2.31*d.dx,d.y+1.14,z-2.31*d.dz],.05)
    }
   }
@@ -103,7 +107,7 @@ export function catacombs(scene){
      const height=.18+.74*(j/14)**2+.22*Math.sin(j*4)**2
      const u=side*(.42+j*.146),v=-4+.28*Math.cos(j*6.7)
      cyl(g,ivory,u,1.18+height/2,v,.061,.075,height,8)
-     cyl(g,ember,u,1.27+height,v,.006,.041,.18,6)
+     wick(g,u,1.18+height,v)
     }
     light(x+side*1.8,r.y+2.2,z-3.45,19,6,0xff982d)
    }
@@ -124,7 +128,7 @@ export function catacombs(scene){
     cyl(g,brass,u,5.63,v,.054,.095,.65,6)
     if(j%4===0)line(g,dark,[u,5.67,v],[0,8,0],.05)
     if(kind==='boss'||type===8)mesh(g,new T.OctahedronGeometry(.21),accent,u,5.22,v).scale.y=2.45
-    else cyl(g,ember,u,6.03,v,.02,.068,.21,6)
+    else wick(g,u,5.955,v)
    }
   }
   for(const c of cover.filter(c=>c.i===i)){
@@ -167,6 +171,7 @@ export function catacombs(scene){
     }
     if(type===14&&h<2){
      for(let k=-2;k<=2;k++)box(base,ember,u+k*.2,h+.04,v,.085,.08,d*.66)
+     torch(x+u,r.y+lift+h+.07,z+v,1.36)
      light(x+u,r.y+lift+h+.5,z+v,10,5,0xff5618)
     }
    }
@@ -225,20 +230,25 @@ export function catacombs(scene){
    for(let j=-2;j<=2;j++){
     const h=.34+.23*Math.cos(j*3+type)
     cyl(g,ivory,u+j*.128,1.62+h/2,v,.052,.052,h)
-    cyl(g,ember,u+j*.128,1.68+h,v,.005,.045,.14)
+    wick(g,u+j*.128,1.62+h,v)
    }
    glow(scene,x+u,r.y+2,z+v,0xff9d32,2,2,.58)
-   light(x+u,r.y+2.17,z+v,33,10,0xff9849)
+   light(x+u,r.y+2.17,z+v,27,8,0xff9849)
   }
   // Reading lights and wall sconces leave the return route clear.
   if(fitted)for(const side of [-1,1]){
-   const u=side*5.86,v=side*7.02
+   const u=side*5.86,v=side*6.76
    const heat=type===4?0xaedbff:type===10?0xffc983:0xff9b47
-   line(g,dark,[u,1.84,v+.55*side],[u,2.13,v],.048)
+   line(g,dark,[u,1.84,7.61*side],[u,2.13,v],.048)
    cyl(g,dark,u,2.15,v,.25,.085,.24,8)
-   cyl(g,type===4?accent:ember,u,2.41,v,.056,.139,.41,8)
-   glow(scene,x+u,r.y+2.46,z+v,heat,1.84,1.84,.51)
-   light(x+u,r.y+2.46,z+v-side*.41,35,10,heat)
+   cyl(g,type===4?accent:ember,u,2.27,v,.184,.139,.034,8)
+   ring(g,brass,u,2.43,v,.198,.014).rotation.x=PI/2
+   for(let j=0;j<8;j++){
+    const a=j*PI/4
+    cyl(g,dark,u+.198*Math.cos(a),2.37,v+.198*Math.sin(a),.012,.016,.24,5)
+   }
+   torch(x+u,r.y+2.27,z+v,1.06,+(type===4))
+   light(x+u,r.y+2.54,z+v-side*.37,21,8,heat,type===4).burning=true
   }
   if(i===throne){
    // A broken corona frames the dawn arch opposite the only entrance.
@@ -263,11 +273,40 @@ export function catacombs(scene){
    light(x+r.dx*6,4.9,z+r.dz*6,67,9,0xcf1d15,true)
   }
   compact(g)
-  light(x,r.y+4.42,z,kind==='boss'?97:76,13,color,true)
+  // Keep a cool key over the central fight, with colour from the room's
+  // own windows, furnace or hanging votives. Let the bays fall into shade.
+  const key=new T.Color(0xaecbff).lerp(new T.Color(color),type===3||type===14?.68:.36)
+  light(x,r.y+4.42,z,kind==='boss'?86:53,11,key.getHex(),true)
   pool(scene,x,z,10,10,color,.14,r.y+.033)
  }
- return kit.build((x,z)=>rooms[sector(x,z)].outside?.91:.59,(t,eye)=>{
+ scene.userData.groves=rooms.filter(r=>r.outside).map(r=>new T.Vector3(r.x,r.y,r.z))
+ scene.userData.airMap=chamberAir(scene.userData.descentOrigin)
+ return kit.build((x,z)=>{
+  const r=rooms[sector(x,z)]
+  const falloff=T.MathUtils.smoothstep(Math.hypot(x-r.x,z-r.z),3,10)
+  return (r.outside?.74:r.type===15?.62:.5)-.24*falloff
+ },(t,eye)=>{
   flood(t,eye,scene.userData.consecrated)
   return yards.update(t,eye)
  })
+}
+
+// Share the light field's origin and scale. R stores the actual walkable
+// grade in decimetres (including submerged steps), GBA the three climates.
+function chamberAir(origin){
+ const size=fieldSize,data=new Uint8Array(size*size*4)
+ for(const r of rooms){
+  const x0=(r.x+origin.x-8)*4,z0=(r.z+origin.y-8)*4
+  for(let j=z0;j<z0+64;j++)for(let i=x0;i<x0+64;i++){
+   const k=(j*size+i)*4
+   data[k]=Math.round((floorY((i+.5)/4-origin.x,(j+.5)/4-origin.y)+2)*10)
+   if(r.outside)data[k+1]=255
+   if(r.type===15)data[k+2]=255
+   if(r.type===3||r.type===14)data[k+3]=255
+  }
+ }
+ const map=new T.DataTexture(data,size,size)
+ map.minFilter=map.magFilter=T.LinearFilter
+ map.needsUpdate=true
+ return map
 }

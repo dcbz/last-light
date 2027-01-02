@@ -1,4 +1,5 @@
 import {dressVesper} from './vesper-surfaces.js'
+import {flicker,sway} from './fire.js'
 import {candleFire} from './candle-fire.js'
 import {archivolt} from './masonry.js'
 import {charnel} from './bone.js'
@@ -562,7 +563,7 @@ function buildWorld(scene){
   motes.material.uniforms.clock.value=t
   for(const l of lights){
    const phase=l.phase
-   const flutter=.979+.058*Math.sin(t*7+phase)+.042*Math.sin(t*13.8-phase)+.032*Math.cos(t*19.4+phase)
+   const flutter=flicker(t,phase)
    // Sum the changing output of a bank of tapers into one warm key.
    const pulse=l.candle?1+.065*Math.sin(t*5.2+l.x+Math.sin(t*2.8))+.047*Math.cos(t*11.4+phase):1
    l.power=l.p*(l.flame?flutter:pulse)
@@ -589,6 +590,7 @@ function buildWorld(scene){
    else mask.set(0,0,0,0)
    lamp.userData.clearPath=l.visible
    lamp.position.set(l.x,l.y,l.z)
+   if(l.flame)sway(lamp,mask,t,l)
    lamp.color.setHex(l.color);lamp.distance=l.r
    lamp.intensity=l.power*T.MathUtils.smoothstep(cutoff-l.rank,0,1.55)
   }

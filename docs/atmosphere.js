@@ -101,7 +101,9 @@ export const air=`
  uniform mat4 inverseLens,viewWorld;
  uniform sampler2D mist;
  uniform float darkness;
- uniform bool localLight,flooded,cemetery,choir;
+ uniform bool localLight,flooded,cemetery,choir,descent;
+ uniform sampler2D airMap;
+ uniform vec3 groves[3];
  uniform sampler2D field;
  uniform vec2 fieldOrigin;
  uniform bool scatter;
@@ -140,6 +142,55 @@ export const air=`
   along=(start+end)*.5;
   return min(3.5,max(0.,end-start))*halfWidth*halfWidth;
  }
+ // Integrate back to front up to the depth of the nearest surface.
+ // The medium changes across a doorway, even before the eye crosses it.
+ vec3 chamberMist(vec3 c,vec3 eye,vec3 dir,float reach,float fog){
+  vec2 span=vec2(textureSize(field,0))*.25;
+  int taps=scatter?3:1;
+  float stride=reach/float(taps);
+  for(int j=0;j<taps;j++){
+   float dist=reach-(.24+float(j))*stride;
+   vec3 p=eye+dir*dist;
+   vec2 at=(p.xz+fieldOrigin)/span;
+   vec4 ground=texture2D(airMap,at),light=texture2D(field,at);
+   float h=p.y+2.-25.5*ground.r;
+   float yard=ground.g,water=ground.b,kiln=ground.a;
+   vec2 drift=p.xz*vec2(.077,.106)+time*vec2(-.016,.005)+p.y*.047;
+   float curl=texture2D(mist,drift+fog*.11).r;
+   float gust=smoothstep(.2,.84,mix(curl,fog,.38));
+   float low=1.-smoothstep(.1,.79+gust*1.24+yard*.62+water*.3,h);
+   float density=(.009+.073*low)*(.22+gust)*(.85+.85*yard+.71*water);
+   density+=kiln*(.009+.04*gust*smoothstep(1.6,4.,h));
+   vec3 vapor=mix(vec3(.064,.083,.129),vec3(.132,.225,.34),yard);
+   vapor=mix(vapor,vec3(.064,.214,.238),water);
+   vapor=mix(vapor,vec3(.18,.079,.054),kiln);
+   vapor*=.27+.84*light.r;
+   vapor+=light.b*vec3(.059,.021,.006)+light.a*vec3(.004,.014,.031);
+   float opacity=1.-exp(-stride*density*smoothstep(.45,3.8,dist));
+   c=mix(c,vapor,opacity);
+  }
+  // Break the moon into slanted shafts through gaps between the yews.
+  // Clip each one to its own courtyard and the first opaque surface.
+  if(scatter)for(int i=0;i<3;i++){
+   vec3 local=eye-groves[i];
+   if(max(abs(local.x),abs(local.z))>reach+8.)continue;
+   vec2 slant=vec2(-.47,-1.)/.89;
+   vec2 slope=dir.xz-dir.y*slant;
+   for(int k=0;k<2;k++){
+    vec2 foot=k==0?vec2(-1.9,1.5):vec2(3.7,5.);
+    vec2 a=local.xz-local.y*slant-foot;
+    float t;
+    float path=chord(a*.57,slope*.57,reach,t);
+    vec3 p=local+dir*t;
+    float gate=1.-smoothstep(6.,7.7,max(abs(p.x),abs(p.z)));
+    vec2 q=a+slope*t;
+    float leaves=texture2D(mist,q*.22+foot*.4+time*.002).r;
+    float silver=path*gate*(.16+smoothstep(.36,.81,leaves))*(.014+.032*fog);
+    c+=vec3(.38,.63,1.)*silver*smoothstep(-.2,.72,p.y);
+   }
+  }
+  return c;
+ }
  vec3 atmosphere(vec3 c,float depth){
   vec3 eye=viewWorld[3].xyz;
   vec3 ray=mat3(viewWorld)*(inverseLens*vec4(uv0*2.-1.,1.,1.)).xyz;
@@ -164,6 +215,7 @@ export const air=`
    c+=vec3(1.,.41,.126)*flare.w*path*path*path*(.45+.67*fog);
   }
   if(scatter)c+=lampHaze(eye,dir,len)*(.58+.82*fog);
+  if(descent)return chamberMist(c,eye,dir,reach,fog);
   if(cemetery){
    // Keep the moving ground fog close to each landing and the stair grade.
    float z=eye.z+dir.z*reach;
