@@ -1,3 +1,4 @@
+import {instruments} from './descent-instruments.js'
 import * as T from './three.js'
 import {PI,group,mesh,cyl,box,lit,glow,hardware,compact} from './scene.js'
 import {rooms,sector,floorY,bell,sluice,chalice,lantern,sigils} from './descent.js'
@@ -10,6 +11,7 @@ const violet=0xbc79ff,blue=0x68edff,amber=0xffac34
 export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets,team){
  const brass=hardware(0xc99b53),iron=hardware(0x3e3947),fire=lit(0xff4b13)
  const ring=(g,m,r,w=.035,y=0)=>mesh(g,new T.TorusGeometry(r,w,6,40),m,0,y,0)
+ const puzzles=rooms.map(r=>r.suns||r.notes?instruments({scene,hero,burst,sound,say},s,r,targets):null)
  const sequences=rooms.map(r=>{
   const steps=[]
   const plates=r.gallery?[[r.gallery,-1.13],[0,-3.85],[r.gallery,1.13]]:circuit
@@ -179,6 +181,7 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
   return t.kind==='plate'&&horde.crowd.some(e=>e.live&&distance(e.g.position,t.g.position)<1.55&&sameLevel(e.g.position,t))
  }
  function goal(r){
+  if(puzzles[r.i])return puzzles[r.i].goal()
   const t=current(r)
   if(!t)return eventGoal(r)
   const n=t.index,steps=sequences[r.i].length,offset=r.task==='bells'?1:0
@@ -206,6 +209,7 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
  }
  function sync(time=0){
   for(const r of rooms){
+   if(puzzles[r.i]){puzzles[r.i].sync();continue}
    const active=current(r)
    for(const t of sequences[r.i]){
     if(t.cage)t.cage.position.y=r.y+4.38+Math.min(3,s.stages[r.i])*.56
@@ -228,6 +232,7 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
  }
  function tick(dt,time){
   for(const r of rooms){
+   if(puzzles[r.i]){puzzles[r.i].tick(dt);continue}
    const t=current(r)
    if(!t)continue
    if(t.kind==='lens')s.orbit=(s.orbit+dt*.83)%(PI*2)
@@ -247,9 +252,11 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
   sync(time)
  }
  function hit(t){
+  if(t.kind==='instrument')return puzzles[t.r.i].hit(t)
   if(t.seal&&t.g.visible&&current(t.r)===t){advance(t);sync()}
  }
  function complete(r){
+  if(puzzles[r.i])return puzzles[r.i].complete()
   if(s.stages[r.i]<sequences[r.i].length)return false
   if(r.task==='pumps')return !!(s.events&sluice)
   if(r.task==='vigil')return s.vigil>=7
@@ -257,5 +264,5 @@ export function rites({scene,horde,sound,burst,say,hero,restore,bless},s,targets
   if(r.task==='sigils')return (s.events&sigils)===sigils
   return true
  }
- return {sync,goal,tick,hit,complete}
+ return {sync,goal,tick,hit,complete,hint:r=>puzzles[r.i]?.hint()}
 }

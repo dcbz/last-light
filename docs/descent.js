@@ -196,10 +196,17 @@ export function generate(value){
  if(seed%5===1)tasks[4]='relic'
  if(seed%7===2)tasks[8]='font'
  if(seed%4===1)tasks[drains]=({9:'heart',10:'cache',14:'forge'})[drains]
+ // Deal the alternate wings without consuming the combat or loot stream.
+ // Keep the original rooms in rotation, including runs with both originals.
+ if(seed%4===0||seed%4===1)tasks[4]='echo'
+ if(seed%4===0||seed%4===3)tasks[8]='eclipse'
  let slot=0
  for(const [type,[label,kind,plan]] of plans.entries()){
   // Separate from the loot and encounter stream, including on a guest.
-  const props=variants[type]&&Math.imul(value^type*7919,0x9e3779b1)<0?variants[type]:plan
+  const echo=tasks[type]==='echo',eclipse=tasks[type]==='eclipse'
+  const props=echo?[[-4.1,-2.8,1.12,.54,3.85],[4.1,-2.8,1.12,.54,3.85],col(-5.95,1),col(5.95,1)]:
+   eclipse?[col(-5.8,-3.3),col(5.8,3.3),col(3.3,-5.8),col(-3.3,5.8)]:
+   variants[type]&&Math.imul(value^type*7919,0x9e3779b1)<0?variants[type]:plan
   const i=order[type],r=rooms[i],{x,z}=r
   const outside=type>=11&&type<=13
   const encounter=kind==='pack'?(type===11?patrol:packs.pop()):kind==='seal'?{guards:[type-3],thralls:3+Math.floor(random()*4)}:kind==='boss'?{guards:[7]}:{}
@@ -208,7 +215,16 @@ export function generate(value){
   r.trial=type===12?'vigil':type===13?'sigils':type===trial?'tithe':null
   r.task=r.trial||tasks[type]
   slot+=brood
-  names[i]=label
+  if(echo){
+   r.label='Choir of Bones'
+   const a=(seed>>>3)%3,b=(a+1+((seed>>>7)&1))%3,c=3-a-b
+   r.notes=[a,b,c,(seed>>>11)&1?a:b]
+  }
+  if(eclipse){
+   r.label='Eclipse Engine'
+   r.suns=[1,2,4,8,3,6,9,12,5,10][(seed>>>3)%10]
+  }
+  names[i]=r.label
   for(const [k,guard] of guards.entries()){
    const sign=k?-1:1
    spawns[guard]=[x,guard===7?z:r.trial==='tithe'&&sign>0?z+4.64:z+sign*2.6]
@@ -287,3 +303,9 @@ export function generate(value){
  dealRelics(rooms,shuffle)
 }
 generate(1)
+
+// Four switches around the engine. Every strike changes the selected
+// sun and its two neighbours, leaving the one across the room untouched.
+export const eclipseMasks=[11,7,14,13]
+export const suns=[[-3.84,-3.84],[3.84,-3.84],[3.84,3.84],[-3.84,3.84]]
+export const chimes=[[-4.35,3.94],[0,-3.83],[4.35,3.94]]

@@ -5,7 +5,7 @@ import {hunts,lords,rites} from './contracts.js'
 
 // PeerJS Cloud only introduces peers. One code admits one data connection.
 // The version in the ID keeps incompatible world layouts and wire formats out of the lobby.
-const prefix='lastlight-v14-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const prefix='lastlight-v15-',alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function roomCode(value){
  const code=value.toUpperCase().replace(/[\s-]/g,'')
  return code.length===8&&[...code].every(c=>alphabet.includes(c))?code:''
@@ -71,13 +71,22 @@ const flight=row=>(row==null||Array.isArray(row)&&numbers(row.slice(1),8)&&
    (row[0]==='fall'?row[8]>=0&&row[8]<=3:
     ['fly','wind','dive','latch','reel'].includes(row[0])&&[1,2].includes(row[5])&&
     unit(row[6])&&unit(row[7])&&row[8]>0&&row[8]<=100))
+function roomState(row){
+ if(!Array.isArray(row)||![51,55,59].includes(row.length)||!row.every(Number.isFinite))return false
+ if(!row.slice(33,49).every(n=>n>=0&&n<=15)||!row.slice(49,51).every(n=>n>=0&&n<=12))return false
+ for(let i=51;i<row.length;i+=4){
+  const [hp,age,x,z]=row.slice(i,i+4)
+  if(hp<0||hp>500||age<0||age>=4.8||Math.abs(x)>56||z< -64||z>32)return false
+ }
+ return true
+}
 function validWorld(w){
  return w?.aborted===true||validMotion(w)&&actions(w.events,false)&&
-  (w.descent==null||numbers(w.descent,51)&&w.descent.slice(0,3).every(n=>Number.isInteger(n)&&n>=0)&&
+  (w.descent==null||roomState(w.descent)&&w.descent.slice(0,3).every(n=>Number.isInteger(n)&&n>=0)&&
    w.descent.slice(3,6).every(bit)&&[1,2,3].includes(w.descent[6])&&unit(w.descent[8])&&
    w.descent[9]>=0&&w.descent[9]<=.8&&Number.isInteger(w.descent[14])&&w.descent[14]>=0&&w.descent[14]<=65535&&
    Number.isInteger(w.descent[15])&&w.descent[15]>=0&&w.descent[15]<=255&&w.descent[16]>=0&&w.descent[16]<=7&&
-   w.descent.slice(17,33).every(n=>Number.isInteger(n)&&n>=-1&&n<handSize)&&w.descent.slice(33).every(n=>n>=0&&n<=12))&&
+   w.descent.slice(17,33).every(n=>Number.isInteger(n)&&n>=-1&&n<handSize))&&
   (!w.journey||numbers(w.journey,5)&&Number.isInteger(w.journey[0])&&w.journey[0]>=0&&w.journey[0]<=4&&
    Number.isInteger(w.journey[1])&&w.journey[1]>=0&&w.journey[2]>=0&&bit(w.journey[3])&&bit(w.journey[4]))&&
   (w.echo==null||numbers(w.echo,4)&&Number.isInteger(w.echo[0])&&w.echo[0]>=0&&w.echo[0]<=7&&

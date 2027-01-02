@@ -44,6 +44,18 @@ export function landscape(r,cover,seed){
   }
  }
  const s=(seed>>>2)&1?1:-1
+ if(r.notes){
+  // The echo gallery has a low open stage and two elevated side choirs.
+  bank(-2.56,2.56,-5.18,-2.24,4)
+  corner(-1,1,6);corner(1,1,6)
+  span('timber',0,-2.8,12,1.36,4.05,.42)
+  return
+ }
+ if(r.suns){
+  // Four diagonal approaches share one sightline across the machinery.
+  for(const a of [-1,1])for(const b of [-1,1])corner(a,b,4)
+  return
+ }
  switch(type){
   case 0: // Arrival through the gatehouse, up to the four plinths.
    bank(-4.69,4.69,-4.23,4.38,4)

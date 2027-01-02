@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import {group,compact,mesh,line,box,cyl,glow,pool,lit,std,PI} from './scene.js'
+import {sanctum} from './descent-sanctum.js'
 import {crossings} from './descent-crossings.js'
 import {barriers} from './descent-doors.js'
 import {cistern} from './descent-flood.js'
@@ -25,6 +26,7 @@ export function catacombs(scene){
  let flood
  const yards=courtyards(scene,kit)
  const shell=group(scene),ember=lit(0xffb556),ivory=std(0xe1c891),wine=std(0x73172a),ink=std(0x201931)
+ const gears=[]
  const fittings=interiors(kit,{wine,ivory,ember})
  const ring=(g,m,x,y,z,r,w=.033)=>mesh(g,new T.TorusGeometry(r,w,5,48),m,x,y,z)
  for(const c of walls){
@@ -86,7 +88,7 @@ export function catacombs(scene){
   if(r.outside){yards.build(g,r);continue}
   solid(g,flag,0,-.19,0,16,.38,16)
   solid(g,slates,0,8.2,0,16,.4,16)
-  const fitted=fittings.frame(g,r)
+  const fitted=sanctum(g,r,kit,gears)||fittings.frame(g,r)
   if(!fitted){
    // Radial vault ribs, a suspended lantern and a corresponding inlaid floor.
    for(const s of [-1,1])for(const t of [-1,1]){
@@ -112,7 +114,7 @@ export function catacombs(scene){
     light(x+side*1.8,r.y+2.2,z-3.45,19,6,0xff982d)
    }
   }
-  if(type===8){
+  if(type===8&&!r.suns){
    // An astrolabe hung over the well.
    for(let k=0;k<5;k++){
     const hoop=ring(g,k%2?brass:accent,0,5.28,0,1.68+k*.14)
@@ -195,7 +197,7 @@ export function catacombs(scene){
      for(const h of [1.34,2.57,3.35])box(face,brass,bay,h,-7.12,3.36,.073,.084)
      continue
     }
-    if(type===4){
+    if(type===4&&!r.notes){
      // Stacked burial niches with pale stone lids and dark reveals.
      for(let j=0;j<4;j++){
       const h=1.02+j*1.36
@@ -206,7 +208,7 @@ export function catacombs(scene){
      }
      continue
     }
-    if(type===8){
+    if(type===8&&!r.suns){
      ring(face,brass,bay,3.89,-7.48,1.43,.062)
      for(let j=0;j<12;j++){
       const a=j*PI/6
@@ -275,7 +277,7 @@ export function catacombs(scene){
   compact(g)
   // Keep a cool key over the central fight, with colour from the room's
   // own windows, furnace or hanging votives. Let the bays fall into shade.
-  const key=new T.Color(0xaecbff).lerp(new T.Color(color),type===3||type===14?.68:.36)
+  const key=new T.Color(0xaecbff).lerp(new T.Color(r.suns?0xff9744:r.notes?0x55ffcf:color),type===3||type===14?.68:.36)
   light(x,r.y+4.42,z,kind==='boss'?86:53,11,key.getHex(),true)
   pool(scene,x,z,10,10,color,.14,r.y+.033)
  }
@@ -286,6 +288,7 @@ export function catacombs(scene){
   const falloff=T.MathUtils.smoothstep(Math.hypot(x-r.x,z-r.z),3,10)
   return (r.outside?.74:r.type===15?.62:.5)-.24*falloff
  },(t,eye)=>{
+  for(let j=0;j<gears.length;j++)gears[j].rotation.z=.7*j+t*(j===1?-.19:.28/(1+j))
   flood(t,eye,scene.userData.consecrated)
   return yards.update(t,eye)
  })

@@ -4691,13 +4691,86 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert(host.stats().escaped&&guest.stats().escaped&&guest.stats().bossSlain)
    assert.equal(guest.stats().rites,3)
    host.destroy();guest.destroy();HA.end();HB.end();pumps=[]
+   const inversions=new Map()
+   for(let mask=0;mask<16;mask++){
+    const moves=[0,1,2,3].filter(k=>mask>>k&1)
+    inversions.set(moves.reduce((lit,k)=>lit^D.eclipseMasks[k],0),moves)
+   }
+   assert.equal(inversions.size,16,'some eclipse states have no solution')
+   // A second contract deals both new wings. Use real seat-two rays
+   // and blade input, with the authority holding the only puzzle state.
+   {
+    const plan={...publicPlan,seed:45680}
+    L.useBuilding('descent',plan.seed)
+    const [a,b]=[HA,HB].map(link=>{
+     const g=CG({controls,pref:settings,sound(){},finish(){},onPause(){},hunt:link.hook()})
+     g.start(L.entries[0],{...makeKit(0),contract:{...plan,...sealed}},[])
+     g.invulnerable=true
+     return g
+    })
+    assert(HA.announce(plan,sealed,988));cf();assert(HB.loaded(988));cf();assert(HA.loaded(988))
+    const seat=HA.debug.host.s2
+    const stand=(x,z)=>{seat.x=x;seat.z=z;b.hero.set(x,1.65+D.floorY(x,z),z)}
+    const aim=p=>p.clone().sub(b.hero).normalize().toArray()
+    const fire=p=>{SB.input({mv:[0,0],aim:0,fire:true,shots:[[aim(p)]]});cf();sync()}
+    sync()
+    for(const r of D.rooms.filter(r=>r.suns||r.notes)){
+     stand(r.x,r.z+4.85);sync()
+     for(const e of a.horde.crowd)if(e.live)a.horde.drop(e,'sun')
+     for(const id of r.guards)a.kill(a.monsters[id],'stake')
+     sync()
+     const sentry=g=>g.mission.targets.find(t=>t.r===r&&t.sentry)
+     const foe=sentry(a)
+     assert(foe.hp>0&&foe.hp===sentry(b).hp)
+     const before=foe.hp
+     fire(foe.g.position)
+     assert(foe.hp<before&&foe.hp===sentry(b).hp,'guest shot missed '+foe.kind)
+     const hp=seat.hp+seat.shield
+     for(let i=0;i<16&&!foe.casting;i++)sync()
+     assert(foe.casting)
+     stand(r.x+3,r.z+2.2)
+     for(let i=0;i<8;i++)sync()
+     assert.equal(seat.hp+seat.shield,hp,foe.kind+' tracked a dodge after lock')
+     stand(r.x,r.z+4.85)
+     for(let i=0;i<22;i++)sync()
+     assert(seat.hp+seat.shield<hp,foe.kind+' never hit its mark')
+     a.splash(foe.g.position.clone())
+     assert(foe.hp<before-40)
+     foe.hit(999);sync()
+     assert.equal(sentry(b).hp,0)
+     assert(b.mission.state.locks>>r.i&1)
+     const controls=a.mission.targets.filter(t=>t.r===r&&t.kind==='instrument')
+     function strike(k,blade=false){
+      const p=controls[k].g.position
+      stand(p.x,p.z+Math.sign(r.z-p.z)*1.41);sync()
+      if(blade){
+       SB.input({mv:[0,0],aim:0,pose:[5,0,0,0,0],events:[['poke',...aim(p)]]});cf();sync()
+      }else fire(p)
+      assert.equal(a.mission.state.stages[r.i],b.mission.state.stages[r.i])
+     }
+     if(r.notes){
+      strike(r.notes[0]);assert.equal(a.mission.state.stages[r.i],1)
+      strike(r.notes[0]);assert.equal(a.mission.state.stages[r.i],0)
+      for(const [j,k] of r.notes.entries())strike(k,j%2)
+     }else{
+      for(const k of inversions.get(r.suns))strike(k,k%2)
+     }
+     for(const g of [a,b]){
+      assert(g.mission.state.cleared>>r.i&1,'stuck in '+r.label)
+      assert(!(g.mission.state.locks>>r.i&1))
+     }
+    }
+    assert.equal(a.mission.runSnapshot().length,59)
+    a.destroy();b.destroy();HA.end();HB.end();pumps=[]
+    console.log('Co-op Eye, Weaver, guest fire, pipe reset, sun inversions and both gates passed')
+   }
    // Exercise alternate contracts without spawning another full hunt.
    // This uses the actual task geometry and checks proximity sites against
-   // the seeded cover. The five plans together deal every room variant.
+   // the seeded cover. These plans together deal every room variant.
    const {Scene,Vector3}=await import('./docs/three.js')
    const {rites}=await import('./docs/descent-tasks.js')
    const done=new Set()
-   for(const seed of [1,2,5,9,21]){
+   for(const seed of [1,2,4,5,6,7,9,21]){
     D.generate(seed)
     const hero=new Vector3(),shots=[],quiet=()=>{}
     const s={stages:Array(16).fill(0),visited:65535,events:255,vigil:7,clock:0,orbit:0}
@@ -4706,6 +4779,14 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     trial.sync()
     for(const r of D.rooms)if(r.task&&!r.trial){
      assert(trial.goal(r),r.task)
+     if(r.suns||r.notes){
+      const list=shots.filter(t=>t.r===r&&t.kind==='instrument')
+      for(const k of r.notes||inversions.get(r.suns)){
+       trial.hit(list[k])
+       trial.tick(.24,.24)
+      }
+      assert(trial.complete(r));done.add(r.task);continue
+     }
      if(r.task==='drains'){
       hero.copy(trial.goal(r)[1]);trial.tick(.1,.1)
       assert.equal(s.stages[r.i],1)
@@ -4727,7 +4808,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
      done.add(r.task)
     }
    }
-   assert.equal(done.size,15)
+   assert.equal(done.size,17,[...done].join())
    console.log('Alternate Descent rites, escort clearance and timed drain retry passed')
    L.useBuilding('vesper')
    console.log('Descent co-op launch, guest claim, hidden wall, three guest stakes, purchase, boss phases and guest extraction passed')

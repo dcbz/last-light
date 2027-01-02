@@ -161,6 +161,14 @@ for(let seed=1;seed<=2048;seed++){
   for(const r of rooms){
    const reachable=!locked||r.i!==hidden&&r.i!==throne
    for(const id of r.guards)assert.equal(mask[index(...spawns[id])]===2,reachable,seed+' '+r.label)
+   if(r.notes||r.suns){
+    const controls=r.notes?D.chimes:D.suns
+    for(const [u,v] of controls){
+     const x=r.x+u,z=r.z+v
+     assert.equal(mask[index(x,z)]===2,reachable,'blocked puzzle on seed '+seed)
+     assert.equal(mask[index(x,z-Math.sign(v)*1.41)]===2,reachable,'blocked sword approach on seed '+seed)
+    }
+   }
    if(r.choices)for(const side of [0,1,2,3])
     assert.equal(mask[index(...D.altarSite(r,side))]===2,reachable,seed+' '+r.label)
    for(const j of r.links)if(reachable&&(!locked||j!==hidden&&j!==throne))
@@ -178,7 +186,7 @@ for(let seed=1;seed<=2048;seed++){
  }
 }
 for(const type of [3,4,5,9,10,11,12,14])assert(footprints.get(type).size>=2,'Missing alternate layout '+type)
-assert.equal(tasks.size,18)
+assert.equal(tasks.size,20)
 assert.equal(sides.size,4)
 assert.equal(offers.size,relics.length)
 assert(layouts.size>500&&profiles.size>1000&&crowns.size>=15)

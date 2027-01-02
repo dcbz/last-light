@@ -1251,7 +1251,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
      if(horde.shoot(e,'body',p,dir,wide?4.1:3.3,units))finishes++
     }else{
      const amount=base*(mission.bladePower?.(e,wide,health)??1)
-     if(e.fledgling||e.cultist){
+     if(e.fledgling||e.cultist||e.sentry){
       if(e.hit(amount,dir))finishes++
      }else{
       if(!mission.mother)flesh(e,e.torso,p,'body',dir,wide?1.35:.98)
@@ -1434,10 +1434,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   if(e.state==='down')continue
   if(e.ward){if(!pellet){burst(point,2,7,1.7);sound('impact')}continue}
   hit=true;head||=zone==='head'
-  if(e.fledgling||e.cultist){
+  if(e.fledgling||e.cultist||e.sentry){
    const r=point.distanceTo(hero)
+   if(e.sentry){focus=e;focusTime=2.8}
    if(!huntlink?.replica&&e.hit(damageFor(weaponId,zone,r,modified)*
-     shotPower(bonuses,weaponId,zone,r,e,ammo[weaponId]===gun.cap-1),aimDir))finishHit=true
+     shotPower(bonuses,weaponId,zone,r,e,ammo[weaponId]===gun.cap-1)*(e.sentry?mission.power(e,r,zone,ammo[weaponId]===gun.cap-1,hp):1),aimDir))finishHit=true
    continue
   }
   if(e.thrall){
@@ -2213,10 +2214,10 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
     if(part){breach(part);landed=true;continue}
     if(target===mission){mission.ring();landed=true;continue}
     if(target?.seal){mission.shatter(target,seat);landed=true;continue}
-    if(target?.fledgling||target?.cultist){
+    if(target?.fledgling||target?.cultist||target?.sentry){
      landed=true;head||=zone==='head'
      const r=point.distanceTo(eye)
-     target.hit(damageFor(gun,zone,r,mod)*shotPower(b,gun,zone,r,target,weapon?.[2]),aimDir)
+     target.hit(damageFor(gun,zone,r,mod)*shotPower(b,gun,zone,r,target,weapon?.[2])*(target.sentry?mission.power(target,r,zone,weapon?.[2],seat.hp):1),aimDir)
      continue
     }
     if(target?.hp>0&&!target.thrall){
