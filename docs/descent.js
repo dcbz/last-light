@@ -3,6 +3,7 @@ export {start,throne,hidden}
 import {grade,landscape,terrainSolids} from './descent-terrain.js'
 import {depth} from './descent-depth.js'
 import {lightPath as beam,inLight as exposed} from './vesper.js'
+import {dealHunters} from './descent-bestiary.js'
 import {dealRelics} from './descent-relics.js'
 // Pure floor plan. Only this generator consumes the layout stream, so a
 // different framerate, loadout or quality setting cannot change a doorway.
@@ -300,6 +301,7 @@ export function generate(value){
   }
  }
  // Loot consumes the seeded stream only after every layout decision.
+ dealHunters(rooms,seed)
  dealRelics(rooms,shuffle)
 }
 generate(1)

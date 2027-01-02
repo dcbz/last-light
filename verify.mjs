@@ -4465,7 +4465,11 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    assert(!host.mission.state.secret,'a blade reached through the gate')
    SB.input({mv:[0,0],aim:0,fire:true,shots:[[dir]]});cf();sync()
    for(const run of [host,guest])assert(!run.open(secret.x,secret.z)&&run.mission.state.secret,'the chamber lock still covers the opened passage')
-   const clearThralls=()=>{for(const e of host.horde.crowd)if(e.live)host.horde.drop(e,'sun')}
+   const clearSpecialists=()=>{for(const e of host.mission.targets)if(e.specialist&&e.hp)e.hit(1000)}
+   const clearThralls=()=>{
+    clearSpecialists()
+    for(const e of host.horde.crowd)if(e.live)host.horde.drop(e,'sun')
+   }
    const solve=r=>{
     for(let j=0;j<60;j++){
      clearThralls();sync()
@@ -4621,7 +4625,7 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     assert(g.mission.flooded({x:wet.x+2.8,z:wet.z+5,y:wet.y-.28}))
     assert(!g.mission.flooded({x:wet.x,z:wet.z+5,y:wet.y}))
    }
-   activate(D.chalice)
+   activate(D.chalice);clearSpecialists()
    const hall=D.rooms.find(r=>r.trial==='tithe')
    assert(!D.earned(hall,host.mission.state))
    for(const e of host.horde.crowd)if(e.live)host.horde.drop(e,'sun')
@@ -4760,7 +4764,33 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
       assert(!(g.mission.state.locks>>r.i&1))
      }
     }
-    assert.equal(a.mission.runSnapshot().length,59)
+    assert.equal(a.mission.runSnapshot().length,60)
+    for(const t of a.mission.targets.filter(t=>t.specialist)){
+     const r=t.r,copy=b.mission.targets.find(u=>u.specialist&&u.r===r)
+     stand(r.x,r.z+5.77);sync()
+     assert(t.hp>0&&t.hp===copy.hp&&a.open(t.g.position.x,t.g.position.z,.28),t.kind)
+     assert(b.mission.state.locks>>r.i&1)
+     for(const e of a.horde.crowd)if(e.live)a.horde.drop(e,'sun')
+     for(const id of r.guards)if(a.monsters[id].hp)a.kill(a.monsters[id],'stake')
+     if(t.id==='bearer'){
+      const locks=g=>g.mission.targets.filter(t=>t.unlock&&t.g.visible)
+      t.g.position.set(r.x,r.y+1.12,r.z)
+      stand(r.x,r.z+2.9);sync()
+      for(const i of [1,0]){
+       const pad=locks(a)[0].g.position
+       const first=a.aimHit(0,b.hero,aim(pad),2).target
+       assert(first?.unlock,'armour blocked a lock')
+       fire(pad)
+       assert.equal(locks(a).length,i,'guest failed to break a lock')
+       assert.equal(locks(b).length,i)
+      }
+      assert.equal(t.locks,0)
+     }
+     t.hit(999);sync()
+     assert.equal(copy.hp,0)
+     assert(b.mission.state.locks>>r.i&1,'death bypassed an unfinished rite')
+    }
+    console.log('Five paired specialist spawns, guest lock shots, deaths and rite locks passed')
     a.destroy();b.destroy();HA.end();HB.end();pumps=[]
     console.log('Co-op Eye, Weaver, guest fire, pipe reset, sun inversions and both gates passed')
    }
@@ -4769,6 +4799,53 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
    // the seeded cover. These plans together deal every room variant.
    const {Scene,Vector3}=await import('./docs/three.js')
    const {rites}=await import('./docs/descent-tasks.js')
+   {
+    const {specialists}=await import('./docs/descent-hunters.js')
+    const {validHunters}=await import('./docs/descent-bestiary.js')
+    const hero=new Vector3(),guest=new Vector3(),targets=[],spawned=[],hits=[]
+    let visible=true,yaw=0
+    const pack=specialists({scene:new Scene(),hero,view:()=>({yaw}),health:()=>100,
+     huntlink:{hit:n=>hits.push(n)},damage:(e,n)=>hits.push(n),
+     hunters:{visible:()=>visible},burst(){},sound(){},open:()=>true,
+     horde:{crowd:[],spawn(x,z){spawned.push([x,z]);return {}},brood(){spawned.push('wave')}},
+     navigate(p,to,v){p.lerp(to,Math.min(1,v/(Math.hypot(to.x-p.x,to.z-p.z)||1)))}
+    },{level:1,seats:2},targets,()=>[hero,guest])
+    const run=n=>{for(let i=0;i<n;i++)pack.tick(.02)}
+    function start(id){
+     const e=targets.find(t=>t.id===id),{x,y,z}=e.r
+     hits.length=spawned.length=0
+     pack.reset();pack.enter(e.r)
+     e.g.position.set(x,y+e.height,z);hero.set(x,y+1.65,z+2);guest.copy(hero)
+     guest.hp=35;guest.yaw=0
+     assert(validHunters(pack.snapshot()))
+     assert(!validHunters([...pack.snapshot(),...pack.snapshot()]))
+     return e
+    }
+    const saint=start('saint'),p=saint.g.position.clone()
+    yaw=Math.PI;run(75)
+    assert(saint.frozen&&p.equals(saint.g.position),'guest gaze must halt the Saint')
+    guest.yaw=Math.PI;run(34)
+    assert(!saint.frozen&&saint.casting&&!p.equals(saint.g.position))
+    yaw=0;run(65);assert(!hits.length&&saint.frozen,'gaze failed to cancel an attack')
+    visible=false;run(40);assert(!saint.frozen);visible=true
+    const witch=start('witch'),body=hero.clone().add(new Vector3(2,0,1))
+    pack.fell(body);run(250)
+    assert.deepEqual(spawned,[[body.x,body.z]])
+    pack.fell(body);run(233);assert(witch.casting)
+    pack.splash(body);run(110)
+    assert.equal(spawned.length,1,'raised a purged corpse')
+    const bearer=start('bearer')
+    run(190);assert.equal(spawned.length,2)
+    bearer.breakLock(1);bearer.breakLock(2);run(400);assert.equal(spawned.length,2)
+    const knight=start('confessor')
+    run(155);assert(knight.cloud&&hits.length===2)
+    run(40);assert(hits.length===4&&hits[2]<hits[0])
+    hero.z+=4;guest.z+=4;run(90);assert.equal(hits.length,4)
+    const dog=start('hound')
+    guest.x+=1;run(56);assert(dog.casting&&dog.mark.x===guest.x)
+    hero.x-=3;guest.x-=4;run(70);assert.equal(hits.length,0,'pounce tracked a dodge')
+    console.log('Saint gaze, Witch resurrection, broken chains, incense and Bloodhound dodge passed')
+   }
    const done=new Set()
    for(const seed of [1,2,4,5,6,7,9,21]){
     D.generate(seed)

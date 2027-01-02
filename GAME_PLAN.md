@@ -101,3 +101,28 @@ render loops rather than a broken material. The rule going forward: a shipped
 artifact that no harness reads is itself untested, so anything the browser
 loads directly gets an integrity check with the same exit-code discipline as
 the code.
+
+## The Descent enemy roster
+
+Every seed deals five specialists into separate pack rooms. The timed drain race stays clear. Their placement uses a separate random stream so it leaves the map, loot and boss rolls alone.
+
+| Enemy | Pressure | Counter |
+| --- | --- | --- |
+| Bloodhound | Runs along the flank, favours an injured hunter and leaps at a fixed mark | Sidestep after the howl or shove it away |
+| Weeping Saint | Closes in and strikes when unseen | Either hunter can freeze it by looking at it with clear line of sight |
+| Coffin Bearer | Slams the floor and releases up to three waves from its coffin | Break the two red locks on the shoulder straps, one per spawn side |
+| Bell Witch | Raises a fallen thrall or calls in a runner | Burn the body before the bell finishes or interrupt the Witch |
+| Iron Confessor | Sweeps a censer and leaves a circle of burning incense | Break sight behind cover or leave the circle until the smoke clears |
+
+### Candidates for later encounters
+
+- **Penitent** follows unsuppressed shots. A bell scrape should reveal its heading even in darkness.
+- **Seamstress** stretches silver tripwires across flanks. Hunters can cut the anchor points.
+- **Leech** drops from ceilings and drains blood. Its shadow and dripping sound give it away.
+- **Mimic** hides among supplies. A seam that rises and falls with each breath rewards careful inspection.
+- **Hollow** protects its heart behind a rib cage. Bait a heavy strike and punish the opening.
+- **Doppelgänger** copies a partner's gear but lacks the blue outline. Keep friendly fire disabled.
+- **Widow** crosses the ceiling and snuffs lamps along her route. Leave enough light to read attacks.
+- **Procession** carries a shielding relic. Give the carriers a route past cover and a vulnerable rear guard.
+- **Living Cathedral** turns arches, pillars and doors into a single room-scale miniboss. Preserve a safe route through each attack.
+- **Huntsman** uses traps, healing and weapons against the party. Telegraph each weapon change and limit his ammunition.

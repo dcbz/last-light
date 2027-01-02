@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import {V,PI,group,mesh,cyl,box,lit,glow,hardware,compact,limestone} from './scene.js'
 import {portcullises} from './descent-doors.js'
+import {specialists} from './descent-hunters.js'
 import {wardens} from './descent-wardens.js'
 import {rites} from './descent-tasks.js'
 import {encounters} from './descent-events.js'
@@ -94,6 +95,7 @@ export function descentRun(options){
   return !a||a.down?[hero]:[hero,a]
  }
  const events=encounters(options,state,targets,team)
+ const pack=specialists(options,state,targets,team)
  const sentries=wardens(options,state,targets,team)
  const tasks=rites(options,state,targets,team),grates=portcullises(options,state)
  const flag=i=>!!(state.dead>>i&1)
@@ -116,7 +118,7 @@ export function descentRun(options){
  function reset({level,lord,seats}){
   Object.assign(state,{building:'descent',level,lord,seats,required:seals,visited:0,events:0,vigil:0,cleared:0,coins:0,dead:0,
    stages:Array(16).fill(0),clock:0,orbit:0,secret:false,awakened:false,escape:false,picks:Array(16).fill(-1),phase:1,chant:0,castProgress:0,warning:lords[lord].warning})
-  sentries.reset();events.sync();tasks.sync()
+  pack.reset();sentries.reset();events.sync();tasks.sync()
   rallied=0
   tally=serial=after=next=0;magic.hide()
   ;({flier,cult}=squads())
@@ -130,7 +132,7 @@ export function descentRun(options){
  }
  function enter(r){
   state.visited|=1<<r.i
-  sentries.enter(r)
+  sentries.enter(r);pack.enter(r)
   grates.sync()
   if(b.sentinel&&(r.kind==='pack'||r.guards.length))bless(0,15*b.sentinel)
   for(const id of r.guards){
@@ -152,7 +154,8 @@ export function descentRun(options){
   }
   if(r.thralls){
    const depth=Math.min(4,Math.floor(r.distance/2))
-   horde.brood(r.i,r.thralls+depth+state.level*2+(state.seats-1)*3,7)
+   const count=r.specialist?Math.max(1,r.thralls-3):r.thralls
+   horde.brood(r.i,count+depth+state.level*2+(state.seats-1)*3,7)
   }
  }
  // Time pressure to a commitment, not a global wave timer. Leave shops,
@@ -181,7 +184,7 @@ export function descentRun(options){
   for(const r of rooms){
    if(!((state.visited&~state.cleared)>>r.i&1))continue
    if(r.task)counterattack(r)
-   if(sentries.live(r)||r.task&&!tasks.complete(r))continue
+   if(pack.live(r)||sentries.live(r)||r.task&&!tasks.complete(r))continue
    if(r.guards.some(id=>enemies[id].hp>0))continue
    if(r.rifles&&cult.members.some(e=>e.room===r.i&&e.hp))continue
    if(r.brood&&flier.members.slice(r.slot,r.slot+r.brood).some(f=>f.hp))continue
@@ -243,6 +246,9 @@ export function descentRun(options){
   if(targets[0].g.visible&&distance(hero,targets[0].g.position)<5)return 'Strike or shoot the cracked violet rune'
   if(altars.some(a=>a.room===r&&a.g.visible))return r.kind==='shop'?'Dr. Reed  ·  Choose one relic for 3 coins':'Approach a relic  ·  Pick one for the team'
   if(state.escape)return 'Leave through the dawn arch'
+  const foe=pack.live(r)
+  if(foe?.id==='bearer'&&foe.casting&&!foe.locks)return 'Back away from the slam'
+  if(foe&&(foe.casting||foe.cloud||foe.id==='saint'||foe.locks))return foe.hint
   if(sentries.live(r)?.casting)return r.suns?'Sidestep the eye beam or take cover':'Move outside the Weaver’s red circle'
   if(tasks.hint(r)&&!tasks.complete(r))return tasks.hint(r)
   if(state.locks>>r.i&1)return r.sun&&options.shutters.some(t=>t.room===r.i&&t.part.visible)?'Sun grille  ·  '+r.sun.wall+' wall':''
@@ -250,6 +256,7 @@ export function descentRun(options){
  }
  function shatter(t){
   if(replica)return
+  if(t.unlock){t.unlock();return}
   if(t.kind&&t.r){tasks.hit(t);return}
   if(t.bit){events.activate(t);refresh();return}
   if(state.secret||t!==targets[0])return
@@ -335,7 +342,7 @@ export function descentRun(options){
    tasks.tick(dt,time)
    checkEncounters()
   }else tasks.sync(time)
-  sentries.tick(dt)
+  sentries.tick(dt);pack.tick(dt)
   grates.tick(dt)
   if(state.awakened&&!state.escape)cast(dt,time)
   merchant.cast[0].root.visible=distance(hero,exchange)<20
@@ -348,8 +355,8 @@ export function descentRun(options){
  function goal(){
   const here=rooms[location(hero)]
   if(here.task&&state.locks>>here.i&1){
-   const sentry=sentries.live(here)
-   if(sentry)return ['Slay the '+sentry.kind,destination.copy(sentry.g.position).addScaledVector(up,1.34)]
+   const sentry=sentries.live(here)||pack.live(here)
+   if(sentry)return ['Slay the '+sentry.kind,destination.copy(sentry.g.position).addScaledVector(up,sentry.id==='hound'?.92:1.34)]
    const task=tasks.goal(here)
    if(task)return task
    const guard=here.guards.map(id=>enemies[id]).find(e=>e.hp>0)
@@ -383,7 +390,7 @@ export function descentRun(options){
  // lose a choice or replay a purchase on the guest.
  function snapshot(){
   return [state.visited,state.dead,state.coins,+state.secret,+state.awakened,+state.escape,state.phase,
-   state.chant,state.castProgress,after,mark.x,mark.z,axis.x,axis.z,state.cleared,state.events,state.vigil,...state.picks,...state.stages,state.clock,state.orbit,...sentries.snapshot()]
+   state.chant,state.castProgress,after,mark.x,mark.z,axis.x,axis.z,state.cleared,state.events,state.vigil,...state.picks,...state.stages,state.clock,state.orbit,...sentries.snapshot(),pack.snapshot()]
  }
  function mirror(row){
   if(!row)return
@@ -395,7 +402,7 @@ export function descentRun(options){
   if(escape&&!state.escape)escaped()
   if(chant&&!state.chant)sound(cues[state.lord],boss())
   Object.assign(state,{visited,stages,clock,orbit,events:bits,vigil,cleared,dead,coins,secret:!!secret,awakened:!!awake,escape:!!escape,phase,chant,castProgress,picks})
-  sentries.mirror(row);events.sync(previous);tasks.sync()
+  pack.mirror(row.at(-1));sentries.mirror(row.slice(0,-1));events.sync(previous);tasks.sync()
   after=tail;mark.set(x,floorY(x,z),z);axis.set(u,0,v)
   refresh()
  }
@@ -404,11 +411,13 @@ export function descentRun(options){
   return state.coins+' coins  /  '+(list.join(' · ')||'No relics')
  }
  return {state,reset,tick,goal,claimed:id=>state.cleared>>rooms.find(r=>r.guard===id).i&1,escaped,defeated,fight,targets,shatter,ring,hint,summary,
-  runSnapshot:snapshot,mirrorRun:mirror,offer,nearCord:()=>!!offer(),nearTomb:()=>false,nearFont:()=>false,splash(p){sentries.splash(p);events.splash(p)},flooded:events.flooded,
+  runSnapshot:snapshot,mirrorRun:mirror,offer,nearCord:()=>!!offer(),nearTomb:()=>false,nearFont:()=>false,splash(p){pack.splash(p);sentries.splash(p);events.splash(p)},flooded:events.flooded,
   atExit:()=>state.escape&&team().some(s=>distance(s,exit.position)<1.8),
   get perks(){return b},power:(...args)=>shot(b,...args,state),bladePower:(...args)=>blade(b,...args,state),
-  slay(p){
+  parry(seat){pack.shove(origin.set(seat.x,seat.y??floorY(seat.x,seat.z)+1.4,seat.z),2.35+.75*(b.ram||0))},
+  slay(p,thrall){
    if(replica)return
+   if(!thrall?.charred)pack.fell(p)
    if(b.feast)bless(b.feast*2,0)
    if(b.toll&&++tally>=Math.max(2,6-b.toll)){
     tally=0;horde.toll(location(p));sound('bell',p);burst(p,2,16,1.4)

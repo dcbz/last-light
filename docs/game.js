@@ -388,7 +388,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   hurtAlly:(e,n)=>huntlink&&huntlink.hit&&huntlink.hit(n,e),
   pressure:huntlink&&huntlink.pressure,
   onKill(e,guestPool){
-   mission.slay?.(e.g.position)
+   mission.slay?.(e.g.position,e)
    if(guestPool&&huntlink?.credit)huntlink.credit.thralls++
    else stats.thralls++
    streak=stats.time<streakUntil?streak+1:1
@@ -466,7 +466,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  // The rite hardware answers to either living seat (co-op polish item 1):
  // `ally` above is one accessor, shared with the horde, so both agree.
- const baseMission=(descent?descentRun:builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,colliders,wound,huntlink,squads:()=>({flier,cult}),hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),bless(heal,ward){
+ const baseMission=(descent?descentRun:builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,navigate,view:()=>({yaw,pitch}),health:()=>hp,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,colliders,wound,huntlink,squads:()=>({flier,cult}),hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),bless(heal,ward){
   hp=Math.min(100,hp+heal);shield=Math.max(shield,Math.min(49,ward))
   huntlink?.heal?.(heal);huntlink?.ward?.(Math.min(49,ward))
  },pushLabel:()=>touch||vr?'Push':key('push'),restore(cache=false){
@@ -933,7 +933,11 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  // step of a rite, never relic pickups or the art of a spent target.
  function objectives(visit){
   if(mission.bell)visit(mission.bell,.78,.78,.79,mission)
-  for(const t of mission.targets)if(t.g.visible)visit(t.g.position,.48,.53,.48,t)
+  for(const t of mission.targets)if(t.g.visible&&(!t.sentry||t.hp)){
+   if(t.muzzle)visit(t.muzzle,.221,.24,.235,t)
+   if(t.bounds)visit(t.g.position,...t.bounds,t)
+   else visit(t.g.position,.48,.53,.48,t)
+  }
   for(const t of mission.echo?.targets||[])if(t.g.visible)visit(t.g.position,.84,.85,.84,t,'iron')
   const lamp=mission.trial?.target
   if(lamp?.g.visible)visit(lamp.g.position,.43,.54,.43,lamp,'iron')
