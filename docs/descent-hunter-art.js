@@ -8,7 +8,7 @@ import {bloodhound} from './descent-bloodhound.js'
 
 const {sin,cos,min,max}=Math
 const {damp,smoothstep}=T.MathUtils
-function warning(scene,e){
+export function warning(scene,e){
  const mark=group(scene),color=e.id==='witch'?0xc660ff:e.id==='confessor'?0xff8618:0xff2912
  const fire=lit(color)
  const circle=w=>mesh(mark,new T.TorusGeometry(e.radius,w,6,52),fire)
@@ -20,7 +20,8 @@ function warning(scene,e){
   mark.visible=e.hp>0&&(e.casting||cloud)
   if(!mark.visible)return
   mark.position.copy(e.mark);mark.position.y+=.065
-  tick.scale.setScalar(1-charge)
+  rim.scale.setScalar(e.radius/rim.geometry.parameters.radius)
+  tick.scale.setScalar((1-charge)*rim.scale.x)
   ash.visible=cloud
   if(cloud)for(const [j,o] of ash.children.entries()){
    const f=(t*.72+j*.17)%1
@@ -101,7 +102,7 @@ export function sculpt(scene,e,targets,viewer){
   // Fall about the feet and settle below the floor after contact.
   const tip=smoothstep(fall,.19,.82)*(dog?1.46:id==='witch'?.86:1.39)
   const y=height*1000*(1-cos(tip))+(id==='witch'?497:0)*fall
-  rig.position.set(dog?sin(tip)*441:0,-y-401*smoothstep(fall,.8,1),dog?0:sin(tip)*612)
+  rig.position.set(dog?sin(tip)*.441:0,-y*.001-.401*smoothstep(fall,.8,1),dog?0:sin(tip)*.612)
   rig.rotation.set(dog?0:tip,angle-g.rotation.y,e.bank*(1-fall)+(dog?tip:0),'YXZ')
   pose(motion)
   for(const sync of locks)sync()

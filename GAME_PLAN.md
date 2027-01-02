@@ -113,16 +113,18 @@ Every seed deals five specialists into separate pack rooms. The timed drain race
 | Coffin Bearer | Slams the floor and releases up to three waves from its coffin | Break the two red locks on the shoulder straps, one per spawn side |
 | Bell Witch | Raises a fallen thrall or calls in a runner | Burn the body before the bell finishes or interrupt the Witch |
 | Iron Confessor | Sweeps a censer and leaves a circle of burning incense | Break sight behind cover or leave the circle until the smoke clears |
+| Penitent | Tracks loud shots and swings a chained bell | Use a bow or suppressed gun and keep outside touching distance |
+| Seamstress | Stretches a silver wire across an approach | Cut or shoot either spindle, or walk around the ends |
+| Leech | Drops, feeds, swells and retreats | Listen for dripping and step clear of the shadow |
+| Mimic | Waits inside a breathing chest until approached or disturbed | Shoot from a distance and retreat from the bite |
+| Hollow | Blocks most frontal weapon damage behind its ribs | Flank the knight or attack during its swing and recovery |
 
-### Candidates for later encounters
+A run may also include one of the five rare encounters below in place of a common specialist. The Widow, Leech and Living Cathedral only appear indoors. Both hunters share the same enemy health, attack marks and breakable devices. Snares affect only hunters who step into them.
 
-- **Penitent** follows unsuppressed shots. A bell scrape should reveal its heading even in darkness.
-- **Seamstress** stretches silver tripwires across flanks. Hunters can cut the anchor points.
-- **Leech** drops from ceilings and drains blood. Its shadow and dripping sound give it away.
-- **Mimic** hides among supplies. A seam that rises and falls with each breath rewards careful inspection.
-- **Hollow** protects its heart behind a rib cage. Bait a heavy strike and punish the opening.
-- **Doppelgänger** copies a partner's gear but lacks the blue outline. Keep friendly fire disabled.
-- **Widow** crosses the ceiling and snuffs lamps along her route. Leave enough light to read attacks.
-- **Procession** carries a shielding relic. Give the carriers a route past cover and a vulnerable rear guard.
-- **Living Cathedral** turns arches, pillars and doors into a single room-scale miniboss. Preserve a safe route through each attack.
-- **Huntsman** uses traps, healing and weapons against the party. Telegraph each weapon change and limit his ammunition.
+| Rare enemy | Pressure | Counter |
+| --- | --- | --- |
+| Doppelgänger | Copies the second hunter’s weapon on entry, or yours in solo play | Look for the missing blue outline and dodge the marked shot |
+| Widow | Crawls overhead and extinguishes torches | Watch the moving shadow and punish the landing |
+| Procession | A relic shields nearby thralls and vampires from weapon hits | Break the gold relic or attack the rear cantor |
+| Living Cathedral | Alternates attacks along two axes through the room | Leave the red aisle before the jaws close |
+| Huntsman | Switches from rifle to shotgun, lays traps and tries to heal once | Interrupt the heal, break the traps and exhaust his six shots before the sword comes out |

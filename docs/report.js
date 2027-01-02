@@ -293,6 +293,22 @@ export function makeSoundBank(ac,mix,noise){
    hiss(draw?137:3200,draw?2600:174,draw?1.16:.68,.38)
    for(let i=0;i<9;i++)tone(draw?93+i*i*4:278-i*21,draw?50+i*i*6:49,.15,.086,i*(draw?.111:.068),'triangle')
   }
+  if(type==='bellDrag'){
+   // A dragging lip, followed by loose links coming to rest.
+   hiss(2240,139,.83,.29)
+   tone(174,103,.74,.13,0,'triangle')
+   for(const d of [.19,.38,.51]){
+    hiss(7200,700,.066,.19,d)
+    tone(809,685,.19,.087,d)
+   }
+  }
+  if(type==='drip'){
+   for(const delay of [0,.31]){
+    tone(489,1240,.089,.14,delay)
+    tone(271,391,.14,.18,delay+.012)
+    hiss(2800,750,.057,.092,delay+.034)
+   }
+  }
   if(type==='siphon'){
    // A reversed breath over two rising, beating pipes.
    hiss(150,3700,1.82,.34)

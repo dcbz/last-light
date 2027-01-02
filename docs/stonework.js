@@ -47,7 +47,7 @@ export function masonry(scene,walls,cover){
   const clock=flames(scene,fires)
   const candles=wicks.length?candleFire(scene,wicks):clock
   const lighting=illumination(scene,lights,colliders,sky)
-  return {colliders,shutters,mounts,weather:()=>0,lighting,lamps,
+  return {lights,flamesOut:clock.out,colliders,shutters,mounts,weather:()=>0,lighting,lamps,
    configureRoutes:()=>false,firelight,
    animate(t,escaped,dt,eye,actors=[]){
     clock.value=candles.value=t
@@ -55,7 +55,7 @@ export function masonry(scene,walls,cover){
     firelight.direction.set(0,0,0);firelight.warm=firelight.cold=0
     for(const l of lights){
      const flutter=l.burning?flicker(t,l.phase):1
-     l.power=l.p*flutter
+     l.power=l.p*flutter*(l.shade??1)
      const dx=l.x-eye.x,dy=l.y-eye.y,dz=l.z-eye.z
      l.range=l.power?Math.hypot(dx,dz,dy*.55):100
      if(l.range<l.r){

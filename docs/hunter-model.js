@@ -784,13 +784,13 @@ function build(scene,refuge,arsenal){
  const gear=arsenal&&(root.userData.gear=partnerRig(trunk,sides,arsenal,unit))
  let low=0,t=0,phase=0,stride=0,fall=0,lastX,lastZ,speed=0
  let distant=false
- function pose(dt,yaw,down=false,distance=0,stance=[0,0,0,0,0]){
+ function pose(dt,yaw,down=false,distance=0,stance=[0,0,0,0,0],position=root.position){
   const far=distance>(handheld?3.1:5.3)+(distant?-.4:.4)
   if(far!==distant){
    for(const {g,near,far:coarse} of levels)g.setDrawRange(far?near:0,far?coarse:near)
    distant=far
   }
-  const {x,z}=root.position
+  const {x,z}=position
   const travel=lastX===undefined?0:Math.hypot(x-lastX,z-lastZ)
   lastX=x;lastZ=z
   t+=dt

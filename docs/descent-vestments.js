@@ -229,11 +229,11 @@ function censer(arm,m,levels){
  }
 }
 const rotVector=new V()
-export function vestments(root,e,m,levels){
- const {id}=e,witch=id==='witch',saint=id==='saint',bearer=id==='bearer',knight=id==='confessor',heavy=bearer||knight
+export function vestments(root,e,m,levels,fit){
+ const {id}=e,witch=id==='witch',saint=id==='saint',bearer=id==='bearer',knight=id==='confessor',heavy=bearer||knight||id==='hollow'
  const waist=joint(root,'Pelvis'),spine=joint(waist,'Spine')
- dress(spine,m,levels,heavy,bearer)
- const {neck,mood}=head(spine,id,m,levels)
+ if(id!=='hollow')dress(spine,m,levels,heavy,bearer)
+ const {neck,mood}=id==='hollow'?{neck:group(spine),mood(){}}:head(spine,fit?'witch':id,m,levels)
  const skirt=train(waist,m,levels,heavy,witch)
  const arms=sides.map(s=>arm(spine,s,m,levels,heavy,knight&&s===1,bearer))
  const legs=heavy?sides.map(s=>boot(root,s,m,levels)):[]
@@ -245,6 +245,7 @@ export function vestments(root,e,m,levels){
   chime(b,m,j%2?1.29:1.55);batch(b,levels)
   return b
  }):[]
+ const adapt=fit?.(waist,spine,neck,arms)
  const anchors=bearer?sides.map(s=>joint(spine,'Manacle '+s,s*258,343,207)):[]
  return {anchors,pose({t,phase,stride,wind,swing,release,hit,fall,frozen}){
   const walk=sin(phase)*stride,breath=sin(t*2.43),weight=walk*(bearer?46:27)+7*sin(t*1.9)
@@ -291,5 +292,6 @@ export function vestments(root,e,m,levels){
   }
   back?.(walk,wind,release,e.locks)
   chain?.(t,wind,swing,release,fall)
+  adapt?.(t,walk,wind,swing,fall)
  }}
 }

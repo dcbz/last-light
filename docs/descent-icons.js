@@ -76,8 +76,8 @@ function icon(neck,m,levels,saint){
   }
  }
  const rim=saint?236:287
- for(const radius of [rim,rim+22])hoop(carving,m.iron,gold,0,14,-176,radius,6,56)
- for(let j=-9;j<=9;j++){
+ if(!m.nimbusOff)for(const radius of [rim,rim+22])hoop(carving,m.iron,gold,0,14,-176,radius,6,56)
+ if(!m.nimbusOff)for(let j=-9;j<=9;j++){
   const a=j*.213,x=sin(a),y=cos(a)
   const len=rim+(j%2?59:103)
   sweep(carving,m.iron,gold,[[x*(rim-22),14+y*(rim-22),-176,1],[x*(rim+11),14+y*(rim+11),-176,12],[x*len,14+y*len,-176,1]],8)

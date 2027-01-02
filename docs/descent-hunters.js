@@ -1,6 +1,7 @@
 import {V,group,PI} from './scene.js'
 import {sector,rooms,floorY} from './descent.js'
 import {order} from './descent-bestiary.js'
+import {intruder} from './descent-intruders.js'
 import {sculpt} from './descent-hunter-art.js'
 
 const hunt=0,cast=1,strike=2,recover=3,stone=4,smoke=5
@@ -19,8 +20,11 @@ const turn=(from,to)=>Math.atan2(to.x-from.x,to.z-from.z)
 export function specialists(options,state,targets,team){
  const {scene,horde,hero,health,huntlink,view,hunters,navigate,open,burst,sound,damage}=options
  const replica=!!huntlink?.replica
- const list=order.map((id,index)=>{
-  const r=rooms.find(r=>r.specialist===id),g=group(scene),p=g.position
+ const list=order.flatMap((id,index)=>{
+  const r=rooms.find(r=>r.specialist===id)
+  if(!r)return []
+  if(!types[id])return intruder(options,state,targets,team,r,index)
+  const g=group(scene),p=g.position
   const dog=id==='hound',witch=id==='witch',saint=id==='saint',bearer=id==='bearer',iron=id==='confessor'
   const e={...types[id],id,sentry:true,specialist:true,g,r,mark:new V(),locks:0,bank:0}
   const {speed,radius,wind,mark,height}=e
@@ -274,7 +278,10 @@ export function specialists(options,state,targets,team){
   splash(at){for(const w of list)w.splash(at)},
   shove(at,reach){for(const w of list)w.shove(at,reach)},
   fell(at){for(const w of list)w.fell(at)},
+  hear(p,reach){for(const w of list)w.hear?.(p,reach)},
+  bound:guest=>list.some(w=>w.e.snared&(guest?2:1)),
+  shielded:e=>list.some(w=>w.protect?.(e)),
   snapshot:()=>list.filter(w=>w.e.hp).map(w=>w.snapshot()),
-  mirror(rows){list.forEach((w,i)=>w.mirror(rows.find(row=>row[0]===i)))}
+  mirror(rows){list.forEach(w=>w.mirror(rows.find(row=>row[0]===order.indexOf(w.e.id))))}
  }
 }

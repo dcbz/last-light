@@ -130,7 +130,7 @@ export function huntDriver(){
    bound.heal=n=>{if(!host.s2.down)host.s2.hp=Math.min(100,host.s2.hp+n)}
    bound.ward=n=>{if(!host.s2.down)host.s2.shield=Math.max(host.s2.shield,n||0)}
    bound.guestBonuses=()=>host?.s2.bonuses??{}
-   bound.ally=()=>({low:!!host.rx?.pose?.[4],yaw:host.s2.yaw,pitch:host.rx?.pose?.[1]||0,x:host.s2.x,z:host.s2.z,y:floorY(host.s2.x,host.s2.z)+1.4,
+   bound.ally=()=>({gun:host.rx?.pose?.[0]||0,low:!!host.rx?.pose?.[4],yaw:host.s2.yaw,pitch:host.rx?.pose?.[1]||0,x:host.s2.x,z:host.s2.z,y:floorY(host.s2.x,host.s2.z)+1.4,
     hp:(host.s2.down||host.s2.lost)?0:host.s2.hp,down:host.s2.down||!!host.s2.lost})
    bound.hit=(n,e)=>{
     const s=host.s2

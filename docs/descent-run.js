@@ -248,7 +248,7 @@ export function descentRun(options){
   if(state.escape)return 'Leave through the dawn arch'
   const foe=pack.live(r)
   if(foe?.id==='bearer'&&foe.casting&&!foe.locks)return 'Back away from the slam'
-  if(foe&&(foe.casting||foe.cloud||foe.id==='saint'||foe.locks))return foe.hint
+  if(foe&&(foe.alert||foe.casting||foe.cloud||foe.id==='saint'||foe.locks))return foe.hint
   if(sentries.live(r)?.casting)return r.suns?'Sidestep the eye beam or take cover':'Move outside the Weaver’s red circle'
   if(tasks.hint(r)&&!tasks.complete(r))return tasks.hint(r)
   if(state.locks>>r.i&1)return r.sun&&options.shutters.some(t=>t.room===r.i&&t.part.visible)?'Sun grille  ·  '+r.sun.wall+' wall':''
@@ -356,6 +356,7 @@ export function descentRun(options){
   const here=rooms[location(hero)]
   if(here.task&&state.locks>>here.i&1){
    const sentry=sentries.live(here)||pack.live(here)
+   if(sentry?.disguised)return ['Search the supplies',destination.set(here.x,here.y+1,here.z)]
    if(sentry)return ['Slay the '+sentry.kind,destination.copy(sentry.g.position).addScaledVector(up,sentry.id==='hound'?.92:1.34)]
    const task=tasks.goal(here)
    if(task)return task
@@ -411,6 +412,7 @@ export function descentRun(options){
   return state.coins+' coins  /  '+(list.join(' · ')||'No relics')
  }
  return {state,reset,tick,goal,claimed:id=>state.cleared>>rooms.find(r=>r.guard===id).i&1,escaped,defeated,fight,targets,shatter,ring,hint,summary,
+  hear:pack.hear,bound:pack.bound,shielded:pack.shielded,
   runSnapshot:snapshot,mirrorRun:mirror,offer,nearCord:()=>!!offer(),nearTomb:()=>false,nearFont:()=>false,splash(p){pack.splash(p);sentries.splash(p);events.splash(p)},flooded:events.flooded,
   atExit:()=>state.escape&&team().some(s=>distance(s,exit.position)<1.8),
   get perks(){return b},power:(...args)=>shot(b,...args,state),bladePower:(...args)=>blade(b,...args,state),

@@ -11,7 +11,7 @@ const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 
 // Vampires keep their individual tactics. The much larger
 // ground packs use one distance field and steer apart at close range.
-export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,ally,hurtAlly,pressure,
+export function thralls({scene,shielded,mobile,replica=false,hero,groundCover,open,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible,damage,ally,hurtAlly,pressure,
  sound,burst,blood,feedback,say,breaches,water,traps,trigger,onKill}){
  // Co-op pressure (owner ruling): with a second seat the table passes a
  // horde multiplier; solo passes nothing and the cap is exact.
@@ -106,7 +106,7 @@ export function thralls({scene,mobile,replica=false,hero,groundCover,open,walkab
  // Both cane strikes count as two body hits. Only a lethal projectile may
  // sever a limb. Shoves and stakes use the intact collapse path.
  function shoot(e,zone,point=e.chest,dir=null,force=2.85,hits=1){
-  if(!e.live)return false
+  if(!e.live||shielded?.(e))return false
   dir??=push.subVectors(e.chest,hero).normalize()
   const limb=zone==='limb'||zone==='body'&&point.y<e.g.position.y+.57
   const cut=zone==='head'?4:limb?limbAt(e,point):0

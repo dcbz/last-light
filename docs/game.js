@@ -130,7 +130,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   disposeWorld(scene,rig)
   return true
  }
- const {configureRoutes,colliders,shutters,mounts,weather,lighting,firelight,animate}=cathedral(scene)
+ const {lights,flamesOut,configureRoutes,colliders,shutters,mounts,weather,lighting,firelight,animate}=cathedral(scene)
  const rig=new T.Scene(),view=new T.PerspectiveCamera(62,1,.01,4),arsenal=catalog.map((_,i)=>weapon(rig,i===1,i===2,false,i)),jab=stakeRig(rig),blade=execution(scene)
  const cane=swordplay(),sword=caneRig(rig)
  const sky=new T.HemisphereLight(0xffedde,0x9b9aaa,1.7);rig.add(sky)
@@ -194,6 +194,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  while(n<tail){let i=queue[n++];for(let j=0;j<4;j++){let k=i+dirs[j];if(passable[k]&&field[k]===9999){field[k]=field[i]+1;queue[tail++]=k}}}
  }
  function moveBy(p,x,z,r,player=p===hero){
+  if(player&&descent&&mission.bound(p===hero?!!huntlink?.replica:!huntlink?.replica))return
   const walker=player?p:null
   if(open(p.x+x,p.z,r,walker))p.x+=x
   if(open(p.x,p.z+z,r,walker))p.z+=z
@@ -380,7 +381,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  const hearing=acoustics(cam,hunters)
  // The second seat, in one accessor: the horde hunts it and the halls
  // answer it, so a two-head hunt can never disagree with itself.
- const horde=thralls({scene,mobile:touch,replica:huntlink?.replica,hero,groundCover,open,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
+ const horde=thralls({scene,shielded:e=>mission.shielded?.(e),mobile:touch,replica:huntlink?.replica,hero,groundCover,open,walkable,idx,cx,cz,dirs,flood,moveBy,navigate,visible:hunters.visible,damage,
   sound,burst,blood,say,breaches,water:{pools},feedback:trauma,traps,trigger:triggerTrap,
   // Co-op two-heads: ally/hurtAlly/pressure stay undefined solo (huntlink
   // absent) and the horde behaves exactly as it always has.
@@ -466,7 +467,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  }
  // The rite hardware answers to either living seat (co-op polish item 1):
  // `ally` above is one accessor, shared with the horde, so both agree.
- const baseMission=(descent?descentRun:builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,navigate,view:()=>({yaw,pitch}),health:()=>hp,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,colliders,wound,huntlink,squads:()=>({flier,cult}),hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),bless(heal,ward){
+ const baseMission=(descent?descentRun:builtAs==='graveyard'?graveRites:builtAs==='abbessberg'?vaultRites:builtAs==='choir'?capstone:ritual)({scene,hero,lights,flamesOut,arsenal,gun:()=>cane.equipped?5:weaponId,navigate,view:()=>({yaw,pitch}),health:()=>hp,enemies:monsters,shutters,stats:()=>stats,sound,say,burst,fx,damage,hunters,horde,ally,open,reshape,colliders,wound,huntlink,squads:()=>({flier,cult}),hdr:builtAs==='choir'&&!touch&&renderer.extensions?.has('EXT_color_buffer_float'),bless(heal,ward){
   hp=Math.min(100,hp+heal);shield=Math.max(shield,Math.min(49,ward))
   huntlink?.heal?.(heal);huntlink?.ward?.(Math.min(49,ward))
  },pushLabel:()=>touch||vr?'Push':key('push'),restore(cache=false){
@@ -1068,7 +1069,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
   trauma(e,sunlight?-2:-1,repulse)
  }
  function wound(e,amount,stun){
-  if(e.hp<=0||e.ward||e.state==='down')return
+  if(e.hp<=0||e.ward||e.state==='down'||mission.shielded?.(e))return
   if(mission.mother)return mission.hit(amount)
   focus=e;focusTime=2.8;e.active=true;e.memory.copy(hero);e.lost=0
   e.stun=Math.max(e.id===7?Math.min(stun,.055):stun,e.stun)
@@ -1407,7 +1408,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
  sound(shotCue(weaponId,suppressed))
  if(!bow){
   const reach=gun.quiet||(pump?22:17)
-  hunters.hear(hero,reach);horde.hear(hero,reach);waves.heard(reach)
+  hunters.hear(hero,reach);horde.hear(hero,reach);mission.hear?.(hero,reach);waves.heard(reach)
  }
  if(!vr)cam.rotation.set(clamp(pitch+weaponMotion.lift,-1.557,1.557),yaw+weaponMotion.drift,cam.rotation.z,'YXZ')
  const traits=bonuses.weapons?.[weaponId]||{}
@@ -2209,7 +2210,7 @@ const renderer=display.renderer??=track(new T.WebGLRenderer({canvas:display.canv
    const quiet=mod===true&&(gun===0||gun===4)
    if(gun!==1){
     const reach=quiet?(gun===4?6:7):gun===2?22:17
-    hunters.hear(eye,reach);horde.hear(eye,reach);waves.heard(reach)
+    hunters.hear(eye,reach);horde.hear(eye,reach);mission.hear?.(eye,reach);waves.heard(reach)
    }
    for(const dir of rays.slice(0,gun===2&&mod!==true?10:1)){
     if(!Array.isArray(dir)||dir.length!==3||!dir.every(Number.isFinite))continue

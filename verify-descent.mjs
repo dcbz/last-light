@@ -9,7 +9,7 @@ import {kit} from './docs/gear.js'
 
 const layout=()=>JSON.stringify([D.doors,D.rooms,D.cover,D.stairs,D.curbs,D.spawns,D.rifleSites])
 const tasks=new Set(),sides=new Set(),layouts=new Set(),offers=new Set()
-const crowns=new Set(),profiles=new Set()
+const dealt=new Set(),crowns=new Set(),profiles=new Set()
 const footprints=new Map()
 assert.equal(relics.length,42)
 assert.equal(new Set(relics.map(r=>r[2])).size,relics.length)
@@ -18,6 +18,11 @@ for(let seed=1;seed<=2048;seed++){
  const specialists=D.rooms.filter(r=>r.specialist)
  assert.equal(new Set(specialists.map(r=>r.specialist)).size,5)
  assert(specialists.every(r=>r.kind==='pack'&&r.task&&r.task!=='drains'))
+ assert(specialists.filter(r=>['double','widow','procession','cathedral','huntsman'].includes(r.specialist)).length<=1)
+ for(const r of specialists){
+  dealt.add(r.specialist)
+  if(['leech','widow','cathedral'].includes(r.specialist))assert(!r.outside)
+ }
  const plan=layout()
  const hand=D.rooms.filter(r=>r.choices).sort((a,b)=>a.distance-b.distance)
  const swords=hand.slice(0,8).map(r=>r.choices[3])
@@ -215,3 +220,5 @@ assert.equal(settle(h,load,{...stats,escaped:true},()=>.42).loot.length,5)
 assert.equal(h.wins.descent[1],1)
 assert.equal(h.wins.vesper[1],0)
 console.log('Descent passed 2,048 seeds, '+layouts.size+' layouts, stair grades, walkable summits, overhead clearance, exterior beams, 2,048 collision grids, 42 relics, stacking, gear retention and extraction')
+
+assert.equal(dealt.size,15)

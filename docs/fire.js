@@ -97,5 +97,14 @@ export function flames(parent,places,clock={value:0}){
  const batch=new T.Mesh(geo,mat)
  batch.name='Torch fire and smoke'
  parent.add(batch)
+ // Collapse only the affected billboards. The baked shadow atlas stays put.
+ clock.out=(x,z,off)=>{
+  const a=geo.attributes.shape
+  for(const [i,[u,,v,size=1]] of places.entries()){
+   if(Math.abs(x-u)>=8||Math.abs(z-v)>=8)continue
+   for(let j=i*4;j<i*4+4;j++)a.setX(j,off?0:size)
+   a.needsUpdate=true
+  }
+ }
  return clock
 }

@@ -104,7 +104,7 @@ for(const kind of ['wings','shriek'])bank(kind)
 assert.equal(sources,2)
 bank('climb')
 assert.equal(filters,1)
-for(const kind of ['guard','dodge','drawSword','sweep','poke','shadowSlip','shadowTell','shadowCut','rakeWind','bloodCall','quakeWind','bloodRush','bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','brass','hull','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
+for(const kind of ['bellDrag','drip','guard','dodge','drawSword','sweep','poke','shadowSlip','shadowTell','shadowCut','rakeWind','bloodCall','quakeWind','bloodRush','bell','choir','bless','cantor','escape','ash','curse','wardBreak','broodCall','stormCall','thunderclap','pulse','pursuit','draw','shot','revolver','smg','shotgun','brass','hull','glass','stake','bow','impact','timber','confirm','nock','ui','start','hit','reload','burn','pain','growl','step','softStep','slide','land','thud','claw','recoil','strideL','strideR','push','paceL','paceR','torch']){
  const before=sources;bank(kind);assert(sources>before)
 }
 bank('paceL',{distance:6,pan:-.8})
@@ -4794,12 +4794,53 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
     a.destroy();b.destroy();HA.end();HB.end();pumps=[]
     console.log('Co-op Eye, Weaver, guest fire, pipe reset, sun inversions and both gates passed')
    }
+   // Both chairs must see the same independently targetable devices.
+   {
+    const plan={...publicPlan,seed:7}
+    L.useBuilding('descent',plan.seed)
+    const [a,b]=[HA,HB].map(link=>{
+     const g=CG({controls,pref:settings,sound(){},finish(){},onPause(){},hunt:link.hook()})
+     g.start(L.entries[0],{...makeKit(0),contract:{...plan,...sealed}},[])
+     g.invulnerable=true
+     return g
+    })
+    assert(HA.announce(plan,sealed,989));cf();assert(HB.loaded(989));cf();assert(HA.loaded(989))
+    const seat=HA.debug.host.s2
+    const stand=(x,z)=>{seat.x=x;seat.z=z;b.hero.set(x,1.65+D.floorY(x,z),z)}
+    const devices=g=>g.mission.targets.filter(t=>t.unlock&&t.g.visible)
+    sync()
+    for(const id of ['procession','seamstress']){
+     const foe=g=>g.mission.targets.find(t=>t.id===id),e=foe(a),r=e.r
+     stand(r.x,r.z+4.95);sync()
+     assert(e.hp&&foe(b).hp)
+     for(const f of a.horde.crowd)if(f.live)a.horde.drop(f,'sun')
+     for(const n of r.guards)if(a.monsters[n].hp)a.kill(a.monsters[n],'stake')
+     e.g.position.set(r.x,D.floorY(r.x,r.z)+e.height,r.z-1.6)
+     e.g.rotation.y=0
+     stand(r.x,r.z+1.72)
+     for(let i=0;i<28&&!devices(a).length;i++)sync()
+     sync()
+     assert.equal(devices(a).length,2,id)
+     assert.equal(devices(b).length,2,id)
+     const pin=devices(a)[id==='procession'?1:0],p=pin.g.position
+     stand(p.x,p.z+1.07)
+     const ray=p.clone().sub(b.hero).normalize().toArray()
+     assert.equal(a.aimHit(0,b.hero,ray,2).target===pin,true,id+' device occluded')
+     SB.input({mv:[0,0],aim:0,fire:true,shots:[[ray]]});cf();sync()
+     assert.equal(devices(a).length,0,id+' guest shot missed')
+     assert.equal(devices(b).length,0,id+' guest still sees broken target')
+     e.hit(999);sync();assert.equal(foe(b).hp,0)
+    }
+    a.destroy();b.destroy();HA.end();HB.end();pumps=[]
+    console.log('Guest shots broke the Procession relic and cut the Seamstress wire on both seats')
+   }
    // Exercise alternate contracts without spawning another full hunt.
    // This uses the actual task geometry and checks proximity sites against
    // the seeded cover. These plans together deal every room variant.
    const {Scene,Vector3}=await import('./docs/three.js')
    const {rites}=await import('./docs/descent-tasks.js')
    {
+    D.generate(45680)
     const {specialists}=await import('./docs/descent-hunters.js')
     const {validHunters}=await import('./docs/descent-bestiary.js')
     const hero=new Vector3(),guest=new Vector3(),targets=[],spawned=[],hits=[]
@@ -4884,6 +4925,107 @@ console.log('Abbessberg hunt passed: wheel toll, canoness ride, sigils, shaft an
      assert(e.g.visible&&rig.scale.x===.001,id+' missing collapse')
      run(46);assert(!e.g.visible,id+' never settled')
     }
+    // Exercise both sides of each specialist row without injecting a new
+    // roster into the generator. Use the same world targets as gun and cane.
+    const tested=new Set()
+    for(const seed of [1,7,12,13,4]){
+     D.generate(seed)
+     const lamps=D.rooms.map(({x,z})=>({x,z,burning:true}))
+     const build=replica=>{
+      const items=[]
+      const ai=specialists({scene:new Scene(),hero,gun:()=>1,lights:lamps,
+       huntlink:{replica,hit:n=>{hits.push(n);return n}},damage:(e,n)=>{hits.push(n);return n},
+       hunters:{visible:()=>true},view:()=>({yaw}),health:()=>100,open:()=>true,sound(){},burst(){},
+       navigate(p,to,v){p.lerp(to,Math.min(1,v/(Math.hypot(to.x-p.x,to.z-p.z)||1)))}
+      },{level:2,seats:2},items,()=>[hero,guest])
+      return {ai,items}
+     }
+     const host=build(false),client=build(true)
+     for(const e of host.items.filter(t=>t.specialist&&t.mark&&t.trap)){
+      const {id,r}=e
+      if(tested.has(id))continue
+      tested.add(id)
+      const twin=client.items.find(t=>t.id===id)
+      const start=(distance=1)=>{
+       hits.length=0
+       host.ai.reset();client.ai.reset()
+       hero.set(r.x,r.y+1.65,r.z+distance);guest.copy(hero);guest.gun=3
+       host.ai.enter(r);e.g.position.set(r.x,r.y+e.height+e.lift,r.z);e.g.rotation.y=0
+      }
+      const advance=n=>{
+       for(let i=0;i<n;i++){
+        host.ai.tick(.02)
+        if(i%5===0||i===n-1){
+         const row=host.ai.snapshot()
+         assert(validHunters(row),id+' invalid '+JSON.stringify(row))
+         client.ai.mirror(row)
+         for(const k of ['mode','gun','line','guard','snared','ammo'])assert.equal(e[k],twin[k],id+' '+k)
+        }
+        client.ai.tick(.02)
+       }
+      }
+      const until=fn=>{
+       for(let j=0;j<240&&!fn();j++)advance(1)
+       assert(fn(),id+' stuck in '+e.mode)
+      }
+      start()
+      if(id==='penitent'){
+       start(5);host.ai.hear(hero,7);advance(90);assert.equal(e.g.position.z,r.z)
+       host.ai.hear(guest,17);advance(40);assert(e.g.position.z>r.z+1)
+      }
+      if(id==='mimic'){
+       start(5);advance(125);assert(e.disguised)
+       guest.z=r.z+1;advance(2);assert(!e.disguised&&!twin.disguised)
+      }
+      if(id==='hollow'){
+       e.hit(20,new Vector3(0,0,-1));assert(e.hp>e.maxHp-4)
+       until(()=>e.exposed)
+       const n=e.hp;e.hit(20,new Vector3(0,0,-1));assert.equal(e.hp,n-20)
+      }
+      if(id==='double'){advance(3);assert.equal(e.gun,3);assert.equal(twin.gun,3)}
+      if(id==='seamstress'){
+       start(4);until(()=>e.line)
+       const pins=host.items.filter(t=>t.unlock&&t.g.visible)
+       assert.equal(pins.length,2);pins[0].unlock();assert(!e.line)
+       until(()=>e.line);guest.copy(e.trap);guest.y+=1.4
+       advance(43);assert(host.ai.bound(true)&&client.ai.bound(true)&&!host.ai.bound(false))
+       advance(45);assert(!host.ai.bound(true))
+      }
+      if(id==='procession'){
+       assert(host.ai.shielded(e));host.items.find(t=>t.unlock&&t.g.visible).unlock()
+       advance(1);assert(!host.ai.shielded(e)&&!twin.guard)
+      }
+      if(id==='widow'){
+       advance(2);assert(lamps[r.i].shade<.1)
+       until(()=>e.mode===3);assert.equal(lamps[r.i].shade,1)
+      }
+      if(id==='leech'){
+       until(()=>e.mode===4);assert(e.growth>0&&twin.growth>0&&hits.length===2)
+      }
+      if(id==='cathedral'){
+       until(()=>e.casting);hero.x+=3;hero.z+=3
+       until(()=>e.mode===3);assert.equal(hits.length,1)
+       const axis=e.growth;until(()=>e.casting);assert.notEqual(axis,e.growth)
+      }
+      if(id==='huntsman'){
+       start(5);until(()=>e.ammo===5)
+       assert(e.line);e.cut()
+       e.hit(e.hp*.64);until(()=>e.mode===5);e.hit(1)
+       const hp=e.hp
+       advance(99);assert.equal(e.hp,hp)
+       for(let i=0;i<1250&&e.gun!==5;i++)advance(1)
+       assert.equal(e.ammo,0);assert.equal(e.gun,5)
+      }
+      const near=budget(e.g)
+      assert(near.draws>0&&near.draws<160,id+' draw count '+near.draws)
+      assert(!twin.hit(999),'guest caused local death')
+      assert(e.hit(999));advance(2)
+      assert(!twin.hp&&twin.g.visible)
+      advance(55);assert(!twin.g.visible&&!e.g.visible&&!host.ai.bound(true))
+      console.log(id,'paired',near)
+     }
+    }
+    assert.equal(tested.size,10)
    }
    const done=new Set()
    for(const seed of [1,2,4,5,6,7,9,21]){
